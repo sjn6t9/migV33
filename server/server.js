@@ -3639,6 +3639,8 @@ async function ppFillRun() {
 }
 const PP_BMET = ["regNo", "finger", "available", "nameBn", "nid", "dob", "father", "mother", "mobile", "profession", "address", "training", "pdo", "issueDate", "expiryDate"];
 // work details for the employment contract (all optional)
+// the Europe employment contract and offer letter: its own details, kept as plain text
+const ppEu = x => { if (!x || typeof x !== "object" || Array.isArray(x)) return null; const o = Object.fromEntries(Object.entries(x).slice(0, 60).filter(([k]) => /^[a-zA-Z]{1,24}$/.test(k)).map(([k, v]) => [k, str(v, 400)]).filter(([, v]) => v)); return Object.keys(o).length ? o : null; };
 const PP_JOB = ["visaNo", "jobTitle", "jobAr", "company", "companyAr", "companyReg", "companyEmail", "companyMobile", "companyAddress", "nameAr", "nameEn", "attNo", "contractNo", "sigSalt"];
 const PP_INFO = ["fatherName", "motherName", "dob", "birthPlace", "prevNationality", "nationality", "marital", "sect", "religion", "address", "mofaId", "oldMofaId", "issuePlace", "issueDate", "expiryDate", "validity"];
 // a passenger's mobile on a passport entry: digits (with an optional +), checked loosely; matched on the last 10 digits
@@ -3730,6 +3732,7 @@ A["admin.passport"] = async (d, u) => {
     const bm = x.bmet && typeof x.bmet === "object" ? Object.fromEntries(PP_BMET.map(k => [k, str(x.bmet[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)) : undefined;
     const ref = ag ? agentName(ag) : str(x.ref, 120), mobile = ag || ref ? "" : ppMobile(x.mobile); // no agent: the passenger's own mobile, so their portal account finds the passport
     const job = x.job && typeof x.job === "object" ? Object.fromEntries(PP_JOB.map(k => [k, str(x.job[k], k === "companyAddress" ? 300 : 160)]).filter(([, v]) => v)) : null;
+    if (job && x.job.eu) { const eu = ppEu(x.job.eu); if (eu) job.eu = eu; }
     if (job?.companyEmail) must(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(job.companyEmail), "Check the company e-mail.");
     // the passport copy (optional): a new upload is stored; null removes it; leaving it out keeps the one there
     const copy = x.ppCopy?.data ? storeFile(x.ppCopy, u.id, { images: true, pdf: true }) : x.ppCopy === null ? null : undefined;
@@ -3775,6 +3778,7 @@ A["admin.passport"] = async (d, u) => {
     const f = storeFile({ ...d.file, name: `Employment contract ${p.passport}.pdf` }, u.id, { images: false, pdf: true });
     if (p.contract?.id) dropFile(p.contract);
     p.contract = { ...f, at: now(), by: u.name }; p.job = { ...(p.job || {}), ...Object.fromEntries(PP_JOB.map(k => [k, str(d.job?.[k], 300)]).filter(([, v]) => v)) };
+    if (d.job?.eu) { const eu = ppEu(d.job.eu); if (eu) p.job.eu = eu; } // the Europe contract and offer letter details
     return { msg: `Employment contract saved with passport ${p.passport}.` };
   }
   if (d.op === "delete") { // from one list; the passport is removed when it is in no list any more

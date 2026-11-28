@@ -414,3 +414,7 @@ img.badge-ic{display:inline-block;vertical-align:-0.15em;object-fit:contain}
 .bhc-set .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
 .bhc-ol{margin:4px 0 4px 18px;display:flex;flex-direction:column;gap:3px;font-size:13px}
 @media (max-width:760px){.bhc-row{grid-template-columns:24px minmax(0,1fr)}.bhc-row>.f{grid-column:2/-1}.bhc-set .grid2{grid-template-columns:1fr}}
+/* Europe: offer letter and contract */
+.ctm-pages{display:flex;flex-direction:column;gap:12px}
+.ctm-sec{display:block;margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#6b7280)}
+.ctm-sec:first-child{margin-top:0}

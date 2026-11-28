@@ -123,7 +123,7 @@ export async function inkFrom(src, crop) {
 // a company signature drawn as with a pen when no picture is given: one of several hands (loops and humps, a round
 // initial with a zigzag, an oval with a tail, slanted letters, initials and a name), its slant, size and ink drawn from
 // the company name and a fresh number each time, so it differs from company to company and from time to time
-function penSig(g, text, x, y, w, h, salt = 0) {
+export function penSig(g, text, x, y, w, h, salt = 0) {
   let seed = ([...String(text || "Company")].reduce((t, ch) => (t * 31 + ch.charCodeAt(0)) >>> 0, 7) ^ (salt >>> 0)) >>> 0 || 1;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), R = (a, b) => a + rnd() * (b - a);
   for (let i = 0; i < 5; i++) rnd();

@@ -5,9 +5,12 @@ import { LuPlus, LuX, LuSearch, LuPencil, LuTrash2, LuCheck, LuReceipt, LuBookUs
 import { store } from "../store.js";
 import { act, openModal, toast, confirmBox, readUpload } from "../actions.js";
 import { contractFor, companyEn } from "../contract.js";
+import { isEurope } from "../euContract.js";
+// a contract form exists: Qatar's own form, or the Europe offer letter and contract
+const hasContract = c => !!contractFor(c) || isEurope(c);
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
-import { COUNTRIES, MIDDLE_EAST, ASIA } from "../constants.js";
+import { COUNTRIES, MIDDLE_EAST, ASIA, EUROPE } from "../constants.js";
 import { xlsx } from "../receipt.js";
 import { AgentDatalist } from "./AgentBook.jsx";
 
@@ -18,11 +21,12 @@ export const agentsList = () => store.S.users.filter(u => u.role === "agent").ma
 const countries = () => [...new Set([...Object.keys(COUNTRIES), ...passports().map(p => p.country)])];
 /* our destination countries first, then every country of the Middle East and Asia */
 export function CountrySelect({ value, onChange, placeholder = "— Choose —", label }) {
-  const ours = countries().filter(Boolean), me = MIDDLE_EAST.filter(c => !ours.includes(c)), as = ASIA.filter(c => !ours.includes(c));
+  const ours = countries().filter(Boolean), me = MIDDLE_EAST.filter(c => !ours.includes(c)), as = ASIA.filter(c => !ours.includes(c)), eu = EUROPE.filter(c => !ours.includes(c) && !me.includes(c));
   return <select value={value || ""} onChange={e => onChange(e.target.value)} aria-label={label}><option value="">{placeholder}</option>
     <optgroup label="Our destinations">{ours.map(c => <option key={c}>{c}</option>)}</optgroup>
     {me.length > 0 && <optgroup label="Middle East">{me.map(c => <option key={c}>{c}</option>)}</optgroup>}
-    {as.length > 0 && <optgroup label="Asia">{as.map(c => <option key={c}>{c}</option>)}</optgroup>}</select>;
+    {as.length > 0 && <optgroup label="Asia">{as.map(c => <option key={c}>{c}</option>)}</optgroup>}
+    {eu.length > 0 && <optgroup label="Europe">{eu.map(c => <option key={c}>{c}</option>)}</optgroup>}</select>;
 }
 export const ppMatch = q => { const s = q.trim().toLowerCase(), n = s.replace(/\s+/g, ""); return p => !s || p.passport.toLowerCase().includes(n) || p.name.toLowerCase().includes(s) || String(p.bmet?.regNo || "").toLowerCase().includes(n) || String(p.bmet?.nid || "").includes(n) || (p.ref || "").toLowerCase().includes(s) || p.country.toLowerCase().includes(s); };
 /** text for an account line, like the office sheet: "1 FIJI PP (A0123456) · Name" */
@@ -54,7 +58,7 @@ export function PassportEntry({ title } = {}) {
         <td className="num small">{fdate(p.at)}<div className="muted">{p.by}</div></td>
         <td><div className="row6 nowrap">
           <button className="btn sm" title="Money receipt for this passport" onClick={() => openModal("mrEntry", { pp: p.id })}><LuReceipt /> Receipt</button>
-          {contractFor(p.country) && <button className="btn sm" title={p.contract ? "Employment contract saved — open or make again" : "Generate Employment Contract"}
+          {hasContract(p.country) && <button className="btn sm" title={p.contract ? "Employment contract saved — open or make again" : "Generate Employment Contract"}
             onClick={() => openModal("contract", { v: { ...p, id: p.id, job: p.job || {}, ppCopyRef: p.ppCopy ? { ...p.ppCopy, data: `/api/files/${p.ppCopy.id}` } : null }, sig: true })}><LuSignature /> {p.contract ? "Contract ✓" : "Contract"}</button>}
           <button className="ec-ico view" aria-label="Edit" title="Edit" onClick={() => setEdit(p.id)}><LuPencil /></button>
           <button className="ec-ico pdf" aria-label="Delete" title="Delete" onClick={() => confirmBox(`Delete passport ${p.passport} (${p.name}) from the list?`, () => act("admin.passport", { op: "delete", id: p.id, list: "bmet" }), "Delete")}><LuTrash2 /></button>
@@ -146,14 +150,14 @@ function JobFields({ v, set }) {
 }
 /* Generate Employment Contract: the tick for signatures, and the button (opens the contract with these details) */
 function ContractBar({ v, id }) {
-  const [sig, setSig] = React.useState(true); const T = contractFor(v.country);
+  const [sig, setSig] = React.useState(true); const T = hasContract(v.country), eu = isEurope(v.country);
   const go = () => { if (!v.country) return toast("Choose the country first.");
-    if (!T) return toast(`There is no employment contract form for ${v.country} yet. Only Qatar has one now.`);
+    if (!T) return toast(`There is no employment contract form for ${v.country} yet.`);
     if (!v.name.trim()) return toast("Enter the full name first.");
     openModal("contract", { v: { ...v, id }, sig }); };
   return <div className="pp-contract">
     <label className="chk"><input type="checkbox" checked={sig} onChange={e => setSig(e.target.checked)} /> Worker and company signatures on the contract</label>
-    <button type="button" className="btn" onClick={go} title={T ? "Make the employment contract" : "Only Qatar has a contract form now"}><LuSignature /> Generate Employment Contract</button>
+    <button type="button" className="btn" onClick={go} title="Make the employment contract"><LuSignature /> {eu ? "Generate Employment Contract and Offer Letter" : "Generate Employment Contract"}</button>
   </div>;
 }
 const blank = (k = Math.random().toString(36).slice(2), country = "") => ({ k, name: "", passport: "", country, gender: "", ref: "", agentId: "", bmet: {}, job: {} });
@@ -181,7 +185,7 @@ function PassportForm() {
     <AgentDatalist id="pp-ref-agents" />
     <div className="row6 mt8"><button type="button" className="btn sm" onClick={() => { const l = rows[rows.length - 1]; setRows([...rows, blank(undefined, l.country)]); }}><LuPlus /> Add another passport</button></div>
     <div className="mt14 pp-save-row"><button className="btn pri" disabled={busy}>{rows.length > 1 ? `Save ${rows.length} passports` : "Save passport"}</button>
-      {rows.length === 1 && contractFor(rows[0].country) && <ContractBar v={rows[0]} id={passports().find(p => p.passport === rows[0].passport.replace(/\s+/g, ""))?.id} />}</div>
+      {rows.length === 1 && hasContract(rows[0].country) && <ContractBar v={rows[0]} id={passports().find(p => p.passport === rows[0].passport.replace(/\s+/g, ""))?.id} />}</div>
   </form>;
 }
 function EditRow({ p, onDone }) {
@@ -191,7 +195,7 @@ function EditRow({ p, onDone }) {
   return <tr className="sel"><td colSpan={13}><div className="fgrid pp-edit"><Fields v={v} set={x => setV({ ...v, ...x })} />
     <AgentDatalist id="pp-ref-agents" />
     <div className="full row6 pp-save-row"><button type="button" className="btn sm pri" onClick={save}><LuCheck /> Save</button><button type="button" className="btn sm" onClick={onDone}><LuX /> Cancel</button>
-      {contractFor(v.country) && <ContractBar v={v} id={p.id} />}</div></div></td></tr>;
+      {hasContract(v.country) && <ContractBar v={v} id={p.id} />}</div></div></td></tr>;
 }
 
 /* a small search to pick a passport; used in account entry forms ("details" gets the passport line) */
