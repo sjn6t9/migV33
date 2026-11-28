@@ -2,7 +2,7 @@
 // Admin/staff with the BMET clearance permission, and agents, can use it.
 import React from "react";
 import { FilePick } from "../ui.jsx";
-import { LuSearch, LuTriangleAlert, LuShieldCheck, LuX, LuCircleCheck, LuCircleX, LuListPlus, LuDownload, LuSend, LuFileCheck, LuCirclePlus } from "react-icons/lu";
+import { LuSearch, LuTriangleAlert, LuShieldCheck, LuX, LuCircleCheck, LuCircleX, LuListPlus, LuDownload, LuSend, LuFileCheck, LuCirclePlus, LuRefreshCw } from "react-icons/lu";
 import { CountrySelect, agentsList } from "./Passports.jsx";
 import { AgentDatalist } from "./AgentBook.jsx";
 import { AgentPreEcLog } from "./AgentHistory.jsx";
@@ -76,11 +76,26 @@ function ApplyClearance({ res, onDone }) {
   </form>;
 }
 
+/* RAIMS' own Pre EC Check page, running here through the server (with the worker's photo and RAIMS' own alerts) */
+function RaimsPage() {
+  const [src, setSrc] = React.useState(null), [err, setErr] = React.useState("");
+  const open = React.useCallback(async () => { setErr(""); setSrc(null); const r = await act("raims.viewKey", {}, { quiet: true }); if (r?.url) setSrc(r.url); else setErr("RAIMS could not be opened right now."); }, []);
+  React.useEffect(() => { open(); }, [open]);
+  return <div className="raims-page mt10">
+    <div className="row between"><span className="muted small">RAIMS Pre EC Check, as it is on RAIMS (the agency's RAIMS sign-in)</span>
+      <button type="button" className="btn sm link" onClick={open}><LuRefreshCw /> Reload</button></div>
+    {err && <p className="vf-err small">{err}</p>}
+    {src ? <iframe title="RAIMS Pre EC Check" src={src} sandbox="allow-scripts allow-forms allow-modals" referrerPolicy="no-referrer" /> : !err && <p className="muted small">Opening RAIMS…</p>}
+  </div>;
+}
+
 export function PreEcCheck({ onClose, onManual }) {
   const me = (store.S.users || []).find(x => x.id === store.S.session), canAdd = me && me.role !== "agent" && store.S.passports !== undefined;
   const [f, setF] = React.useState({ returnee: "no", other: "", passport: "" });
   const [busy, setBusy] = React.useState(false), [res, setRes] = React.useState(null), [failed, setFailed] = React.useState(false);
   const ready = store.S.raimsReady ?? !!store.S.raims?.saved;
+  const office = me && (me.role === "admin" || me.role === "staff");
+  const [mode, setMode] = React.useState(office ? "raims" : "quick");
   const go = async e => {
     e?.preventDefault(); const pp = f.passport.replace(/\s+/g, "").toUpperCase();
     if (pp.length < 6) return toast("Enter the passport number.");
@@ -90,6 +105,10 @@ export function PreEcCheck({ onClose, onManual }) {
   };
   return <div className="card preec">
     <div className="row between"><h3 className="bulk-h"><LuShieldCheck /> {me?.role === "agent" ? "Check & Application" : "Pre EC Check"}</h3>{onClose && <button type="button" className="btn sm link" onClick={onClose} aria-label="Close"><LuX /></button>}</div>
+    {office && ready && <div className="seg2 preec-mode" role="tablist">
+      <button type="button" role="tab" aria-selected={mode === "raims"} className={mode === "raims" ? "on" : ""} onClick={() => setMode("raims")}>RAIMS page</button>
+      <button type="button" role="tab" aria-selected={mode === "quick"} className={mode === "quick" ? "on" : ""} onClick={() => setMode("quick")}>Quick check · Add to Entry List</button></div>}
+    {office && ready && mode === "raims" ? <RaimsPage /> : <>
     {!ready ? <p className="muted small">{me?.role === "agent" ? "BMET could not be checked right now. Please try again in a few minutes." : "The admin has not signed in to RAIMS yet (BMET clearance › RAIMS)."}</p> : <form className="fgrid" onSubmit={go} noValidate>
       <Field label="Has returnee? *" full><select value={f.returnee} onChange={e => setF({ ...f, returnee: e.target.value })}><option value="no">No</option><option value="same">Returnee with same passport</option><option value="other">Returnee with other passport</option></select></Field>
       {f.returnee === "other" && <Field label="Returnee other passport no. *" full><input type="text" value={f.other} maxLength={15} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={e => setF({ ...f, other: e.target.value.toUpperCase() })} placeholder="Passport no" /></Field>}
@@ -110,6 +129,7 @@ export function PreEcCheck({ onClose, onManual }) {
       {failed && <p className="vf-err small">BMET could not be checked right now. Please try again in a few minutes.</p>}
       <p className="muted small">You can still apply: fill in the worker and documents yourself.</p>
       <button type="button" className="btn dark" onClick={onManual}><LuCirclePlus /> Create New Application Manually</button></div>}
+    </>}
     {canAdd && <AgentPreEcLog />}
   </div>;
 }

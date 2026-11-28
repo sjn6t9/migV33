@@ -1152,6 +1152,80 @@ async function raimsLogin(fresh = false) {
     RA().since = now(); raimsKeep(J); return J;
   } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach RAIMS: ${e.message}`); }
 }
+/* RAIMS' own Pre EC Check page, run on our site: every request of the page (its HTML, scripts, styles, API calls and
+   the worker's photo) goes through this server with the agency's RAIMS sign-in, so the office sees exactly what RAIMS
+   shows. Only the Pre EC Check page and what it loads are let through; the page runs in a sandbox (no access to our
+   site's sign-in), and the address carries a short-lived key instead. */
+const RV_KEYS = new Map(); // key -> { uid, exp }
+const RV_PATH = "/api/raims-view/";
+A["raims.viewKey"] = async (d, u) => {
+  must(u && (u.role === "admin" || (u.role === "staff" && can(u, "clearance"))), "You do not have permission for this.", 403);
+  must(db.raims?.email && db.raims?.pass, "The admin has not signed in to RAIMS yet (BMET clearance › RAIMS).");
+  for (const [k, v] of RV_KEYS) if (v.exp < Date.now()) RV_KEYS.delete(k);
+  const k = crypto.randomBytes(18).toString("hex"); RV_KEYS.set(k, { uid: u.id, exp: Date.now() + 3 * 3600e3 });
+  return { url: `${RV_PATH}${k}/agency/employee/pre-ec-check` };
+};
+const rvAllowed = (m, p) => {
+  if (/^\/agency\/employee\/pre-ec-check\/?$/.test(p)) return m === "GET" || m === "POST";
+  if (/^\/api\/v\d+\/agency\/employee\/pre-ec-check(\/|$)/.test(p)) return m === "GET" || m === "POST";
+  if (m !== "GET") return false;
+  return /\.(js|css|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot|otf|map)$/i.test(p) || /^\/(storage|uploads|images|img|files|assets|vendor|plugins|build|css|js|fonts)\//i.test(p) || /^\/lang\/(en|bd)$/.test(p) || /^\/api\/v\d+\//.test(p);
+};
+function rvScript(P) { // keeps every address the page asks for inside the view
+  return `<script>(function(){var P=${JSON.stringify(P)},H=/^https?:\\/\\/raims\\.oep\\.gov\\.bd/i;
+/* the sandbox has no cookies or storage of its own: give the page empty ones instead of errors */
+try{Object.defineProperty(document,"cookie",{get:function(){return ""},set:function(){},configurable:true})}catch(e){}
+function mem(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}
+["localStorage","sessionStorage"].forEach(function(n){var ok=false;try{ok=!!window[n]}catch(e){}if(!ok){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(e){}}});
+function fx(u){if(typeof u!=="string")return u;if(H.test(u))return P+u.replace(H,"");if(u.charAt(0)==="/"&&u.charAt(1)!=="/"&&u.indexOf(P)!==0)return P+u;return u}
+var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=fx(u);return o.apply(this,arguments)};
+if(window.fetch){var f=window.fetch;window.fetch=function(u,i){if(typeof u==="string")u=fx(u);else if(u&&u.url&&u.url.indexOf(location.origin+P)!==0){u=new Request(fx(u.url.replace(location.origin,"")),u)}return f.call(this,u,i)}}
+var sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,v){if(/^(src|href|action)$/i.test(n))v=fx(String(v));return sa.call(this,n,v)};
+["HTMLImageElement","HTMLScriptElement","HTMLIFrameElement","HTMLSourceElement"].forEach(function(c){var p=window[c]&&window[c].prototype,d=p&&Object.getOwnPropertyDescriptor(p,"src");if(d&&d.set)Object.defineProperty(p,"src",{get:d.get,set:function(v){d.set.call(this,fx(String(v)))},configurable:true})});
+document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href")||"";if(/^(#|javascript:)/i.test(h))return;var t=fx(h);if(t.indexOf(P)!==0||!/pre-ec-check|\\/lang\\//.test(t)){e.preventDefault();return}a.setAttribute("href",t)},true);
+document.addEventListener("submit",function(e){var fm=e.target;if(fm&&fm.getAttribute){var a=fm.getAttribute("action")||location.pathname;fm.setAttribute("action",fx(a.replace(location.origin,"")))}},true);
+})();</script>`;
+}
+async function raimsView(req, res, url) {
+  const m = /^\/api\/raims-view\/([a-f0-9]{36})(\/.*)?$/.exec(url.pathname), key = m && RV_KEYS.get(m[1]);
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, X-Requested-With, X-CSRF-TOKEN, X-XSRF-TOKEN", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+  if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
+  const deny = (code, t) => { res.writeHead(code, { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }); res.end(t); };
+  const who = key && key.exp > Date.now() && user(key.uid);
+  if (!who || !(who.role === "admin" || (who.role === "staff" && can(who, "clearance"))) || who.status === "suspended") return deny(403, "This RAIMS view has ended. Open Pre EC Check again.");
+  const p = (m[2] || "/agency/employee/pre-ec-check"), P = RV_PATH + m[1];
+  if (!rvAllowed(req.method, p)) return deny(403, "Only RAIMS' Pre EC Check page can be opened here.");
+  let body; if (req.method === "POST") body = await readBody(req);
+  const fwd = {}; for (const h of ["content-type", "accept", "authorization", "x-requested-with", "x-csrf-token", "x-xsrf-token", "accept-language"]) if (req.headers[h]) fwd[h] = req.headers[h];
+  let r, finalUrl;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const J = await raimsLogin(attempt > 0);
+    let u = RAIMS + p + url.search, opt = { method: req.method, body };
+    for (let i = 0; i < 6; i++) {
+      r = await fetch(u, { method: opt.method, body: opt.body, redirect: "manual", signal: AbortSignal.timeout(40000),
+        headers: { "User-Agent": "Mozilla/5.0 (MAM Overseas portal)", Referer: RAIMS + "/agency/employee/pre-ec-check", ...fwd, Cookie: J.get() } });
+      J.set(r); if (![301, 302, 303, 307, 308].includes(r.status)) break;
+      u = new URL(r.headers.get("location"), u).href; if (![307, 308].includes(r.status)) opt = { method: "GET" };
+    }
+    finalUrl = u; raimsKeep(J);
+    if (/\/agency\/login\b/.test(new URL(u).pathname) && attempt === 0) continue; // RAIMS ended the sign-in: sign in again
+    break;
+  }
+  if (/\/agency\/login\b/.test(new URL(finalUrl).pathname)) return deny(502, "RAIMS did not accept the agency's sign-in. Sign in to RAIMS again (BMET clearance › RAIMS).");
+  const type = r.headers.get("content-type") || "application/octet-stream", textual = /text\/|javascript|json|xml|css/i.test(type);
+  const head = { ...cors, "Content-Type": type, "Cache-Control": /\.(js|css|png|jpe?g|gif|svg|webp|woff2?|ttf|ico)$/i.test(p) ? "private, max-age=3600" : "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+  if (!textual) { const b = Buffer.from(await r.arrayBuffer()); res.writeHead(r.status, { ...head, "Content-Length": b.length }); return res.end(b); }
+  let t = await r.text();
+  const bases = [...new Set([RAIMS, "https://raims.oep.gov.bd", "http://raims.oep.gov.bd"])];
+  for (const b of bases) { t = t.split(b).join(P); t = t.split(b.replace(/\//g, "\\/")).join(P.replace(/\//g, "\\/")); }
+  if (/html/i.test(type)) {
+    t = t.replace(/\b(src|href|action|data-src|poster)\s*=\s*(["'])\/(?!\/)/gi, (all, a, q) => `${a}=${q}${P}/`).replace(/(["'])\/(?!\/)(?=(?:api|agency|storage|uploads|images|css|js|assets|vendor|plugins|lang)\b)/g, `$1${P}/`).replace(new RegExp(`${P.replace(/[/]/g, "\\/")}${P.replace(/[/]/g, "\\/")}`, "g"), P);
+    t = /<head[^>]*>/i.test(t) ? t.replace(/<head[^>]*>/i, h => h + rvScript(P)) : rvScript(P) + t;
+    head["Content-Security-Policy"] = "sandbox allow-scripts allow-forms allow-modals; frame-ancestors 'self'";
+  } else if (/css/i.test(type)) t = t.replace(/url\(\s*(["']?)\/(?!\/)/g, (all, q) => `url(${q}${P}/`);
+  else if (/javascript/i.test(type)) t = t.replace(/(["'`])\/(?=api\/v\d+\/)/g, `$1${P}/`);
+  const b = Buffer.from(t, "utf8"); res.writeHead(r.status, { ...head, "Content-Length": b.length }); res.end(b);
+}
 /* label → value pairs of a RAIMS page (labels with inputs, or label / value boxes), and its alert messages */
 function raimsFields(html) {
   const h = String(html || "").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " "), out = [], seen = new Set();
@@ -2191,6 +2265,7 @@ const clientIp = req => {
 const secure = req => req.headers["x-forwarded-proto"] === "https";
 
 async function handleApi(req, res, url) {
+  if (url.pathname.startsWith(RV_PATH)) { try { return await raimsView(req, res, url); } catch (e) { res.writeHead(e instanceof Fail ? 502 : 500, { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*" }); return res.end(e instanceof Fail ? e.message : "RAIMS could not be reached."); } }
   const zone = hostZone(req);
   let { token, u } = sessionUser(req);
   if (token && req.method === "POST" && db.sessions[token]) db.sessions[token].last = new Date().toISOString(); // work done: the 6-hour sign-out clock starts again
