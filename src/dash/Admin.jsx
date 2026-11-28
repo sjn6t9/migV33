@@ -19,6 +19,8 @@ import { MySettings, Attendance, AttendanceSettings } from "./MySettings.jsx";
 import { OfficeAccount, SalaryAdmin, MySalary, MoneyWithMe, TransactionHistory, OtherAccounts, PassportDelivery } from "./Accounts.jsx";
 import { StatementsAdmin } from "./Statements.jsx";
 import { PassportEntry, PassportPick, ppLine } from "./Passports.jsx";
+import { MailBhc } from "./MailBhc.jsx";
+import { LuMail as LuMailBhc } from "react-icons/lu";
 import { Statement } from "./Statement.jsx";
 import { GroupEcForm } from "./Agent.jsx";
 import { BulkEcForm } from "./BulkClearance.jsx";
@@ -275,12 +277,12 @@ export function Admin({ u }) {
   if (t === "clearance") body = <AdminClearanceList />;
   if (t === "agents") body = <AgentsPage AddForm={can("ledger") || can("receipts") ? LedgerAddForm : null} canLedger={can("ledger")} canMr={can("receipts")} />;
   if (t === "passports") { // BMET Passport Entry, and Visa applications entry (choose KSA or Fiji)
-    const subs = [can("clearance") && ["bmet", "BMET Passport Entry", LuStamp], ["visa", "Visa applications entry", LuPlaneTakeoff]].filter(Boolean);
+    const subs = [can("clearance") && ["bmet", "BMET Passport Entry", LuStamp], ["visa", "Visa applications entry", LuPlaneTakeoff], can("clearance") && ["bhc", "Mail to BHC", LuMailBhc]].filter(Boolean);
     const pp = subs.some(x => x[0] === ui.ppSub) ? ui.ppSub : subs[0][0];
     const vc = (ui.ppCountry === "ksa" && !can("visa")) ? "" : ui.ppCountry || "";
     body = <>
       {subs.length > 1 && <nav className="pay-tabs" aria-label="Passport Entry">{subs.map(([k, l, I]) => <button key={k} className={pp === k ? "on" : ""} aria-current={pp === k ? "page" : undefined} onClick={() => { ui.ppSub = k; commit(); }}><I /> {l}</button>)}</nav>}
-      {pp === "bmet" ? <PassportEntry title="BMET Passport Entry" /> : <>
+      {pp === "bmet" ? <PassportEntry title="BMET Passport Entry" /> : pp === "bhc" ? <MailBhc /> : <>
         <div className="ec-head"><div><h2>Visa applications entry</h2><p className="muted small">Choose the country to open its passport entry.</p></div></div>
         <div className="pp-country" role="radiogroup" aria-label="Country">{[can("visa") && ["ksa", "KSA", "Saudi Arabia"], ["fiji", "Fiji", "Republic of Fiji"]].filter(Boolean).map(([k, l, sub]) =>
           <button key={k} type="button" role="radio" aria-checked={vc === k} className={vc === k ? "on" : ""} onClick={() => { ui.ppCountry = k; commit(); }}><b>{l}</b><span className="small muted">{sub}</span></button>)}</div>

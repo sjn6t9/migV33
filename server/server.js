@@ -260,6 +260,7 @@ function viewFor(u) {
     if (can(u, "clearance")) pub.raims = db.raims ? { ...(u.role === "admin" ? { email: db.raims.email } : {}), auto: db.raims.auto, saved: !!db.raims.pass, since: db.raims.since || null, last: db.raims.last || null } : null;
     if (PP_PERMS.some(k => can(u, k))) { pub.passports = db.passports; pub.agentBook = db.agentBook; pub.bookMatch = Object.fromEntries(db.users.filter(x => x.role === "agent" && x.status !== "active").map(x => [x.id, bookMatches(x).map(b => b.name)]).filter(([, v]) => v.length)); }
     if (can(u, "visa")) pub.visa = db.visa;
+    if (can(u, "clearance")) pub.bhc = bhcView();
     if (isStaffRole(u)) pub.attendance = attView(u, u.role === "admin");
     if (can(u, "headlines")) pub.headlinesAll = db.headlines || [];
     if (isStaffRole(u)) pub.mySalary = { monthly: db.salary.profiles[u.id]?.monthly ?? null, pays: db.salary.pays.filter(p => p.uid === u.id).map(p => salaryOut(p)) };
@@ -2254,6 +2255,14 @@ async function handleApi(req, res, url) {
     res.writeHead(200, { ...baseHeaders, "Content-Type": f.mime, "Content-Length": f.size, "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; sandbox" });
     return fs.createReadStream(path.join(DATA_DIR, "files", f.id)).pipe(res);
   }
+  const bm = req.method === "GET" && /^\/api\/bhc\/(letterhead|signature)$/.exec(url.pathname);
+  if (bm) { // the letter's own pad and signature, for the office only
+    if (!u || !can(u, "clearance")) return send(res, 404, { error: "File not found." });
+    const fp = path.join(HERE, "assets", bm[1] === "letterhead" ? "bhc_letterhead.jpg" : "bhc_signature.png");
+    if (!fs.existsSync(fp)) return send(res, 404, { error: "File not found." });
+    res.writeHead(200, { ...baseHeaders, "Content-Type": bm[1] === "letterhead" ? "image/jpeg" : "image/png", "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; sandbox" });
+    return fs.createReadStream(fp).pipe(res);
+  }
   if (req.method === "GET" && url.pathname.startsWith("/api/files/")) {
     const f = db.files[url.pathname.slice(11)];
     if (!f || !(f.chat ? mayReadChatFile(u, f, url.searchParams.get("k")) : mayRead(u, f))) return send(res, 404, { error: "File not found." });
@@ -3652,6 +3661,63 @@ A["visa.read"] = async (d, u) => {
   must(Object.keys(v).length, "No visa details were found in this PDF. Is it the visa printed from MOI?");
   return { visa: v };
 };
+/* ---------- Mail to BHC: letters to the Bangladesh High Commission to verify Fiji work permits ----------
+   Each letter lists workers (name, passport, work permit, company with address, e-mail and phone) and is kept with the
+   day it was mailed. Workers' details come from RAIMS Pre EC Check; those not there yet are checked again later. */
+const BHC_DEF = { to: "High Commissioner,\nBangladesh High Commission, Australia.", subject: "Fiji visa verification.",
+  cc: "Director (Emigration)\nBureau of Manpower Employment and Training\n(BMET)\nPhone: +880222222415\nE-mail: diremi@bmet.gov.bd",
+  signer: "(Md Al Mamun Khan)\nManaging Partner\nAl-Haqq Overseas (RL-2584)\nMobile: +8801756548630\nE-mail: alhaqqoverseas2022@gmail.com", mailTo: "" };
+const bhcDb = () => (db.bhc ||= { letters: [], companies: [], settings: {} });
+const BHC_CO = ["name", "address", "email", "phone"];
+const bhcCo = x => Object.fromEntries(BHC_CO.map(k => [k, str(x?.[k], k === "address" ? 300 : 160)]));
+function bhcItem(x) {
+  const passport = ppNorm(x.passport).replace(/[^A-Z0-9]/g, "").slice(0, 20), ag = x.agentId ? user(x.agentId) : null;
+  must(/^[A-Z0-9]{6,15}$/.test(passport), `Check the passport number ${x.passport || ""}.`);
+  const name = str(x.name, 120); must(name.length >= 2, `Enter the name for passport ${passport}.`);
+  const wp = str(x.wp, 40).toUpperCase(); must(wp, `Enter the work permit number for ${name}.`);
+  const co = bhcCo(x.company); must(co.name, `Enter the company for ${name}.`);
+  const bm = x.bmet && typeof x.bmet === "object" ? Object.fromEntries(PP_BMET.map(k => [k, str(x.bmet[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)) : null;
+  return { passport, name, wp, company: co, agentId: ag?.role === "agent" ? ag.id : "", ref: ag?.role === "agent" ? agentName(ag) : str(x.ref, 120), ...(bm && Object.keys(bm).length ? { bmet: { ...bm, checked: now() } } : {}) };
+}
+let bhcFilling = false;
+async function bhcFillRun() { // workers not found in Pre EC yet: look again
+  if (bhcFilling || !raimsReady()) return; bhcFilling = true;
+  try {
+    for (const L of bhcDb().letters) for (const it of L.items) {
+      if (it.bmet?.regNo || (it.tried && Date.now() - Date.parse(it.tried) < 6 * 3600e3)) continue;
+      it.tried = now();
+      try { const r = await preEcCheck({ passport: it.passport, returnee: "no" });
+        if (r.ok && r.entry && (r.entry.bmet?.regNo || r.entry.bmet?.nid)) { const b = r.entry.bmet || {}; it.bmet = { ...Object.fromEntries(PP_BMET.map(k => [k, str(b[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)), checked: now() }; save(); } } catch {}
+    }
+  } finally { bhcFilling = false; save(); }
+}
+setInterval(() => { if (db.bhc?.letters?.some(L => L.items.some(i => !i.bmet?.regNo))) bhcFillRun().catch(() => {}); }, 6 * 3600e3).unref();
+A["bhc"] = async (d, u) => {
+  must(can(u, "clearance"), "You do not have permission for this.", 403);
+  const B = bhcDb();
+  if (d.op === "settings") { must(u.role === "admin", "Only the admin can change the letter.", 403);
+    const x = d.settings || {}, st = B.settings;
+    for (const k of ["to", "subject", "cc", "signer", "mailTo"]) if (x[k] !== undefined) st[k] = str(x[k], 600);
+    for (const k of ["letterhead", "signature"]) if (x[k]?.data) { const f = storeFile(x[k], u.id, { images: true, pdf: false }); if (st[k]) dropFile(st[k]); st[k] = f; } else if (x[k] === null && st[k]) { dropFile(st[k]); delete st[k]; }
+    save(); return { ok: true }; }
+  if (d.op === "company") { const co = bhcCo(d.company); must(co.name, "Enter the company name."); const i = B.companies.findIndex(c => c.name.toLowerCase() === co.name.toLowerCase());
+    if (i >= 0) B.companies[i] = { ...B.companies[i], ...co }; else B.companies.unshift({ id: id("co"), ...co }); save(); return { ok: true }; }
+  if (d.op === "send") { // a letter mailed: keep it with its workers, the day it was sent and the letter itself
+    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 200).map(bhcItem); must(items.length, "Add at least one worker.");
+    const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
+    for (const it of items) { const c = it.company; if (!B.companies.some(x => x.name.toLowerCase() === c.name.toLowerCase())) B.companies.unshift({ id: id("co"), ...c }); }
+    const date = okDay(d.date) || now().slice(0, 10), no = (B.letters.reduce((m, L) => Math.max(m, L.no || 0), 0) || 0) + 1;
+    const pdf = d.pdf?.data ? storeFile({ ...d.pdf, name: `BHC_Letter_${no}_${items.length}_Persons.pdf` }, u.id, { images: false, pdf: true }) : null;
+    B.letters.unshift({ id: id("bhc"), no, date, sentAt: now(), by: u.id, items, ...(pdf ? { pdf } : {}), note: str(d.note, 300) });
+    save(); bhcFillRun().catch(() => {}); return { ok: true, no };
+  }
+  if (d.op === "remove") { must(u.role === "admin", "Only the admin can remove a letter.", 403); const i = B.letters.findIndex(L => L.id === d.id); must(i >= 0, "Letter not found.");
+    if (B.letters[i].pdf) dropFile(B.letters[i].pdf); B.letters.splice(i, 1); save(); return { ok: true }; }
+  if (d.op === "recheck") { for (const L of B.letters) for (const it of L.items) if (!it.bmet?.regNo) delete it.tried; bhcFillRun().catch(() => {}); return { ok: true }; }
+  must(false, "Unknown request.");
+};
+const bhcView = () => { const B = bhcDb(); return { letters: B.letters.map(L => ({ ...L, pdf: fileRef(L.pdf) })), companies: B.companies,
+  settings: { ...BHC_DEF, ...Object.fromEntries(Object.entries(B.settings).filter(([k, v]) => !["letterhead", "signature"].includes(k) && v)), letterhead: B.settings.letterhead ? `/api/files/${B.settings.letterhead.id}` : "/api/bhc/letterhead", signature: B.settings.signature ? `/api/files/${B.settings.signature.id}` : "/api/bhc/signature", custom: { letterhead: !!B.settings.letterhead, signature: !!B.settings.signature } } }; };
 A["admin.passport"] = async (d, u) => {
   must(can(u, "clearance") || can(u, "visa"), "You do not have permission for this.", 403);
   const read = x => {

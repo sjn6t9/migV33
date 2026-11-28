@@ -396,3 +396,21 @@ img.badge-ic{display:inline-block;vertical-align:-0.15em;object-fit:contain}
 .preec-photo{display:flex;flex-direction:column;align-items:center;gap:4px;margin:6px 0 10px;font-size:13px;font-weight:600}
 .preec-photo img{width:100px;height:100px;object-fit:cover;border-radius:6px;border:1px solid var(--line,#e3e3e8)}
 .preec-nophoto{display:flex;align-items:center;justify-content:center;width:100px;height:100px;padding:2px;text-align:center;border:1px solid #ef4444;color:#dc2626;font-size:11px;font-weight:600;border-radius:4px}
+
+/* Mail to BHC */
+.bhc-new{padding:16px;margin-top:12px}
+.bhc-rows{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.bhc-row{position:relative;display:grid;grid-template-columns:28px repeat(4,minmax(0,1fr));gap:8px 12px;padding:10px 12px;border:1px solid var(--line,#e3e3e8);border-radius:12px}
+.bhc-row .f.full,.bhc-row .full{grid-column:2/-1}
+.bhc-sl{font-weight:700;padding-top:28px}
+.bhc-x{position:absolute;top:6px;right:6px}
+.bhc-co{display:flex;flex-direction:column;gap:6px}
+.bhc-co .row6>input{flex:1;min-width:0}
+.bhc-co-more{display:flex;flex-direction:column;gap:6px}
+.bhc-warn{color:#b54708;font-weight:600}
+.bhc-prev{display:flex;flex-direction:column;align-items:center;gap:10px}
+.bhc-prev img{width:min(100%,720px);border:1px solid var(--line,#e3e3e8);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+.bhc-set{padding:16px;margin-top:12px}
+.bhc-set .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.bhc-ol{margin:4px 0 4px 18px;display:flex;flex-direction:column;gap:3px;font-size:13px}
+@media (max-width:760px){.bhc-row{grid-template-columns:24px minmax(0,1fr)}.bhc-row>.f{grid-column:2/-1}.bhc-set .grid2{grid-template-columns:1fr}}

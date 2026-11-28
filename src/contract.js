@@ -203,20 +203,25 @@ export async function drawContract(country, d) {
   return c;
 }
 
-/* ---------- a one-page PDF from the canvas (the page as a JPEG, A4) ---------- */
-export async function canvasPdf(c) {
-  const jpg = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88)); const img = new Uint8Array(await jpg.arrayBuffer());
+/* ---------- a PDF from canvases (each page a JPEG, A4) ---------- */
+export async function canvasPdf(cs) {
+  const pages = Array.isArray(cs) ? cs : [cs], imgs = [];
+  for (const c of pages) { const jpg = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88)); imgs.push({ c, b: new Uint8Array(await jpg.arrayBuffer()) }); }
   const W = 595.28, H = 841.89, enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push("\nendobj\n"); };
+  const N = imgs.length, pg = i => 3 + i * 3; // page, image, content
   push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
   obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
-  obj(2, () => push("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"));
-  obj(3, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
-  obj(4, () => { push(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`); push(img); push("\nendstream"); });
-  const content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
-  obj(5, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
-  const xref = len; push(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(n => `${String(offs[n]).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  obj(2, () => push(`<< /Type /Pages /Kids [${imgs.map((_, i) => `${pg(i)} 0 R`).join(" ")}] /Count ${N} >>`));
+  imgs.forEach(({ c, b }, i) => {
+    obj(pg(i), () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${pg(i) + 1} 0 R >> >> /Contents ${pg(i) + 2} 0 R >>`));
+    obj(pg(i) + 1, () => { push(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${b.length} >>\nstream\n`); push(b); push("\nendstream"); });
+    const content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(pg(i) + 2, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+  });
+  const last = pg(N - 1) + 2, xref = len;
+  push(`xref\n0 ${last + 1}\n0000000000 65535 f \n${Array.from({ length: last }, (_, k) => `${String(offs[k + 1]).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${last + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(parts, { type: "application/pdf" });
 }
 // numbers for the two barcodes when none are given: attestation (10 digits) and contract (12 digits), like the form's own
