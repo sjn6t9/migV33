@@ -76,7 +76,8 @@ function Fields({ v, set, idx }) {
     const pp = String(v.passport || "").replace(/\s+/g, ""); if (pp.length < 6) return toast("Enter the passport number first.");
     setBusy(true); const r = await act("raims.preEc", { passport: pp, returnee: "no" }, { quiet: true }); setBusy(false);
     if (!r?.ok) return toast(r?.problem || "RAIMS did not show a result for this passport.");
-    const e = r.entry || {}; set({ ...(e.name && !v.name.trim() ? { name: e.name } : {}), ...(e.gender && !v.gender ? { gender: e.gender } : {}), bmet: { ...B, ...Object.fromEntries(Object.entries(e.bmet || {}).filter(([, x]) => x)) } });
+    // a new Pre EC check replaces what an earlier one filled: the name, Male/Female and all the RAIMS details are this passport's
+    const e = r.entry || {}; set({ name: e.name || "", ...(e.gender ? { gender: e.gender } : {}), bmet: { ...(e.bmet || {}) } });
     toast("Filled from RAIMS Pre EC Check.");
   };
   return <>

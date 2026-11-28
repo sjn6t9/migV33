@@ -1277,7 +1277,14 @@ function preEcView(j, pp) {
   const entry = { name: val("Name") || val("Bangali Name"), gender: gender === "Female" ? "Female" : gender === "Male" ? "Male" : "", bmet: { regNo: val("BMET Registration No"), finger: val("BIO Finger"), available: val("Availability"), nameBn: val("Bangali Name"), nid: val("NID Number"), dob: day(val("Date of Birth")),
     father: val("Father's Name"), mother: val("Mother's Name"), mobile: val("Phone Number"), profession: val("Profession"), address: val("Permanent Address"), training: g("name_of_institution", "training_center", "institute_name"), pdo: (/PDO: ([^·]+)/.exec(val("Training Info")) || [])[1]?.trim() || "", issueDate: day(val("Passport Issue Date")), expiryDate: day(val("Passport Expire Date")), checked: true } };
   const X = preEcExact(j); // RAIMS' own answer: its fields and its alerts exactly; our reading only for the entry details
-  if (X) return { ...X, entry };
+  if (X) { // the entry from RAIMS' own fields too (address: RAIMS' permanent address, which the page does not show)
+    const xv = l => (X.fields.find(([k]) => k === l) || [])[1] || "", xg = xv("Gender");
+    const ex = { name: xv("Name") || xv("Bangali Name"), gender: /^female/i.test(xg) ? "Female" : /^male/i.test(xg) ? "Male" : "",
+      bmet: { regNo: xv("BMET Registration No"), finger: xv("BIO Finger"), available: xv("Availability"), nameBn: xv("Bangali Name").trim() === "." ? "" : xv("Bangali Name").trim(), nid: xv("NID Number"), dob: day(xv("Date of Birth")),
+        father: xv("Father's Name"), mother: xv("Mother's Name"), mobile: xv("Phone Number"), address: entry.bmet.address, profession: entry.bmet.profession, training: entry.bmet.training,
+        pdo: (/PDO: ([^·]+)/.exec(xv("Training Info")) || [])[1]?.trim() || "", issueDate: day(xv("Passport Issue Date")), expiryDate: day(xv("Passport Expire Date")), checked: true } };
+    return { ...X, entry: ex };
+  }
   return { fields: F, alerts: [...new Set(alerts)], entry };
 }
 async function preEcCheck({ passport, returnee, otherPassport }) {
