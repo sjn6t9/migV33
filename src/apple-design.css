@@ -392,6 +392,6 @@ img.badge-ic{display:inline-block;vertical-align:-0.15em;object-fit:contain}
 .ctm-warn{color:#e00000;font-weight:600;display:inline-flex;align-items:center;gap:5px}
 .ctm-sigprev{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:40px;padding:6px 8px;border-radius:10px;background:#fff;border:1px dashed var(--line)}
 .ctm-sigprev img{max-height:60px;max-width:220px}
-/* RAIMS' own Pre EC Check page inside the portal */
-.preec-mode{margin:8px 0 4px}
-.raims-page iframe{display:block;width:100%;height:max(78vh,760px);border:1px solid var(--line,#e3e3e8);border-radius:12px;background:#fff;margin-top:6px}
+/* RAIMS' red texts, as RAIMS shows them */
+.preec-red{display:block;color:#d92d20;font-style:normal;font-size:12.5px;font-weight:600;margin-top:3px}
+.preec-reading{margin:4px 0}

@@ -2,7 +2,7 @@
 // Admin/staff with the BMET clearance permission, and agents, can use it.
 import React from "react";
 import { FilePick } from "../ui.jsx";
-import { LuSearch, LuTriangleAlert, LuShieldCheck, LuX, LuCircleCheck, LuCircleX, LuListPlus, LuDownload, LuSend, LuFileCheck, LuCirclePlus, LuRefreshCw } from "react-icons/lu";
+import { LuSearch, LuTriangleAlert, LuShieldCheck, LuX, LuCircleCheck, LuCircleX, LuListPlus, LuDownload, LuSend, LuFileCheck, LuCirclePlus } from "react-icons/lu";
 import { CountrySelect, agentsList } from "./Passports.jsx";
 import { AgentDatalist } from "./AgentBook.jsx";
 import { AgentPreEcLog } from "./AgentHistory.jsx";
@@ -76,39 +76,46 @@ function ApplyClearance({ res, onDone }) {
   </form>;
 }
 
-/* RAIMS' own Pre EC Check page, running here through the server (with the worker's photo and RAIMS' own alerts) */
-function RaimsPage() {
-  const [src, setSrc] = React.useState(null), [err, setErr] = React.useState("");
-  const open = React.useCallback(async () => { setErr(""); setSrc(null); const r = await act("raims.viewKey", {}, { quiet: true }); if (r?.url) setSrc(r.url); else setErr("RAIMS could not be opened right now."); }, []);
-  React.useEffect(() => { open(); }, [open]);
-  return <div className="raims-page mt10">
-    <div className="row between"><span className="muted small">RAIMS Pre EC Check, as it is on RAIMS (the agency's RAIMS sign-in)</span>
-      <button type="button" className="btn sm link" onClick={open}><LuRefreshCw /> Reload</button></div>
-    {err && <p className="vf-err small">{err}</p>}
-    {src ? <iframe title="RAIMS Pre EC Check" src={src} sandbox="allow-scripts allow-forms allow-modals" referrerPolicy="no-referrer" /> : !err && <p className="muted small">Opening RAIMS…</p>}
-  </div>;
+/* RAIMS' red texts for a passport, exactly as RAIMS shows them: RAIMS' own Pre EC Check page runs hidden (through the
+   server, with the agency's RAIMS sign-in), searches the passport and sends back every red text with the label it sits by */
+function useRaimsReds(q) {
+  const [out, setOut] = React.useState(null); // null: reading; { reds } ; { fail }
+  React.useEffect(() => {
+    if (!q) { setOut(null); return; }
+    let frame = null, stop = false; setOut(null);
+    const onMsg = e => { if (!frame || e.source !== frame.contentWindow || !e.data?.mamRaims) return; finish(e.data.why === "no-form" || e.data.why === "timeout" && !e.data.reds?.length ? { fail: true } : { reds: e.data.reds || [] }); };
+    const finish = v => { if (stop) return; stop = true; setOut(v); window.removeEventListener("message", onMsg); clearTimeout(t); frame?.remove(); };
+    const t = setTimeout(() => finish({ fail: true }), 40000);
+    window.addEventListener("message", onMsg);
+    (async () => {
+      const r = await act("raims.viewKey", { passport: q.passport, returnee: q.returnee, otherPassport: q.other }, { quiet: true });
+      if (!r?.url || stop) return finish({ fail: true });
+      frame = document.createElement("iframe"); frame.setAttribute("sandbox", "allow-scripts allow-forms"); frame.setAttribute("aria-hidden", "true"); frame.tabIndex = -1;
+      frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1280px;height:900px;opacity:0;pointer-events:none"; frame.src = r.url; document.body.appendChild(frame);
+    })();
+    return () => finish(null);
+  }, [q]);
+  return out;
 }
+const same = (a, b) => String(a || "").toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g, "") === String(b || "").toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g, "");
 
 export function PreEcCheck({ onClose, onManual }) {
   const me = (store.S.users || []).find(x => x.id === store.S.session), canAdd = me && me.role !== "agent" && store.S.passports !== undefined;
   const [f, setF] = React.useState({ returnee: "no", other: "", passport: "" });
   const [busy, setBusy] = React.useState(false), [res, setRes] = React.useState(null), [failed, setFailed] = React.useState(false);
   const ready = store.S.raimsReady ?? !!store.S.raims?.saved;
-  const office = me && (me.role === "admin" || me.role === "staff");
-  const [mode, setMode] = React.useState(office ? "raims" : "quick");
+  const [q, setQ] = React.useState(null);
+  const reds = useRaimsReds(q);
   const go = async e => {
     e?.preventDefault(); const pp = f.passport.replace(/\s+/g, "").toUpperCase();
     if (pp.length < 6) return toast("Enter the passport number.");
     if (f.returnee === "other" && f.other.replace(/\s+/g, "").length < 6) return toast("Enter the returnee's other passport number.");
     setBusy(true); setRes(null); setFailed(false); const r = await act("raims.preEc", { passport: pp, returnee: f.returnee, otherPassport: f.other.replace(/\s+/g, "").toUpperCase() }, { quiet: true }); setBusy(false);
     if (r) setRes(r); else setFailed(true);
+    if (r?.ok) setQ({ passport: pp, returnee: f.returnee, other: f.other.replace(/\s+/g, "").toUpperCase() }); else setQ(null);
   };
   return <div className="card preec">
     <div className="row between"><h3 className="bulk-h"><LuShieldCheck /> {me?.role === "agent" ? "Check & Application" : "Pre EC Check"}</h3>{onClose && <button type="button" className="btn sm link" onClick={onClose} aria-label="Close"><LuX /></button>}</div>
-    {office && ready && <div className="seg2 preec-mode" role="tablist">
-      <button type="button" role="tab" aria-selected={mode === "raims"} className={mode === "raims" ? "on" : ""} onClick={() => setMode("raims")}>RAIMS page</button>
-      <button type="button" role="tab" aria-selected={mode === "quick"} className={mode === "quick" ? "on" : ""} onClick={() => setMode("quick")}>Quick check · Add to Entry List</button></div>}
-    {office && ready && mode === "raims" ? <RaimsPage /> : <>
     {!ready ? <p className="muted small">{me?.role === "agent" ? "BMET could not be checked right now. Please try again in a few minutes." : "The admin has not signed in to RAIMS yet (BMET clearance › RAIMS)."}</p> : <form className="fgrid" onSubmit={go} noValidate>
       <Field label="Has returnee? *" full><select value={f.returnee} onChange={e => setF({ ...f, returnee: e.target.value })}><option value="no">No</option><option value="same">Returnee with same passport</option><option value="other">Returnee with other passport</option></select></Field>
       {f.returnee === "other" && <Field label="Returnee other passport no. *" full><input type="text" value={f.other} maxLength={15} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={e => setF({ ...f, other: e.target.value.toUpperCase() })} placeholder="Passport no" /></Field>}
@@ -117,10 +124,11 @@ export function PreEcCheck({ onClose, onManual }) {
     </form>}
     {res && (res.ok ? <div className="preec-res">
       <h4 className="mt14 mb6">Employee information</h4>
-      {res.alerts.map((a, i) => { const m = /^(alert|warning|notice)\s*:\s*/i.exec(a); return <div key={i} className="preec-alert" role="alert"><LuTriangleAlert /> <span data-notr>{m ? <><b>{m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()}:</b> {a.slice(m[0].length)}</> : a}</span></div>; })}
+      {!reds && <p className="muted small preec-reading">Reading RAIMS' alerts…</p>}
+      {(reds?.reds ? reds.reds.filter(x => !x.near || !res.fields.some(([k]) => same(k, x.near))).map(x => x.text) : reds ? res.alerts : []).map((a, i) => { const m = /^(alert|warning|notice)\s*:\s*/i.exec(a); return <div key={i} className="preec-alert" role="alert"><LuTriangleAlert /> <span data-notr>{m ? <><b>{m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()}:</b> {a.slice(m[0].length)}</> : a}</span></div>; })}
       {me?.role === "agent" && res.fields.every(([, v]) => !bad(v)) && !res.alerts.length && <ApplyClearance res={res} onDone={() => setRes(null)} />}
       {canAdd && entryName(res) && <AddToEntry res={{ ...res, entry: { ...(res.entry || {}), name: entryName(res), bmet: res.entry?.bmet || {} } }} />}
-      <div className="preec-grid">{res.fields.map(([k, v], i) => <div key={i} className={`preec-f${good(v) ? " ok" : bad(v) ? " bad" : ""}`}><span>{k}</span><b data-notr dir="auto">{good(v) ? <LuCircleCheck /> : bad(v) ? <LuCircleX /> : null}{v || "—"}</b></div>)}</div>
+      <div className="preec-grid">{res.fields.map(([k, v], i) => <div key={i} className={`preec-f${good(v) ? " ok" : bad(v) ? " bad" : ""}`}><span>{k}</span><b data-notr dir="auto">{good(v) ? <LuCircleCheck /> : bad(v) ? <LuCircleX /> : null}{v || "—"}</b>{(reds?.reds || []).filter(x => x.near && same(k, x.near)).map((x, j) => <em key={j} className="preec-red" data-notr>{x.text}</em>)}</div>)}</div>
       {store.S.users?.find(x => x.id === store.S.session)?.role === "admin" && <button type="button" className="btn sm link mt8" onClick={rawDl}><LuDownload /> RAIMS data (for checking)</button>}
     </div> : <div className="mt10"><p className="vf-err small">{res.problem}</p>
       {(res.page || res.tried) && <details className="vf-det small" open><summary>What RAIMS showed</summary>{(res.tried || []).map((t, i) => <p key={i} className="muted" data-notr>{t}</p>)}<p className="muted" data-notr>{res.page}</p></details>}</div>)}
@@ -129,7 +137,6 @@ export function PreEcCheck({ onClose, onManual }) {
       {failed && <p className="vf-err small">BMET could not be checked right now. Please try again in a few minutes.</p>}
       <p className="muted small">You can still apply: fill in the worker and documents yourself.</p>
       <button type="button" className="btn dark" onClick={onManual}><LuCirclePlus /> Create New Application Manually</button></div>}
-    </>}
     {canAdd && <AgentPreEcLog />}
   </div>;
 }

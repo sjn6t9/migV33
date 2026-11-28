@@ -1159,11 +1159,12 @@ async function raimsLogin(fresh = false) {
 const RV_KEYS = new Map(); // key -> { uid, exp }
 const RV_PATH = "/api/raims-view/";
 A["raims.viewKey"] = async (d, u) => {
-  must(u && (u.role === "admin" || (u.role === "staff" && can(u, "clearance"))), "You do not have permission for this.", 403);
+  must(u && (u.role === "admin" || (u.role === "staff" && can(u, "clearance")) || (u.role === "agent" && u.status === "active")), "You do not have permission for this.", 403);
   must(db.raims?.email && db.raims?.pass, "The admin has not signed in to RAIMS yet (BMET clearance › RAIMS).");
   for (const [k, v] of RV_KEYS) if (v.exp < Date.now()) RV_KEYS.delete(k);
   const k = crypto.randomBytes(18).toString("hex"); RV_KEYS.set(k, { uid: u.id, exp: Date.now() + 3 * 3600e3 });
-  return { url: `${RV_PATH}${k}/agency/employee/pre-ec-check` };
+  const pp = ppNorm(d.passport || "").replace(/[^A-Z0-9]/g, ""), rt = ["no", "same", "other"].includes(d.returnee) ? d.returnee : "no", op = ppNorm(d.otherPassport || "").replace(/[^A-Z0-9]/g, "");
+  return { url: `${RV_PATH}${k}/agency/employee/pre-ec-check${pp ? `#mamauto=${encodeURIComponent([pp, rt, op].join("|"))}` : ""}` };
 };
 const rvAllowed = (m, p) => {
   if (/^\/agency\/employee\/pre-ec-check\/?$/.test(p)) return m === "GET" || m === "POST";
@@ -1184,6 +1185,44 @@ var sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,
 ["HTMLImageElement","HTMLScriptElement","HTMLIFrameElement","HTMLSourceElement"].forEach(function(c){var p=window[c]&&window[c].prototype,d=p&&Object.getOwnPropertyDescriptor(p,"src");if(d&&d.set)Object.defineProperty(p,"src",{get:d.get,set:function(v){d.set.call(this,fx(String(v)))},configurable:true})});
 document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href")||"";if(/^(#|javascript:)/i.test(h))return;var t=fx(h);if(t.indexOf(P)!==0||!/pre-ec-check|\\/lang\\//.test(t)){e.preventDefault();return}a.setAttribute("href",t)},true);
 document.addEventListener("submit",function(e){var fm=e.target;if(fm&&fm.getAttribute){var a=fm.getAttribute("action")||location.pathname;fm.setAttribute("action",fx(a.replace(location.origin,"")))}},true);
+})();
+/* run by the portal (hidden): search the passport the way the page's own form does, then send back RAIMS' red texts
+   (its alerts and the notes it writes next to fields) with the label they sit beside */
+(function(){var h=/#mamauto=([^&]*)/.exec(location.hash),st=window.name||"";
+if(!h&&st.indexOf("mamauto:")!==0)return;
+var q=h?decodeURIComponent(h[1]).split("|"):st.slice(8).split("|"),pp=q[0]||"",rt=q[1]||"no",op=q[2]||"",sent=!h;
+function vis(e){var r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden"}
+function setv(e,v){var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),"value");d&&d.set?d.set.call(e,v):e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}))}
+function lab(e){var s=[e.name,e.id,e.placeholder,e.getAttribute("aria-label")].join(" ");var l=e.id&&document.querySelector('label[for="'+e.id+'"]');if(l)s+=" "+l.textContent;var p=e.closest("div,td,li");if(p){var L=p.querySelector("label");if(L)s+=" "+L.textContent}return s}
+function search(){
+  var ins=[].slice.call(document.querySelectorAll("input,select")).filter(vis);
+  var sel=ins.filter(function(e){return e.tagName==="SELECT"&&/return/i.test(lab(e))})[0];
+  if(sel){var re=rt==="same"?/same/i:rt==="other"?/other|different/i:/^\\s*no\\b/i;for(var i=0;i<sel.options.length;i++)if(re.test(sel.options[i].text)){sel.selectedIndex=i;sel.dispatchEvent(new Event("change",{bubbles:true}));break}}
+  setTimeout(function(){
+    var ins2=[].slice.call(document.querySelectorAll("input")).filter(vis).filter(function(e){return !/hidden|checkbox|radio|submit|button/.test(e.type)&&/passport/i.test(lab(e))});
+    var main=ins2.filter(function(e){return !/other|old|previous/i.test(lab(e))})[0]||ins2[0],oth=ins2.filter(function(e){return /other|old|previous/i.test(lab(e))})[0];
+    if(!main){done("no-form");return}
+    if(oth&&op)setv(oth,op);setv(main,pp);
+    var fm=main.form,btn=(fm||document).querySelector("button[type=submit],input[type=submit]")||[].slice.call((fm||document).querySelectorAll("button")).filter(function(b){return vis(b)&&/search|check|submit|খুঁজ|অনুসন্ধান/i.test(b.textContent)})[0];
+    window.name="mamauto:"+[pp,rt,op].join("|");sent=true;
+    if(btn)btn.click();else if(fm)fm.requestSubmit?fm.requestSubmit():fm.submit();
+    watch();
+  },400);
+}
+function red(e){var c=getComputedStyle(e).color.match(/\\d+/g);if(!c)return false;return +c[0]>=150&&+c[1]<110&&+c[2]<110}
+function own(e){var t="";for(var n=e.firstChild;n;n=n.nextSibling)if(n.nodeType===3)t+=n.nodeValue;return t.replace(/\\s+/g," ").trim()}
+function near(e){for(var a=e.parentElement,i=0;a&&i<3;a=a.parentElement,i++){var Ls=[].slice.call(a.querySelectorAll("label,dt,th,strong,b,h6,.form-label,.control-label")).filter(function(L){return !L.contains(e)&&!e.contains(L)&&L.textContent.trim()&&(L.compareDocumentPosition(e)&4)});if(Ls.length>1)return "";if(Ls.length===1)return Ls[0].textContent.replace(/[*:]/g,"").replace(/\\s+/g," ").trim()}return ""}
+function collect(){var out=[],seen={};[].slice.call(document.body.querySelectorAll("*")).forEach(function(e){if(!vis(e)||/^(SCRIPT|STYLE|OPTION|INPUT|SELECT|TEXTAREA)$/.test(e.tagName))return;
+  var isAlert=/(^|\\s)(alert-danger|text-danger|invalid-feedback|error)(\\s|$)/.test(e.className||"");if(!(red(e)||isAlert))return;
+  var t=(isAlert?e.innerText:own(e)).replace(/\\s+/g," ").trim();if(t.length<3||/^\\*+$/.test(t)||seen[t])return;
+  for(var a=e.parentElement;a;a=a.parentElement)if(seen[(a.innerText||"").replace(/\\s+/g," ").trim()])return;
+  seen[t]=1;out.push({text:t,near:isAlert?"":near(e)})});return out}
+var last=0,start=Date.now(),timer;
+function done(why){window.name="";try{parent.postMessage({mamRaims:1,passport:pp,why:why||"",reds:collect(),text:(document.body.innerText||"").slice(0,4000)},"*")}catch(e){}}
+function watch(){var mo=new MutationObserver(function(){last=Date.now()});mo.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true});last=Date.now();
+  timer=setInterval(function(){var has=/employee information|কর্মীর তথ্য|not found|registration/i.test(document.body.innerText);if((has&&Date.now()-last>1500)||Date.now()-start>20000){clearInterval(timer);mo.disconnect();done(has?"":"timeout")}},400)}
+function go(){if(sent)watch();else search()}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(go,600)});else setTimeout(go,600);
 })();</script>`;
 }
 async function raimsView(req, res, url) {
@@ -1192,7 +1231,7 @@ async function raimsView(req, res, url) {
   if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
   const deny = (code, t) => { res.writeHead(code, { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }); res.end(t); };
   const who = key && key.exp > Date.now() && user(key.uid);
-  if (!who || !(who.role === "admin" || (who.role === "staff" && can(who, "clearance"))) || who.status === "suspended") return deny(403, "This RAIMS view has ended. Open Pre EC Check again.");
+  if (!who || !(who.role === "admin" || (who.role === "staff" && can(who, "clearance")) || (who.role === "agent" && who.status === "active")) || who.status === "suspended") return deny(403, "This RAIMS view has ended. Open Pre EC Check again.");
   const p = (m[2] || "/agency/employee/pre-ec-check"), P = RV_PATH + m[1];
   if (!rvAllowed(req.method, p)) return deny(403, "Only RAIMS' Pre EC Check page can be opened here.");
   let body; if (req.method === "POST") body = await readBody(req);
