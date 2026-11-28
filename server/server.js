@@ -1152,119 +1152,6 @@ async function raimsLogin(fresh = false) {
     RA().since = now(); raimsKeep(J); return J;
   } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach RAIMS: ${e.message}`); }
 }
-/* RAIMS' own Pre EC Check page, run on our site: every request of the page (its HTML, scripts, styles, API calls and
-   the worker's photo) goes through this server with the agency's RAIMS sign-in, so the office sees exactly what RAIMS
-   shows. Only the Pre EC Check page and what it loads are let through; the page runs in a sandbox (no access to our
-   site's sign-in), and the address carries a short-lived key instead. */
-const RV_KEYS = new Map(); // key -> { uid, exp }
-const RV_PATH = "/api/raims-view/";
-A["raims.viewKey"] = async (d, u) => {
-  must(u && (u.role === "admin" || (u.role === "staff" && can(u, "clearance")) || (u.role === "agent" && u.status === "active")), "You do not have permission for this.", 403);
-  must(db.raims?.email && db.raims?.pass, "The admin has not signed in to RAIMS yet (BMET clearance › RAIMS).");
-  for (const [k, v] of RV_KEYS) if (v.exp < Date.now()) RV_KEYS.delete(k);
-  const k = crypto.randomBytes(18).toString("hex"); RV_KEYS.set(k, { uid: u.id, exp: Date.now() + 3 * 3600e3 });
-  const pp = ppNorm(d.passport || "").replace(/[^A-Z0-9]/g, ""), rt = ["no", "same", "other"].includes(d.returnee) ? d.returnee : "no", op = ppNorm(d.otherPassport || "").replace(/[^A-Z0-9]/g, "");
-  return { url: `${RV_PATH}${k}/agency/employee/pre-ec-check${pp ? `#mamauto=${encodeURIComponent([pp, rt, op].join("|"))}` : ""}` };
-};
-const rvAllowed = (m, p) => {
-  if (/^\/agency\/employee\/pre-ec-check\/?$/.test(p)) return m === "GET" || m === "POST";
-  if (/^\/api\/v\d+\/agency\/employee\/pre-ec-check(\/|$)/.test(p)) return m === "GET" || m === "POST";
-  if (m !== "GET") return false;
-  return /\.(js|css|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot|otf|map)$/i.test(p) || /^\/(storage|uploads|images|img|files|assets|vendor|plugins|build|css|js|fonts)\//i.test(p) || /^\/lang\/(en|bd)$/.test(p) || /^\/api\/v\d+\//.test(p);
-};
-function rvScript(P) { // keeps every address the page asks for inside the view
-  return `<script>(function(){var P=${JSON.stringify(P)},H=/^https?:\\/\\/raims\\.oep\\.gov\\.bd/i;
-/* the sandbox has no cookies or storage of its own: give the page empty ones instead of errors */
-try{Object.defineProperty(document,"cookie",{get:function(){return ""},set:function(){},configurable:true})}catch(e){}
-function mem(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}
-["localStorage","sessionStorage"].forEach(function(n){var ok=false;try{ok=!!window[n]}catch(e){}if(!ok){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(e){}}});
-function fx(u){if(typeof u!=="string")return u;if(H.test(u))return P+u.replace(H,"");if(u.charAt(0)==="/"&&u.charAt(1)!=="/"&&u.indexOf(P)!==0)return P+u;return u}
-var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=fx(u);return o.apply(this,arguments)};
-if(window.fetch){var f=window.fetch;window.fetch=function(u,i){if(typeof u==="string")u=fx(u);else if(u&&u.url&&u.url.indexOf(location.origin+P)!==0){u=new Request(fx(u.url.replace(location.origin,"")),u)}return f.call(this,u,i)}}
-var sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,v){if(/^(src|href|action)$/i.test(n))v=fx(String(v));return sa.call(this,n,v)};
-["HTMLImageElement","HTMLScriptElement","HTMLIFrameElement","HTMLSourceElement"].forEach(function(c){var p=window[c]&&window[c].prototype,d=p&&Object.getOwnPropertyDescriptor(p,"src");if(d&&d.set)Object.defineProperty(p,"src",{get:d.get,set:function(v){d.set.call(this,fx(String(v)))},configurable:true})});
-document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href")||"";if(/^(#|javascript:)/i.test(h))return;var t=fx(h);if(t.indexOf(P)!==0||!/pre-ec-check|\\/lang\\//.test(t)){e.preventDefault();return}a.setAttribute("href",t)},true);
-document.addEventListener("submit",function(e){var fm=e.target;if(fm&&fm.getAttribute){var a=fm.getAttribute("action")||location.pathname;fm.setAttribute("action",fx(a.replace(location.origin,"")))}},true);
-})();
-/* run by the portal (hidden): search the passport the way the page's own form does, then send back RAIMS' red texts
-   (its alerts and the notes it writes next to fields) with the label they sit beside */
-(function(){var h=/#mamauto=([^&]*)/.exec(location.hash),st=window.name||"";
-if(!h&&st.indexOf("mamauto:")!==0)return;
-var q=h?decodeURIComponent(h[1]).split("|"):st.slice(8).split("|"),pp=q[0]||"",rt=q[1]||"no",op=q[2]||"",sent=!h;
-function vis(e){var r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden"}
-function setv(e,v){var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),"value");d&&d.set?d.set.call(e,v):e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}))}
-function lab(e){var s=[e.name,e.id,e.placeholder,e.getAttribute("aria-label")].join(" ");var l=e.id&&document.querySelector('label[for="'+e.id+'"]');if(l)s+=" "+l.textContent;var p=e.closest("div,td,li");if(p){var L=p.querySelector("label");if(L)s+=" "+L.textContent}return s}
-function search(){
-  var ins=[].slice.call(document.querySelectorAll("input,select")).filter(vis);
-  var sel=ins.filter(function(e){return e.tagName==="SELECT"&&/return/i.test(lab(e))})[0];
-  if(sel){var re=rt==="same"?/same/i:rt==="other"?/other|different/i:/^\\s*no\\b/i;for(var i=0;i<sel.options.length;i++)if(re.test(sel.options[i].text)){sel.selectedIndex=i;sel.dispatchEvent(new Event("change",{bubbles:true}));break}}
-  setTimeout(function(){
-    var ins2=[].slice.call(document.querySelectorAll("input")).filter(vis).filter(function(e){return !/hidden|checkbox|radio|submit|button/.test(e.type)&&/passport/i.test(lab(e))});
-    var main=ins2.filter(function(e){return !/other|old|previous/i.test(lab(e))})[0]||ins2[0],oth=ins2.filter(function(e){return /other|old|previous/i.test(lab(e))})[0];
-    if(!main){done("no-form");return}
-    if(oth&&op)setv(oth,op);setv(main,pp);
-    var fm=main.form,btn=(fm||document).querySelector("button[type=submit],input[type=submit]")||[].slice.call((fm||document).querySelectorAll("button")).filter(function(b){return vis(b)&&/search|check|submit|খুঁজ|অনুসন্ধান/i.test(b.textContent)})[0];
-    window.name="mamauto:"+[pp,rt,op].join("|");sent=true;
-    if(btn)btn.click();else if(fm)fm.requestSubmit?fm.requestSubmit():fm.submit();
-    watch();
-  },400);
-}
-function red(e){var c=getComputedStyle(e).color.match(/\\d+/g);if(!c)return false;return +c[0]>=150&&+c[1]<110&&+c[2]<110}
-function own(e){var t="";for(var n=e.firstChild;n;n=n.nextSibling)if(n.nodeType===3)t+=n.nodeValue;return t.replace(/\\s+/g," ").trim()}
-function near(e){for(var a=e.parentElement,i=0;a&&i<3;a=a.parentElement,i++){var Ls=[].slice.call(a.querySelectorAll("label,dt,th,strong,b,h6,.form-label,.control-label")).filter(function(L){return !L.contains(e)&&!e.contains(L)&&L.textContent.trim()&&(L.compareDocumentPosition(e)&4)});if(Ls.length>1)return "";if(Ls.length===1)return Ls[0].textContent.replace(/[*:]/g,"").replace(/\\s+/g," ").trim()}return ""}
-function collect(){var out=[],seen={};[].slice.call(document.body.querySelectorAll("*")).forEach(function(e){if(!vis(e)||/^(SCRIPT|STYLE|OPTION|INPUT|SELECT|TEXTAREA)$/.test(e.tagName))return;
-  var isAlert=/(^|\\s)(alert-danger|text-danger|invalid-feedback|error)(\\s|$)/.test(e.className||"");if(!(red(e)||isAlert))return;
-  var t=(isAlert?e.innerText:own(e)).replace(/\\s+/g," ").trim();if(t.length<3||/^\\*+$/.test(t)||seen[t])return;
-  for(var a=e.parentElement;a;a=a.parentElement)if(seen[(a.innerText||"").replace(/\\s+/g," ").trim()])return;
-  seen[t]=1;out.push({text:t,near:isAlert?"":near(e)})});return out}
-var last=0,start=Date.now(),timer;
-function done(why){window.name="";try{parent.postMessage({mamRaims:1,passport:pp,why:why||"",reds:collect(),text:(document.body.innerText||"").slice(0,4000)},"*")}catch(e){}}
-function watch(){var mo=new MutationObserver(function(){last=Date.now()});mo.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true});last=Date.now();
-  timer=setInterval(function(){var has=/employee information|কর্মীর তথ্য|not found|registration/i.test(document.body.innerText);if((has&&Date.now()-last>1500)||Date.now()-start>20000){clearInterval(timer);mo.disconnect();done(has?"":"timeout")}},400)}
-function go(){if(sent)watch();else search()}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(go,600)});else setTimeout(go,600);
-})();</script>`;
-}
-async function raimsView(req, res, url) {
-  const m = /^\/api\/raims-view\/([a-f0-9]{36})(\/.*)?$/.exec(url.pathname), key = m && RV_KEYS.get(m[1]);
-  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, X-Requested-With, X-CSRF-TOKEN, X-XSRF-TOKEN", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
-  if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
-  const deny = (code, t) => { res.writeHead(code, { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }); res.end(t); };
-  const who = key && key.exp > Date.now() && user(key.uid);
-  if (!who || !(who.role === "admin" || (who.role === "staff" && can(who, "clearance")) || (who.role === "agent" && who.status === "active")) || who.status === "suspended") return deny(403, "This RAIMS view has ended. Open Pre EC Check again.");
-  const p = (m[2] || "/agency/employee/pre-ec-check"), P = RV_PATH + m[1];
-  if (!rvAllowed(req.method, p)) return deny(403, "Only RAIMS' Pre EC Check page can be opened here.");
-  let body; if (req.method === "POST") body = await readBody(req);
-  const fwd = {}; for (const h of ["content-type", "accept", "authorization", "x-requested-with", "x-csrf-token", "x-xsrf-token", "accept-language"]) if (req.headers[h]) fwd[h] = req.headers[h];
-  let r, finalUrl;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const J = await raimsLogin(attempt > 0);
-    let u = RAIMS + p + url.search, opt = { method: req.method, body };
-    for (let i = 0; i < 6; i++) {
-      r = await fetch(u, { method: opt.method, body: opt.body, redirect: "manual", signal: AbortSignal.timeout(40000),
-        headers: { "User-Agent": "Mozilla/5.0 (MAM Overseas portal)", Referer: RAIMS + "/agency/employee/pre-ec-check", ...fwd, Cookie: J.get() } });
-      J.set(r); if (![301, 302, 303, 307, 308].includes(r.status)) break;
-      u = new URL(r.headers.get("location"), u).href; if (![307, 308].includes(r.status)) opt = { method: "GET" };
-    }
-    finalUrl = u; raimsKeep(J);
-    if (/\/agency\/login\b/.test(new URL(u).pathname) && attempt === 0) continue; // RAIMS ended the sign-in: sign in again
-    break;
-  }
-  if (/\/agency\/login\b/.test(new URL(finalUrl).pathname)) return deny(502, "RAIMS did not accept the agency's sign-in. Sign in to RAIMS again (BMET clearance › RAIMS).");
-  const type = r.headers.get("content-type") || "application/octet-stream", textual = /text\/|javascript|json|xml|css/i.test(type);
-  const head = { ...cors, "Content-Type": type, "Cache-Control": /\.(js|css|png|jpe?g|gif|svg|webp|woff2?|ttf|ico)$/i.test(p) ? "private, max-age=3600" : "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
-  if (!textual) { const b = Buffer.from(await r.arrayBuffer()); res.writeHead(r.status, { ...head, "Content-Length": b.length }); return res.end(b); }
-  let t = await r.text();
-  const bases = [...new Set([RAIMS, "https://raims.oep.gov.bd", "http://raims.oep.gov.bd"])];
-  for (const b of bases) { t = t.split(b).join(P); t = t.split(b.replace(/\//g, "\\/")).join(P.replace(/\//g, "\\/")); }
-  if (/html/i.test(type)) {
-    t = t.replace(/\b(src|href|action|data-src|poster)\s*=\s*(["'])\/(?!\/)/gi, (all, a, q) => `${a}=${q}${P}/`).replace(/(["'])\/(?!\/)(?=(?:api|agency|storage|uploads|images|css|js|assets|vendor|plugins|lang)\b)/g, `$1${P}/`).replace(new RegExp(`${P.replace(/[/]/g, "\\/")}${P.replace(/[/]/g, "\\/")}`, "g"), P);
-    t = /<head[^>]*>/i.test(t) ? t.replace(/<head[^>]*>/i, h => h + rvScript(P)) : rvScript(P) + t;
-    head["Content-Security-Policy"] = "sandbox allow-scripts allow-forms allow-modals; frame-ancestors 'self'";
-  } else if (/css/i.test(type)) t = t.replace(/url\(\s*(["']?)\/(?!\/)/g, (all, q) => `url(${q}${P}/`);
-  else if (/javascript/i.test(type)) t = t.replace(/(["'`])\/(?=api\/v\d+\/)/g, `$1${P}/`);
-  const b = Buffer.from(t, "utf8"); res.writeHead(r.status, { ...head, "Content-Length": b.length }); res.end(b);
-}
 /* label → value pairs of a RAIMS page (labels with inputs, or label / value boxes), and its alert messages */
 function raimsFields(html) {
   const h = String(html || "").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " "), out = [], seen = new Set();
@@ -1282,6 +1169,29 @@ function raimsFields(html) {
   return { fields: out, alerts: [...new Set(alerts)] };
 }
 /* the RAIMS Pre EC answer (JSON) shown the way the RAIMS page shows it: its alerts, then Employee Information */
+/* RAIMS' Pre EC Check page, field by field, as its own script fills it from the API answer (payload.employeeInformation,
+   payload.employeePassport, payload.alerts): the same labels, the same words, and the same red texts */
+function preEcExact(j) {
+  const P = j?.payload, e = P?.employeeInformation; if (!e || typeof e !== "object" || Array.isArray(e)) return null;
+  const pp = P.employeePassport || {}, us = e.user || {}, s = v => v == null ? "" : String(v);
+  if (e.registration_payment_status === 0) return { help: "Regitration payment due!", fields: [], alerts: [] };
+  if (e.gender_id == 2 && P.send_female_worker == 0 && e.files?.house_keeping_file?.required) return { help: "You are not allowed to send female workers", fields: [], alerts: [] };
+  const training = [];
+  if (e.pdo_completed && e.pdo != null) training.push(`PDO: ${s(e.pdo_completed_at).slice(0, 10)}`);
+  if (e.house_keeping_completed && e.house_keeping != null) training.push(`${s(e.house_keeping.training_topic)}: ${s(e.house_keeping_completed_at).slice(0, 10)}`);
+  const fields = [
+    ["BMET Registration No", s(e.registration_no)],
+    ["BIO Finger", e.bmet_bio_finger == 1 ? "Success" : "Not Found"],
+    ["Availability", e.is_available_for_job == 1 ? "Available" : "Not Available"],
+    ["Name", s(us.name)], ["Bangali Name", s(e.name_bn)], ["NID Number", s(e.national_id)], ["Date of Birth", s(e.date_of_birth)],
+    ["Father's Name", s(e.fathers_name)], ["Mother's Name", s(e.mothers_name)], ["Phone Number", s(us.phone)], ["Gender", s(e.gender?.name)],
+    ["Passport Issue Date", s(pp.issue_date)], ["Passport Expire Date", s(pp.expire_date)],
+    ["Contact Person Name", s(e.contact_person_name)], ["Contact Person Phone Number", s(e.contact_person_mobile)],
+    ["Training Info", training.join(" · ") || "Not Found"],
+    ["Passport File", pp.file_path ? "Uploaded" : "Not Uploaded Yet"],
+  ];
+  return { fields, alerts: (Array.isArray(P.alerts) ? P.alerts : []).map(a => `Alert: ${a}`), photo: us.photo ? String(us.photo) : "", exact: true };
+}
 function preEcView(j, pp) {
   const m = {}; const walk = (v, k) => { if (Array.isArray(v)) v.forEach(x => walk(x, k)); else if (v && typeof v === "object") Object.entries(v).forEach(([a, b]) => walk(b, a)); else if (k && !(k.toLowerCase() in m) && v != null && String(v).trim() !== "") m[k.toLowerCase()] = v; };
   walk(j);
@@ -1366,6 +1276,8 @@ function preEcView(j, pp) {
   const val = l => (F.find(([k]) => k === l) || [])[1] || "";
   const entry = { name: val("Name") || val("Bangali Name"), gender: gender === "Female" ? "Female" : gender === "Male" ? "Male" : "", bmet: { regNo: val("BMET Registration No"), finger: val("BIO Finger"), available: val("Availability"), nameBn: val("Bangali Name"), nid: val("NID Number"), dob: day(val("Date of Birth")),
     father: val("Father's Name"), mother: val("Mother's Name"), mobile: val("Phone Number"), profession: val("Profession"), address: val("Permanent Address"), training: g("name_of_institution", "training_center", "institute_name"), pdo: (/PDO: ([^·]+)/.exec(val("Training Info")) || [])[1]?.trim() || "", issueDate: day(val("Passport Issue Date")), expiryDate: day(val("Passport Expire Date")), checked: true } };
+  const X = preEcExact(j); // RAIMS' own answer: its fields and its alerts exactly; our reading only for the entry details
+  if (X) return { ...X, entry };
   return { fields: F, alerts: [...new Set(alerts)], entry };
 }
 async function preEcCheck({ passport, returnee, otherPassport }) {
@@ -1410,11 +1322,11 @@ async function preEcCheck({ passport, returnee, otherPassport }) {
       for (const m of pg.text.matchAll(/.{0,80}(?:Authorization|Bearer|localStorage|sessionStorage|api_token|access_token).{0,80}/gi)) tried.push(`page script: ${m[0].replace(/[A-Za-z0-9._|\-]{24,}/g, x => x.slice(0, 6) + "…").trim()}`);
       const xh = extra => ({ "X-Requested-With": "XMLHttpRequest", Accept: "application/json, text/html, */*", "X-CSRF-TOKEN": tok, ...(xsrf ? { "X-XSRF-TOKEN": xsrf } : {}), ...(bearer ? { Authorization: `Bearer ${bearer.v}` } : {}), Referer: pg.url, Origin: origin, ...extra });
       const hints = [...new Set([...raimsApis(pg.text).filter(u => /pre-ec-check\/details/i.test(u)), ...dataHints(pg.text).filter(u => /pre|ec|check|passport|employee|search|emigrant|worker/i.test(u))])].slice(0, 6);
-      const rtCode = rtName ? body.get(rtName) : "no", oldPp = returnee === "other" ? ppNorm(otherPassport) : "null";
+      const rtCode = rtName ? body.get(rtName) : "no", oldPp = returnee === "other" ? ppNorm(otherPassport) : "0"; // as RAIMS' page sends it
       for (const h of hints) { if (notFound) break;
         tried.push(`address: ${h}`);
         // fill the route's own parts (…/details/:passport_no/:returnee/:old_passport/:ap_house_…)
-        const u = h.replace(/:([a-z_]+)/gi, (all, k) => /^passport/i.test(k) ? pp : /returnee|return/i.test(k) ? encodeURIComponent(rtCode || "no") : /old|other/i.test(k) ? encodeURIComponent(oldPp || "null") : /^\d+$/.test(k) ? all : "null").replace(/\{[^}]*\}|\$\{[^}]*\}/g, pp);
+        const u = h.replace(/:([a-z_]+)/gi, (all, k) => /^passport/i.test(k) ? pp : /returnee|return/i.test(k) ? encodeURIComponent(rtCode || "no") : /old|other/i.test(k) ? encodeURIComponent(oldPp || "0") : /^\d+$/.test(k) ? all : "0").replace(/\{[^}]*\}|\$\{[^}]*\}/g, pp);
         for (const m of ["GET", "POST", "POSTJSON"]) {
           let x; try {
             x = m === "GET" ? await rq(J, u + (u.includes(pp) ? "" : (u.includes("?") ? "&" : "?") + `${ppName}=${pp}&passport=${pp}`), { headers: xh() })
@@ -1439,14 +1351,19 @@ async function preEcCheck({ passport, returnee, otherPassport }) {
     if (notFound) return { ok: false, notFound: true, passport: pp, problem: "No information on BMET for this passport. Check the passport number.", tried };
     if (apiFirst && fx.fields.filter(([, v]) => v).length < 3) { await sendForm(); if (res) { tried.push(`form ${method} ${action} → ${res.r.status}`); const f2 = raimsFields(res.text); if (f2.fields.filter(([, v]) => v).length >= 3) fx = f2; } }
     lastRaims.set("page", { url: res?.url || pg.url, html: (res?.text || pg.text).slice(0, 600000) });
-    const fields = fx.fields.filter(([k, v]) => v && !/^(type passport|has returnee|ami probashi|returnee other passport|_token)/i.test(k));
+    if (fx.help) return { ok: false, passport: pp, problem: fx.help, red: true, tried };
+    const fields = fx.exact ? fx.fields : fx.fields.filter(([k, v]) => v && !/^(type passport|has returnee|ami probashi|returnee other passport|_token)/i.test(k));
     { const nm = fields.find(([k]) => /^name$/i.test(k)), bi = fields.findIndex(([k]) => /^bang(a|la)li? name$/i.test(k)); if (nm && bi < 0) fields.splice(fields.indexOf(nm) + 1, 0, ["Bangali Name", nm[1]]);
       else if (!nm && bi >= 0 && !/[\u0980-\u09FF]/.test(fields[bi][1])) fields.splice(bi, 0, ["Name", fields[bi][1]]); }
-    if (fields.length <= 2 && fields.some(([k, v]) => /^(message|error)$/i.test(k) && /unauth|login|expired|forbidden|csrf/i.test(v))) return { ok: false, problem: `RAIMS answered: ${fields.map(([, v]) => v).join(" ")}`, tried, page: htmlText(pg.text).slice(0, 600) };
+    if (!fx.exact && fields.length <= 2 && fields.some(([k, v]) => /^(message|error)$/i.test(k) && /unauth|login|expired|forbidden|csrf/i.test(v))) return { ok: false, problem: `RAIMS answered: ${fields.map(([, v]) => v).join(" ")}`, tried, page: htmlText(pg.text).slice(0, 600) };
     if (!fields.length && !fx.alerts.length) return { ok: false, problem: "RAIMS did not show a result for this passport.", tried, page: htmlText(res?.text || pg.text).slice(0, 800) };
     const entry = fx.entry || (() => { const v = l => (fields.find(([k]) => new RegExp(`^${l}`, "i").test(k)) || [])[1] || ""; return { name: v("Name") || v("Bang") || v("Employee Name") || v("Full Name"), gender: /female/i.test(v("Gender")) ? "Female" : /male/i.test(v("Gender")) ? "Male" : "", bmet: { regNo: v("BMET Registration"), finger: v("BIO Finger"), available: v("Availability"), nameBn: v("Bangali Name"), nid: v("NID"), dob: v("Date of Birth"), address: v("Permanent Address") || v("Present Address") || v("Address"), checked: true } }; })();
     const have = db.passports.find(p => p.passport === pp);
-    return { ok: true, passport: pp, alerts: fx.alerts, fields, entry, inList: !!(have && ppLists(have).includes("bmet")) };
+    // the worker's photo, as RAIMS shows it (siteUrl + user.photo); "Employee Photo Not Found" when there is none
+    let photo = null;
+    if (fx.exact && fx.photo && /^[\w./-]{3,200}$/.test(fx.photo)) { try { const r = await fetch(`${RAIMS}/${fx.photo.replace(/^\/+/, "")}`, { headers: { "User-Agent": "Mozilla/5.0 (MAM Overseas portal)", Cookie: J.get() }, signal: AbortSignal.timeout(20000) });
+      const t = r.headers.get("content-type") || ""; if (r.ok && /^image\//.test(t)) { const b = Buffer.from(await r.arrayBuffer()); if (b.length < 1.5e6) photo = `data:${t.split(";")[0]};base64,${b.toString("base64")}`; } } catch {} }
+    return { ok: true, passport: pp, alerts: fx.alerts, fields, entry, exact: !!fx.exact, photo, noPhoto: !!fx.exact && !fx.photo, inList: !!(have && ppLists(have).includes("bmet")) };
   }
   must(false, "RAIMS signed out. Try again.");
 }
@@ -2304,7 +2221,6 @@ const clientIp = req => {
 const secure = req => req.headers["x-forwarded-proto"] === "https";
 
 async function handleApi(req, res, url) {
-  if (url.pathname.startsWith(RV_PATH)) { try { return await raimsView(req, res, url); } catch (e) { res.writeHead(e instanceof Fail ? 502 : 500, { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*" }); return res.end(e instanceof Fail ? e.message : "RAIMS could not be reached."); } }
   const zone = hostZone(req);
   let { token, u } = sessionUser(req);
   if (token && req.method === "POST" && db.sessions[token]) db.sessions[token].last = new Date().toISOString(); // work done: the 6-hour sign-out clock starts again

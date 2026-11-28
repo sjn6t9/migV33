@@ -76,43 +76,17 @@ function ApplyClearance({ res, onDone }) {
   </form>;
 }
 
-/* RAIMS' red texts for a passport, exactly as RAIMS shows them: RAIMS' own Pre EC Check page runs hidden (through the
-   server, with the agency's RAIMS sign-in), searches the passport and sends back every red text with the label it sits by */
-function useRaimsReds(q) {
-  const [out, setOut] = React.useState(null); // null: reading; { reds } ; { fail }
-  React.useEffect(() => {
-    if (!q) { setOut(null); return; }
-    let frame = null, stop = false; setOut(null);
-    const onMsg = e => { if (!frame || e.source !== frame.contentWindow || !e.data?.mamRaims) return; finish(e.data.why === "no-form" || e.data.why === "timeout" && !e.data.reds?.length ? { fail: true } : { reds: e.data.reds || [] }); };
-    const finish = v => { if (stop) return; stop = true; setOut(v); window.removeEventListener("message", onMsg); clearTimeout(t); frame?.remove(); };
-    const t = setTimeout(() => finish({ fail: true }), 40000);
-    window.addEventListener("message", onMsg);
-    (async () => {
-      const r = await act("raims.viewKey", { passport: q.passport, returnee: q.returnee, otherPassport: q.other }, { quiet: true });
-      if (!r?.url || stop) return finish({ fail: true });
-      frame = document.createElement("iframe"); frame.setAttribute("sandbox", "allow-scripts allow-forms"); frame.setAttribute("aria-hidden", "true"); frame.tabIndex = -1;
-      frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1280px;height:900px;opacity:0;pointer-events:none"; frame.src = r.url; document.body.appendChild(frame);
-    })();
-    return () => finish(null);
-  }, [q]);
-  return out;
-}
-const same = (a, b) => String(a || "").toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g, "") === String(b || "").toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g, "");
-
 export function PreEcCheck({ onClose, onManual }) {
   const me = (store.S.users || []).find(x => x.id === store.S.session), canAdd = me && me.role !== "agent" && store.S.passports !== undefined;
   const [f, setF] = React.useState({ returnee: "no", other: "", passport: "" });
   const [busy, setBusy] = React.useState(false), [res, setRes] = React.useState(null), [failed, setFailed] = React.useState(false);
   const ready = store.S.raimsReady ?? !!store.S.raims?.saved;
-  const [q, setQ] = React.useState(null);
-  const reds = useRaimsReds(q);
   const go = async e => {
     e?.preventDefault(); const pp = f.passport.replace(/\s+/g, "").toUpperCase();
     if (pp.length < 6) return toast("Enter the passport number.");
     if (f.returnee === "other" && f.other.replace(/\s+/g, "").length < 6) return toast("Enter the returnee's other passport number.");
     setBusy(true); setRes(null); setFailed(false); const r = await act("raims.preEc", { passport: pp, returnee: f.returnee, otherPassport: f.other.replace(/\s+/g, "").toUpperCase() }, { quiet: true }); setBusy(false);
     if (r) setRes(r); else setFailed(true);
-    if (r?.ok) setQ({ passport: pp, returnee: f.returnee, other: f.other.replace(/\s+/g, "").toUpperCase() }); else setQ(null);
   };
   return <div className="card preec">
     <div className="row between"><h3 className="bulk-h"><LuShieldCheck /> {me?.role === "agent" ? "Check & Application" : "Pre EC Check"}</h3>{onClose && <button type="button" className="btn sm link" onClick={onClose} aria-label="Close"><LuX /></button>}</div>
@@ -124,11 +98,11 @@ export function PreEcCheck({ onClose, onManual }) {
     </form>}
     {res && (res.ok ? <div className="preec-res">
       <h4 className="mt14 mb6">Employee information</h4>
-      {!reds && <p className="muted small preec-reading">Reading RAIMS' alerts…</p>}
-      {(reds?.reds ? reds.reds.filter(x => !x.near || !res.fields.some(([k]) => same(k, x.near))).map(x => x.text) : reds ? res.alerts : []).map((a, i) => { const m = /^(alert|warning|notice)\s*:\s*/i.exec(a); return <div key={i} className="preec-alert" role="alert"><LuTriangleAlert /> <span data-notr>{m ? <><b>{m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()}:</b> {a.slice(m[0].length)}</> : a}</span></div>; })}
+      {res.alerts.map((a, i) => { const m = /^(alert|warning|notice)\s*:\s*/i.exec(a); return <div key={i} className="preec-alert" role="alert"><LuTriangleAlert /> <span data-notr>{m ? <><b>{m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()}:</b> {a.slice(m[0].length)}</> : a}</span></div>; })}
       {me?.role === "agent" && res.fields.every(([, v]) => !bad(v)) && !res.alerts.length && <ApplyClearance res={res} onDone={() => setRes(null)} />}
       {canAdd && entryName(res) && <AddToEntry res={{ ...res, entry: { ...(res.entry || {}), name: entryName(res), bmet: res.entry?.bmet || {} } }} />}
-      <div className="preec-grid">{res.fields.map(([k, v], i) => <div key={i} className={`preec-f${good(v) ? " ok" : bad(v) ? " bad" : ""}`}><span>{k}</span><b data-notr dir="auto">{good(v) ? <LuCircleCheck /> : bad(v) ? <LuCircleX /> : null}{v || "—"}</b>{(reds?.reds || []).filter(x => x.near && same(k, x.near)).map((x, j) => <em key={j} className="preec-red" data-notr>{x.text}</em>)}</div>)}</div>
+      {res.exact && <div className="preec-photo">{res.photo ? <><span>Photo</span><img src={res.photo} alt="Employee Photo" width="100" height="100" /></> : <div className="preec-nophoto">Employee Photo Not Found</div>}</div>}
+      <div className="preec-grid">{res.fields.map(([k, v], i) => { const col = !res.exact || /^(BIO Finger|Availability)$/.test(k); return <div key={i} className={`preec-f${col && good(v) ? " ok" : col && bad(v) ? " bad" : ""}`}><span>{k}</span><b data-notr dir="auto">{col && good(v) ? <LuCircleCheck /> : col && bad(v) ? <LuCircleX /> : null}{v || "—"}</b></div>; })}</div>
       {store.S.users?.find(x => x.id === store.S.session)?.role === "admin" && <button type="button" className="btn sm link mt8" onClick={rawDl}><LuDownload /> RAIMS data (for checking)</button>}
     </div> : <div className="mt10"><p className="vf-err small">{res.problem}</p>
       {(res.page || res.tried) && <details className="vf-det small" open><summary>What RAIMS showed</summary>{(res.tried || []).map((t, i) => <p key={i} className="muted" data-notr>{t}</p>)}<p className="muted" data-notr>{res.page}</p></details>}</div>)}
