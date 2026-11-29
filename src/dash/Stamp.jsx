@@ -2,7 +2,7 @@
 // Workers are added by passport number: their details come from the passport entries, then RAIMS Pre EC Check; the
 // country, the number of workers and the office that signs can be changed. Stamps are kept and can be corrected later.
 import React from "react";
-import { LuPlus, LuX, LuShieldCheck, LuFileDown, LuEye, LuPencil, LuTrash2, LuUpload, LuSave, LuChevronDown, LuChevronRight, LuSearch, LuCheck } from "react-icons/lu";
+import { LuPlus, LuX, LuShieldCheck, LuFileDown, LuEye, LuPencil, LuTrash2, LuUpload, LuSave, LuChevronDown, LuChevronRight, LuSearch, LuCheck, LuStamp } from "react-icons/lu";
 import { store, fdate } from "../store.js";
 import { act, toast, confirmBox, readUpload } from "../actions.js";
 import { canvasPdf } from "../contract.js";
@@ -12,11 +12,12 @@ import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { saveBlob } from "../receipt.js";
 import { passports, CountrySelect } from "./Passports.jsx";
+import { AgentDatalist } from "./AgentBook.jsx";
 
 const ST = () => store.S.stamps || { list: [], offices: [] };
 const today = () => new Date().toISOString().slice(0, 10);
 const FIELDS = ["name", "address", "mobile", "visaNo", "job", "salary", "employer", "empAddress", "empPhone", "cost"];
-const newRow = prev => ({ k: Math.random().toString(36).slice(2), passport: "", ...Object.fromEntries(FIELDS.map(f => [f, ""])), job: prev?.job || "", salary: prev?.salary || "", cost: prev?.cost || "", pre: "", filled: "" });
+const newRow = prev => ({ k: Math.random().toString(36).slice(2), passport: "", agent: "", fee: prev?.fee || "", due: prev?.due || "", ...Object.fromEntries(FIELDS.map(f => [f, ""])), job: prev?.job || "", salary: prev?.salary || "", cost: prev?.cost || "", pre: "", filled: "" });
 const ppKey = v => String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 // "Village …, Upazila: Keraniganj, District: Dhaka, Bangladesh" → "KERANIGANJ, DHAKA" (upazila and district)
 // (RAIMS: "…, Charfashion, Bhola, Barisal 8340" → "CHARFASHION, BHOLA": the post code and the division are left out)
@@ -40,10 +41,19 @@ export function knownPhone(employer) {
     for (const [n, m] of [[J.eu?.company, J.eu?.mobile], [J.kw?.company, J.kw?.mobile], [J.company, J.companyMobile]]) if (m && coKey(n) === k) return m; }
   return "";
 }
+// Add bulk: the agent a worker is already known under (registered worker, or the passport entry)
+const agentsAll = () => (store.S.users || []).filter(x => x.role === "agent");
+const agName = a => a.agent?.business || a.name;
+const findAg = t => agentsAll().find(a => agName(a).trim().toLowerCase() === String(t || "").trim().toLowerCase());
+function agentOf(pp) {
+  const k = ppKey(pp), w = (store.S.workers || []).find(y => ppKey(y.passport) === k), p = passports().find(y => ppKey(y.passport) === k);
+  const a = agentsAll().find(x => x.id === (w?.agentId || p?.agentId));
+  return a ? agName(a) : w?.agentName || p?.ref || "";
+}
 const lastOffice = () => { const t = ST().list[0]; return t?.office ? { ...STAMP_OFFICE, ...t.office } : { ...STAMP_OFFICE }; };
 const NOTICK = { country: false, countryBn: false, count: false, sig: false };
-const blank = () => ({ id: "", ic: "", rid: "", ok: { ...NOTICK }, date: today(), country: "", countryBn: "", bnAuto: true, count: "", countAuto: true, office: lastOffice(), signatures: true, rows: [newRow(ST().list[0]?.items?.[0])], sig: null });
-const fromRec = t => ({ id: t.id, no: t.no, ic: t.icNo || "", rid: t.raimsId || "", ok: { ...NOTICK }, date: t.date, country: t.country, countryBn: t.countryBn || countryBn(t.country), bnAuto: !t.countryBn || t.countryBn === countryBn(t.country),
+const blank = () => ({ id: "", ic: "", rid: "", bulk: false, bulked: false, visaType: "Work visa", ok: { ...NOTICK }, date: today(), country: "", countryBn: "", bnAuto: true, count: "", countAuto: true, office: lastOffice(), signatures: true, rows: [newRow(ST().list[0]?.items?.[0])], sig: null });
+const fromRec = t => ({ id: t.id, no: t.no, ic: t.icNo || "", rid: t.raimsId || "", bulk: false, bulked: !!t.bulked, visaType: "Work visa", ok: { ...NOTICK }, date: t.date, country: t.country, countryBn: t.countryBn || countryBn(t.country), bnAuto: !t.countryBn || t.countryBn === countryBn(t.country),
   count: t.count || countBn(t.items.length), countAuto: !t.count || t.count === countBn(t.items.length), office: { ...STAMP_OFFICE, ...t.office }, signatures: t.signatures !== false,
   rows: t.items.map(x => ({ ...newRow(), ...x, filled: x.passport })).concat(t.items.length ? [] : [newRow()]), sig: null });
 
@@ -75,7 +85,7 @@ function StampForm({ init, onDone }) {
     if (v.rows.some(x => x.k !== r.k && ppKey(x.passport) === pp)) return toast(`Passport ${pp} is in the list already.`);
     const p = passports().find(x => ppKey(x.passport) === pp), got = p ? fromEntry(p) : {};
     const keep = Object.fromEntries(Object.entries(got).filter(([, x]) => x));
-    setRow(r.k, { passport: pp, ...keep, filled: pp, pre: p ? "entry" : "" });
+    setRow(r.k, { passport: pp, ...keep, ...(r.agent ? {} : { agent: agentOf(pp) }), filled: pp, pre: p ? "entry" : "" });
     if (p && !v.country) set({ country: p.country, ...(v.bnAuto ? { countryBn: countryBn(p.country) } : {}) });
     if ((!keep.name || !keep.address || !keep.mobile) && store.S.raimsReady) {
       setRow(r.k, { pre: "…" });
@@ -99,7 +109,7 @@ function StampForm({ init, onDone }) {
       const pickv = k => (k === "salary" ? String(I[k] || "").replace(/\bEUR\b/i, "EURO") : I[k]) || e[k] || "";
       const money = c => /^\d{4,}$/.test(String(c || "").replace(/[,\s]/g, "")) ? `${Number(String(c).replace(/[,\s]/g, "")).toLocaleString("en-IN")}/-` : c;
       return { ...newRow(tmpl), passport: ppKey(x.passport), name: String(x.name || e.name || "").toUpperCase(), address: shortAddr(I.address) || e.address || "", mobile: pickv("mobile"), visaNo: pickv("visaNo"),
-        job: pickv("job") || tmpl?.job || "", salary: pickv("salary") || tmpl?.salary || "", employer: pickv("employer"), empAddress: pickv("empAddress"), empPhone: (() => { const ph = pickv("empPhone") || knownPhone(pickv("employer")); return phoneFmt(ph, x.country || v.country) || ph; })(), cost: money(I.cost) || tmpl?.cost || "", filled: ppKey(x.passport), pre: "raims" }; });
+        job: pickv("job") || tmpl?.job || "", salary: pickv("salary") || tmpl?.salary || "", employer: pickv("employer"), empAddress: pickv("empAddress"), empPhone: (() => { const ph = pickv("empPhone") || knownPhone(pickv("employer")); return phoneFmt(ph, x.country || v.country) || ph; })(), cost: money(I.cost) || tmpl?.cost || "", agent: agentOf(x.passport), filled: ppKey(x.passport), pre: "raims" }; });
     const ctry = r.people.map(x => x.country).find(Boolean) || "";
     // the details came from RAIMS: the four fields are ticked (they can be unticked)
     setV(o => { const rows = [...o.rows.filter(x => x.passport.trim() || x.name.trim()), ...made];
@@ -121,10 +131,11 @@ function StampForm({ init, onDone }) {
     }
     if (!v.country && !v.countryBn.trim()) { toast("Choose the country."); return false; }
     if (!v.office.name.trim() || !v.office.office.trim()) { toast("Enter the office that signs."); return false; }
+    if (v.bulk) for (const r of ready) if (!r.agent.trim()) { toast(`Add bulk: select the agent or write a name for ${r.name || r.passport}.`); return false; }
     if (!allOk) { toast("Tick Country, Country (in the stamp, Bangla), Number of workers and Signature and seal after checking them."); return false; }
     return true;
   };
-  const items = () => ready.map(({ k, pre, filled, ...x }) => ({ ...x, passport: ppKey(x.passport) }));
+  const items = () => ready.map(({ k, pre, filled, agent, fee, due, ...x }) => ({ ...x, passport: ppKey(x.passport) }));
   const make = async () => { const im = await officeImages(v.office, v.sig); return drawStamp({ ...toDoc(v, ready.length), office: { ...v.office, sigCustom: im.sigCustom }, items: items() }, im); };
   const fileName = () => `Stamp_${v.countryBn || v.country || ""}_${ready.length}_Persons.pdf`.replace(/\s+/g, "_");
   const preview = async () => { if (!check()) return; setBusy("preview"); try { const pages = await make(); setPrev(pages.map(c => c.toDataURL("image/jpeg", 0.8))); } finally { setBusy(""); } };
@@ -132,7 +143,13 @@ function StampForm({ init, onDone }) {
     if (!check()) return; setBusy(pdf ? "pdf" : "save");
     try {
       const d = toDoc(v, ready.length);
-      const r = await act("stamp", { op: "save", id: v.id || undefined, icNo: v.ic, raimsId: v.rid, date: v.date, country: v.country, countryBn: d.countryBn, count: d.count, office: v.office, signatures: v.signatures, items: items(), sig: v.sig || undefined });
+      let bulked = v.bulked;
+      if (v.bulk && !v.bulked) { // BMET clearance files for the same workers (Add bulk), before the stamp is kept
+        const b = await act("admin.clearanceBulk", { country: v.country, employer: "", visaType: v.visaType, flightDate: "", notes: "",
+          rows: ready.map(r => { const a = findAg(r.agent); return { passport: ppKey(r.passport), name: r.name.trim(), icNo: v.ic, raimsId: v.rid, phone: r.mobile.trim(), ...(a ? { agentId: a.id } : { agentName: r.agent.trim() }), fee: r.fee, due: r.due }; }) });
+        if (!b) return; bulked = true; setV(o => ({ ...o, bulked: true, bulk: false }));
+      }
+      const r = await act("stamp", { op: "save", id: v.id || undefined, bulked, icNo: v.ic, raimsId: v.rid, date: v.date, country: v.country, countryBn: d.countryBn, count: d.count, office: v.office, signatures: v.signatures, items: items(), sig: v.sig || undefined });
       if (!r?.ok) return;
       if (pdf) saveBlob(await canvasPdf(await make(), "letter"), fileName());
       toast(v.id ? `Stamp ${r.no} corrected.` : `Stamp ${r.no} saved: ${ready.length} workers.`); onDone();
@@ -196,6 +213,21 @@ function StampForm({ init, onDone }) {
         <span />
         {v.rows.length > 1 && <button type="button" className="btn sm link bhc-x" aria-label="Remove worker" onClick={() => set({ rows: v.rows.filter(x => x.k !== r.k) })}><LuX /></button>}
       </div>)}
+    </div>
+    <div className="stp-bulk mt10">
+      {v.bulked ? <span className="small ok-txt"><LuCheck /> These workers were sent to BMET clearance (Add bulk).</span> : <>
+        <label className="chk"><input type="checkbox" checked={v.bulk} onChange={e => setV(o => ({ ...o, bulk: e.target.checked, rows: o.rows.map(r => r.agent || !r.passport ? r : { ...r, agent: agentOf(r.passport) }) }))} /> <LuStamp /> Also Add bulk: make BMET clearance files for these workers (optional)</label>
+        {v.bulk && <>
+          <p className="muted small">The files are made with the country, IC number and RAIMS number above when the stamp is saved or generated. Each worker needs an agent.</p>
+          <div className="stp-bulk-com"><Field label="Visa type"><select value={v.visaType} onChange={e => setV(o => ({ ...o, visaType: e.target.value }))}>{["Work visa", "Free visa", "Group visa", "Other"].map(x => <option key={x}>{x}</option>)}</select></Field></div>
+          <div className="tbl"><table><thead><tr><th>#</th><th>Passport No.</th><th>Worker Name</th><th>Agent *</th><th>Processing fee</th><th>Due amount</th></tr></thead><tbody>
+            {ready.map((r, i) => <tr key={r.k}><td>{i + 1}</td><td className="num" data-notr>{r.passport}</td><td data-notr>{r.name}</td>
+              <td><input type="text" value={r.agent} list="stamp-agents" maxLength={120} className={r.agent.trim() ? "" : "need"} aria-label="Agent" onChange={e => setRow(r.k, { agent: e.target.value })} /></td>
+              <td><input type="number" min="0" value={r.fee} aria-label="Processing fee" onChange={e => setRow(r.k, { fee: e.target.value })} /></td>
+              <td><input type="number" min="0" value={r.due} aria-label="Due amount" onChange={e => setRow(r.k, { due: e.target.value })} /></td></tr>)}
+          </tbody></table></div>
+          <AgentDatalist id="stamp-agents" />
+        </>}</>}
     </div>
     <div className="row6 wrap mt10">
       <button type="button" className="btn sm" onClick={() => set({ rows: [...v.rows, newRow(v.rows[v.rows.length - 1])] })}><LuPlus /> Add worker</button>

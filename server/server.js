@@ -3853,7 +3853,7 @@ A["stamp"] = async (d, u) => {
     const items = (Array.isArray(d.items) ? d.items : []).slice(0, 100).map(stItem); must(items.length, "Add at least one worker.");
     const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
     const office = stOffice(d.office); must(office.name && office.office, "Enter the office that signs.");
-    const rec = { icNo: str(d.icNo, 40).toUpperCase(), raimsId: /^\d{4,12}$/.test(String(d.raimsId || "")) ? String(d.raimsId) : "", date: okDay(d.date) || now().slice(0, 10), country: str(d.country, 60), countryBn: str(d.countryBn, 60), count: str(d.count, 60), office, items, signatures: d.signatures !== false };
+    const rec = { bulked: !!d.bulked, icNo: str(d.icNo, 40).toUpperCase(), raimsId: /^\d{4,12}$/.test(String(d.raimsId || "")) ? String(d.raimsId) : "", date: okDay(d.date) || now().slice(0, 10), country: str(d.country, 60), countryBn: str(d.countryBn, 60), count: str(d.count, 60), office, items, signatures: d.signatures !== false };
     must(rec.country || rec.countryBn, "Choose the country.");
     // the office is kept for next time (its own signature, if one was uploaded, stays with it)
     const oi = S.offices.findIndex(o => o.office.toLowerCase() === office.office.toLowerCase() && o.rl === office.rl);

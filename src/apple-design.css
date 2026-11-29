@@ -442,3 +442,8 @@ img.badge-ic{display:inline-block;vertical-align:-0.15em;object-fit:contain}
 .stp-need{text-align:right;margin:6px 0 0}
 @media (max-width:760px){.stp-raims{grid-template-columns:1fr}}
 .stp-tick{align-items:flex-start}.stp-tick input{margin-top:3px;flex:none}
+.stp-bulk{padding:10px 12px;border:1px solid var(--line,#e3e3e8);border-radius:12px;display:flex;flex-direction:column;gap:8px}
+.stp-bulk .chk{display:flex;align-items:center;gap:6px;font-weight:600}
+.stp-bulk-com{max-width:260px}
+.stp-bulk table input{width:100%;min-width:90px}
+.stp-bulk input.need{border-color:#d97706}
