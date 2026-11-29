@@ -24,6 +24,29 @@ const COUNTRY_BN = { Italy: "ইতালি", Kuwait: "কুয়েত", Qat
   Kazakhstan: "কাজাখস্তান", Kyrgyzstan: "কিরগিজস্তান", Mongolia: "মঙ্গোলিয়া", "Papua New Guinea": "পাপুয়া নিউগিনি", Palau: "পালাউ", Australia: "অস্ট্রেলিয়া", "New Zealand": "নিউজিল্যান্ড", Canada: "কানাডা" };
 export const countryBn = c => COUNTRY_BN[c] || c || "";
 
+// telephone numbers with the country's calling code in front, each kept apart: "96512345678 / 0131 813689" → "+965 12345678, +39 0131 813689"
+const CALLING = { Italy: "39", Kuwait: "965", Qatar: "974", "Saudi Arabia": "966", KSA: "966", "United Arab Emirates": "971", UAE: "971", Oman: "968", Bahrain: "973", Jordan: "962", Lebanon: "961", Iraq: "964",
+  Libya: "218", Egypt: "20", Singapore: "65", Malaysia: "60", Japan: "81", "South Korea": "82", Korea: "82", Brunei: "673", Maldives: "960", Mauritius: "230", Fiji: "679", Romania: "40", Poland: "48", Croatia: "385",
+  Serbia: "381", Portugal: "351", Greece: "30", Hungary: "36", Bulgaria: "359", Albania: "355", Malta: "356", Cyprus: "357", Lithuania: "370", Latvia: "371", Estonia: "372", Slovakia: "421", "Czech Republic": "420",
+  Slovenia: "386", "Bosnia and Herzegovina": "387", "North Macedonia": "389", Montenegro: "382", Germany: "49", France: "33", Spain: "34", "United Kingdom": "44", Russia: "7", Belarus: "375", Ukraine: "380",
+  Moldova: "373", Austria: "43", Belgium: "32", Netherlands: "31", Denmark: "45", Sweden: "46", Norway: "47", Finland: "358", Iceland: "354", Ireland: "353", Switzerland: "41", Luxembourg: "352", Turkey: "90",
+  Seychelles: "248", "Hong Kong": "852", Thailand: "66", Vietnam: "84", Cambodia: "855", "Sri Lanka": "94", Nepal: "977", Australia: "61", "New Zealand": "64", Canada: "1", "Papua New Guinea": "675", Palau: "680",
+  Kazakhstan: "7", Uzbekistan: "998", Kyrgyzstan: "996", Mongolia: "976", Laos: "856", Afghanistan: "93", Bangladesh: "880" };
+const CODES = [...new Set(Object.values(CALLING))].sort((a, b) => b.length - a.length);
+export const callingCode = c => CALLING[c] || "";
+export function phoneFmt(v, country) {
+  const cc = CALLING[country] || "";
+  return String(v || "").split(/\s*(?:[,;\/\n|]|\s{2,}|\bor\b)\s*/i).map(x => x.trim()).filter(x => /\d{4,}/.test(x)).map(x => {
+    const intl = /^(\+|00)/.test(x), body = x.replace(/^(\+|00)\s*/, "").replace(/[^\d\s-]/g, "").trim(), dg = body.replace(/\D/g, "");
+    let code = "", rest = body;
+    if (intl) { code = CODES.find(c => dg.startsWith(c)) || ""; }
+    else if (cc && dg.startsWith(cc) && dg.length >= cc.length + 7) code = cc;
+    if (code) { let n = code.length; rest = body.replace(/^[\s-]*/, ""); while (n > 0 && rest) { if (/\d/.test(rest[0])) n--; rest = rest.slice(1); } rest = rest.replace(/^[\s-]+/, ""); }
+    else if (cc) { code = cc; rest = body.replace(/^0+(?=\d{6})/, ""); }
+    return code ? `+${code} ${rest.replace(/\s+/g, " ")}`.trim() : x;
+  }).join(", ");
+}
+
 export const STAMP_OFFICE = { name: "মো: আল মামুন খান", role: "ব্যবস্থাপনা অংশীদার", office: "আল হাক্ক ওভারসীজ", rl: "2584", seal: "MD. AL MAMUN KHAN\nMANAGING PARTNER\nAL-HAQQ OVERSEAS\nRL-2584" };
 
 export const intro = d => `আমি, ${d.office?.name || ""}, ${d.office?.role || ""}, মেসার্স ${d.office?.office || ""} (আরএল নং-${bnNum(d.office?.rl || "")}), এই মর্মে অঙ্গীকার করছি যে, ${d.countryBn || countryBn(d.country)} দেশে বৈধ কর্মসংস্থানের উদ্দেশ্যে উপরে বর্ণিত ${d.count || countBn((d.items || []).length)} জন কর্মীদের বহির্গমন ছাড়পত্র গ্রহণের নিমিত্তে দাখিলকৃত ভিসা, কর্মসংস্থানচুক্তি, চাহিদাপত্র, ক্ষমতাপত্র, নিয়োগপত্র এবং অন্যান্য প্রয়োজনীয় কাগজপত্র যাচাই-বাছাইপূর্বক জনশক্তি কর্মসংস্থান ও প্রশিক্ষণ ব্যুরো (বিএমইটি)-তে উপস্থাপন করা হয়েছে এবং তা আমার জ্ঞান ও বিশ্বাসমতে সঠিক, বৈধ ও কার্যকর।`;
@@ -75,7 +98,7 @@ const cells = it => [
   [String(it.name || "").toUpperCase(), it.address ? `(${String(it.address).replace(/^\(|\)$/g, "").toUpperCase()})` : "", it.mobile || ""],
   [it.passport || ""], [it.visaNo || ""],
   [String(it.job || "").toUpperCase(), salaryLine(it)],
-  [String(it.employer || "").toUpperCase(), it.empAddress ? `Address: ${it.empAddress}` : "", it.empPhone || ""],
+  [String(it.employer || "").toUpperCase(), it.empAddress ? `Address: ${it.empAddress}` : "", ...String(it.empPhone || "").split(/\s*,\s*/)],
   [it.cost || ""],
 ];
 

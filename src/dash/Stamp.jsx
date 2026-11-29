@@ -7,7 +7,7 @@ import { store, fdate } from "../store.js";
 import { act, toast, confirmBox, readUpload } from "../actions.js";
 import { canvasPdf } from "../contract.js";
 import { loadImg } from "../bhcLetter.js";
-import { drawStamp, countBn, countryBn, STAMP_OFFICE } from "../stampDoc.js";
+import { drawStamp, countBn, countryBn, STAMP_OFFICE, phoneFmt, callingCode } from "../stampDoc.js";
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { saveBlob } from "../receipt.js";
@@ -90,7 +90,7 @@ function StampForm({ init, onDone }) {
       const pickv = k => (k === "salary" ? String(I[k] || "").replace(/\bEUR\b/i, "EURO") : I[k]) || e[k] || "";
       const money = c => /^\d{4,}$/.test(String(c || "").replace(/[,\s]/g, "")) ? `${Number(String(c).replace(/[,\s]/g, "")).toLocaleString("en-IN")}/-` : c;
       return { ...newRow(tmpl), passport: ppKey(x.passport), name: String(x.name || e.name || "").toUpperCase(), address: shortAddr(I.address) || e.address || "", mobile: pickv("mobile"), visaNo: pickv("visaNo"),
-        job: pickv("job") || tmpl?.job || "", salary: pickv("salary") || tmpl?.salary || "", employer: pickv("employer"), empAddress: pickv("empAddress"), empPhone: pickv("empPhone"), cost: money(I.cost) || tmpl?.cost || "", filled: ppKey(x.passport), pre: "raims" }; });
+        job: pickv("job") || tmpl?.job || "", salary: pickv("salary") || tmpl?.salary || "", employer: pickv("employer"), empAddress: pickv("empAddress"), empPhone: phoneFmt(pickv("empPhone"), x.country || v.country) || pickv("empPhone"), cost: money(I.cost) || tmpl?.cost || "", filled: ppKey(x.passport), pre: "raims" }; });
     const ctry = r.people.map(x => x.country).find(Boolean) || "";
     setV(o => ({ ...o, ic, rid, rows: [...o.rows.filter(x => x.passport.trim() || x.name.trim()), ...made], ok: { ...o.ok, count: false, ...(ctry && !o.country ? { country: false, countryBn: false } : {}) },
       ...(ctry && !o.country ? { country: ctry, ...(o.bnAuto ? { countryBn: countryBn(ctry) } : {}) } : {}) }));
@@ -177,9 +177,10 @@ function StampForm({ init, onDone }) {
         <Field label="Salary"><input type="text" value={r.salary} maxLength={60} placeholder="800 EURO" onChange={e => setRow(r.k, { salary: e.target.value })} /></Field>
         <Field label="Migration cost"><input type="text" value={r.cost} maxLength={40} placeholder="1,65,000/-" onChange={e => setRow(r.k, { cost: e.target.value })} /></Field>
         <span />
-        <Field label="Employer"><input type="text" value={r.employer} maxLength={120} onChange={e => setRow(r.k, { employer: e.target.value })} /></Field>
-        <Field label="Employer's address"><input type="text" value={r.empAddress} maxLength={300} onChange={e => setRow(r.k, { empAddress: e.target.value })} /></Field>
-        <Field label="Employer's telephone"><input type="text" value={r.empPhone} maxLength={40} onChange={e => setRow(r.k, { empPhone: e.target.value })} /></Field>
+        <Field label="Employer (optional)"><input type="text" value={r.employer} maxLength={120} onChange={e => setRow(r.k, { employer: e.target.value })} /></Field>
+        <Field label="Employer's address (optional)"><input type="text" value={r.empAddress} maxLength={300} onChange={e => setRow(r.k, { empAddress: e.target.value })} /></Field>
+        <Field label="Employer's telephone (optional)" hint="With the country code; more than one: separate with a comma"><input type="text" value={r.empPhone} maxLength={120} placeholder={`+${callingCode(v.country) || "39"} 0131 813689`}
+          onChange={e => setRow(r.k, { empPhone: e.target.value })} onBlur={e => { const f = phoneFmt(e.target.value, v.country); if (f && f !== e.target.value) setRow(r.k, { empPhone: f }); }} /></Field>
         <span />
         {v.rows.length > 1 && <button type="button" className="btn sm link bhc-x" aria-label="Remove worker" onClick={() => set({ rows: v.rows.filter(x => x.k !== r.k) })}><LuX /></button>}
       </div>)}

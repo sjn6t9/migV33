@@ -1443,11 +1443,10 @@ function raimsStampInfo(person, chain = []) {
 function raimsPageStamp(txt) {
   const T = String(txt || "").replace(/\s+/g, " "), out = new Map();
   const between = (s, a, b) => { const m = new RegExp(`${a}\\s*(.*?)\\s*(?:${b})`).exec(s); const v = (m?.[1] || "").trim(); return /^(N\/?A|-|—)$/i.test(v) ? "" : v; };
-  const place = v => [...new Set(String(v || "").split(",").map(x => x.replace(/^\s*City\s*:\s*/i, "").trim()).filter(Boolean).map(x => x.toUpperCase()))].join(", ");
   for (const chunk of T.split(/(?=Employer Information - \d+)/).filter(c => /^Employer Information/.test(c))) {
     const head = chunk.split(/Employee Information - \d+/)[0];
     const employer = between(head, "Employer Company/Owner Name", " Address | Contact Information").replace(/,\s*$/, "");
-    const empAddress = place(between(head, "Owner Name .*? Address", " Contact Information"));
+    const empAddress = between(head, "Owner Name .*? Address", " Contact Information"); // as RAIMS writes it
     const empPhone = between(head, "Address .*? Contact Information", " Employer Contact Person| Job Information");
     const job = between(head, "Job Title", " Title in Bangla| Salary Range| Category Count").toUpperCase();
     const sal = between(head, "Job Position - \\d+ Salary", " Salary Mode") || between(head, "Salary Range", " Category Count");
@@ -1455,7 +1454,7 @@ function raimsPageStamp(txt) {
     for (const e of chunk.split(/Employee Information - \d+/).slice(1)) {
       const passport = (/Passport Number ([A-Z]{1,2}\d{7,8})/.exec(e) || [])[1]; if (!passport) continue;
       out.set(passport, { name: between(e, "^\\s*Name", " Father|Mother| Gender"), mobile: between(e, "Phone Number", " Passport Number| Permanent Address| NID"), address: between(e, "Permanent Address", " Passport Issue Date| Passport Expire Date| Visa Type"),
-        visaNo: between(e, "Visa Number", " Referral ID| Sponsor ID| Sticker Number| Returnee| Employee Documents"), job, salary, employer, empAddress, empPhone: /\d{5,}/.test(empPhone) ? empPhone : "" });
+        visaNo: between(e, "Visa Number", " Referral ID| Sponsor ID| Sticker Number| Returnee| Employee Documents"), job, salary, employer, empAddress, empPhone: [empPhone, (/Contact Person Name .*? Contact Information\s*(.*?)\s*(?:Job Information|$)/.exec(head) || [])[1] || ""].filter((x, i, a) => /\d{5,}/.test(x) && a.indexOf(x) === i).join(", ") });
     }
   }
   return out;
@@ -3842,7 +3841,7 @@ const ST_ITEM = ["passport", "name", "address", "mobile", "visaNo", "job", "sala
 const ST_OFFICE = ["name", "role", "office", "rl", "seal"];
 const stOffice = x => Object.fromEntries(ST_OFFICE.map(k => [k, str(x?.[k], k === "seal" ? 300 : 120)]));
 function stItem(x) {
-  const o = Object.fromEntries(ST_ITEM.map(k => [k, str(x?.[k], k === "empAddress" || k === "address" ? 300 : 120)]));
+  const o = Object.fromEntries(ST_ITEM.map(k => [k, str(x?.[k], k === "empAddress" || k === "address" ? 300 : k === "empPhone" ? 160 : 120)]));
   o.passport = ppNorm(o.passport).replace(/[^A-Z0-9]/g, "").slice(0, 20);
   must(/^[A-Z0-9]{6,15}$/.test(o.passport), `Check the passport number ${x?.passport || ""}.`); must(o.name.length >= 2, `Enter the name for passport ${o.passport}.`);
   return o;
