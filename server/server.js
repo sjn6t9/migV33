@@ -3733,6 +3733,7 @@ A["admin.passport"] = async (d, u) => {
     const ref = ag ? agentName(ag) : str(x.ref, 120), mobile = ag || ref ? "" : ppMobile(x.mobile); // no agent: the passenger's own mobile, so their portal account finds the passport
     const job = x.job && typeof x.job === "object" ? Object.fromEntries(PP_JOB.map(k => [k, str(x.job[k], k === "companyAddress" ? 300 : 160)]).filter(([, v]) => v)) : null;
     if (job && x.job.eu) { const eu = ppEu(x.job.eu); if (eu) job.eu = eu; }
+    if (job && x.job.kw) { const kw = ppEu(x.job.kw); if (kw) job.kw = kw; }
     if (job?.companyEmail) must(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(job.companyEmail), "Check the company e-mail.");
     // the passport copy (optional): a new upload is stored; null removes it; leaving it out keeps the one there
     const copy = x.ppCopy?.data ? storeFile(x.ppCopy, u.id, { images: true, pdf: true }) : x.ppCopy === null ? null : undefined;
@@ -3779,6 +3780,7 @@ A["admin.passport"] = async (d, u) => {
     if (p.contract?.id) dropFile(p.contract);
     p.contract = { ...f, at: now(), by: u.name }; p.job = { ...(p.job || {}), ...Object.fromEntries(PP_JOB.map(k => [k, str(d.job?.[k], 300)]).filter(([, v]) => v)) };
     if (d.job?.eu) { const eu = ppEu(d.job.eu); if (eu) p.job.eu = eu; } // the Europe contract and offer letter details
+    if (d.job?.kw) { const kw = ppEu(d.job.kw); if (kw) p.job.kw = kw; } // the Kuwait contract's salary, hours and period
     return { msg: `Employment contract saved with passport ${p.passport}.` };
   }
   if (d.op === "delete") { // from one list; the passport is removed when it is in no list any more

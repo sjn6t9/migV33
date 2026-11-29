@@ -36,13 +36,13 @@ const dmy = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "") || /^(\d{
 const long = s => { const t = dmy(s), m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t); return m ? `${+m[1]} ${MONTHS[+m[2] - 1]} ${m[3]}` : t; };
 
 /* text with bold parts, wrapped and justified */
-function layout(g, runs, w, size, indent = 0) {
+export function layout(g, runs, w, size, indent = 0, fam = SANS) {
   // a word starts a new chunk when it had a space before it (inside or between runs)
   const chunks = []; let prevEndSpace = true;
   for (const [t, b] of runs) { const s = String(t); const toks = s.match(/\s+|[^\s]+/g) || []; for (const tk of toks) { if (/^\s+$/.test(tk)) { prevEndSpace = true; continue; }
     if (!prevEndSpace && chunks.length) chunks[chunks.length - 1].parts.push([tk, !!b]); else chunks.push({ parts: [[tk, !!b]] }); prevEndSpace = false; } }
-  const mw = ch => ch.parts.reduce((s, [t, b]) => { g.font = `${b ? "bold " : ""}${size}px ${SANS}`; return s + g.measureText(t).width; }, 0);
-  g.font = `${size}px ${SANS}`; const space = g.measureText(" ").width;
+  const mw = ch => ch.parts.reduce((s, [t, b]) => { g.font = `${b ? "bold " : ""}${size}px ${fam}`; return s + g.measureText(t).width; }, 0);
+  g.font = `${size}px ${fam}`; const space = g.measureText(" ").width;
   const lines = []; let cur = [], cw = 0, first = true;
   for (const ch of chunks) { const w0 = mw(ch), avail = w - (first ? indent : 0);
     if (cur.length && cw + space + w0 > avail) { lines.push({ ch: cur, w: cw, first }); cur = []; cw = 0; first = false; }
@@ -50,13 +50,13 @@ function layout(g, runs, w, size, indent = 0) {
   if (cur.length) lines.push({ ch: cur, w: cw, first, last: true });
   return lines;
 }
-function drawLines(g, lines, x, y, w, size, lh, { justify = true, indent = 0, color = "#111" } = {}) {
+export function drawLines(g, lines, x, y, w, size, lh, { justify = true, indent = 0, color = "#111", fam = SANS } = {}) {
   for (const ln of lines) {
     const x0 = x + (ln.first ? indent : 0), avail = w - (ln.first ? indent : 0);
-    g.font = `${size}px ${SANS}`; const space = g.measureText(" ").width;
+    g.font = `${size}px ${fam}`; const space = g.measureText(" ").width;
     const gap = justify && !ln.last && ln.ch.length > 1 ? space + (avail - ln.w) / (ln.ch.length - 1) : space;
     let cx = x0;
-    for (const ch of ln.ch) { for (const [t, b] of ch.parts) { g.font = `${b ? "bold " : ""}${size}px ${SANS}`; g.fillStyle = color; g.fillText(t, cx, y); cx += g.measureText(t).width; } cx += gap; }
+    for (const ch of ln.ch) { for (const [t, b] of ch.parts) { g.font = `${b ? "bold " : ""}${size}px ${fam}`; g.fillStyle = color; g.fillText(t, cx, y); cx += g.measureText(t).width; } cx += gap; }
     y += lh;
   }
   return y;

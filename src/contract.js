@@ -35,7 +35,44 @@ const CO_WORDS = { trading: "للتجارة", trade: "للتجارة", contracti
   group: "مجموعة", construction: "للإنشاءات", cleaning: "للتنظيف", transport: "للنقل", transportation: "للنقل", engineering: "للهندسة", general: "العامة", maintenance: "للصيانة",
   restaurant: "مطعم", hotel: "فندق", cafe: "مقهى", international: "الدولية", holding: "القابضة", industries: "للصناعات", industrial: "الصناعية", electrical: "الكهربائية",
   security: "للأمن", manpower: "للقوى العاملة", recruitment: "للتوظيف", farm: "مزرعة", real: "", estate: "العقارية", "&": "و", and: "و", llc: "ذ.م.م", wll: "ذ.م.م", "w.l.l": "ذ.م.م", "w.l.l.": "ذ.م.م", qatar: "قطر", doha: "الدوحة" };
-export const companyAr = n => String(n || "").trim().split(/\s+/).filter(Boolean).map(w => { const k = w.toLowerCase().replace(/[(),]/g, ""); return k in CO_WORDS ? CO_WORDS[k] : phon(w); }).filter(Boolean).join(" ").replace(/(^| )و (?=و)/g, "$1");
+/* an English company name in Arabic, in Arabic order: "شركة" first, then what it is (مطعم ومقهى), then its own name,
+   then its trades (للتجارة والمقاولات) and the legal form (ذ.م.م) — "Great Hookah Trend Restaurant & Cafe Company"
+   → "شركة مطعم ومقهى جريت هوكه ترند" */
+const CO_TYPE = { company: "شركة", co: "شركة", "co.": "شركة", group: "مجموعة", establishment: "مؤسسة", est: "مؤسسة", "est.": "مؤسسة" };
+const CO_NOUN = { restaurant: "مطعم", restaurants: "مطاعم", cafe: "مقهى", café: "مقهى", coffee: "مقهى", hotel: "فندق", farm: "مزرعة", bakery: "مخبز", salon: "صالون", clinic: "عيادة", workshop: "ورشة", factory: "مصنع", market: "سوق", supermarket: "سوبرماركت", hypermarket: "هايبرماركت" };
+const CO_LEGAL = { llc: "ذ.م.م", wll: "ذ.م.م", "w.l.l": "ذ.م.م", "w.l.l.": "ذ.م.م", "l.l.c": "ذ.م.م", "l.l.c.": "ذ.م.م", spc: "ش.ش.و" };
+// a brand word written out with its vowels, as Gulf company names are: Great → جريت, Mango → مانجو, Geotus → جيوتوس
+const BRAND = { kuwait: "الكويت", qatar: "قطر", doha: "الدوحة", gulf: "الخليج", arabia: "العربية", arabian: "العربية", national: "الوطنية", united: "المتحدة", modern: "الحديثة", golden: "الذهبي", star: "ستار", city: "سيتي", new: "نيو" };
+function brandAr(w) {
+  let s = w.toLowerCase().replace(/[^a-z]/g, ""), out = ""; if (!s) return "";
+  if (BRAND[s]) return BRAND[s];
+  s = s.replace(/ah$/, "a").replace(/e$/, s.length > 3 ? "" : "e");
+  const P2 = [["sh", "ش"], ["kh", "خ"], ["gh", "غ"], ["th", "ث"], ["ch", "تش"], ["dh", "ذ"], ["ph", "ف"], ["ea", "ي"], ["ee", "ي"], ["oo", "و"], ["ou", "و"], ["ai", "اي"], ["ay", "اي"], ["ck", "ك"], ["qu", "كو"]];
+  for (let i = 0; i < s.length;) {
+    const two = P2.find(([k]) => s.startsWith(k, i)); if (two) { out += two[1]; i += 2; continue; }
+    const c = s[i], prev = s[i - 1];
+    if (c === prev && !"aeiou".includes(c)) { i++; continue; }
+    out += c === "a" ? (i === 0 ? "ا" : "ا") : c === "e" || c === "i" ? (i === 0 ? "ا" : "ي") : c === "o" || c === "u" ? (i === 0 ? "او" : "و") : (PH.find(([k]) => k === c) || [, ""])[1];
+    i++;
+  }
+  return out;
+}
+export const companyAr = n => {
+  const T = [], N = [], NM = [], ACT = [], LG = []; let and = false;
+  for (const w of String(n || "").trim().split(/\s+/).filter(Boolean)) {
+    const k = w.toLowerCase().replace(/[(),]/g, "");
+    if (k === "&" || k === "and") { and = true; continue; }
+    if (k === "general") { ACT.push({ t: "العامة", and: false, post: true }); and = false; continue; }
+    if (CO_TYPE[k]) T.push(CO_TYPE[k]); else if (CO_LEGAL[k]) LG.push(CO_LEGAL[k]);
+    else if (CO_NOUN[k]) N.push({ t: CO_NOUN[k], and }); else if (k in CO_WORDS && !["&", "and", "company", "co", "llc", "wll", "w.l.l", "w.l.l.", "restaurant", "hotel", "cafe", "farm"].includes(k)) { if (CO_WORDS[k]) ACT.push({ t: CO_WORDS[k], and }); }
+    else if (k === "al" || k === "el") NM.push("ال");
+    else NM.push(brandAr(w));
+    and = false;
+  }
+  const join = (list, all) => list.map((x, i) => i && (x.and || all) ? (x.t.startsWith("لل") ? "وال" + x.t.slice(2) : x.t.startsWith("و") ? x.t : "و" + x.t) : x.t.replace(/^و(?=ال)/, "")).join(" ");
+  const act = ACT.filter(x => !x.post), post = ACT.filter(x => x.post); // "General Trading" → "للتجارة العامة"
+  return [T.join(" "), join(N), NM.join(" ").replace(/(^| )ال /g, "$1ال"), join(act, true), post.map(x => x.t).join(" "), LG.join(" ")].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+};
 const arSize = (g, alif) => { g.font = `100px ${ARAB}`; const m = g.measureText("ا"); const r = (m.actualBoundingBoxAscent || 70) / 100; return Math.max(24, Math.min(70, Math.round(alif / r))); };
 
 /* ---------- barcode (Code 128) ---------- */

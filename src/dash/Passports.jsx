@@ -7,7 +7,7 @@ import { act, openModal, toast, confirmBox, readUpload } from "../actions.js";
 import { contractFor, companyEn } from "../contract.js";
 import { isEurope } from "../euContract.js";
 // a contract form exists: Qatar's own form, or the Europe offer letter and contract
-const hasContract = c => !!contractFor(c) || isEurope(c);
+const hasContract = c => !!contractFor(c) || isEurope(c) || c === "Kuwait";
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { COUNTRIES, MIDDLE_EAST, ASIA, EUROPE } from "../constants.js";
