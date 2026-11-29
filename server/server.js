@@ -1313,7 +1313,7 @@ async function preEcCheck({ passport, returnee, otherPassport }) {
     if (returnee === "other") { const op = ppNorm(otherPassport); must(/^[A-Z0-9]{6,15}$/.test(op), "Enter the returnee's other passport number."); if (otherName) body.set(otherName, op); }
     const method = form && /method\s*=\s*"?post/i.test(form[1]) ? "POST" : "GET";
     const action = form ? ((/action="([^"]*)"/i.exec(form[1]) || [])[1] || "/agency/employee/pre-ec-check").replace(/&amp;/g, "&") : "";
-    let res = null, tried = [], notFound = false;
+    let res = null, tried = [], notFound = false, raimsMsg = "";
     // RAIMS checks with its API (api/v1/agency/employee/pre-ec-check/details/:passport_no/…, Bearer = the page's apiKey): ask it first, the form only if that fails
     const apiFirst = !!raimsApiKey(pg.text) && /pre-ec-check\/details\//.test(pg.text);
     const sendForm = async () => { if (action) { res = method === "POST" ? await rq(J, action, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Referer: pg.url, "X-CSRF-TOKEN": tok }, body: body.toString() }) : await rq(J, action + (action.includes("?") ? "&" : "?") + body.toString()); } };
@@ -1334,7 +1334,7 @@ async function preEcCheck({ passport, returnee, otherPassport }) {
       const xh = extra => ({ "X-Requested-With": "XMLHttpRequest", Accept: "application/json, text/html, */*", "X-CSRF-TOKEN": tok, ...(xsrf ? { "X-XSRF-TOKEN": xsrf } : {}), ...(bearer ? { Authorization: `Bearer ${bearer.v}` } : {}), Referer: pg.url, Origin: origin, ...extra });
       const hints = [...new Set([...raimsApis(pg.text).filter(u => /pre-ec-check\/details/i.test(u)), ...dataHints(pg.text).filter(u => /pre|ec|check|passport|employee|search|emigrant|worker/i.test(u))])].slice(0, 6);
       const rtCode = rtName ? body.get(rtName) : "no", oldPp = returnee === "other" ? ppNorm(otherPassport) : "0"; // as RAIMS' page sends it
-      for (const h of hints) { if (notFound) break;
+      for (const h of hints) { if (notFound || raimsMsg) break;
         tried.push(`address: ${h}`);
         // fill the route's own parts (…/details/:passport_no/:returnee/:old_passport/:ap_house_…)
         const u = h.replace(/:([a-z_]+)/gi, (all, k) => /^passport/i.test(k) ? pp : /returnee|return/i.test(k) ? encodeURIComponent(rtCode || "no") : /old|other/i.test(k) ? encodeURIComponent(oldPp || "0") : /^\d+$/.test(k) ? all : "0").replace(/\{[^}]*\}|\$\{[^}]*\}/g, pp);
@@ -1345,7 +1345,11 @@ async function preEcCheck({ passport, returnee, otherPassport }) {
               : await rq(J, u, { method: "POST", headers: xh({ "Content-Type": "application/json" }), body: JSON.stringify({ ...Object.fromEntries(body), passport: pp, passport_no: pp, passport_number: pp }) });
           } catch (e) { tried.push(`${m} ${u} → ${e.message}`); continue; }
           tried.push(`${m === "POSTJSON" ? "POST(json)" : m} ${u} → ${x.r.status} ${htmlText(x.text).replace(/\s+/g, " ").slice(0, 90)}`);
-          if (x.r.status >= 400) { if (/not ?found/i.test(x.text) && /pre-ec-check\/details/i.test(u)) { notFound = true; break; } continue; }
+          if (x.r.status >= 400) {
+            // RAIMS' own message for this passport (its page shows payload.payload in red under the passport number)
+            if (/pre-ec-check\/details/i.test(u)) { let msg = ""; try { const j = JSON.parse(x.text); msg = typeof j?.payload?.payload === "string" ? j.payload.payload : typeof j?.message === "string" && x.r.status < 500 && !/unauth|token/i.test(j.message) ? j.message : ""; } catch {}
+              if (msg) { raimsMsg = msg.trim(); notFound = /not ?found|no employee/i.test(msg); break; } if (/not ?found/i.test(x.text)) { notFound = true; break; } }
+            continue; }
           let got = null;
           try { const j = JSON.parse(x.text);
             if (typeof j?.html === "string") { const f = raimsFields(j.html); if (f.fields.length) got = f; }
@@ -1359,10 +1363,11 @@ async function preEcCheck({ passport, returnee, otherPassport }) {
       }
       if (!hints.length) tried.push("the page names no search address");
     }
+    if (raimsMsg) return { ok: false, notFound, passport: pp, problem: raimsMsg, red: true, tried };
     if (notFound) return { ok: false, notFound: true, passport: pp, problem: "No information on BMET for this passport. Check the passport number.", tried };
     if (apiFirst && fx.fields.filter(([, v]) => v).length < 3) { await sendForm(); if (res) { tried.push(`form ${method} ${action} → ${res.r.status}`); const f2 = raimsFields(res.text); if (f2.fields.filter(([, v]) => v).length >= 3) fx = f2; } }
     lastRaims.set("page", { url: res?.url || pg.url, html: (res?.text || pg.text).slice(0, 600000) });
-    if (fx.help) return { ok: false, passport: pp, problem: fx.help, red: true, tried };
+    if (fx.help) return { ok: false, passport: pp, problem: fx.help, red: true, canManual: false, tried };
     const fields = fx.exact ? fx.fields : fx.fields.filter(([k, v]) => v && !/^(type passport|has returnee|ami probashi|returnee other passport|_token)/i.test(k));
     { const nm = fields.find(([k]) => /^name$/i.test(k)), bi = fields.findIndex(([k]) => /^bang(a|la)li? name$/i.test(k)); if (nm && bi < 0) fields.splice(fields.indexOf(nm) + 1, 0, ["Bangali Name", nm[1]]);
       else if (!nm && bi >= 0 && !/[\u0980-\u09FF]/.test(fields[bi][1])) fields.splice(bi, 0, ["Name", fields[bi][1]]); }
@@ -1738,7 +1743,7 @@ A["raims.preEc"] = async (d, u, ctx) => { // uses the admin's RAIMS sign-in
   must(u && (u.role === "agent" ? u.status === "active" : can(u, "clearance")), "You do not have permission for this.", 403);
   limit(u.id, "preec", u.role === "agent" ? 40 : 200, 3600e3);
   const r = await preEcCheck(d);
-  if (u.role !== "admin" && !r.ok) { // agents and staff see a plain message, not what the agency's RAIMS session read
+  if (u.role !== "admin" && !r.ok && !r.red) { // agents and staff see a plain message, not what the agency's RAIMS session read (RAIMS' own red message for the passport they see as it is, like the admin)
     const nf = r.notFound || /did not show a result|not found/i.test(r.problem || "");
     return { ok: false, passport: r.passport, canManual: !nf, problem: nf ? "No information on BMET for this passport. Check the passport number." : "BMET could not be checked right now. Please try again in a few minutes." };
   }

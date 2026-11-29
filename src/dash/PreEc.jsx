@@ -76,6 +76,10 @@ function ApplyClearance({ res, onDone }) {
   </form>;
 }
 
+// one rule for everyone (admin, staff and agents): a field is red only where RAIMS shows it red — BIO Finger and
+// Availability (an older non-exact answer: any field that reads bad)
+const colored = (res, k) => !res.exact || /^(BIO Finger|Availability)$/.test(k);
+const redField = (res, k, v) => colored(res, k) && bad(v);
 export function PreEcCheck({ onClose, onManual }) {
   const me = (store.S.users || []).find(x => x.id === store.S.session), canAdd = me && me.role !== "agent" && store.S.passports !== undefined;
   const [f, setF] = React.useState({ returnee: "no", other: "", passport: "" });
@@ -99,10 +103,10 @@ export function PreEcCheck({ onClose, onManual }) {
     {res && (res.ok ? <div className="preec-res">
       <h4 className="mt14 mb6">Employee information</h4>
       {res.alerts.map((a, i) => { const m = /^(alert|warning|notice)\s*:\s*/i.exec(a); return <div key={i} className="preec-alert" role="alert"><LuTriangleAlert /> <span data-notr>{m ? <><b>{m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()}:</b> {a.slice(m[0].length)}</> : a}</span></div>; })}
-      {me?.role === "agent" && res.fields.every(([, v]) => !bad(v)) && !res.alerts.length && <ApplyClearance res={res} onDone={() => setRes(null)} />}
+      {me?.role === "agent" && res.fields.every(([k, v]) => !redField(res, k, v)) && !res.alerts.length && <ApplyClearance res={res} onDone={() => setRes(null)} />}
       {canAdd && entryName(res) && <AddToEntry res={{ ...res, entry: { ...(res.entry || {}), name: entryName(res), bmet: res.entry?.bmet || {} } }} />}
       {res.exact && <div className="preec-photo">{res.photo ? <><span>Photo</span><img src={res.photo} alt="Employee Photo" width="100" height="100" /></> : <div className="preec-nophoto">Employee Photo Not Found</div>}</div>}
-      <div className="preec-grid">{res.fields.map(([k, v], i) => { const col = !res.exact || /^(BIO Finger|Availability)$/.test(k); return <div key={i} className={`preec-f${col && good(v) ? " ok" : col && bad(v) ? " bad" : ""}`}><span>{k}</span><b data-notr dir="auto">{col && good(v) ? <LuCircleCheck /> : col && bad(v) ? <LuCircleX /> : null}{v || "—"}</b></div>; })}</div>
+      <div className="preec-grid">{res.fields.map(([k, v], i) => { const col = colored(res, k); return <div key={i} className={`preec-f${col && good(v) ? " ok" : col && bad(v) ? " bad" : ""}`}><span>{k}</span><b data-notr dir="auto">{col && good(v) ? <LuCircleCheck /> : col && bad(v) ? <LuCircleX /> : null}{v || "—"}</b></div>; })}</div>
       {store.S.users?.find(x => x.id === store.S.session)?.role === "admin" && <button type="button" className="btn sm link mt8" onClick={rawDl}><LuDownload /> RAIMS data (for checking)</button>}
     </div> : <div className="mt10"><p className="vf-err small">{res.problem}</p>
       {(res.page || res.tried) && <details className="vf-det small" open><summary>What RAIMS showed</summary>{(res.tried || []).map((t, i) => <p key={i} className="muted" data-notr>{t}</p>)}<p className="muted" data-notr>{res.page}</p></details>}</div>)}
