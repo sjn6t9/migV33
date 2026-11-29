@@ -2314,13 +2314,17 @@ const rbStore = {
   },
   async top(n = 10) { return db.prepare('select name, coins balance from users where lower(name)!=? order by coins desc limit ?').all(STAFF_USER, n); },
 };
+// Royale result history (newest first) for the panel's result strip; seeded from the round log after a restart
+const RB_HIST = new Map(), RB_CODE = { high: '', jutt: 'j', color: 'c', run: 'r', doublerun: 'd', tirel: 't' };
+const rbHistPush = (room, winner, type) => { const k = String(room); const a = RB_HIST.get(k) || RB_HIST.set(k, []).get(k); a.unshift([winner === 'blue' ? 'b' : 'r', RB_CODE[type] || '']); if (a.length > 30) a.length = 30; };
+const rbHistory = room => { const k = String(room); if (!RB_HIST.has(k)) { RB_HIST.set(k, []); try { const rows = db.prepare("select info from tp_hands where info like '%\"game\":\"royale\"%' order by id desc limit 300").all(); const a = RB_HIST.get(k); for (const r of rows) { try { const i = JSON.parse(r.info); if (String(i.roomId) === k && a.length < 30) a.push([i.winner === 'blue' ? 'b' : 'r', RB_CODE[i.winningType] || '']); } catch {} } } catch {} } return RB_HIST.get(k); };
 const royale = !RB ? null : new RB.RoyaleBattleManager({
   send: (room, text) => cast(room, { t: 'msg', room, user: 'Royale Battle', text, kind: 'game', ts: Date.now(), role: '' }),
   sendTo: (room, userId, text) => members.get(room)?.forEach(w => w.user === userId && send(w, { t: 'msg', room, user: 'Royale Battle', text, kind: 'game', priv: true, ts: Date.now(), role: '' })),
   store: rbStore,
   isAdmin: async u => !!u.isAdmin,
   config: { ...RB.CONFIG, COIN_NAME: 'coins' },
-  onRound: info => { try { db.prepare('insert into tp_hands(ts,info) values(?,?)').run(Date.now(), JSON.stringify({ game: 'royale', ...info })); } catch {} },
+  onRound: info => { try { db.prepare('insert into tp_hands(ts,info) values(?,?)').run(Date.now(), JSON.stringify({ game: 'royale', ...info })); } catch {} rbHistPush(info.roomId, info.winner, info.winningType); },
 });
 royale?.init().catch(e => console.error('[Royale] init failed', e));
 setInterval(() => { try { royale?.savePlanners(); } catch {} }, 30e3).unref();
@@ -2349,7 +2353,7 @@ const gpView = (room, user) => {
     if (!x) return { ...base, state: 'idle' };
     const tot = {}, mine = {};
     for (const [id, b] of x.bets) for (const [o, a] of Object.entries(b.opts)) { tot[o] = (tot[o] || 0) + a; if (id === String(user)) mine[o] = a; }
-    return { ...base, state: x.phase, round: x.roundId, deadline: x.deadline, since: x.phase === 'between' ? x.betweenAt : 0, pay: x.cfg.PAYOUTS, min: x.cfg.MIN_BET, tot, mine, bettors: x.bets.size, last: x.last ? { ...x.last, won: x.last.payouts.filter(p => p.userId === String(user)).reduce((a, p) => a + p.amount, 0) } : null };
+    return { ...base, state: x.phase, round: x.roundId, deadline: x.deadline, since: x.phase === 'between' ? x.betweenAt : 0, pay: x.cfg.PAYOUTS, min: x.cfg.MIN_BET, tot, mine, bettors: x.bets.size, hist: rbHistory(room), last: x.last ? { ...x.last, won: x.last.payouts.filter(p => p.userId === String(user)).reduce((a, p) => a + p.amount, 0) } : null };
   }
   return null;
 };

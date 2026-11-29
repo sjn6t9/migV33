@@ -2926,6 +2926,32 @@ html body .pc.face>.sv.bgs{width:60%!important;height:46%!important;top:auto!imp
 /* CSS check mark for game bot lines (replaces the green emoji tick) */
 .b.game .ctk{display:inline-block;vertical-align:-2px;width:16px;height:16px;margin:0 2px;border-radius:50%;background:linear-gradient(145deg,#5b9bff,#2f6fe0);box-shadow:0 1px 3px rgba(47,111,224,.45);position:relative}
 .b.game .ctk::after{content:"";position:absolute;left:5px;top:2.5px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);border-radius:1px}
+/* Royale: compact board + result history strip */
+.rhs{display:flex;align-items:center;gap:3px;flex-wrap:nowrap;margin-top:5px;padding:4px 6px;border-radius:10px;background:rgba(120,130,150,.14);overflow:hidden}
+.rhs i{flex:none;box-sizing:border-box;width:15px!important;height:15px!important;padding:0!important;margin:0!important;border-radius:50%!important;display:flex;align-items:center;justify-content:center;font:800 8px/1 system-ui,sans-serif!important;font-style:normal;color:#fff!important;border:0!important;transform:none!important;position:static!important}
+.rhs i.dr{background:#d23c34!important}.rhs i.db{background:#3560e6!important}
+.rhs i.n{box-shadow:0 0 0 1.5px #f0b429!important}
+.rhs .rc{margin-left:auto;flex:none;display:flex;align-items:center;gap:3px;font:800 11px/1 system-ui,sans-serif;color:#6b7280;padding-left:4px}
+.rhs .rc u{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:3px}
+.rhs .rc u.dr{background:#d23c34;margin-left:0}.rhs .rc u.db{background:#3560e6}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs){padding:6px 8px 7px!important;border-radius:18px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh{gap:6px!important;min-height:0!important;margin-bottom:3px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh>span:first-child{width:28px!important;height:28px!important;min-width:28px!important;font-size:15px!important;display:grid!important;place-items:center!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh b{font-size:13px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh .gtb,:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh .gmin{width:28px!important;height:28px!important;min-width:28px!important;padding:0!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh .chip{padding:2px 8px!important;font-size:11px!important;height:22px!important;line-height:18px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gbar{height:4px!important;margin:3px 0 5px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .vs{gap:6px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .side{padding:5px 4px!important;min-height:0!important;border-radius:12px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .chips{gap:5px!important;margin-top:5px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .chips .cp{width:34px!important;height:34px!important;min-width:34px!important;font-size:11.5px!important;padding:0!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .chips .cu{width:72px!important;min-width:72px!important;height:30px!important;font-size:12px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .spc{gap:4px!important;margin-top:5px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .spc button{padding:3px 1px!important;font-size:9.5px!important;border-radius:9px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .spc button b{font-size:10.5px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .spc button .ba{font-size:8.5px!important;min-height:9px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gnote{font-size:11px!important;padding:4px 8px!important;margin-top:5px!important;line-height:1.25!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh>span:first-child>*{width:28px!important;height:28px!important;min-width:0!important;padding:4px!important;margin:0!important;box-sizing:border-box!important;font-size:15px!important}
 </style>
 </head>
 <body>
@@ -3792,7 +3818,7 @@ const GS=(function(){
     turn._t=setInterval(chk,250);chk()}
   // short haptic tap: Android vibrate, iOS 17.4+ via a hidden switch toggle
   let hl=null;
-  function tap(){if(mode()===2)return;try{if(navigator.vibrate&&navigator.vibrate(10))return}catch{}try{if(!hl){hl=document.createElement('label');hl.setAttribute('aria-hidden','true');hl.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';hl.innerHTML='<input type="checkbox" switch tabindex="-1">';document.body.appendChild(hl)}hl.click()}catch{}}
+  function tap(){if(mode()===2)return;try{if(navigator.vibrate&&navigator.vibrate(10))return}catch{}try{if(!hl){hl=document.createElement('label');hl.setAttribute('aria-hidden','true');hl.style.display='none';const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');hl.appendChild(i);(document.head||document.body).appendChild(hl)}hl.click()}catch{}}
   // Royale card reveal: soft, deep "thud" with a warm overtone
   function thud(){const a=ctx();if(a){try{const t=a.currentTime;[[150,.55,.2,'sine'],[225,.18,.16,'triangle'],[300,.1,.12,'sine']].forEach(([f,g,d,ty])=>{const o=a.createOscillator(),e=a.createGain();o.type=ty;o.frequency.setValueAtTime(f*1.35,t);o.frequency.exponentialRampToValueAtTime(f,t+.07);e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.008);e.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(e).connect(a.destination);o.start(t);o.stop(t+d+.02)});
     const n=a.createBuffer(1,Math.floor(a.sampleRate*.035),a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=a.createBufferSource();s.buffer=n;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;const g=a.createGain();g.gain.value=.35;s.connect(lp).connect(g).connect(a.destination);s.start(t)}catch{}}vib([14])}
@@ -4026,11 +4052,13 @@ const GP=(function(){
     const hand=side=>{if(!L)return '';const base=side==='blue'?4:0,cnt=Math.max(0,Math.min(3,stp-base)),lab=stp>=base+4;return `<div class="mh">${L.hands[side].map((c,i)=>i<cnt?`<span class="${i===cnt-1&&!lab?'cin':''}">${card(c)}</span>`:`<span>${card('?','bk')}</span>`).join('')}</div><span class="tl">${lab?E(L.handLabel[side]):'&nbsp;'}</span>`};
     const tl=s=>v.tot[s]?`${K(v.tot[s])} bet`+(v.mine[s]?` · you ${K(v.mine[s])}`:''):'';
     const side=(s,n)=>{const res=L&&st!=='betting'&&rvDone,won=res&&L.winner===s;return `<button class="side btn ${s} ${won?'won':res?'lost':''}" data-bet="${s}" ${st==='betting'?'':'disabled'}><span class="sh"><i class="dt"></i><b>${n}</b><em class="px">${pay[s]||1.9}x</em></span>${st==='betting'?`<span class="tl">${tl(s)||'&nbsp;'}</span>`:hand(s)}</button>`};
+    const HS=(v.hist||[]).slice(L&&st!=='betting'&&!rvDone?1:0,15),rhs=()=>{if(!HS.length)return '';const nr=HS.filter(x=>x[0]==='r').length;return `<div class="rhs">${HS.map((x,i)=>`<i class="d${x[0]}${i===0?' n':''}">${(x[1]||'').toUpperCase()}</i>`).join('')}<span class="rc"><u class="dr"></u>${nr}<u class="db"></u>${HS.length-nr}</span></div>`};
     const w10=st==='between'?Math.ceil(10-(Date.now()+skew-(v.since||0))/1000):1;
     if(st==='between'&&w10<=0)return h+`<div class="gacts gstart">${btn('!start','▶ Start',1)}</div>`;
     h+=`<div class="vs">${side('red','Red')}${side('blue','Blue')}</div>`;
     if(st==='betting'){
       const PR=[500,1000,5000,10000,20000],sh=a=>a>=1000?(a%1000?(a/1000).toFixed(1):a/1000)+'K':a;h+=`<div class="chips">${PR.map(a=>`<button class="cp ${a===chip?'on':''}" data-chip="${a}">${sh(a)}</button>`).join('')}<input id="gcv" class="cp cu ${!PR.includes(chip)?'on':''}" type="number" inputmode="numeric" min="100" placeholder="Custom" value="${cust||''}"></div>`;
+      h+=rhs();
       h+=`<div class="spc">${OPT.map(([k,n])=>`<button data-bet="${k}" class="${v.mine[k]?'has':''}">${n}<b>${pay[k]}x</b><i class="ba">${v.mine[k]?K(v.mine[k]):'&nbsp;'}</i></button>`).join('')}</div>`;
       const my=Object.values(v.mine).reduce((a,x)=>a+x,0);
       h+=`<div class="gnote">${my?`Your bets: ${K(my)} coins · `:''}${v.bettors} player${v.bettors===1?'':'s'} betting · double-tap a side to bet ${K(chip)}</div>`;
@@ -4038,6 +4066,7 @@ const GP=(function(){
       h+=!rvDone?`<div class="gnote">Showing cards…</div>`:`<div class="gnote ${L.won?'win':''}">${L.winner==='red'?'🔴 Red':'🔵 Blue'} wins with ${E(L.label)}${L.won?` · you won ${K(L.won)}`:''}${st==='between'?'':''}</div>`;
       if(st==='between')h+=`<div data-wait="1" style="height:1px"></div>`
     }else h+=`<div class="gnote">Next round starting…</div>`;
+    if(st!=='betting')h+=rhs();
     return h;
   }
   function draw(){
