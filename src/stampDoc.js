@@ -5,7 +5,7 @@
 export const PW = 1700, PH = 2200;
 const L = 200, R = 1500, TOP = 270, BOTTOM = 1630;
 const BN = '"Noto Sans Bengali", "Nirmala UI", Vrinda, sans-serif', EN = 'Calibri, Carlito, "Segoe UI", Arial, sans-serif', SEAL = 'Arial, "Liberation Sans", Helvetica, sans-serif';
-const COLS = [113, 184, 493, 673, 805, 1017, 1447, 1587]; // ক্রম | কর্মী | পাসপোর্ট | ভিসা | পেশা ও বেতন | নিয়োগকর্তা | ব্যয়
+const COLS = [113, 184, 468, 636, 808, 1032, 1447, 1587]; // ক্রম | কর্মী | পাসপোর্ট | ভিসা | পেশা ও বেতন | নিয়োগকর্তা | ব্যয়
 const HEADS = ["ক্রম", "কর্মীর নাম ঠিকানা ও মোবাইল নম্বর", "পাসপোর্ট নম্বর", "ভিসার নম্বর", "পেশার নাম ও বেতন ।", "নিয়োগকর্তার নাম, ঠিকানা ও টেলিফোন নম্বর", "অভিবাসন ব্যয়"];
 
 export const bnNum = s => String(s ?? "").replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
@@ -131,13 +131,19 @@ export async function drawStamp(d, { signature = null, seal = null } = {}) {
     y += hh;
   };
   head();
+  // a cell's lines: a smaller size when a word (a long visa or passport number) is wider than its column, broken as a last resort
+  const fit = (ps, w) => {
+    for (let z = TF; z >= 17; z--) { g.font = `${z}px ${EN}`; const ls = ps.flatMap(p => wrap(g, p, w)); if (ls.every(t => g.measureText(t).width <= w)) return { z, ls }; }
+    g.font = `17px ${EN}`; const ls = [];
+    for (const t of ps.flatMap(p => wrap(g, p, w))) { let cur = ""; for (const ch of t) { if (cur && g.measureText(cur + ch).width > w) { ls.push(cur); cur = ""; } cur += ch; } if (cur) ls.push(cur); }
+    return { z: 17, ls };
+  };
   items.forEach((it, n) => {
-    g.font = `${TF}px ${EN}`;
-    const cl = cells(it).map((ps, i) => ps.filter(Boolean).flatMap(p => wrap(g, p, COLS[i + 2] - COLS[i + 1] - 16)));
-    const h = Math.max(1, ...cl.map(x => x.length)) * TLH + 18;
+    const cl = cells(it).map((ps, i) => fit(ps.filter(Boolean), COLS[i + 2] - COLS[i + 1] - 16));
+    const h = Math.max(1, ...cl.map(x => x.ls.length)) * TLH + 18;
     if (y + h > BOTTOM) { g = page(); y = TOP; head(); }
     g.font = `${TF}px ${BN}`; g.fillText(bnNum(String(n + 1).padStart(2, "0")), COLS[0] + 10, y + 30);
-    g.font = `${TF}px ${EN}`; cl.forEach((ls, i) => ls.forEach((t, k) => g.fillText(t, COLS[i + 1] + 8, y + 30 + k * TLH)));
+    cl.forEach(({ z, ls }, i) => { g.font = `${z}px ${EN}`; ls.forEach((t, k) => g.fillText(t, COLS[i + 1] + 8, y + 30 + k * TLH)); });
     g.strokeStyle = "#111"; g.lineWidth = 1.5; g.strokeRect(COLS[0], y, COLS[7] - COLS[0], h);
     for (let i = 1; i < 7; i++) { g.beginPath(); g.moveTo(COLS[i], y); g.lineTo(COLS[i], y + h); g.stroke(); }
     y += h;
