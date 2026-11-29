@@ -3778,8 +3778,8 @@ const GS=(function(){
   const ctx=()=>{if(mode()!==0)return null;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch{return null}};
   const vib=p=>{if(mode()===2)return;try{navigator.vibrate&&navigator.vibrate(p)}catch{}};
   const tone=(a,f,at,d,g,type)=>{const t=a.currentTime+at,o=a.createOscillator(),e=a.createGain();o.type=type||'square';o.frequency.value=f;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.006);e.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(e).connect(a.destination);o.start(t);o.stop(t+d+.03)};
-  function beep(n=1){const a=ctx();if(a)for(let i=0;i<n;i++)tone(a,1175,i*.17,.09,.1);vib(n>1?[30,70,30]:[30])}
-  function win(){const a=ctx();if(a){[523,659,784,1047].forEach((f,i)=>tone(a,f,i*.11,.22,.12,'triangle'));tone(a,1319,.46,.5,.1,'triangle')}vib([50,40,50,40,120])}
+  function beep(n=1,deep){const a=ctx();if(a)for(let i=0;i<n;i++){if(deep){tone(a,196,i*.2,.22,.5,'sine');tone(a,294,i*.2,.16,.12,'triangle')}else tone(a,1175,i*.17,.09,.1)}vib(n>1?[30,70,30]:[30])}
+  function win(deep){const a=ctx();if(a){if(deep){[131,165,196,262].forEach((f,i)=>{tone(a,f,i*.14,.3,.45,'sine');tone(a,f*2,i*.14,.2,.1,'triangle')});tone(a,330,.6,.6,.35,'sine')}else{[523,659,784,1047].forEach((f,i)=>tone(a,f,i*.11,.22,.12,'triangle'));tone(a,1319,.46,.5,.1,'triangle')}}vib([50,40,50,40,120])}
   // cricket bat hitting the ball: sharp "tok" crack + short wooden thump
   function hit(){const a=ctx();if(a){const t=a.currentTime,n=a.createBuffer(1,Math.floor(a.sampleRate*.09),a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4);
     const s=a.createBufferSource();s.buffer=n;const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2200;bp.Q.value=.9;const g=a.createGain();g.gain.value=.9;s.connect(bp).connect(g).connect(a.destination);s.start(t);
@@ -3787,8 +3787,8 @@ const GS=(function(){
   function flip(){const a=ctx();if(a){try{const t=a.currentTime,n=a.createBuffer(1,Math.floor(a.sampleRate*.06),a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=a.createBufferSource();s.buffer=n;const f=a.createBiquadFilter();f.type='highpass';f.frequency.value=1800;const g=a.createGain();g.gain.value=.5;s.connect(f).connect(g).connect(a.destination);s.start(t);tone(a,620,0,.05,.08)}catch{}}vib([12])}
    function demo(){const m=mode();if(m===0)beep(1);else if(m===1)vib([60])}
   // own-turn countdown: Beep Beep every second during the last 4 seconds
-  function turn(key,active,deadline,skew){clearInterval(turn._t);if(!active||!deadline)return;
-    const chk=()=>{const left=Math.ceil((deadline-(Date.now()+skew))/1000);if(left>=1&&left<=4){const k=key+':'+deadline+':'+left;if(k!==warnKey){warnKey=k;beep(2)}}};
+  function turn(key,active,deadline,skew,deep){clearInterval(turn._t);if(!active||!deadline)return;
+    const chk=()=>{const left=Math.ceil((deadline-(Date.now()+skew))/1000);if(left>=1&&left<=4){const k=key+':'+deadline+':'+left;if(k!==warnKey){warnKey=k;beep(2,deep)}}};
     turn._t=setInterval(chk,250);chk()}
   // short haptic tap: Android vibrate, iOS 17.4+ via a hidden switch toggle
   let hl=null;
@@ -4018,12 +4018,12 @@ const GP=(function(){
     if(st==='idle'||st==='ready')return h+`<div class="gnote">Royale Battle is ready. Type <b>!start</b> to begin.</div><div class="gacts">${btn('!start','▶ Start rounds',1)}</div>`;
     const L=v.last,pay=v.pay||{};
     if(st==='betting')h+=bar(30);
-    const RV=window._rv||(window._rv={k:'',t0:0,tm:[]});let rvN=6,rvDone=true;
+    const RV=window._rv||(window._rv={k:'',t0:0,tm:[]});let stp=9,rvDone=true;
     if(L&&st!=='betting'){const key=JSON.stringify(L.hands);
       if(RV.k!==key){RV.k=key;RV.tm.forEach(clearTimeout);RV.tm=[];const late=st==='between'&&v.since&&(Date.now()+skew-v.since)>2500;RV.t0=late?0:Date.now();
-        if(!late)for(let k=1;k<=8;k++)RV.tm.push(setTimeout(()=>{try{if(k<=6)GS.thud();draw()}catch{}},k*650+(k>6?350:0)))}
-      if(RV.t0){const e=Date.now()-RV.t0;rvN=Math.min(6,Math.floor(e/650));rvDone=e>=6*650+400}}
-    const hand=side=>{if(!L)return '';const off=side==='blue'?1:0;return `<div class="mh">${L.hands[side].map((c,i)=>{const o=i*2+off;return o<rvN?`<span class="${o===rvN-1&&!rvDone?'cin':''}">${card(c)}</span>`:`<span>${card('?','bk')}</span>`}).join('')}</div><span class="tl">${rvDone?E(L.handLabel[side]):'&nbsp;'}</span>`};
+        if(!late)for(let k=1;k<=9;k++)RV.tm.push(setTimeout(()=>{try{if(k<=3||(k>=5&&k<=7))GS.thud();draw()}catch{}},k*650+(k>8?350:0)))}
+      if(RV.t0){const e=Date.now()-RV.t0;stp=Math.min(9,Math.floor(e/650));rvDone=stp>=9&&e>=9*650+350}}
+    const hand=side=>{if(!L)return '';const base=side==='blue'?4:0,cnt=Math.max(0,Math.min(3,stp-base)),lab=stp>=base+4;return `<div class="mh">${L.hands[side].map((c,i)=>i<cnt?`<span class="${i===cnt-1&&!lab?'cin':''}">${card(c)}</span>`:`<span>${card('?','bk')}</span>`).join('')}</div><span class="tl">${lab?E(L.handLabel[side]):'&nbsp;'}</span>`};
     const tl=s=>v.tot[s]?`${K(v.tot[s])} bet`+(v.mine[s]?` · you ${K(v.mine[s])}`:''):'';
     const side=(s,n)=>{const res=L&&st!=='betting'&&rvDone,won=res&&L.winner===s;return `<button class="side btn ${s} ${won?'won':res?'lost':''}" data-bet="${s}" ${st==='betting'?'':'disabled'}><span class="sh"><i class="dt"></i><b>${n}</b><em class="px">${pay[s]||1.9}x</em></span>${st==='betting'?`<span class="tl">${tl(s)||'&nbsp;'}</span>`:hand(s)}</button>`};
     const w10=st==='between'?Math.ceil(10-(Date.now()+skew-(v.since||0))/1000):1;
@@ -4071,8 +4071,8 @@ const GP=(function(){
   function snd(p,x){
     if(!x||!p||p.g!==x.g||p.room!==x.room){GS.turn('gp',false);return}
     if(x.g==='royale'){const sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
-      if(p.round===x.round&&sum(x.mine)>sum(p.mine))GS.beep(1);
-      if(x.state==='between'&&p.state!=='between'&&x.last&&x.last.won>0)GS.win();return}
+      GS.turn('gproyale',x.state==='betting',x.deadline,skew,true);
+      if(x.state==='between'&&p.state!=='between'&&x.last&&x.last.won>0)setTimeout(()=>{try{GS.win(true)}catch{}},5900);return}
     if(x.g==='cricket'){if(x.winner&&x.winner!==p.winner&&(x.players||[]).some(q=>q.me&&q.n===x.winner))GS.win();return}
     if(x.pending&&(!p.pending||x.round!==p.round))GS.beep(1);
     GS.turn('gp'+x.g,!!x.pending,x.deadline,skew);

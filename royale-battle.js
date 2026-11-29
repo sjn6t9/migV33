@@ -442,7 +442,7 @@ class RoyaleBattle {
       }
 
       // let the panel reveal the cards one by one first, then post the result to the chat
-      await new Promise((res) => setTimeout(res, 5800));
+      await new Promise((res) => setTimeout(res, 6200));
       this.send(
         `🔴 Red: ${show('red')}\n🔵 Blue: ${show('blue')}\n\n` +
         `${icon} ${OPTION_LABEL[r.winner]} wins with ${catLabel}!\n` +
