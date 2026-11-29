@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { pdfLines, qatarVisa } from "./pdftext.js";
+import { readPassportVisa, ocrReady } from "./ocr.js";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { COUNTRIES, HOURLY, STAGES, CL_STAGES, STAFF_PERMS, LABEL, INITIAL, TEAM_DEPTS, VISA_FIELDS, VISA_DATES, clCountryOk, CL_REGIONS } from "../src/constants.js";
@@ -3680,6 +3681,17 @@ const myPassports = u => { const M = last10(u.profile?.phone || u.phone), P = St
     .map(p => ({ id: p.id, name: p.name, passport: p.passport, country: p.country || "", lists: ppLists(p), vstatus: p.vstatus || {}, profession: p.fiji?.profession || "", at: p.at,
       clearance: (() => { const c = db.clearances.find(c => String(worker(c.workerId)?.passport || c.passport || "").replace(/\s+/g, "").toUpperCase() === p.passport); return c ? { status: c.status, statusText: c.statusText || "", country: c.country } : null; })() })); };
 // the visa copy (the Qatar MOI printed visa PDF): visa number, job title (English/Arabic), sponsor (company, Arabic), names
+// Kuwait: the scanned passport and e-visa pages in one PDF → the holder's signature (its place on the bio page),
+// passport number and name from the passport's MRZ, the occupation and the sponsor (company, Arabic) from the e-visa
+A["kw.readDocs"] = async (d, u) => {
+  must(can(u, "clearance") || can(u, "visa"), "You do not have permission for this.", 403); limit(u.id, "kwocr", 60, 3600e3);
+  const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || "")); must(m && /pdf/i.test(m[1]), "Choose the passport and visa PDF.");
+  const buf = Buffer.from(m[2], "base64"); must(buf.length < 25e6 && /^%PDF/.test(buf.subarray(0, 5).toString("latin1")), "This is not a PDF file.");
+  must(await ocrReady(), "The server cannot read scanned pages yet: its reading tool (Tesseract) is still being installed. Try again in a few minutes.");
+  const r = await readPassportVisa(buf); must(r.pages, "There is no scanned page in this PDF.");
+  return { name: r.name || "", passport: r.passport || "", job: r.job || "", companyAr: r.companyAr || "", sigBox: r.sigBox || null,
+    passportPage: r.passportJpg ? `data:image/jpeg;base64,${r.passportJpg.toString("base64")}` : "", found: { passport: r.passportPage !== undefined, visa: r.job !== undefined } };
+};
 A["visa.read"] = async (d, u) => {
   must(can(u, "clearance") || can(u, "visa"), "You do not have permission for this.", 403); limit(u.id, "visaread", 300, 3600e3);
   let buf;

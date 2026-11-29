@@ -301,7 +301,7 @@ export const newBarcodes = () => { const y = new Date().getFullYear(), r = n => 
 
 /* English company name from the Arabic one (as on the Qatar visa "Sponsor Name"): known words are translated,
    the proper name is written out in Latin letters */
-const CO_EN = { "تجارة": "Trading", "التجارة": "Trading", "خدمات": "Services", "الخدمات": "Services", "مقاولات": "Contracting", "المقاولات": "Contracting", "شركة": "Company", "مجموعة": "Group",
+const CO_EN = { "مطاعم": "Restaurants", "المطاعم": "Restaurants", "الكويت": "Kuwait", "الكويتية": "Kuwaiti", "تجارة": "Trading", "التجارة": "Trading", "خدمات": "Services", "الخدمات": "Services", "مقاولات": "Contracting", "المقاولات": "Contracting", "شركة": "Company", "مجموعة": "Group",
   "انشاءات": "Construction", "الانشاءات": "Construction", "إنشاءات": "Construction", "الإنشاءات": "Construction", "تنظيف": "Cleaning", "التنظيف": "Cleaning", "نقل": "Transport", "النقل": "Transport",
   "هندسة": "Engineering", "الهندسة": "Engineering", "العامة": "General", "عامة": "General", "صيانة": "Maintenance", "الصيانة": "Maintenance", "مطعم": "Restaurant", "فندق": "Hotel", "مقهى": "Cafe",
   "الدولية": "International", "دولية": "International", "القابضة": "Holding", "صناعات": "Industries", "الصناعات": "Industries", "الصناعية": "Industrial", "الكهربائية": "Electrical", "كهرباء": "Electrical",
@@ -327,17 +327,24 @@ function latin(w) {
   else if (/^[^aeiou]+$/.test(s)) s = s.replace(/^(.)/, "$1a");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+const EN_PLACE = new Set(["Qatar", "Doha", "Kuwait", "Gulf", "Arabia", "East", "Middle", "International", "Modern", "General"]);
 export function companyEn(ar) {
-  const words = String(ar || "").replace(/[ً-ٟـ]/g, "").trim().split(/\s+/).filter(Boolean); if (!words.length) return "";
-  const out = [];
+  // a word ending in ه written for ة (شركه, سفينه) reads as ة
+  const words = String(ar || "").replace(/[ً-ٟـ]/g, "").trim().split(/\s+/).filter(Boolean).map(w => w.length > 2 && /ه$/.test(w) && CO_EN[w.slice(0, -1) + "ة"] ? w.slice(0, -1) + "ة" : w); if (!words.length) return "";
+  const out = [], kinds = [];
   for (let w of words) {
     let and = false;
-    if (CO_EN[w]) { out.push(CO_EN[w]); continue; }
+    if (CO_EN[w]) { out.push(CO_EN[w]); kinds.push("k"); continue; }
     if (/^و/.test(w) && w.length > 3 && (CO_EN[w.slice(1)] || CO_EN[w.slice(1).replace(/^ل/, "ال")])) { and = true; w = w.slice(1); }
     let base = CO_EN[w] || CO_EN[w.replace(/^لل/, "ال")] || CO_EN[w.replace(/^ل/, "")] || CO_EN[w.replace(/^ال/, "")];
-    if (base) { out.push((and ? "& " : "") + base); continue; }
-    out.push(/^ال../.test(w) ? "Al " + latin(w.slice(2)) : latin(w));
+    if (base) { out.push((and ? "& " : "") + base); kinds.push("k"); continue; }
+    out.push(/^ال../.test(w) ? "Al " + latin(w.replace(/ه$/, "ة").slice(2)) : latin(w.replace(/ه$/, "ة"))); kinds.push("n");
   }
+  // what the company is (مطاعم, فندق …) comes after its name in English: "شركة مطاعم سفينة الكويت" → "Safina Kuwait Restaurants Company"
+  const firstName = kinds.indexOf("n");
+  if (firstName > 0) { const lead = out.slice(0, firstName), keep = lead.filter(t => /^(Company|Group|Establishment)$/.test(t)), move = lead.filter(t => !keep.includes(t) && !EN_PLACE.has(t));
+    let rest = out.slice(firstName); const lastName = rest.reduce((m, t, i) => (kinds[firstName + i] === "n" || EN_PLACE.has(t) ? i : m), 0);
+    rest = [...rest.slice(0, lastName + 1), ...move, ...rest.slice(lastName + 1)]; out.splice(0, out.length, ...keep, ...lead.filter(t => EN_PLACE.has(t)), ...rest); }
   // "شركة النور للمقاولات" reads "Al Noor Contracting Company" in English
   while (out.length > 1 && /^(Company|Group|Establishment)$/.test(out[0])) { const t = out.shift(); out.splice(out[out.length - 1] === "W.L.L" ? out.length - 1 : out.length, 0, t); }
   return out.join(" ").replace(/\s+/g, " ").trim();

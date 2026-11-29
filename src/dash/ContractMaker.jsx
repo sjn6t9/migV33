@@ -6,7 +6,7 @@ import { LuDownload, LuSave, LuSignature, LuRefreshCw, LuUpload, LuX, LuTriangle
 import { store } from "../store.js";
 import { act, toast, closeModal, readAsDataUrl } from "../actions.js";
 import { Field } from "./shared.jsx";
-import { drawContract, canvasPdf, inkFrom, nameAr, jobAr, companyAr, addrAr, newBarcodes, contractFor, pdfPicture, penSig, penStyleOf, PEN_STYLES } from "../contract.js";
+import { drawContract, canvasPdf, inkFrom, nameAr, jobAr, companyAr, companyEn, addrAr, newBarcodes, contractFor, pdfPicture, penSig, penStyleOf, PEN_STYLES } from "../contract.js";
 import { isImgCopy } from "./Passports.jsx";
 import { isEurope, euDefaults, drawEuContract, euCurrency } from "../euContract.js";
 import { kwDefaults, drawKwContract } from "../kwContract.js";
@@ -52,10 +52,22 @@ function KwContractMaker({ v, sig: sig0 }) {
     setBusy(false); if (r) closeModal(); };
   const saved = (store.S.passports || []).find(p => p.id === v.id)?.contract;
   const F = (k, label, o = {}) => <Field label={label} hint={o.hint}><input type={o.type || "text"} dir={o.dir} value={d[k] || ""} placeholder={o.ph} onChange={e => set(o.on ? o.on(e.target.value) : { [k]: e.target.value })} /></Field>;
+  // the passport and visa scan (one PDF): signature from the passport page, the job and the company from the e-visa
+  const [reading, setReading] = React.useState(false);
+  const readDocs = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (!/pdf/i.test(f.type)) return toast("Choose the passport and visa PDF.");
+    setReading(true); const r = await act("kw.readDocs", { data: await readAsDataUrl(f) }); setReading(false); if (!r) return;
+    const co = r.companyAr ? companyEn(r.companyAr) : "";
+    set({ ...(r.job ? { job: r.job } : {}), ...(r.companyAr ? { companyAr: r.companyAr, company: co || d.company } : {}), ...(!d.passport && r.passport ? { passport: r.passport } : {}), ...(!d.name && r.name ? { name: r.name } : {}) });
+    if (r.passportPage) P.usePage(r.passportPage, r.sigBox);
+    const got = [r.passportPage && "signature", r.job && "job", r.companyAr && "company"].filter(Boolean);
+    toast(got.length ? `From the scan: ${got.join(", ")}. Check them before saving.` : "Nothing could be read from this scan. Fill the fields by hand.");
+    if (r.passport && v.passport && r.passport !== String(v.passport).replace(/\s+/g, "").toUpperCase()) toast(`Careful: the scanned passport is ${r.passport}.`); };
   return <div className="ctm">
     <div className="ctm-head"><h3><LuSignature /> Employment contract · Kuwait</h3><span className="muted small" data-notr>{`${v.name} · ${v.passport || ""}`}</span></div>
     <div className="ctm-grid">
       <div className="ctm-form">
+        <div className="ctm-scan"><label className="btn"><LuUpload /> {reading ? "Reading the scan…" : "Passport & visa scan (PDF)"}<input type="file" accept="application/pdf,.pdf" hidden disabled={reading} onChange={readDocs} /></label>
+          <span className="muted small">The worker's signature comes from the passport page, the job and the company from the e-visa.</span></div>
         <div className="fgrid">
           {F("company", "Company name (English)", { on: x => ({ company: x, companyAr: companyAr(x) }) })}
           {F("companyAr", "Company name (Arabic)", { dir: "rtl", hint: "Made from the English name; correct it if needed" })}
@@ -84,7 +96,9 @@ function usePassportSig(v) {
       .catch(() => live && setPdfNote("The passport copy PDF could not be read. Upload it as a photo (JPG/PNG).")); return () => { live = false; }; }, []);
   const [crop, setCropS] = React.useState([0.05, 0.62, 0.42, 0.14]), [cropDone, setCropDone] = React.useState(0);
   const setCrop = (c, done) => { if (c) setCropS(c); if (done) setCropDone(n => n + 1); };
-  return { copy, copyImg, pdfNote, crop, cropDone, setCrop };
+  // another picture (the passport page found in an uploaded scan) with the signature's place already marked
+  const usePage = (url, box) => { setCopyImg(url); setPdfNote(""); if (box) setCropS(box); setCropDone(n => n + 1); };
+  return { copy, copyImg, pdfNote, crop, cropDone, setCrop, usePage };
 }
 
 /* the company's pen signature: 20 hands, one after another (◀ ▶), or picked from all of them */

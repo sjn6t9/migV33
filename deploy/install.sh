@@ -42,6 +42,8 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'process.versions.node.spli
 fi
 command -v git >/dev/null 2>&1 || apt-get install -y git
 command -v openssl >/dev/null 2>&1 || apt-get install -y openssl
+# reading scanned passport and visa pages: Tesseract OCR (English, Arabic) and ImageMagick
+{ command -v tesseract >/dev/null 2>&1 && tesseract --list-langs 2>&1 | grep -qx ara && command -v convert >/dev/null 2>&1; } || apt-get install -y -qq tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara imagemagick >/dev/null || true
 echo "node $(node -v)"
 
 say "2/6 Getting the code"
