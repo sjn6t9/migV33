@@ -433,3 +433,12 @@ img.badge-ic{display:inline-block;vertical-align:-0.15em;object-fit:contain}
 /* a boss's staff who may confirm for them */
 .dlg-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 14px;margin-top:8px}
 .ctm-scan{display:flex;flex-direction:column;gap:6px;padding:10px 12px;margin-bottom:12px;border:1px dashed var(--line,#cfd4dc);border-radius:12px}
+.stp-raims{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px 12px;padding:10px 12px;border:1px solid var(--line,#e3e3e8);border-radius:12px;margin-bottom:10px}
+.stp-raims>p{grid-column:1/-1;margin:0}
+.stp-tick{display:inline-flex;align-items:center;gap:6px}
+.stp-tick input{width:16px;height:16px;margin:0;accent-color:#16794c}
+.stp-tick svg{display:none}
+.stp-tick.on{color:#16794c;font-weight:600}
+.stp-need{text-align:right;margin:6px 0 0}
+@media (max-width:760px){.stp-raims{grid-template-columns:1fr}}
+.stp-tick{align-items:flex-start}.stp-tick input{margin-top:3px;flex:none}

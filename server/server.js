@@ -1406,6 +1406,37 @@ async function raimsOpen(search = "") {
 }
 /* the RAIMS EC application list from its API: rows [EC Ref No (IC), status name, RID:<application id>] */
 const raimsApis = t => [...new Set([...String(t || "").matchAll(/["'`]((?:https?:\/\/raims\.oep\.gov\.bd)?\/?api\/v\d\/[^"'`\s$]{3,160})["'`]/gi)].map(m => m[1]))];
+/* the stamp's details for one worker of an EC application, read from RAIMS' own data by the names of its fields:
+   the worker's object first (address, mobile, visa, job, salary), then the application around it (employer, cost) */
+function raimsFlat(o, depth = 3, pre = "", out = []) {
+  if (!o || typeof o !== "object" || depth < 0) return out;
+  for (const [k, v] of Object.entries(o)) { const key = pre ? `${pre}.${k}` : k;
+    if (v == null || v === "") continue;
+    if (Array.isArray(v)) continue; // lists hold other workers or documents
+    if (typeof v === "object") raimsFlat(v, depth - 1, key, out); else out.push([key.toLowerCase(), String(v).trim()]); }
+  return out;
+}
+function raimsStampInfo(person, chain = []) {
+  const P = raimsFlat(person), A = chain.flatMap(o => raimsFlat(o, 2)), all = [...P, ...A];
+  const pick = (L, re, not = /^$/, ok = v => v) => { for (const [k, v] of L) if (re.test(k) && !not.test(k) && v && !/^(null|n\/a|-|0)$/i.test(v) && ok(v)) return v; return ""; };
+  const notId = /(^|[._])(id|uuid|code|slug|status|type|created|updated|deleted)$|_id$|\.id$|photo|image|file|url|path|bn$|_bn|bangla|bengali/;
+  const txt = v => !/^\d+$/.test(v) || v.length > 6;
+  const up = pick(P, /(upazila|upazilla|thana|police_?station|ps)(\.name|\.name_?en|_?name)?$/, /bn|bangla/), dist = pick(P, /district(\.name|\.name_?en|_?name)?$/, /bn|bangla/);
+  const address = up || dist ? [up, dist].filter(Boolean).join(", ") : pick(P, /(permanent|present)?_?address$/, notId, txt);
+  const emp = re => pick(all, new RegExp(`(employer|company|sponsor|establishment)[^.]*\\.?${re}`), notId, txt) || pick(all, new RegExp(`^(employer|company|sponsor)s?\\.${re}`), notId, txt);
+  const salary = pick(P, /salary|wage/, /currency|type|_id$/) || pick(A, /salary|wage/, /currency|type|_id$/);
+  const currency = pick(all, /currency(\.name|\.code|_?code|_?name)?$/, /_id$/);
+  return {
+    mobile: pick(P, /(^|\.)(mobile|phone|contact)(_?no|_?number)?$/, /emergency|nominee|father|mother|spouse|agent|employer|company/),
+    address: String(address).toUpperCase(),
+    visaNo: pick(all, /visa_?(no|number)$|^visa$/, notId),
+    job: String(pick(P, /(profession|occupation|designation|trade|job_?title|position)(\.name|\.name_?en|_?name)?$/, notId, txt) || pick(A, /(profession|occupation|designation|trade|job_?title|position)(\.name|\.name_?en|_?name)?$/, notId, txt)).toUpperCase(),
+    salary: salary ? `${salary}${currency && !salary.includes(currency) ? ` ${currency}` : ""}`.trim() : "",
+    employer: emp("(name|name_?en|title)$") || pick(all, /^(employer|company|sponsor)(_?name)?$/, notId, txt),
+    empAddress: emp("address$"), empPhone: emp("(phone|mobile|tel|telephone|contact)(_?no|_?number)?$"),
+    cost: pick(all, /migration_?cost|migration_?fee|recruit(ment)?_?cost/, /_id$/),
+  };
+}
 /* workers of one EC application from the RAIMS API (api/v1/agency/ec/application/individual/<id>…, as the RAIMS page asks) */
 let raimsAppTpl = "";
 async function raimsAppApi(J, rid, key, referer) {
@@ -1413,16 +1444,16 @@ async function raimsAppApi(J, rid, key, referer) {
   for (const t of T) {
     let x; try { x = await rq(J, t.replace("{id}", rid), { headers: { Authorization: `Bearer ${key}`, Accept: "application/json", "X-Requested-With": "XMLHttpRequest", Referer: referer } }); } catch { continue; }
     if (x.r.status >= 400) continue; let j; try { j = JSON.parse(x.text); } catch { continue; }
-    const out = [], walk = (v, up) => { if (Array.isArray(v)) return v.forEach(z => walk(z, up)); if (!v || typeof v !== "object") return;
+    const out = [], chain = [], walk = (v, up) => { if (Array.isArray(v)) return v.forEach(z => walk(z, up)); if (!v || typeof v !== "object") return;
       const E = Object.entries(v), pv = E.find(([k, z]) => /passport/i.test(k) && !/old|other|prev|return|issue|expir|date|place|type/i.test(k) && typeof z === "string" && /^[A-Z]{1,2}\d{7,8}$/.test(z.trim()));
       if (pv) { const nm = (E.find(([k, z]) => /^(full_?)?name(_?en(glish)?)?$|^(employee|emigrant|worker)_?name$/i.test(k) && typeof z === "string") || [])[1] || "";
         const ct = (E.find(([k, z]) => /country/i.test(k) && typeof z === "string") || [])[1] || (E.find(([k, z]) => /country/i.test(k) && z && typeof z === "object" && z.name) || [])[1]?.name || up || "";
-        out.push({ name: String(nm).trim(), passport: pv[1].trim(), country: String(ct).trim() }); }
+        out.push({ name: String(nm).trim(), passport: pv[1].trim(), country: String(ct).trim(), info: raimsStampInfo(v, chain.slice().reverse()) }); }
       const c2 = (E.find(([k, z]) => /country/i.test(k) && typeof z === "string") || [])[1] || (E.find(([k, z]) => /country/i.test(k) && z && typeof z === "object" && z.name) || [])[1]?.name || up;
-      for (const [, z] of E) if (z && typeof z === "object") walk(z, c2); };
+      chain.push(v); for (const [, z] of E) if (z && typeof z === "object") walk(z, c2); chain.pop(); };
     walk(j, "");
     const seen = new Set(), people = out.filter(p => !seen.has(p.passport) && seen.add(p.passport));
-    if (people.length) { raimsAppTpl = t; return { people, json: j }; }
+    if (people.length) { raimsAppTpl = t; lastRaims.set("app", { url: t.replace("{id}", rid), json: j }); return { people, json: j }; }
   }
   return { people: [] };
 }
@@ -1764,6 +1795,7 @@ A["admin.raims"] = async (d, u) => {
     if (before?.pass && before.email === email && d.password) { delete db.raims.last; return { msg: `New RAIMS password saved for ${email}.` }; }
     return { msg: `Signed in to RAIMS as ${email}.` };
   }
+  if (d.op === "rawApp") { must(u.role === "admin", "Only the admin can download this.", 403); const x = lastRaims.get("app"); must(x, "Search RAIMS first."); return { url: x.url, json: x.json }; }
   if (d.op === "rawPage") { must(u.role === "admin", "Only the admin can download this.", 403); const x = lastRaims.get("page"); must(x, "Search RAIMS first."); return { url: x.url, html: x.html }; }
   if (d.op === "remove" || d.op === "logout") {
     must(u.role === "admin", "Only the admin can change the RAIMS sign-in.", 403);
@@ -1790,7 +1822,7 @@ A["admin.raims"] = async (d, u) => {
         for (const c of [...Object.keys(COUNTRIES), ...CL_REGIONS.flatMap(([, L]) => L)]) { const j = seg.indexOf(c.toLowerCase()); if (j >= 0 && (j < at || (j === at && c.length > best.length))) { at = j; best = c; } } return best; })();
       const people = [];
       { const rid = (/individual\/(\d+)/.exec(link) || [])[1], ak = raimsApiKey(pg.text) || key0;
-        if (rid && ak) { const a = await raimsAppApi(J, rid, ak, pg.url).catch(() => ({ people: [] })); for (const x of a.people) people.push({ ic: icp, name: x.name, passport: x.passport, country: x.country || ctry }); } }
+        if (rid && ak) { const a = await raimsAppApi(J, rid, ak, pg.url).catch(() => ({ people: [] })); for (const x of a.people) people.push({ ic: icp, name: x.name, passport: x.passport, country: x.country || ctry, info: x.info }); } }
       if (!people.length) for (const m of pg.text.matchAll(/<table[\s\S]*?<\/table>/gi)) {
         const t = raimsRows(m[0]); if (!t.rows.some(r => PPR.test(r.join(" ")))) continue;
         const H = t.head.map(h => h.toLowerCase()), c = re => H.findIndex(h => re.test(h)), ci = { name: c(/name/), pp: c(/passport/), country: c(/country|destination/), ic: c(/\bic\b|clearance/) };
@@ -1855,7 +1887,7 @@ A["admin.raims"] = async (d, u) => {
       for (const r of hits) {
         const ic = norm(String(r.ref_no || "")), ct = r.country?.name || "";
         const objs = []; const walk = v => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") { const pv = Object.entries(v).find(([k, x]) => /passport/i.test(k) && typeof x === "string" && /^[A-Z]{1,2}\d{7,8}$/.test(x.trim())); if (pv) objs.push([v, pv[1].trim()]); else Object.values(v).forEach(walk); } }; walk(r);
-        if (objs.length) { for (const [o, pp] of objs) people.push({ ic, name: String((Object.entries(o).find(([k, x]) => /name/i.test(k) && !/father|mother|spouse|agency|agent|employer|company|file|user|country|bn|bangla/i.test(k) && typeof x === "string") || [])[1] || "").trim(), passport: pp, country: ct }); continue; }
+        if (objs.length && !d.stamp) { for (const [o, pp] of objs) people.push({ ic, name: String((Object.entries(o).find(([k, x]) => /name/i.test(k) && !/father|mother|spouse|agency|agent|employer|company|file|user|country|bn|bangla/i.test(k) && typeof x === "string") || [])[1] || "").trim(), passport: pp, country: ct }); continue; }
         if (r.id) { const x = await showPage(A2.J, `/agency/ec/application/individual/${r.id}/show`, ic, ct, A2.key); people.push(...x.people); }
       }
       const seen = new Set(); people = people.filter(x => x.passport && !seen.has(x.passport) && seen.add(x.passport));
@@ -3798,7 +3830,7 @@ A["stamp"] = async (d, u) => {
     const items = (Array.isArray(d.items) ? d.items : []).slice(0, 100).map(stItem); must(items.length, "Add at least one worker.");
     const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
     const office = stOffice(d.office); must(office.name && office.office, "Enter the office that signs.");
-    const rec = { date: okDay(d.date) || now().slice(0, 10), country: str(d.country, 60), countryBn: str(d.countryBn, 60), count: str(d.count, 60), office, items, signatures: d.signatures !== false };
+    const rec = { icNo: str(d.icNo, 40).toUpperCase(), raimsId: /^\d{4,12}$/.test(String(d.raimsId || "")) ? String(d.raimsId) : "", date: okDay(d.date) || now().slice(0, 10), country: str(d.country, 60), countryBn: str(d.countryBn, 60), count: str(d.count, 60), office, items, signatures: d.signatures !== false };
     must(rec.country || rec.countryBn, "Choose the country.");
     // the office is kept for next time (its own signature, if one was uploaded, stays with it)
     const oi = S.offices.findIndex(o => o.office.toLowerCase() === office.office.toLowerCase() && o.rl === office.rl);

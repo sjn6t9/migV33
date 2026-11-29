@@ -2,7 +2,7 @@
 // Workers are added by passport number: their details come from the passport entries, then RAIMS Pre EC Check; the
 // country, the number of workers and the office that signs can be changed. Stamps are kept and can be corrected later.
 import React from "react";
-import { LuPlus, LuX, LuShieldCheck, LuFileDown, LuEye, LuPencil, LuTrash2, LuUpload, LuSave, LuChevronDown, LuChevronRight, LuSearch } from "react-icons/lu";
+import { LuPlus, LuX, LuShieldCheck, LuFileDown, LuEye, LuPencil, LuTrash2, LuUpload, LuSave, LuChevronDown, LuChevronRight, LuSearch, LuCheck } from "react-icons/lu";
 import { store, fdate } from "../store.js";
 import { act, toast, confirmBox, readUpload } from "../actions.js";
 import { canvasPdf } from "../contract.js";
@@ -29,10 +29,11 @@ function fromEntry(p) {
     employer: E.company || K.company || J.company || "", empAddress: E.companyAddress || K.companyAddress || J.companyAddress || "", empPhone: E.mobile || K.mobile || J.companyMobile || "" };
 }
 const lastOffice = () => { const t = ST().list[0]; return t?.office ? { ...STAMP_OFFICE, ...t.office } : { ...STAMP_OFFICE }; };
-const blank = () => ({ id: "", date: today(), country: "", countryBn: "", bnAuto: true, count: "", countAuto: true, office: lastOffice(), signatures: true, rows: [newRow(ST().list[0]?.items?.[0])], sig: null });
-const fromRec = t => ({ id: t.id, no: t.no, date: t.date, country: t.country, countryBn: t.countryBn || countryBn(t.country), bnAuto: !t.countryBn || t.countryBn === countryBn(t.country),
+const NOTICK = { country: false, countryBn: false, count: false, sig: false };
+const blank = () => ({ id: "", ic: "", rid: "", ok: { ...NOTICK }, date: today(), country: "", countryBn: "", bnAuto: true, count: "", countAuto: true, office: lastOffice(), signatures: true, rows: [newRow(ST().list[0]?.items?.[0])], sig: null });
+const fromRec = t => ({ id: t.id, no: t.no, ic: t.icNo || "", rid: t.raimsId || "", ok: { ...NOTICK }, date: t.date, country: t.country, countryBn: t.countryBn || countryBn(t.country), bnAuto: !t.countryBn || t.countryBn === countryBn(t.country),
   count: t.count || countBn(t.items.length), countAuto: !t.count || t.count === countBn(t.items.length), office: { ...STAMP_OFFICE, ...t.office }, signatures: t.signatures !== false,
-  rows: t.items.map(x => ({ ...newRow(), ...x, filled: x.passport })), sig: null });
+  rows: t.items.map(x => ({ ...newRow(), ...x, filled: x.passport })).concat(t.items.length ? [] : [newRow()]), sig: null });
 
 // the signature and seal images for an office: its own uploaded signature, or the built-in ones of Al-Haqq (RL 2584)
 async function officeImages(office, sigUpload) {
@@ -46,11 +47,15 @@ const toDoc = (v, n) => ({ country: v.country, countryBn: v.countryBn || country
 
 function StampForm({ init, onDone }) {
   const [v, setV] = React.useState(init), [busy, setBusy] = React.useState(""), [prev, setPrev] = React.useState(null), [offOpen, setOffOpen] = React.useState(false);
-  const set = x => setV(o => ({ ...o, ...x }));
+  const TICKS = { country: ["country"], countryBn: ["country", "countryBn", "bnAuto"], count: ["count", "countAuto"], sig: ["signatures", "office", "sig"] };
+  const set = x => setV(o => { const ok = { ...o.ok }; for (const [t, ks] of Object.entries(TICKS)) if (ks.some(k => k in x)) ok[t] = false; return { ...o, ...x, ok }; });
+  const tick = (t, on) => setV(o => ({ ...o, ok: { ...o.ok, [t]: on }, ...(t === "count" ? { okN: o.rows.filter(r => r.passport.trim() || r.name.trim()).length } : {}) }));
+  const nNow = v.rows.filter(r => r.passport.trim() || r.name.trim()).length, countOk = v.ok.count && v.okN === nNow; // a worker added or removed: count again
+  const allOk = v.ok.country && v.ok.countryBn && countOk && v.ok.sig;
   const setRow = (k, x) => setV(o => ({ ...o, rows: o.rows.map(r => r.k === k ? { ...r, ...x } : r) }));
   const setOff = x => setV(o => { const of = { ...o.office, ...x };
     if (x.rl !== undefined) of.seal = /RL-\s*\d*/i.test(of.seal) ? of.seal.replace(/RL-\s*\d*/i, `RL-${x.rl}`) : of.seal; // the seal's RL follows the RL
-    return { ...o, office: of }; });
+    return { ...o, office: of, ok: { ...o.ok, sig: false } }; });
   const pickOffice = name => { const o = ST().offices.find(x => x.office === name); if (o) setV(s => ({ ...s, office: { name: o.name, role: o.role, office: o.office, rl: o.rl, seal: o.seal } })); else setOff({ office: name }); };
   const ready = v.rows.filter(r => r.passport.trim() || r.name.trim());
   const fill = async r => { // the worker's details: the office's passport entry, then RAIMS Pre EC Check
@@ -68,6 +73,32 @@ function StampForm({ init, onDone }) {
       } else setRow(r.k, { pre: p ? "entry" : "none" });
     }
   };
+  /* RAIMS: an IC number or RAIMS number → one row for each worker of that clearance, with the details RAIMS has */
+  const [rq, setRq] = React.useState(""), [rbusy, setRbusy] = React.useState(false);
+  const raims = async () => {
+    const q = rq.trim(); if (q.length < 3) return toast("Enter the IC number, the RAIMS link or its number.");
+    setRbusy(true); const r = await act("admin.raims", { op: "lookup", q, stamp: true }); setRbusy(false);
+    if (r?.problem) return toast(r.problem); if (!r?.people?.length) return;
+    const ic = r.people.find(x => x.ic)?.ic || (/^IC/i.test(q) ? q.toUpperCase() : v.ic), rid = /^\d{4,10}$/.test(q) ? q : v.rid;
+    const have = new Set(v.rows.map(x => ppKey(x.passport)).filter(Boolean));
+    const fresh = r.people.filter(x => x.passport && !have.has(ppKey(x.passport)));
+    const tmpl = v.rows.find(x => x.passport.trim()) || v.rows[v.rows.length - 1];
+    const made = fresh.map(x => { const p = passports().find(y => ppKey(y.passport) === ppKey(x.passport)), e = p ? fromEntry(p) : {}, I = x.info || {};
+      const pickv = k => (k === "salary" ? String(I[k] || "").replace(/\bEUR\b/i, "EURO") : I[k]) || e[k] || "";
+      const money = c => /^\d{4,}$/.test(String(c || "").replace(/[,\s]/g, "")) ? `${Number(String(c).replace(/[,\s]/g, "")).toLocaleString("en-IN")}/-` : c;
+      return { ...newRow(tmpl), passport: ppKey(x.passport), name: String(x.name || e.name || "").toUpperCase(), address: shortAddr(I.address) || e.address || "", mobile: pickv("mobile"), visaNo: pickv("visaNo"),
+        job: pickv("job") || tmpl?.job || "", salary: pickv("salary") || tmpl?.salary || "", employer: pickv("employer"), empAddress: pickv("empAddress"), empPhone: pickv("empPhone"), cost: money(I.cost) || tmpl?.cost || "", filled: ppKey(x.passport), pre: "raims" }; });
+    const ctry = r.people.map(x => x.country).find(Boolean) || "";
+    setV(o => ({ ...o, ic, rid, rows: [...o.rows.filter(x => x.passport.trim() || x.name.trim()), ...made], ok: { ...o.ok, count: false, ...(ctry && !o.country ? { country: false, countryBn: false } : {}) },
+      ...(ctry && !o.country ? { country: ctry, ...(o.bnAuto ? { countryBn: countryBn(ctry) } : {}) } : {}) }));
+    toast(`${made.length} workers added from RAIMS${fresh.length < r.people.length ? ` (${r.people.length - fresh.length} already in the list)` : ""}.`);
+    // what RAIMS did not give (name, address, mobile): the passport entry, then Pre EC Check, one by one
+    for (const m of made) if ((!m.name || !m.address || !m.mobile) && store.S.raimsReady) {
+      const x = await act("raims.preEc", { passport: m.passport, returnee: "no" }, { quiet: true });
+      if (x?.ok && x.entry) { const b = x.entry.bmet || {}; setV(o => ({ ...o, rows: o.rows.map(rw => rw.k !== m.k ? rw : { ...rw, ...(rw.name ? {} : { name: String(x.entry.name || "").toUpperCase() }), ...(rw.address || !b.address ? {} : { address: shortAddr(b.address) }), ...(rw.mobile || !b.mobile ? {} : { mobile: b.mobile }) }) })); }
+    }
+  };
+  React.useEffect(() => { const q = rq.trim(); if (!/^\d{6,10}$/.test(q) || rbusy) return; const t = setTimeout(raims, 900); return () => clearTimeout(t); }, [rq]);
   const check = () => {
     if (!ready.length) { toast("Add at least one worker."); return false; }
     for (const r of ready) {
@@ -76,6 +107,7 @@ function StampForm({ init, onDone }) {
     }
     if (!v.country && !v.countryBn.trim()) { toast("Choose the country."); return false; }
     if (!v.office.name.trim() || !v.office.office.trim()) { toast("Enter the office that signs."); return false; }
+    if (!allOk) { toast("Tick Country, Country (in the stamp, Bangla), Number of workers and Signature and seal after checking them."); return false; }
     return true;
   };
   const items = () => ready.map(({ k, pre, filled, ...x }) => ({ ...x, passport: ppKey(x.passport) }));
@@ -86,7 +118,7 @@ function StampForm({ init, onDone }) {
     if (!check()) return; setBusy(pdf ? "pdf" : "save");
     try {
       const d = toDoc(v, ready.length);
-      const r = await act("stamp", { op: "save", id: v.id || undefined, date: v.date, country: v.country, countryBn: d.countryBn, count: d.count, office: v.office, signatures: v.signatures, items: items(), sig: v.sig || undefined });
+      const r = await act("stamp", { op: "save", id: v.id || undefined, icNo: v.ic, raimsId: v.rid, date: v.date, country: v.country, countryBn: d.countryBn, count: d.count, office: v.office, signatures: v.signatures, items: items(), sig: v.sig || undefined });
       if (!r?.ok) return;
       if (pdf) saveBlob(await canvasPdf(await make(), "letter"), fileName());
       toast(v.id ? `Stamp ${r.no} corrected.` : `Stamp ${r.no} saved: ${ready.length} workers.`); onDone();
@@ -97,14 +129,22 @@ function StampForm({ init, onDone }) {
 
   return <div className="card bhc-new">
     <div className="row between"><b>{v.id ? `Correct stamp ${v.no}` : "New stamp"}</b><label className="row6 small">Date <input type="date" value={v.date} onChange={e => set({ date: e.target.value || today() })} /></label></div>
-    <p className="muted small">Type the passport number: the details come from the passport entry, then from RAIMS Pre EC Check. Anything can be changed.</p>
+    <p className="muted small">Enter the RAIMS number or IC number: its workers come into the list with their details, like Add bulk. A passport number can also be typed in a row. Tick the four fields after checking them, then generate.</p>
+    <div className="stp-raims mt10">
+      <Field label="RAIMS number or IC number"><div className="preec-pp"><input type="text" value={rq} maxLength={400} placeholder="RAIMS number, e.g. 1701417" autoCapitalize="off" spellCheck={false}
+        onChange={e => { const x = e.target.value, m = /individual\/(\d+)\/show/i.exec(x); setRq(m ? m[1] : x); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); raims(); } }} />
+        <button type="button" className="btn sm pri" disabled={rbusy || !store.S.raimsReady} onClick={raims}><LuSearch /> {rbusy ? "Searching RAIMS…" : "Search"}</button></div></Field>
+      <Field label="IC number"><input type="text" value={v.ic} maxLength={40} placeholder="IC-2026-RL1217-000000" autoCapitalize="characters" onChange={e => set({ ic: e.target.value.toUpperCase().replace(/\s+/g, "") })} /></Field>
+      {!store.S.raimsReady && <p className="muted small">Set the RAIMS sign-in first (RAIMS button above).</p>}
+    </div>
     <div className="bhc-row stp-head">
       <span />
-      <Field label="Country"><CountrySelect value={v.country} onChange={c => set({ country: c, ...(v.bnAuto ? { countryBn: countryBn(c) } : {}) })} label="Country" /></Field>
-      <Field label="Country (in the stamp, Bangla)"><input type="text" value={v.countryBn} maxLength={60} placeholder="ইতালি" onChange={e => set({ countryBn: e.target.value, bnAuto: !e.target.value })} /></Field>
-      <Field label="Number of workers"><input type="text" value={v.countAuto ? countBn(n) : v.count} maxLength={60} onChange={e => set({ count: e.target.value, countAuto: !e.target.value })} />
+      <Field label={<Tick on={v.ok.country} set={x => tick("country", x)} label="Country" />}><CountrySelect value={v.country} onChange={c => set({ country: c, ...(v.bnAuto ? { countryBn: countryBn(c) } : {}) })} label="Country" /></Field>
+      <Field label={<Tick on={v.ok.countryBn} set={x => tick("countryBn", x)} label="Country (in the stamp, Bangla)" />}><input type="text" value={v.countryBn} maxLength={60} placeholder="ইতালি" onChange={e => set({ countryBn: e.target.value, bnAuto: !e.target.value })} /></Field>
+      <Field label={<Tick on={countOk} set={x => tick("count", x)} label="Number of workers" />}><input type="text" value={v.countAuto ? countBn(n) : v.count} maxLength={60} onChange={e => set({ count: e.target.value, countAuto: !e.target.value })} />
         {!v.countAuto && <button type="button" className="btn sm link" onClick={() => set({ countAuto: true })}>{`Count again (${countBn(n)})`}</button>}</Field>
-      <Field label="Signature and seal"><label className="chk"><input type="checkbox" checked={v.signatures} onChange={e => set({ signatures: e.target.checked })} /> On every page</label></Field>
+      <Field label={<Tick on={v.ok.sig} set={x => tick("sig", x)} label="Signature and seal" />}><select value={v.signatures ? "1" : "0"} onChange={e => set({ signatures: e.target.value === "1" })} aria-label="Signature and seal">
+        <option value="1">On every page</option><option value="0">Without (sign by hand)</option></select></Field>
       <Field label="Office that signs" full><div className="bhc-co">
         <div className="row6"><input type="text" value={v.office.office} list="stamp-offices" maxLength={120} placeholder="আল হাক্ক ওভারসীজ" aria-label="Office name" onChange={e => pickOffice(e.target.value)} />
           <label className="row6 small">RL <input type="text" value={v.office.rl} maxLength={10} style={{ width: 80 }} aria-label="RL number" onChange={e => setOff({ rl: e.target.value.replace(/[^0-9]/g, "") })} /></label>
@@ -124,7 +164,7 @@ function StampForm({ init, onDone }) {
         <span className="bhc-sl">{i + 1}.</span>
         <Field label="Passport No."><div className="preec-pp"><input type="text" value={r.passport} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} onChange={e => setRow(r.k, { passport: e.target.value.toUpperCase(), pre: "" })} onBlur={() => fill(r)} />
           <button type="button" className="btn sm" disabled={r.pre === "…"} title="Fill the details" onClick={() => fill({ ...r, filled: "" })}><LuShieldCheck /> {r.pre === "…" ? "…" : "Fill"}</button></div>
-          {r.pre === "entry" && <span className="small ok-txt">From the passport entry</span>}{r.pre === "found" && <span className="small ok-txt">Found in Pre EC</span>}{r.pre === "none" && <span className="small bhc-warn">Not found — type the details</span>}</Field>
+          {r.pre === "raims" && <span className="small ok-txt">From RAIMS</span>}{r.pre === "entry" && <span className="small ok-txt">From the passport entry</span>}{r.pre === "found" && <span className="small ok-txt">Found in Pre EC</span>}{r.pre === "none" && <span className="small bhc-warn">Not found — type the details</span>}</Field>
         <Field label="Worker Name"><input type="text" value={r.name} maxLength={120} onChange={e => setRow(r.k, { name: e.target.value.toUpperCase() })} /></Field>
         <Field label="Address (upazila, district)"><input type="text" value={r.address} maxLength={300} placeholder="KERANIGANJ, DHAKA" onChange={e => setRow(r.k, { address: e.target.value.toUpperCase() })} /></Field>
         <Field label="Mobile"><input type="text" value={r.mobile} maxLength={30} placeholder="01XXXXXXXXX" onChange={e => setRow(r.k, { mobile: e.target.value })} /></Field>
@@ -148,13 +188,18 @@ function StampForm({ init, onDone }) {
       {v.id && <button type="button" className="btn sm link" onClick={onDone}><LuX /> Cancel</button>}
       <button type="button" className="btn sm" disabled={!!busy} onClick={preview}><LuEye /> {busy === "preview" ? "…" : "Preview"}</button>
       <button type="button" className="btn sm" disabled={!!busy} onClick={() => save(false)}><LuSave /> {busy === "save" ? "…" : v.id ? "Save changes" : "Save"}</button>
-      <button type="button" className="btn sm pri" disabled={!!busy} onClick={() => save(true)}><LuFileDown /> {busy === "pdf" ? "…" : "Generate stamp (PDF)"}</button>
+      <button type="button" className="btn sm pri" disabled={!!busy || !allOk} title={allOk ? "" : "Tick Country, Country (in the stamp, Bangla), Number of workers and Signature and seal after checking them."} onClick={() => save(true)}><LuFileDown /> {busy === "pdf" ? "…" : "Generate stamp (PDF)"}</button>
     </div>
+    {!allOk && <p className="muted small stp-need">Tick Country, Country (in the stamp, Bangla), Number of workers and Signature and seal after checking them.</p>}
     {prev && <div className="bhc-prev mt10">{prev.map((src, i) => <img key={i} src={src} alt={`Stamp page ${i + 1}`} />)}<button type="button" className="btn sm link" onClick={() => setPrev(null)}><LuX /> Close preview</button></div>}
     <datalist id="stamp-offices">{ST().offices.map(o => <option key={o.id} value={o.office}>{`RL ${o.rl}`}</option>)}</datalist>
   </div>;
 }
 
+// a tick before a field's name: the field was checked (Generate opens when all four are ticked)
+function Tick({ on, set, label }) {
+  return <span className={`stp-tick${on ? " on" : ""}`}><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} aria-label={`${label}: checked`} onClick={e => e.stopPropagation()} />{on && <LuCheck aria-hidden="true" />}{label}</span>;
+}
 export function StampMaker() {
   const T = ST(), me = store.S.me, [form, setForm] = React.useState(() => ({ key: 1, init: blank() })), [q, setQ] = React.useState(""), [open, setOpen] = React.useState(null), [busy, setBusy] = React.useState("");
   const done = () => setForm(f => ({ key: f.key + 1, init: blank() }));
@@ -163,21 +208,21 @@ export function StampMaker() {
     saveBlob(await canvasPdf(await drawStamp({ ...t, office: { ...t.office, sigCustom: im.sigCustom } }, im), "letter"), `Stamp_${t.no}_${t.items.length}_Persons.pdf`); } finally { setBusy(""); } };
   const remove = t => confirmBox(`Remove stamp ${t.no} (${t.items.length} workers)?`, () => act("stamp", { op: "remove", id: t.id }), "Remove");
   const ql = q.trim().toLowerCase();
-  const list = ql ? T.list.filter(t => [t.country, t.countryBn, t.office?.office, ...t.items.flatMap(x => [x.name, x.passport, x.employer])].join(" ").toLowerCase().includes(ql)) : T.list;
+  const list = ql ? T.list.filter(t => [t.icNo, t.raimsId, t.country, t.countryBn, t.office?.office, ...t.items.flatMap(x => [x.name, x.passport, x.employer])].join(" ").toLowerCase().includes(ql)) : T.list;
   return <>
     <div className="ec-head"><div><h2>Stamp</h2><p className="muted small">The recruiting agency's undertaking (অঙ্গীকারনামা) for BMET, printed on stamp paper.</p></div></div>
     <StampForm key={form.key} init={form.init} onDone={done} />
     <div className="ec-tools mt14"><b>{`Stamps made (${T.list.length})`}</b><span className="grow" />
       <label className="ec-search mr-search"><input type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, passport, country, employer or office" aria-label="Search stamps" /><LuSearch /></label></div>
-    {list.length ? <div className="tbl ec-tbl"><table><thead><tr><th>Stamp</th><th>Date</th><th>Country</th><th>Persons</th><th>Office</th><th>Made by</th><th></th></tr></thead><tbody>
+    {list.length ? <div className="tbl ec-tbl"><table><thead><tr><th>Stamp</th><th>Date</th><th>IC No.</th><th>Country</th><th>Persons</th><th>Office</th><th>Made by</th><th></th></tr></thead><tbody>
       {list.map(t => <React.Fragment key={t.id}><tr>
         <td className="b"><button type="button" className="btn sm link" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>{open === t.id ? <LuChevronDown /> : <LuChevronRight />} {`Stamp ${t.no}`}</button>{t.edited && <div className="muted small">{`Corrected ${fdate(t.edited)}`}</div>}</td>
-        <td>{fdate(t.date)}</td><td data-notr>{t.country || t.countryBn}</td><td className="num b">{t.items.length}</td>
+        <td>{fdate(t.date)}</td><td className="num" data-notr>{t.icNo || "—"}{t.raimsId && <div className="muted small">{`RAIMS ${t.raimsId}`}</div>}</td><td data-notr>{t.country || t.countryBn}</td><td className="num b">{t.items.length}</td>
         <td data-notr>{`${t.office?.office || ""} (RL ${t.office?.rl || ""})`}</td><td data-notr>{t.byName || "—"}</td>
         <td className="row6"><button type="button" className="btn sm" disabled={busy === t.id} onClick={() => pdf(t)}><LuFileDown /> {busy === t.id ? "…" : "PDF"}</button>
           <button type="button" className="btn sm" onClick={() => edit(t)}><LuPencil /> Edit</button>
           {me?.role === "admin" && <button type="button" className="btn sm link" aria-label="Remove stamp" onClick={() => remove(t)}><LuTrash2 /></button>}</td></tr>
-        {open === t.id && <tr className="bhc-open"><td colSpan={7}><ol className="bhc-ol">{t.items.map((x, i) => <li key={i} data-notr><b>{x.name}</b> · {x.passport}{x.visaNo ? ` · ${x.visaNo}` : ""}{x.employer ? ` · ${x.employer}` : ""}</li>)}</ol></td></tr>}
+        {open === t.id && <tr className="bhc-open"><td colSpan={8}><ol className="bhc-ol">{t.items.map((x, i) => <li key={i} data-notr><b>{x.name}</b> · {x.passport}{x.visaNo ? ` · ${x.visaNo}` : ""}{x.employer ? ` · ${x.employer}` : ""}</li>)}</ol></td></tr>}
       </React.Fragment>)}</tbody></table></div> : <Empty>{q ? "No stamp matches." : "No stamp made yet."}</Empty>}
   </>;
 }
