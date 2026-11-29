@@ -4047,7 +4047,7 @@ const GP=(function(){
     const RV=window._rv||(window._rv={k:'',t0:0,tm:[]});let stp=9,rvDone=true;
     if(L&&st!=='betting'){const key=JSON.stringify(L.hands);
       if(RV.k!==key){RV.k=key;RV.tm.forEach(clearTimeout);RV.tm=[];const late=st==='between'&&v.since&&(Date.now()+skew-v.since)>2500;RV.t0=late?0:Date.now();
-        if(!late)for(let k=1;k<=9;k++)RV.tm.push(setTimeout(()=>{try{if(k<=3||(k>=5&&k<=7))GS.thud();draw()}catch{}},k*650+(k>8?350:0)))}
+        if(!late)for(let k=1;k<=9;k++)RV.tm.push(setTimeout(()=>{try{if(k<=3||(k>=5&&k<=7))GS.thud();if(k===9&&v&&v.last&&v.last.won>0)GS.win(true);draw()}catch{}},k*650+(k>8?350:0)))}
       if(RV.t0){const e=Date.now()-RV.t0;stp=Math.min(9,Math.floor(e/650));rvDone=stp>=9&&e>=9*650+350}}
     const hand=side=>{if(!L)return '';const base=side==='blue'?4:0,cnt=Math.max(0,Math.min(3,stp-base)),lab=stp>=base+4;return `<div class="mh">${L.hands[side].map((c,i)=>i<cnt?`<span class="${i===cnt-1&&!lab?'cin':''}">${card(c)}</span>`:`<span>${card('?','bk')}</span>`).join('')}</div><span class="tl">${lab?E(L.handLabel[side]):'&nbsp;'}</span>`};
     const tl=s=>v.tot[s]?`${K(v.tot[s])} bet`+(v.mine[s]?` · you ${K(v.mine[s])}`:''):'';
@@ -4057,9 +4057,9 @@ const GP=(function(){
     if(st==='between'&&w10<=0)return h+`<div class="gacts gstart">${btn('!start','▶ Start',1)}</div>`;
     h+=`<div class="vs">${side('red','Red')}${side('blue','Blue')}</div>`;
     if(st==='betting'){
+      h+=`<div class="spc">${OPT.map(([k,n])=>`<button data-bet="${k}" class="${v.mine[k]?'has':''}">${n}<b>${pay[k]}x</b><i class="ba">${v.mine[k]?K(v.mine[k]):'&nbsp;'}</i></button>`).join('')}</div>`;
       const PR=[500,1000,5000,10000,20000],sh=a=>a>=1000?(a%1000?(a/1000).toFixed(1):a/1000)+'K':a;h+=`<div class="chips">${PR.map(a=>`<button class="cp ${a===chip?'on':''}" data-chip="${a}">${sh(a)}</button>`).join('')}<input id="gcv" class="cp cu ${!PR.includes(chip)?'on':''}" type="number" inputmode="numeric" min="100" placeholder="Custom" value="${cust||''}"></div>`;
       h+=rhs();
-      h+=`<div class="spc">${OPT.map(([k,n])=>`<button data-bet="${k}" class="${v.mine[k]?'has':''}">${n}<b>${pay[k]}x</b><i class="ba">${v.mine[k]?K(v.mine[k]):'&nbsp;'}</i></button>`).join('')}</div>`;
       const my=Object.values(v.mine).reduce((a,x)=>a+x,0);
       h+=`<div class="gnote">${my?`Your bets: ${K(my)} coins · `:''}${v.bettors} player${v.bettors===1?'':'s'} betting · double-tap a side to bet ${K(chip)}</div>`;
     }else if(L){
@@ -4101,7 +4101,7 @@ const GP=(function(){
     if(!x||!p||p.g!==x.g||p.room!==x.room){GS.turn('gp',false);return}
     if(x.g==='royale'){const sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
       GS.turn('gproyale',x.state==='betting',x.deadline,skew,true);
-      if(x.state==='between'&&p.state!=='between'&&x.last&&x.last.won>0)setTimeout(()=>{try{GS.win(true)}catch{}},5900);return}
+      return}
     if(x.g==='cricket'){if(x.winner&&x.winner!==p.winner&&(x.players||[]).some(q=>q.me&&q.n===x.winner))GS.win();return}
     if(x.pending&&(!p.pending||x.round!==p.round))GS.beep(1);
     GS.turn('gp'+x.g,!!x.pending,x.deadline,skew);
