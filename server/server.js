@@ -251,7 +251,10 @@ function viewFor(u) {
     });
     if (can(u, "jobs")) pub.jobTemplates = db.jobTemplates;
     if (can(u, "office")) pub.office = { entries: db.office.entries, auto: officeAuto(), leaders: leaders(), from: db.office.from || "" };
-    { const me = leaders().find(x => x.uid === u.id); if (isStaffRole(u)) { const ow = me ? me.k : `u:${u.id}`; pub.myKhata = db.khata.filter(x => x.owner === ow); } if (me) pub.myMoney = { entries: [...db.office.entries.filter(e => e.people?.includes(me.k)), ...officeAuto().filter(e => personOf(e.method) === me.k)], me }; }
+    { const me = leaders().find(x => x.uid === u.id); if (isStaffRole(u)) { const ow = me ? me.k : `u:${u.id}`; pub.myKhata = db.khata.filter(x => x.owner === ow); } if (me) pub.myMoney = { entries: [...db.office.entries.filter(e => e.people?.includes(me.k)), ...officeAuto().filter(e => personOf(e.method) === me.k)], me, delegates: delegatesOf(me.k),
+      staff: db.users.filter(y => isStaffRole(y) && y.id !== u.id && y.status === "active").map(y => ({ id: y.id, name: y.name, title: idCard(y)?.title || "" })) };
+      // the approvals a boss let this staff member make for them
+      if (isStaffRole(u)) { const on = bossKeysOf(u).filter(x => !x.self); if (on.length) pub.bossApprovals = on.map(x => ({ k: x.k, name: x.name, title: x.title, pending: db.office.entries.filter(e => e.status === "pending" && e.people?.includes(x.k) && !e.accepted?.includes(x.k)) })); } }
     if (can(u, "ledger") || can(u, "office") || can(u, "receipts")) pub.leaders = leaders().map(({ k, name, title }) => ({ k, name, title }));
     if (can(u, "clearance") || u.role === "agent") pub.raimsReady = !!db.raims?.pass;
     if (can(u, "tickets")) { pub.wftt = db.wftt ? { ...(u.role === "admin" ? { email: db.wftt.email } : {}), since: db.wftt.since || null, ready: !!db.wftt.token, markup: Number(db.settings.ticketMarkup || 0) } : null; pub.flightsReady = !!db.wftt?.token; }
@@ -2731,7 +2734,7 @@ A["admin.mr"] = async (d, u) => {
       mr: { rid: r.id, no: r.no }, by: u.name, byId: u.id, at: now(), people: k ? [k] : [], accepted: k && k === mine ? [k] : [] };
     e.status = e.accepted.length === e.people.length ? "accepted" : "pending";
     db.office.entries.push(e);
-    if (e.status === "pending" && lead?.uid) notify(lead.uid, `${u.name} asks you to confirm BDT ${amount.toLocaleString("en-US")} paid out by you: ${e.desc.slice(0, 90)}. Open Money with me.`);
+    if (e.status === "pending" && lead) notifyBoss(lead.k, `${u.name} asks you to confirm BDT ${amount.toLocaleString("en-US")} paid out by you: ${e.desc.slice(0, 90)}. Open Money with me.`);
     return { msg: `BDT ${amount.toLocaleString("en-US")} paid back against ${r.no}.${e.status === "pending" ? ` Waiting for ${lead.name}'s confirmation.` : ""}` };
   }
   if (d.op === "approve") { // a second person signs as Authorized signature; then the receipt and its QR code exist
@@ -3103,6 +3106,11 @@ const leaders = () => LEADERS.map(L => {
   const pick = db.office.leaderIds?.[L.k], x = (pick && db.users.find(y => y.id === pick && ok(y))) || (m && db.users.find(y => y.memberId === m.id && ok(y))) || db.users.find(y => ok(y) && norm(y.name) === norm(L.name));
   return { k: L.k, name: m?.name || L.name, title: m?.title || L.title, uid: x?.id || null, idName: x?.name || null };
 });
+/* a boss (MD / Director / Chairman) may let staff confirm money entries for them: db.office.delegates[k] = [uid …].
+   The staff member's confirmation counts as the boss's, and the entry shows who confirmed it on whose behalf. */
+const delegatesOf = k => (db.office.delegates?.[k] || []).filter(id => { const y = user(id); return y && isStaffRole(y) && y.status !== "suspended" && y.status !== "deleted"; });
+const bossKeysOf = u => { const L = leaders(); return L.filter(x => x.uid === u.id || delegatesOf(x.k).includes(u.id)).map(x => ({ ...x, self: x.uid === u.id })); };
+const notifyBoss = (k, text) => { const L = leaders().find(x => x.k === k); if (L?.uid) notify(L.uid, text); for (const id of delegatesOf(k)) if (id !== L?.uid) notify(id, `${text.replace(/ by you/, ` by ${L?.name || "the boss"}`).replace("Open Money with me.", "Open Approvals.")} (on behalf of ${L?.name || "the boss"})`); };
 // "Person · md" or "Person · md | Bank transfer · Sonali Bank PLC"
 const personOf = method => { const m = /^Person · ([a-z]+)(?: \| (.+))?$/.exec(String(method || "")); return m ? m[1] : null; };
 const personVia = method => { const m = /^Person · [a-z]+ \| (.+)$/.exec(String(method || "")); return m ? m[1] : "Cash"; };
@@ -3134,8 +3142,8 @@ A["admin.office"] = async (d, u) => {
       return e;
     });
     db.office.entries.push(...made);
-    for (const e of made) for (const p of e.people.filter(p => !e.accepted.includes(p)).map(lead).filter(x => x.uid).map(x => x.uid))
-      notify(p, `${u.name} asks you to confirm BDT ${e.amount.toLocaleString("en-US")} ${e.type === "transfer" ? "moved" : e.type === "out" ? "paid out" : "received"} by you: ${e.desc.slice(0, 80)}. Open Money with me.`);
+    for (const e of made) for (const k of e.people.filter(p => !e.accepted.includes(p)))
+      notifyBoss(k, `${u.name} asks you to confirm BDT ${e.amount.toLocaleString("en-US")} ${e.type === "transfer" ? "moved" : e.type === "out" ? "paid out" : "received"} by you: ${e.desc.slice(0, 80)}. Open Money with me.`);
     const wait = made.filter(e => e.status === "pending").length;
     return { msg: `${made.length > 1 ? `${made.length} entries added.` : "Entry added."}${wait ? ` ${wait} waiting for the director's confirmation.` : ""}` };
   }
@@ -3224,17 +3232,29 @@ A["office.give"] = async (d, u) => {
   notifyAdmins(`${u.name} gave BDT ${amount.toLocaleString("en-US")} to the office (${to}).`, "office");
   return { msg: "Done. It is now in the main account." };
 };
+A["office.delegate"] = async (d, u) => { // a boss (or the admin for them) chooses the staff who may confirm for them
+  must(isStaffRole(u), "Not allowed.", 403);
+  const L = leaders(), B = d.k && u.role === "admin" ? L.find(x => x.k === d.k) : L.find(x => x.uid === u.id);
+  must(B, "Only the Managing Director, a Director or the Chairman can do this.");
+  const ids = [...new Set((Array.isArray(d.uids) ? d.uids : []).map(String))].filter(id => { const y = user(id); return y && isStaffRole(y) && y.id !== B.uid && y.status === "active"; }).slice(0, 20);
+  db.office.delegates = { ...(db.office.delegates || {}), [B.k]: ids };
+  for (const id of ids) notify(id, `${B.name} lets you confirm money entries for them. Open Approvals.`);
+  return { msg: ids.length ? `${ids.map(id => user(id).name).join(", ")} can now confirm for ${B.name}.` : `Only ${B.name} confirms now.` };
+};
 A["office.accept"] = async (d, u) => {
   must(isStaffRole(u), "Not allowed.", 403);
-  const k = leaders().find(x => x.uid === u.id)?.k;
+  const mine = bossKeysOf(u), B = (d.k ? mine.find(x => x.k === d.k) : mine.find(x => x.self)) || null, k = B?.k;
   const e = db.office.entries.find(x => x.id === d.id); must(k && e && e.people?.includes(k), "Request not found."); must(e.status === "pending", "This request is already answered.");
+  const behalf = B && !B.self ? ` on behalf of ${B.name}` : "";
+  if (!B.self) e.onBehalf = { ...(e.onBehalf || {}), [k]: { by: u.name, uid: u.id, at: now(), ok: !!d.ok } };
   if (d.ok) {
     e.accepted = [...new Set([...(e.accepted || []), k])]; if (e.accepted.length === e.people.length) e.status = "accepted";
-    notifyAdmins(`${u.name} confirmed BDT ${e.amount.toLocaleString("en-US")}: ${e.desc.slice(0, 80)}.`, "office");
+    notifyAdmins(`${u.name} confirmed BDT ${e.amount.toLocaleString("en-US")}${behalf}: ${e.desc.slice(0, 80)}.`, "office");
+    if (behalf) { const L = leaders().find(x => x.k === k); if (L?.uid) notify(L.uid, `${u.name} confirmed BDT ${e.amount.toLocaleString("en-US")} for you: ${e.desc.slice(0, 80)}.`); }
     return { msg: e.status === "accepted" ? "Confirmed." : "Confirmed. Waiting for the other person." };
   }
-  e.status = "rejected"; e.rejected = { by: u.name, at: now(), text: str(d.text, 200) };
-  notifyAdmins(`${u.name} did not confirm BDT ${e.amount.toLocaleString("en-US")}: ${e.desc.slice(0, 80)}${e.rejected.text ? ` (${e.rejected.text})` : ""}.`, "office");
+  e.status = "rejected"; e.rejected = { by: u.name, at: now(), text: str(d.text, 200), ...(behalf ? { for: B.name } : {}) };
+  notifyAdmins(`${u.name}${behalf} did not confirm BDT ${e.amount.toLocaleString("en-US")}: ${e.desc.slice(0, 80)}${e.rejected.text ? ` (${e.rejected.text})` : ""}.`, "office");
   return { msg: "Marked as not received. The office has been told." };
 };
 const salaryOut = (p, pub) => {

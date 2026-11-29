@@ -16,10 +16,11 @@ import { VisaAdmin, VisaPassportEntry } from "./Visa.jsx";
 import { FijiPassportEntry } from "./FijiPassports.jsx";
 import { HeadlinesAdmin } from "./Headlines.jsx";
 import { MySettings, Attendance, AttendanceSettings } from "./MySettings.jsx";
-import { OfficeAccount, SalaryAdmin, MySalary, MoneyWithMe, TransactionHistory, OtherAccounts, PassportDelivery } from "./Accounts.jsx";
+import { OfficeAccount, SalaryAdmin, MySalary, MoneyWithMe, BossApprovals, TransactionHistory, OtherAccounts, PassportDelivery } from "./Accounts.jsx";
 import { StatementsAdmin } from "./Statements.jsx";
 import { PassportEntry, PassportPick, ppLine } from "./Passports.jsx";
 import { MailBhc } from "./MailBhc.jsx";
+import { LuBadgeCheck as LuBadgeCheckA } from "react-icons/lu";
 import { LuMail as LuMailBhc } from "react-icons/lu";
 import { Statement } from "./Statement.jsx";
 import { GroupEcForm } from "./Agent.jsx";
@@ -48,14 +49,14 @@ const PAY_SUB = [["receipts", "Money receipts", LuReceipt], ["ledger", "Agent ac
 const WEB_SUB = [["content", "Website content", LuImage], ["headlines", "Headlines", LuMegaphone], ["about", "About page", LuInfo], ["slides", "Home slideshow", LuGalleryHorizontal], ["blog", "Blog", LuNewspaper], ["seo", "SEO", LuSearch], ["settings", "Site settings", LuSettings], ["staff", "Staff & permissions", LuUserCog], ["staffhist", "Staff history", LuHistory], ["raimsids", "RAIMS IDs", LuKeyRound]];
 const TABS = [
   ["overview", "Overview", LuLayoutDashboard], ["users", "Accounts", LuUsers], ["jobs", "Job moderation", LuBriefcase], ["apps", "Applications", LuFileText],
-  ["clearance", "BMET clearance", LuStamp], ["passports", "Passport Entry", LuBookUser], ["agents", "Agents", LuContact], ["visa", "Visa applications", LuPlaneTakeoff], ["tickets", "Air tickets", LuTicket], ["pay", "Payments & receipts", LuReceipt], ["mysalary", "My salary", LuWallet], ["myaccounts", "My Accounts", LuNotebookPen], ["mymoney", "Money with me", LuHandCoins], ["attendance", "Office attendance", LuCalendarCheck],
+  ["clearance", "BMET clearance", LuStamp], ["passports", "Passport Entry", LuBookUser], ["agents", "Agents", LuContact], ["visa", "Visa applications", LuPlaneTakeoff], ["tickets", "Air tickets", LuTicket], ["pay", "Payments & receipts", LuReceipt], ["mysalary", "My salary", LuWallet], ["myaccounts", "My Accounts", LuNotebookPen], ["mymoney", "Money with me", LuHandCoins], ["approvals", "Approvals", LuBadgeCheckA], ["attendance", "Office attendance", LuCalendarCheck],
   ["chat", "Live chat", LuMessagesSquare], ["messages", "Messages", LuMessageSquare], ["web", "Website", LuGlobe]
 ];
 
 export function Admin({ u }) {
   const S = store.S; const R = u.role; const isAdmin = R === "admin";
   const chatUnread = useInboxUnread(isAdmin || !!u.perms?.includes("chat"));
-  const can0 = k => k === "agents" ? ["clearance", "receipts", "ledger", "office", "visa"].some(can0) : k === "passports" ? can0("clearance") || can0("visa") : k === "mymoney" ? !!S.myMoney : k === "myaccounts" ? !S.myMoney : k === "overview" || k === "mysalary" || k === "attendance" || k === "mysettings" || isAdmin || (k !== "staff" && k !== "staffhist" && u.perms?.includes(k === "slides" || k === "about" ? "content" : k));
+  const can0 = k => k === "agents" ? ["clearance", "receipts", "ledger", "office", "visa"].some(can0) : k === "passports" ? can0("clearance") || can0("visa") : k === "mymoney" ? !!S.myMoney : k === "approvals" ? !!S.bossApprovals?.length : k === "myaccounts" ? !S.myMoney : k === "overview" || k === "mysalary" || k === "attendance" || k === "mysettings" || isAdmin || (k !== "staff" && k !== "staffhist" && u.perms?.includes(k === "slides" || k === "about" ? "content" : k));
   // employer packages only matter when paid job posting is on (or orders are still open)
   const paySubs = PAY_SUB.filter(([k]) => (k === "statements" ? ["ledger", "receipts", "salary", "office"].some(can0) : k === "txhist" || k === "khata" ? ["office", "ledger", "receipts"].some(can0) : k === "delivery" ? ["office", "ledger", "receipts", "clearance"].some(can0) : k === "duelist" ? ["ledger", "receipts"].some(can0) : can0(k)) && (k !== "packages" || S.settings.paidPosting || S.orders.some(o => o.status === "pending")));
   const webSubs = WEB_SUB.filter(([k]) => can0(k));
@@ -429,6 +430,7 @@ export function Admin({ u }) {
   if (t === "mysalary") body = <MySalary />;
   if (t === "myaccounts") body = <OtherAccounts own title="My Accounts" />;
   if (t === "mymoney") body = <MoneyWithMe />;
+  if (t === "approvals") body = <BossApprovals />;
   if (t === "mysettings") body = <MySettings />;
   if (t === "headlines") body = <HeadlinesAdmin />;
   if (t === "attendance") body = <Attendance />;
@@ -448,7 +450,7 @@ export function Admin({ u }) {
   return (
     <div className="wrap dash">
       {can0("clearance") && <ClearanceSounds />}
-      <Rail role={R} items={TABS.filter(([k]) => can(k)).map(([k, l, I]) => [k, l, I, { users: pendU, jobs: pendJ, apps: pendA, clearance: pendC, tickets: pendT, mysalary: (S.mySalary?.pays || []).filter(p => !p.void && p.status === "pending").length, mymoney: (S.myMoney?.entries || []).filter(e => e.status === "pending" && !e.accepted?.includes(S.myMoney.me?.k)).length, attendance: S.attendance && !S.attendance.marks?.[u.id]?.[S.attendance.today] && new Date(S.attendance.today + "T00:00:00Z").getUTCDay() !== 5 && !(S.attendance.holidays || []).some(h => h.date === S.attendance.today) ? 1 : 0, pay: (can("ledger") ? pendP : 0) + (can("packages") ? pendO : 0) + (can("receipts") ? pendR : 0), messages: newMsg, chat: chatUnread }[k]])}
+      <Rail role={R} items={TABS.filter(([k]) => can(k)).map(([k, l, I]) => [k, l, I, { users: pendU, jobs: pendJ, apps: pendA, clearance: pendC, tickets: pendT, approvals: (S.bossApprovals || []).reduce((t, b) => t + b.pending.length, 0), mysalary: (S.mySalary?.pays || []).filter(p => !p.void && p.status === "pending").length, mymoney: (S.myMoney?.entries || []).filter(e => e.status === "pending" && !e.accepted?.includes(S.myMoney.me?.k)).length, attendance: S.attendance && !S.attendance.marks?.[u.id]?.[S.attendance.today] && new Date(S.attendance.today + "T00:00:00Z").getUTCDay() !== 5 && !(S.attendance.holidays || []).some(h => h.date === S.attendance.today) ? 1 : 0, pay: (can("ledger") ? pendP : 0) + (can("packages") ? pendO : 0) + (can("receipts") ? pendR : 0), messages: newMsg, chat: chatUnread }[k]])}
         foot={[["mysettings", "Settings", LuSettings2], ["logout", "Log out", LuLogOut, 0, signOut]]} head={<MeCard />} />
       <div className="panel">{top === "pay" && <nav className="pay-tabs" aria-label="Payments & receipts">
         {paySubs.map(([k, l, I]) => { const n = { ledger: pendP, packages: pendO, receipts: pendR }[k]; return <button key={k} className={t === k ? "on" : ""} aria-current={t === k ? "page" : undefined} onClick={() => { ui.paySub = k; commit(); }}><I /> {l}{n > 0 && <span className="count">{n}</span>}</button>; })}

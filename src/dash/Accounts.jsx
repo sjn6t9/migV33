@@ -1,6 +1,6 @@
 // Payments & receipts › Main account (office cash book) and Salary accounts (pay admin / staff, receipt with QR code).
 import React from "react";
-import { LuPencil, LuSearch, LuPlus, LuX, LuTrash2, LuEye, LuImage, LuFileText, LuMail, LuBan, LuBanknote, LuHistory, LuCheck, LuQrCode, LuExternalLink, LuPrinter, LuCalendarDays, LuChevronLeft, LuChevronRight, LuRotateCcw, LuSheet } from "react-icons/lu";
+import { LuPencil, LuUserCheck, LuSearch, LuPlus, LuX, LuTrash2, LuEye, LuImage, LuFileText, LuMail, LuBan, LuBanknote, LuHistory, LuCheck, LuQrCode, LuExternalLink, LuPrinter, LuCalendarDays, LuChevronLeft, LuChevronRight, LuRotateCcw, LuSheet } from "react-icons/lu";
 import { store, user, clPerson } from "../store.js";
 import { act, openModal, closeModal, toast, confirmBox } from "../actions.js";
 import { Field } from "./shared.jsx";
@@ -284,6 +284,7 @@ function MoneyMine() {
       {mine && Object.keys(mine.vias).length > 0 && <div className="tbl hold-tbl"><table><thead><tr><th>Account</th><th className="r">Money in</th><th className="r">Money out</th><th className="r">Balance</th></tr></thead><tbody>
         {Object.entries(mine.vias).map(([n, v]) => <tr key={n}><td className="b">{n}</td><td className="num">{tk(v.in)}</td><td className="num">{tk(v.out)}</td><td className="num b">{tk(v.in - v.out)}</td></tr>)}</tbody></table></div>}</div>
     <GiveToOffice />
+    <Delegates />
     {pend.length > 0 && <div className="card"><h3>Please confirm</h3>
       {pend.map(e => <MoneyReq key={e.id} e={e} mk={mk} />)}</div>}
     <div className="card"><Statement title={`Mam & Mam Overseas Ltd. · Money with ${M.me?.name || me.name}`} kind="MONEY WITH ME" cash times heads={["Money in", "Money out"]} balText={b => bossWord(b, true)} rows={officeRows(M.entries, key, true)} empty="Nothing yet." /></div>
@@ -304,14 +305,34 @@ function GiveToOffice() {
     <Field label="Details (optional)"><input type="text" value={f.desc} onChange={e => set({ desc: e.target.value })} placeholder="e.g. Agent payments collected this week" /></Field>
     <div className="row full"><button className="btn pri" disabled={busy}><LuBanknote /> Give to the office</button><button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button></div></form>;
 }
-function MoneyReq({ e, mk }) {
+/* a boss chooses the staff who may confirm money entries for them */
+function Delegates() {
+  const M = store.S.myMoney || {}, [ids, setIds] = React.useState(M.delegates || []), [open, setOpen] = React.useState(false), staff = M.staff || [];
+  const names = (M.delegates || []).map(id => staff.find(x => x.id === id)?.name).filter(Boolean);
+  if (!open) return <div className="card row between"><div><b>Approvals by staff</b><div className="muted small">{names.length ? `${names.join(", ")} can confirm money entries for you.` : "Only you confirm money entries. You can let a staff member confirm them for you."}</div></div>
+    <button className="btn" onClick={() => { setIds(M.delegates || []); setOpen(true); }}><LuUserCheck /> Choose staff</button></div>;
+  const save = async () => { const r = await act("office.delegate", { uids: ids }); if (r) setOpen(false); };
+  return <div className="card"><h3>Staff who can confirm for you</h3><p className="muted small">Their confirmation counts as yours, and the entry shows who confirmed it for you.</p>
+    <div className="dlg-list">{staff.map(x => <label key={x.id} className="chk"><input type="checkbox" checked={ids.includes(x.id)} onChange={e => setIds(e.target.checked ? [...ids, x.id] : ids.filter(i => i !== x.id))} /> <span data-notr>{x.name}</span>{x.title && <span className="muted small"> · {x.title}</span>}</label>)}</div>
+    <div className="row6 mt10"><button className="btn pri" onClick={save}><LuCheck /> Save</button><button className="btn" onClick={() => setOpen(false)}>Cancel</button></div></div>;
+}
+/* Approvals: money entries waiting for a boss who let this staff member confirm for them */
+export function BossApprovals() {
+  const list = store.S.bossApprovals || [];
+  return <>
+    <div className="ec-head"><div><h2>Approvals</h2><p className="muted small">Money entries waiting for the boss's confirmation. You confirm them on the boss's behalf; your name is kept with each one.</p></div></div>
+    {list.map(b => <div key={b.k} className="card"><h3>{`For ${b.name}${b.title ? ` · ${b.title}` : ""}`}</h3>
+      {b.pending.length ? b.pending.map(e => <MoneyReq key={e.id} e={e} mk={b.k} who={b.name} />) : <p className="muted small">Nothing is waiting.</p>}</div>)}
+  </>;
+}
+function MoneyReq({ e, mk, who }) {
   const [no, setNo] = React.useState(false), [txt, setTxt] = React.useState(""), m = moves(e).find(x => x.h.key === `p:${mk}`);
   return <div className="sal-req">
-    <div><b>{`${tk(e.amount)} BDT`}</b><span className="ec-badge ms6">{e.type === "transfer" ? (m?.amount > 0 ? "Given to you" : "Paid by you") : e.type === "in" ? "Received by you" : "Paid out by you"}</span>
+    <div><b>{`${tk(e.amount)} BDT`}</b><span className="ec-badge ms6">{who ? (e.type === "transfer" ? (m?.amount > 0 ? `Given to ${who}` : `Paid by ${who}`) : e.type === "in" ? `Received by ${who}` : `Paid out by ${who}`) : e.type === "transfer" ? (m?.amount > 0 ? "Given to you" : "Paid by you") : e.type === "in" ? "Received by you" : "Paid out by you"}</span>
       <div>{e.desc}</div><div className="muted small">{[rDate(e.date), m?.h.via && `Into: ${m.h.via}`, e.ref && `Ref ${e.ref}`, e.type === "transfer" && `${methodText(e.from)} → ${methodText(e.to)}`, `Entered by ${e.by}`].filter(Boolean).join(" · ")}</div></div>
     {no ? <div className="row6"><input type="text" value={txt} onChange={x => setTxt(x.target.value)} maxLength={200} placeholder="What is wrong? e.g. amount is less" aria-label="What is wrong" />
-      <button className="btn sm danger" onClick={() => act("office.accept", { id: e.id, ok: false, text: txt })}>Send</button><button className="btn sm" onClick={() => setNo(false)}>Back</button></div>
-      : <div className="row6"><button className="btn sm pri" onClick={() => act("office.accept", { id: e.id, ok: true })}><LuCheck /> Yes, confirm</button><button className="btn sm" onClick={() => setNo(true)}><LuX /> Not received</button></div>}
+      <button className="btn sm danger" onClick={() => act("office.accept", { id: e.id, k: mk, ok: false, text: txt })}>Send</button><button className="btn sm" onClick={() => setNo(false)}>Back</button></div>
+      : <div className="row6"><button className="btn sm pri" onClick={() => act("office.accept", { id: e.id, k: mk, ok: true })}><LuCheck /> {who ? `Confirm for ${who}` : "Yes, confirm"}</button><button className="btn sm" onClick={() => setNo(true)}><LuX /> Not received</button></div>}
   </div>;
 }
 function OfficeForm() {
