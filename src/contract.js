@@ -276,10 +276,10 @@ export async function drawContract(country, d) {
 }
 
 /* ---------- a PDF from canvases (each page a JPEG, A4) ---------- */
-export async function canvasPdf(cs) {
+export async function canvasPdf(cs, size = "a4") { // size: "a4" or "letter"
   const pages = Array.isArray(cs) ? cs : [cs], imgs = [];
   for (const c of pages) { const jpg = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88)); imgs.push({ c, b: new Uint8Array(await jpg.arrayBuffer()) }); }
-  const W = 595.28, H = 841.89, enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const [W, H] = size === "letter" ? [612, 792] : [595.28, 841.89], enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push("\nendobj\n"); };
   const N = imgs.length, pg = i => 3 + i * 3; // page, image, content

@@ -264,7 +264,7 @@ function viewFor(u) {
     if (can(u, "clearance")) pub.raims = db.raims ? { ...(u.role === "admin" ? { email: db.raims.email } : {}), auto: db.raims.auto, saved: !!db.raims.pass, since: db.raims.since || null, last: db.raims.last || null } : null;
     if (PP_PERMS.some(k => can(u, k))) { pub.passports = db.passports; pub.agentBook = db.agentBook; pub.bookMatch = Object.fromEntries(db.users.filter(x => x.role === "agent" && x.status !== "active").map(x => [x.id, bookMatches(x).map(b => b.name)]).filter(([, v]) => v.length)); }
     if (can(u, "visa")) pub.visa = db.visa;
-    if (can(u, "clearance")) pub.bhc = bhcView();
+    if (can(u, "clearance")) { pub.bhc = bhcView(); pub.stamps = stampView(); }
     if (isStaffRole(u)) pub.attendance = attView(u, u.role === "admin");
     if (can(u, "headlines")) pub.headlinesAll = db.headlines || [];
     if (isStaffRole(u)) pub.mySalary = { monthly: db.salary.profiles[u.id]?.monthly ?? null, pays: db.salary.pays.filter(p => p.uid === u.id).map(p => salaryOut(p)) };
@@ -2264,12 +2264,12 @@ async function handleApi(req, res, url) {
     res.writeHead(200, { ...baseHeaders, "Content-Type": f.mime, "Content-Length": f.size, "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; sandbox" });
     return fs.createReadStream(path.join(DATA_DIR, "files", f.id)).pipe(res);
   }
-  const bm = req.method === "GET" && /^\/api\/bhc\/(letterhead|signature)$/.exec(url.pathname);
-  if (bm) { // the letter's own pad and signature, for the office only
+  const bm = req.method === "GET" && /^\/api\/(bhc|stamp)\/(letterhead|signature|seal)$/.exec(url.pathname);
+  if (bm && !(bm[1] === "bhc" && bm[2] === "seal")) { // the BHC letter's pad and signature, the stamp's signature and seal: for the office only
     if (!u || !can(u, "clearance")) return send(res, 404, { error: "File not found." });
-    const fp = path.join(HERE, "assets", bm[1] === "letterhead" ? "bhc_letterhead.jpg" : "bhc_signature.png");
+    const fp = path.join(HERE, "assets", bm[1] === "stamp" ? `stamp_${bm[2] === "seal" ? "seal" : "signature"}.png` : bm[2] === "letterhead" ? "bhc_letterhead.jpg" : "bhc_signature.png");
     if (!fs.existsSync(fp)) return send(res, 404, { error: "File not found." });
-    res.writeHead(200, { ...baseHeaders, "Content-Type": bm[1] === "letterhead" ? "image/jpeg" : "image/png", "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; sandbox" });
+    res.writeHead(200, { ...baseHeaders, "Content-Type": bm[2] === "letterhead" ? "image/jpeg" : "image/png", "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; sandbox" });
     return fs.createReadStream(fp).pipe(res);
   }
   if (req.method === "GET" && url.pathname.startsWith("/api/files/")) {
@@ -3760,6 +3760,17 @@ A["bhc"] = async (d, u) => {
     B.letters.unshift({ id: id("bhc"), no, date, sentAt: now(), by: u.id, items, ...(pdf ? { pdf } : {}), note: str(d.note, 300) });
     save(); bhcFillRun().catch(() => {}); return { ok: true, no };
   }
+  if (d.op === "update") { // a letter corrected after it was made: its date, workers and the letter itself
+    const L = B.letters.find(x => x.id === d.id); must(L, "Letter not found.");
+    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 200).map(bhcItem); must(items.length, "Add at least one worker.");
+    const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
+    for (const it of items) { const c = it.company; if (!B.companies.some(x => x.name.toLowerCase() === c.name.toLowerCase())) B.companies.unshift({ id: id("co"), ...c }); }
+    const old = new Map(L.items.map(i => [i.passport, i])); // Pre EC details already found stay with their workers
+    L.items = items.map(it => it.bmet || !old.get(it.passport)?.bmet ? it : { ...it, bmet: old.get(it.passport).bmet });
+    L.date = okDay(d.date) || L.date;
+    if (d.pdf?.data) { const f = storeFile({ ...d.pdf, name: `BHC_Letter_${L.no}_${items.length}_Persons.pdf` }, u.id, { images: false, pdf: true }); if (L.pdf) dropFile(L.pdf); L.pdf = f; }
+    L.edited = now(); L.editedBy = u.id; save(); bhcFillRun().catch(() => {}); return { ok: true, no: L.no };
+  }
   if (d.op === "remove") { must(u.role === "admin", "Only the admin can remove a letter.", 403); const i = B.letters.findIndex(L => L.id === d.id); must(i >= 0, "Letter not found.");
     if (B.letters[i].pdf) dropFile(B.letters[i].pdf); B.letters.splice(i, 1); save(); return { ok: true }; }
   if (d.op === "recheck") { for (const L of B.letters) for (const it of L.items) if (!it.bmet?.regNo) delete it.tried; bhcFillRun().catch(() => {}); return { ok: true }; }
@@ -3767,6 +3778,42 @@ A["bhc"] = async (d, u) => {
 };
 const bhcView = () => { const B = bhcDb(); return { letters: B.letters.map(L => ({ ...L, pdf: fileRef(L.pdf) })), companies: B.companies,
   settings: { ...BHC_DEF, ...Object.fromEntries(Object.entries(B.settings).filter(([k, v]) => !["letterhead", "signature"].includes(k) && v)), letterhead: B.settings.letterhead ? `/api/files/${B.settings.letterhead.id}` : "/api/bhc/letterhead", signature: B.settings.signature ? `/api/files/${B.settings.signature.id}` : "/api/bhc/signature", custom: { letterhead: !!B.settings.letterhead, signature: !!B.settings.signature } } }; };
+/* ---------- Stamp: the recruiting agency's undertaking (অঙ্গীকারনামা) for BMET, printed on stamp paper ----------
+   Kept with its workers (from the passport entries or Pre EC, or typed), the country, the number of workers and the
+   office that signs; it can be opened, corrected and printed again. The pages are drawn in the browser. */
+const stampDb = () => (db.stamps ||= { list: [], offices: [] });
+const ST_ITEM = ["passport", "name", "address", "mobile", "visaNo", "job", "salary", "employer", "empAddress", "empPhone", "cost"];
+const ST_OFFICE = ["name", "role", "office", "rl", "seal"];
+const stOffice = x => Object.fromEntries(ST_OFFICE.map(k => [k, str(x?.[k], k === "seal" ? 300 : 120)]));
+function stItem(x) {
+  const o = Object.fromEntries(ST_ITEM.map(k => [k, str(x?.[k], k === "empAddress" || k === "address" ? 300 : 120)]));
+  o.passport = ppNorm(o.passport).replace(/[^A-Z0-9]/g, "").slice(0, 20);
+  must(/^[A-Z0-9]{6,15}$/.test(o.passport), `Check the passport number ${x?.passport || ""}.`); must(o.name.length >= 2, `Enter the name for passport ${o.passport}.`);
+  return o;
+}
+A["stamp"] = async (d, u) => {
+  must(can(u, "clearance"), "You do not have permission for this.", 403);
+  const S = stampDb();
+  if (d.op === "save") { // a new stamp, or one corrected
+    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 100).map(stItem); must(items.length, "Add at least one worker.");
+    const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
+    const office = stOffice(d.office); must(office.name && office.office, "Enter the office that signs.");
+    const rec = { date: okDay(d.date) || now().slice(0, 10), country: str(d.country, 60), countryBn: str(d.countryBn, 60), count: str(d.count, 60), office, items, signatures: d.signatures !== false };
+    must(rec.country || rec.countryBn, "Choose the country.");
+    // the office is kept for next time (its own signature, if one was uploaded, stays with it)
+    const oi = S.offices.findIndex(o => o.office.toLowerCase() === office.office.toLowerCase() && o.rl === office.rl);
+    if (oi >= 0) S.offices[oi] = { ...S.offices[oi], ...office }; else S.offices.unshift({ id: id("so"), ...office });
+    const off = S.offices.find(o => o.office.toLowerCase() === office.office.toLowerCase() && o.rl === office.rl);
+    if (d.sig?.data) { const f = storeFile(d.sig, u.id, { images: true, pdf: false }); if (off.sig) dropFile(off.sig); off.sig = f; }
+    if (d.id) { const x = S.list.find(t => t.id === d.id); must(x, "Stamp not found."); Object.assign(x, rec, { edited: now(), editedBy: u.id }); save(); return { ok: true, no: x.no, id: x.id }; }
+    const no = S.list.reduce((m, t) => Math.max(m, t.no || 0), 0) + 1, it = { id: id("stp"), no, ...rec, at: now(), by: u.id };
+    S.list.unshift(it); save(); return { ok: true, no, id: it.id };
+  }
+  if (d.op === "remove") { must(u.role === "admin", "Only the admin can remove a stamp.", 403); const i = S.list.findIndex(t => t.id === d.id); must(i >= 0, "Stamp not found."); S.list.splice(i, 1); save(); return { ok: true }; }
+  if (d.op === "sigRemove") { const o = S.offices.find(x => x.id === d.id); must(o, "Office not found."); if (o.sig) { dropFile(o.sig); delete o.sig; } save(); return { ok: true }; }
+  must(false, "Unknown request.");
+};
+const stampView = () => { const S = stampDb(); return { list: S.list.map(t => ({ ...t, byName: user(t.by)?.name || "" })), offices: S.offices.map(({ sig, ...o }) => ({ ...o, sig: sig ? `/api/files/${sig.id}` : "" })) }; };
 A["admin.passport"] = async (d, u) => {
   must(can(u, "clearance") || can(u, "visa"), "You do not have permission for this.", 403);
   const read = x => {

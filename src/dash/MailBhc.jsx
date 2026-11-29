@@ -2,7 +2,7 @@
 // Workers are added by passport number (details from RAIMS Pre EC Check, or typed), each with the work permit number,
 // the company and the agent; the letter is made as a PDF and kept with the day it was mailed.
 import React from "react";
-import { LuMail, LuPlus, LuX, LuSearch, LuShieldCheck, LuRefreshCw, LuFileDown, LuEye, LuSend, LuSettings, LuChevronDown, LuChevronRight, LuTrash2, LuUpload, LuFileSpreadsheet } from "react-icons/lu";
+import { LuMail, LuPlus, LuX, LuSearch, LuShieldCheck, LuRefreshCw, LuFileDown, LuEye, LuSend, LuSettings, LuChevronDown, LuChevronRight, LuTrash2, LuUpload, LuFileSpreadsheet, LuPencil, LuSave } from "react-icons/lu";
 import { store, fdate } from "../store.js";
 import { act, toast, confirmBox, readUpload, readAsDataUrl } from "../actions.js";
 import { canvasPdf } from "../contract.js";
@@ -36,8 +36,8 @@ function CompanyPick({ value, onChange }) {
   </div>;
 }
 
-function NewLetter() {
-  const [rows, setRows] = React.useState(() => [newRow()]), [date, setDate] = React.useState(today()), [busy, setBusy] = React.useState(""), [prev, setPrev] = React.useState(null);
+function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter already made, to correct
+  const [rows, setRows] = React.useState(() => edit ? edit.items.map(x => ({ ...newRow(), ...x, company: { ...blankCo, ...x.company }, pre: x.bmet?.regNo ? "found" : "" })) : [newRow()]), [date, setDate] = React.useState(edit?.date || today()), [busy, setBusy] = React.useState(""), [prev, setPrev] = React.useState(null);
   const ags = agentsList();
   const set = (k, x) => setRows(rs => rs.map(r => r.k === k ? { ...r, ...x } : r));
   const pre = async r => { // the worker's details from RAIMS Pre EC Check
@@ -68,18 +68,19 @@ function NewLetter() {
   const download = async () => { if (!check()) return; setBusy("pdf"); saveBlob(await canvasPdf(await make()), fileName()); setBusy(""); };
   const send = async () => {
     if (!check()) return;
+    if (edit) return sendNow();
     confirmBox(`Save this letter as mailed to BHC on ${fdate(date)}? ${ready.length} workers will be added to the mailed list.`, () => sendNow(), "Save as mailed");
   };
   const sendNow = async () => {
     setBusy("send"); const blob = await canvasPdf(await make()), data = await readAsDataUrl(blob);
-    const r = await act("bhc", { op: "send", date, items: ready.map(({ passport, name, wp, ref, agentId, company, bmet }) => ({ passport, name, wp, ref, agentId, company, bmet })), pdf: { name: fileName(), type: "application/pdf", size: blob.size, data } });
-    setBusy(""); if (r?.ok) { toast(`Letter ${r.no} saved: ${ready.length} workers.`); setRows([newRow()]); setPrev(null); }
+    const r = await act("bhc", { op: edit ? "update" : "send", ...(edit ? { id: edit.id } : {}), date, items: ready.map(({ passport, name, wp, ref, agentId, company, bmet }) => ({ passport, name, wp, ref, agentId, company, bmet })), pdf: { name: fileName(), type: "application/pdf", size: blob.size, data } });
+    setBusy(""); if (r?.ok) { toast(edit ? `Letter ${r.no} corrected.` : `Letter ${r.no} saved: ${ready.length} workers.`); setRows([newRow()]); setPrev(null); onDone(); }
   };
   const mailto = () => { const S = bhc().settings, n = ready.length;
     location.href = `mailto:${encodeURIComponent(S.mailTo || "")}?subject=${encodeURIComponent(`${S.subject || "Fiji visa verification."} (${n} persons)`)}&body=${encodeURIComponent(`Dear Sir,\n\nPlease find attached the letter for Fiji visa verification of ${n} persons.\n\nWith best regards,\n`)}`; };
 
   return <div className="card bhc-new">
-    <div className="row between"><b>New letter</b><label className="row6 small">Date <input type="date" value={date} onChange={e => setDate(e.target.value || today())} /></label></div>
+    <div className="row between"><b>{edit ? `Correct letter ${edit.no}` : "New letter"}</b><label className="row6 small">Date <input type="date" value={date} onChange={e => setDate(e.target.value || today())} /></label></div>
     <p className="muted small">Type the passport number: the name comes from RAIMS Pre EC Check. When it is not there yet, type the name; the details show in the list below once RAIMS has them.</p>
     <div className="bhc-rows">
       {rows.map((r, i) => <div key={r.k} className="bhc-row">
@@ -101,7 +102,8 @@ function NewLetter() {
       <button type="button" className="btn sm" disabled={!!busy} onClick={preview}><LuEye /> {busy === "preview" ? "…" : "Preview"}</button>
       <button type="button" className="btn sm" disabled={!!busy} onClick={download}><LuFileDown /> {busy === "pdf" ? "…" : "Generate letter (PDF)"}</button>
       <button type="button" className="btn sm" onClick={mailto} disabled={!ready.length}><LuMail /> Open e-mail</button>
-      <button type="button" className="btn sm pri" disabled={!!busy} onClick={send}><LuSend /> {busy === "send" ? "…" : "Save as mailed"}</button>
+      {edit && <button type="button" className="btn sm link" onClick={onDone}><LuX /> Cancel</button>}
+      <button type="button" className="btn sm pri" disabled={!!busy} onClick={send}>{edit ? <LuSave /> : <LuSend />} {busy === "send" ? "…" : edit ? "Save changes" : "Save as mailed"}</button>
     </div>
     {prev && <div className="bhc-prev mt10">{prev.map((src, i) => <img key={i} src={src} alt={`Letter page ${i + 1}`} />)}<button type="button" className="btn sm link" onClick={() => setPrev(null)}><LuX /> Close preview</button></div>}
     <datalist id="bhc-companies">{bhc().companies.map(c => <option key={c.id} value={c.name} />)}</datalist>
@@ -129,7 +131,8 @@ function Settings() {
 }
 
 export function MailBhc() {
-  const B = bhc(), me = store.S.me, [q, setQ] = React.useState(""), [open, setOpen] = React.useState(null), [set, setSet] = React.useState(false);
+  const B = bhc(), me = store.S.me, [q, setQ] = React.useState(""), [open, setOpen] = React.useState(null), [set, setSet] = React.useState(false), [ed, setEd] = React.useState({ key: 1, L: null });
+  const edit = L => { setEd(e => ({ key: e.key + 1, L })); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const all = B.letters.flatMap(L => L.items.map((it, i) => ({ ...it, L, i })));
   const ql = q.trim().toLowerCase();
   const list = ql ? all.filter(x => [x.name, x.passport, x.wp, x.company?.name, x.ref].join(" ").toLowerCase().includes(ql)) : all;
@@ -142,16 +145,16 @@ export function MailBhc() {
     <div className="ec-head"><div><h2>Mail to BHC</h2><p className="muted small">Letters to the Bangladesh High Commission to verify Fiji work permits, and the workers mailed in each.</p></div>
       {me?.role === "admin" && <button type="button" className="btn sm" onClick={() => setSet(!set)}><LuSettings /> Letter details</button>}</div>
     {set && <Settings />}
-    <NewLetter />
+    <NewLetter key={ed.key} edit={ed.L} onDone={() => setEd(e => ({ key: e.key + 1, L: null }))} />
 
     <div className="ec-tools mt14"><b>{`Letters mailed (${B.letters.length})`}</b></div>
     {B.letters.length ? <div className="tbl ec-tbl"><table><thead><tr><th>Letter</th><th>Mailed</th><th>Persons</th><th>Companies</th><th>Agents</th><th></th></tr></thead><tbody>
       {B.letters.map(L => <React.Fragment key={L.id}><tr>
-        <td className="b"><button type="button" className="btn sm link" onClick={() => setOpen(open === L.id ? null : L.id)} aria-expanded={open === L.id}>{open === L.id ? <LuChevronDown /> : <LuChevronRight />} {`Letter ${L.no}`}</button></td>
+        <td className="b"><button type="button" className="btn sm link" onClick={() => setOpen(open === L.id ? null : L.id)} aria-expanded={open === L.id}>{open === L.id ? <LuChevronDown /> : <LuChevronRight />} {`Letter ${L.no}`}</button>{L.edited && <div className="muted small">{`Corrected ${fdate(L.edited)}`}</div>}</td>
         <td>{fdate(L.date)}</td><td className="num b">{L.items.length}</td>
         <td data-notr>{[...new Set(L.items.map(x => x.company?.name).filter(Boolean))].join(", ")}</td>
         <td data-notr>{[...new Set(L.items.map(x => x.ref).filter(Boolean))].join(", ") || "—"}</td>
-        <td className="row6">{L.pdf && <a className="btn sm" href={L.pdf.data} download={L.pdf.name}><LuFileDown /> PDF</a>}{me?.role === "admin" && <button type="button" className="btn sm link" aria-label="Remove letter" onClick={() => remove(L)}><LuTrash2 /></button>}</td></tr>
+        <td className="row6">{L.pdf && <a className="btn sm" href={L.pdf.data} download={L.pdf.name}><LuFileDown /> PDF</a>}<button type="button" className="btn sm" onClick={() => edit(L)}><LuPencil /> Edit</button>{me?.role === "admin" && <button type="button" className="btn sm link" aria-label="Remove letter" onClick={() => remove(L)}><LuTrash2 /></button>}</td></tr>
         {open === L.id && <tr className="bhc-open"><td colSpan={6}><ol className="bhc-ol">{L.items.map((x, i) => <li key={i} data-notr><b>{x.name}</b> · {x.passport} · {x.wp} · {x.company?.name}{x.ref ? ` · ${x.ref}` : ""}</li>)}</ol></td></tr>}
       </React.Fragment>)}</tbody></table></div> : <Empty>No letter mailed yet.</Empty>}
 
