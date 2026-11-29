@@ -3183,15 +3183,6 @@ const personVia = method => { const m = /^Person · [a-z]+ \| (.+)$/.exec(String
 const dhakaDay = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
 A["admin.office"] = async (d, u) => {
   needPerm(u, "office");
-  if (d.op === "reset") { // start the books again: money receipts and the main account; agents' own accounts are not touched
-    must(u.role === "admin", "Only the admin can do this.");
-    must(String(d.confirm || "").trim().toUpperCase() === "RESET", "Type RESET to confirm.");
-    const day = dhakaDay(), snap = { at: now(), by: u.name, from: db.office.from || null, office: db.office.entries, receipts: db.mr.receipts, seq: db.mr.seq };
-    fs.writeFileSync(path.join(DATA_DIR, `accounts-reset-${Date.now()}.json`), JSON.stringify(snap)); // a copy, in case it is ever needed
-    const nOf = db.office.entries.length, nMr = db.mr.receipts.length;
-    db.office.entries = []; db.mr.receipts = []; db.mr.seq = {}; db.office.from = day; db.office.fromAt = now();
-    return { msg: `Accounts reset: ${nMr} money receipt(s) and ${nOf} main account entr${nOf === 1 ? "y" : "ies"} removed. The main account starts from ${day}.` };
-  }
   if (d.op === "add") {
     const list = (Array.isArray(d.rows) ? d.rows : [d]).slice(0, 50); must(list.length, "Add at least one entry.");
     const L = leaders(), lead = k => L.find(x => x.k === k), mine = L.find(x => x.uid === u.id)?.k;

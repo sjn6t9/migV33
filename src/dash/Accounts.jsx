@@ -122,19 +122,11 @@ export function OfficeAccount() {
         actions={r => r.manual ? <button className="btn sm link danger" aria-label="Delete entry" onClick={() => confirmBox("Delete this entry from the main account?", () => act("admin.office", { op: "delete", id: r.id }), "Delete")}><LuTrash2 /></button> : null} />
       <OfficeForm />
     </div>
-    {isAdmin && <div className="card reset-box"><h4>Start the accounts again</h4>
-      <p className="muted small">{`Removes every money receipt and every main account entry, and the main account starts from today. Money receipt numbers start again from 0001. Agents' own accounts (due, payments) are not changed. A copy of what is removed is kept on the server.${O.from ? ` Last started again on ${dayLabel(O.from)}.` : ""}`}</p>
-      <button className="btn danger sm" onClick={resetBooks}><LuRotateCcw /> Reset money receipts &amp; main account</button></div>}
   </>;
 }
 const dhakaToday = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
 const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const dayLabel = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-function resetBooks() {
-  const v = window.prompt("This removes every money receipt and every main account entry. It cannot be undone here.\n\nType RESET to confirm.");
-  if (v == null) return; if (v.trim().toUpperCase() !== "RESET") return toast("Not reset: type RESET to confirm.");
-  act("admin.office", { op: "reset", confirm: "RESET" });
-}
 /* summary under the main account: cash in office, each bank by name, each wallet, and money with the MD / Directors / Chairman */
 function Holdings({ H, waiting, sel, onPick }) {
   const L = leadersList(), cash = H.find(h => h.kind === "cash") || { key: "cash", kind: "cash", name: "Cash in office", in: 0, out: 0, bal: 0 };
