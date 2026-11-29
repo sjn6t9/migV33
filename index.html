@@ -2952,6 +2952,13 @@ html body .pc.face>.sv.bgs{width:60%!important;height:46%!important;top:auto!imp
 :root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .spc button .ba{font-size:8.5px!important;min-height:9px!important}
 :root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gnote{font-size:11px!important;padding:4px 8px!important;margin-top:5px!important;line-height:1.25!important}
 :root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh>span:first-child>*{width:28px!important;height:28px!important;min-width:0!important;padding:4px!important;margin:0!important;box-sizing:border-box!important;font-size:15px!important}
+/* Royale bet bar */
+#gp .betbar{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;margin-top:5px;padding:7px 10px;border:0;border-radius:12px;background:#dfe3ec;color:#6b7280;font:inherit;cursor:pointer;transition:transform .12s,background .15s}
+#gp .betbar b{font-size:13px;font-weight:800;letter-spacing:.2px}
+#gp .betbar small{font-size:10px;font-weight:600;opacity:.8}
+#gp .betbar.on{background:linear-gradient(180deg,#ffa638,#f7931e);color:#fff;box-shadow:0 2px 8px rgba(247,147,30,.45)}
+#gp .betbar.go{transform:scale(.96)}
+#gp .side.sel,#gp .spc button.sel{outline:2.5px solid #f7931e;outline-offset:1px}
 </style>
 </head>
 <body>
@@ -3968,7 +3975,7 @@ const Panel = (function () {
 
 const PCH=(k,t,c)=>{const q={'♥':'h','♦':'d','♠':'s','♣':'c'}[t],r=q==='h'||q==='d'?' r':'';return `<div class="${c} face${r}"><span class="cn">${k}<u class="sv ${q}"></u></span><span class="cfr"></span><u class="sv ${q} bgs"></u><span class="cn bt">${k}<u class="sv ${q}"></u></span></div>`};
 const GP=(function(){
-  let dt={k:null,t:0},v=null,x5={},skew=0,tick=null,chip=+(localStorage.gpchip||500),cust=+(localStorage.gpcust||0),min=false,total=0;
+  let dt={k:null,t:0},v=null,x5={},skew=0,tick=null,chip=+(localStorage.gpchip||500),cust=+(localStorage.gpcust||0),min=false,total=0,sel='';
   const E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const K=n=>Number(n||0).toLocaleString('en-US');
   const sec=d=>d?Math.max(0,Math.ceil((d-(Date.now()+skew))/1000)):0;
@@ -4042,7 +4049,7 @@ const GP=(function(){
   function royale(){
     const st=v.state;let h=head(`${timer()}`);
     if(st==='idle'||st==='ready')return h+`<div class="gnote">Royale Battle is ready. Type <b>!start</b> to begin.</div><div class="gacts">${btn('!start','▶ Start rounds',1)}</div>`;
-    const L=v.last,pay=v.pay||{};
+    const L=v.last,pay=v.pay||{};if(st!=='betting')sel='';
     if(st==='betting')h+=bar(30);
     const RV=window._rv||(window._rv={k:'',t0:0,tm:[]});let stp=9,rvDone=true;
     if(L&&st!=='betting'){const key=JSON.stringify(L.hands);
@@ -4051,17 +4058,17 @@ const GP=(function(){
       if(RV.t0){const e=Date.now()-RV.t0;stp=Math.min(9,Math.floor(e/650));rvDone=stp>=9&&e>=9*650+350}}
     const hand=side=>{if(!L)return '';const base=side==='blue'?4:0,cnt=Math.max(0,Math.min(3,stp-base)),lab=stp>=base+4;return `<div class="mh">${L.hands[side].map((c,i)=>i<cnt?`<span class="${i===cnt-1&&!lab?'cin':''}">${card(c)}</span>`:`<span>${card('?','bk')}</span>`).join('')}</div><span class="tl">${lab?E(L.handLabel[side]):'&nbsp;'}</span>`};
     const tl=s=>v.tot[s]?`${K(v.tot[s])} bet`+(v.mine[s]?` · you ${K(v.mine[s])}`:''):'';
-    const side=(s,n)=>{const res=L&&st!=='betting'&&rvDone,won=res&&L.winner===s;return `<button class="side btn ${s} ${won?'won':res?'lost':''}" data-bet="${s}" ${st==='betting'?'':'disabled'}><span class="sh"><i class="dt"></i><b>${n}</b><em class="px">${pay[s]||1.9}x</em></span>${st==='betting'?`<span class="tl">${tl(s)||'&nbsp;'}</span>`:hand(s)}</button>`};
+    const side=(s,n)=>{const res=L&&st!=='betting'&&rvDone,won=res&&L.winner===s;return `<button class="side btn ${s} ${won?'won':res?'lost':''}${sel===s&&st==='betting'?' sel':''}" data-bet="${s}" ${st==='betting'?'':'disabled'}><span class="sh"><i class="dt"></i><b>${n}</b><em class="px">${pay[s]||1.9}x</em></span>${st==='betting'?`<span class="tl">${tl(s)||'&nbsp;'}</span>`:hand(s)}</button>`};
     const HS=(v.hist||[]).slice(L&&st!=='betting'&&!rvDone?1:0,15),rhs=()=>{if(!HS.length)return '';const nr=HS.filter(x=>x[0]==='r').length;return `<div class="rhs">${HS.map((x,i)=>`<i class="d${x[0]}${i===0?' n':''}">${(x[1]||'').toUpperCase()}</i>`).join('')}<span class="rc"><u class="dr"></u>${nr}<u class="db"></u>${HS.length-nr}</span></div>`};
     const w10=st==='between'?Math.ceil(10-(Date.now()+skew-(v.since||0))/1000):1;
     if(st==='between'&&w10<=0)return h+`<div class="gacts gstart">${btn('!start','▶ Start',1)}</div>`;
     h+=`<div class="vs">${side('red','Red')}${side('blue','Blue')}</div>`;
     if(st==='betting'){
-      h+=`<div class="spc">${OPT.map(([k,n])=>`<button data-bet="${k}" class="${v.mine[k]?'has':''}">${n}<b>${pay[k]}x</b><i class="ba">${v.mine[k]?K(v.mine[k]):'&nbsp;'}</i></button>`).join('')}</div>`;
+      h+=`<div class="spc">${OPT.map(([k,n])=>`<button data-bet="${k}" class="${v.mine[k]?'has':''}${sel===k?' sel':''}">${n}<b>${pay[k]}x</b><i class="ba">${v.mine[k]?K(v.mine[k]):'&nbsp;'}</i></button>`).join('')}</div>`;
       const PR=[500,1000,5000,10000,20000],sh=a=>a>=1000?(a%1000?(a/1000).toFixed(1):a/1000)+'K':a;h+=`<div class="chips">${PR.map(a=>`<button class="cp ${a===chip?'on':''}" data-chip="${a}">${sh(a)}</button>`).join('')}<input id="gcv" class="cp cu ${!PR.includes(chip)?'on':''}" type="number" inputmode="numeric" min="100" placeholder="Custom" value="${cust||''}"></div>`;
       h+=rhs();
-      const my=Object.values(v.mine).reduce((a,x)=>a+x,0);
-      h+=`<div class="gnote">${my?`Your bets: ${K(my)} coins · `:''}${v.bettors} player${v.bettors===1?'':'s'} betting · double-tap a side to bet ${K(chip)}</div>`;
+      const my=Object.values(v.mine).reduce((a,x)=>a+x,0),SN={red:'Red',blue:'Blue',...Object.fromEntries(OPT)};
+      h+=`<button type="button" class="betbar${sel?' on':''}" data-place="1"><b>${sel?`Bet ${K(chip)} on ${SN[sel]}`:'Tap an option, then bet'}</b>${my?`<small>Your bets ${K(my)} · ${v.bettors} betting</small>`:''}</button>`;
     }else if(L){
       h+=!rvDone?`<div class="gnote">Showing cards…</div>`:`<div class="gnote ${L.won?'win':''}">${L.winner==='red'?'🔴 Red':'🔵 Blue'} wins with ${E(L.label)}${L.won?` · you won ${K(L.won)}`:''}${st==='between'?'':''}</div>`;
       if(st==='between')h+=`<div data-wait="1" style="height:1px"></div>`
@@ -4095,7 +4102,8 @@ const GP=(function(){
       if(e.target.closest('[data-snd]')){const m=GS.cycle();draw();toast(['🔊 Sound + vibration','📳 Vibration only','🔇 Muted'][m]);return}
       if(e.target.closest('[data-live]')){if(!v)return;if(v.g==='cricket'){const ps=[...(v.players||[]).filter(p=>p.me),...(v.players||[]).filter(p=>!p.me)];const rw=ps.map(p=>`<div class="gl-r"><b>${p.me?'You':E(p.n)}</b><span>${p.runs} runs</span><i>${v.winner===p.n?'🏆':p.out?'out':''}</i></div>`).join('')||'<div class="mu">No players yet.</div>';sheetOpen(`<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Live score</h2><button class="gb" onclick="document.getElementById('sheet').classList.remove('open')">Close</button></div><div class="mu">Entry ${K(v.cost)} · Pot ${K(v.pot)} · ${ps.length} players</div><div class="gl-list">${rw}</div><div class="mu" style="margin-top:8px">${v.max} rounds · an OUT is eliminated · most runs wins</div>`);return}const rows=(v.players||[]).map(p=>{const out=p.out||p.alive===false,w=v.winner===p.n;const tag=w?'<i class="pl">🏆 winner</i>':out?'<i class="ot">OUT</i>':'<i class="pl">playing</i>';const cm=p.card&&/^(10|[2-9AJQK])([♥♦♠♣])$/.exec(p.card),sc=p.card?`<span class="glc">${cm?PCH(cm[1],cm[2],'mc').replace(/<div/,'<span').replace(/<\/div>$/,'</span>'):E(p.card)}</span>`:(p.total!==undefined&&p.total!==null?`<span>${p.total}</span>`:'<span></span>');return `<div class="gl-r gl2 ${out?'o':''}"><b>${p.me?'You':E(p.n)}</b>${sc}${tag}</div>`}).join('')||'<div class="mu">No players yet.</div>';sheetOpen(`<h2>Live result · ${E(TITLE[v.g]?TITLE[v.g][1]:'Game')}</h2><div class="mu">Pot ${K(v.pot)}${v.round?' · Round '+v.round:''}</div><div class="gl-list">${rows}</div>`);return}
       const c=e.target.closest('[data-chip]');if(c){chip=+c.dataset.chip;try{localStorage.gpchip=chip}catch{}draw();return}
-      const b=e.target.closest('[data-bet]');if(b&&!b.disabled){const now=Date.now(),k=b.dataset.bet;if(dt.k===k&&now-dt.t<450){dt.k=null;tx({t:'msg',text:`!bet ${k} ${chip}`});return}dt.k=k;dt.t=now;b.classList.add('tap1');setTimeout(()=>b.classList.remove('tap1'),160);return}
+      const pl=e.target.closest('[data-place]');if(pl){if(sel&&v&&v.state==='betting'){tx({t:'msg',text:`!bet ${sel} ${chip}`});pl.classList.add('go');setTimeout(()=>pl.classList.remove('go'),350)}return}
+      const b=e.target.closest('[data-bet]');if(b&&!b.disabled){const now=Date.now(),k=b.dataset.bet;if(dt.k===k&&now-dt.t<450){dt.k=null;tx({t:'msg',text:`!bet ${k} ${chip}`});return}dt.k=k;dt.t=now;sel=k;b.classList.add('tap1');setTimeout(()=>b.classList.remove('tap1'),160);draw();return}
       const d=e.target.closest('[data-c]');if(d&&!d.disabled){if(v&&v.g==='cricket'&&d.dataset.c==='!d')GS.hit();tx({t:'msg',text:d.dataset.c})}})}
   function snd(p,x){
     if(!x||!p||p.g!==x.g||p.room!==x.room){GS.turn('gp',false);return}
@@ -4513,7 +4521,7 @@ function add(m){if(m&&(!m.kind||m.kind==='msg')&&/^(Royale Battle|LowCard|Dice|C
   else if(m.kind==='game'){d.className='b game';d.style.whiteSpace='pre-wrap';d.innerHTML=`<span class="gn">${m.priv?'🔒 ':''}${esc(m.user||'Teen Patti Gold')}:</span> ${(m.user==='Cricket Bot'?CKF:x=>x)(esc(m.text)).replace(/[✅✔☑]️?/g,'<i class="ctk"></i>').replace(/(^|[\s:])(10|[2-9AJQK])([♥♦♠♣])(?=$|[\s,.!—]|<)/g,(x,p,k,t)=>p+PCH(k,t,'mc').replace(/<div/,'<span').replace(/<\/div>$/,'</span>'))}`}
   else{const light=$('log').classList.contains('light');d.className='b';d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b>: ${emo(esc(m.text))}`}
   $('log').append(d);if(m.kind==='msg'||m.kind==='image'||m.kind==='voice'){const sp=stamp(),w=(m.ts||Date.now())+60000-Date.now();if(w>0){sp.style.display='none';setTimeout(()=>{const L=$('log'),end=!!L&&L.contains(sp)&&L.scrollHeight-L.scrollTop-L.clientHeight<90;sp.style.display='';if(end)L.scrollTop=1e9},w)}$('log').append(sp)}$('log').scrollTop=1e9}
-document.addEventListener('click',e=>{try{if(e.target.closest('#gp .vs button,#gp .spc button,#gp .chips button'))GS.tap()}catch{}},true);
+document.addEventListener('click',e=>{try{if(e.target.closest('#gp .vs button,#gp .spc button,#gp .chips button,#gp .betbar'))GS.tap()}catch{}},true);
 const uno=o=>tx({t:'uno',...o});
 const lbl=c=>c==='W'?'Wild':c==='F'?'+4':({S:'Skip',V:'Rev',D:'+2'}[c[1]]||c[1]);
 function renderUno(s){
