@@ -418,3 +418,7 @@ img.badge-ic{display:inline-block;vertical-align:-0.15em;object-fit:contain}
 .ctm-pages{display:flex;flex-direction:column;gap:12px}
 .ctm-sec{display:block;margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#6b7280)}
 .ctm-sec:first-child{margin-top:0}
+/* passport list: Receipt and Contract stacked, Edit and Delete beside them */
+.pp-acts{align-items:center}
+.pp-acts-stack{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.pp-acts-stack .btn{justify-content:center}

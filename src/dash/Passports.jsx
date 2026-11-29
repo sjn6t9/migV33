@@ -56,10 +56,11 @@ export function PassportEntry({ title } = {}) {
         <td>{p.bmet?.available ? <span className={`ec-badge ${/^available/i.test(p.bmet.available) ? "s-approved" : "s-rejected"}`}>{p.bmet.available}</span> : "—"}</td>
         <td className="num" data-notr>{p.bmet?.nid || "—"}</td><td className="num nowrap" data-notr>{p.bmet?.dob || "—"}</td><td>{p.country}</td><td>{p.gender}</td><td data-notr>{p.ref || "—"}</td>
         <td className="num small">{fdate(p.at)}<div className="muted">{p.by}</div></td>
-        <td><div className="row6 nowrap">
-          <button className="btn sm" title="Money receipt for this passport" onClick={() => openModal("mrEntry", { pp: p.id })}><LuReceipt /> Receipt</button>
+        <td><div className="row6 nowrap pp-acts">
+          {/* Receipt and Contract one above the other, so Edit and Delete stay in view */}
+          <div className="pp-acts-stack"><button className="btn sm" title="Money receipt for this passport" onClick={() => openModal("mrEntry", { pp: p.id })}><LuReceipt /> Receipt</button>
           {hasContract(p.country) && <button className="btn sm" title={p.contract ? "Employment contract saved — open or make again" : "Generate Employment Contract"}
-            onClick={() => openModal("contract", { v: { ...p, id: p.id, job: p.job || {}, ppCopyRef: p.ppCopy ? { ...p.ppCopy, data: `/api/files/${p.ppCopy.id}` } : null }, sig: true })}><LuSignature /> {p.contract ? "Contract ✓" : "Contract"}</button>}
+            onClick={() => openModal("contract", { v: { ...p, id: p.id, job: p.job || {}, ppCopyRef: p.ppCopy ? { ...p.ppCopy, data: `/api/files/${p.ppCopy.id}` } : null }, sig: true })}><LuSignature /> {p.contract ? "Contract ✓" : "Contract"}</button>}</div>
           <button className="ec-ico view" aria-label="Edit" title="Edit" onClick={() => setEdit(p.id)}><LuPencil /></button>
           <button className="ec-ico pdf" aria-label="Delete" title="Delete" onClick={() => confirmBox(`Delete passport ${p.passport} (${p.name}) from the list?`, () => act("admin.passport", { op: "delete", id: p.id, list: "bmet" }), "Delete")}><LuTrash2 /></button>
         </div></td>
