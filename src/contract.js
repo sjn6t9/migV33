@@ -157,60 +157,95 @@ export async function inkFrom(src, crop) {
   for (let i = 0; i < n; i++) { const k = Math.max(0, Math.min(1, (cut - lum[i]) / 35)); a[i * 4] = 15; a[i * 4 + 1] = 30; a[i * 4 + 2] = 90; a[i * 4 + 3] = Math.round(k * 255); if (k > 0.5) ink++; }
   g.putImageData(px, 0, 0); c.inkShare = ink / n; return c;
 }
-// a company signature drawn as with a pen when no picture is given: one of several hands (loops and humps, a round
-// initial with a zigzag, an oval with a tail, slanted letters, initials and a name), its slant, size and ink drawn from
-// the company name and a fresh number each time, so it differs from company to company and from time to time
-export function penSig(g, text, x, y, w, h, salt = 0) {
-  let seed = ([...String(text || "Company")].reduce((t, ch) => (t * 31 + ch.charCodeAt(0)) >>> 0, 7) ^ (salt >>> 0)) >>> 0 || 1;
+// a company signature drawn as with a pen when no picture is given: 20 hands (loops and humps, a round initial with a
+// zigzag, an oval with a tail, slanted letters, initials and a name, spirals, chains of loops, tall hooks …). The
+// number 1–20 picks the hand; with none, the company name picks one. Its slant, size and ink come from the name too,
+// so every company's signature is its own and stays the same until another is chosen.
+export const PEN_STYLES = 20;
+const seedOf = text => [...String(text || "Company")].reduce((t, ch) => (t * 31 + ch.charCodeAt(0)) >>> 0, 7) || 1;
+export const penStyleOf = (text, pick) => (+pick >= 1 && +pick <= PEN_STYLES ? +pick : (seedOf(text) % PEN_STYLES) + 1);
+export function penSig(g, text, x, y, w, h, pick = 0) {
+  const style = penStyleOf(text, pick) - 1;
+  let seed = (seedOf(text) ^ (style * 2654435761)) >>> 0 || 1;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), R = (a, b) => a + rnd() * (b - a);
   for (let i = 0; i < 5; i++) rnd();
-  const mid = y + h * R(0.45, 0.62), strokes = [];
-  const style = Math.floor(rnd() * 5);
-  if (style === 0) { // tall first letter, joined humps and loops, a flourish under it
-    const P = [], x0 = x + w * R(0.03, 0.1); P.push([x0 - 10, mid + h * 0.1], [x0 + w * 0.05, y + h * R(0.05, 0.25)], [x0 + w * 0.09, mid - h * 0.1], [x0 + w * 0.02, mid + h * 0.15], [x0 + w * 0.08, mid + h * 0.05]);
-    let cx = x0 + w * 0.1; const n = 5 + Math.floor(rnd() * 5), step = (w * R(0.5, 0.66)) / n;
-    for (let i = 0; i < n; i++) { const up = h * R(0.15, 0.5); if (rnd() < 0.3) P.push([cx + step * 0.3, mid - up], [cx + step * 0.15, mid - up * 0.3], [cx + step * 0.5, mid + h * 0.06]); else P.push([cx + step * 0.35, mid - up], [cx + step * 0.7, mid + h * 0.08]); cx += step; }
-    P.push([cx + w * 0.04, mid - h * 0.12], [cx - w * 0.1, mid + h * 0.3], [x + w * R(0.15, 0.3), mid + h * 0.36], [x + w * 0.55, mid + h * R(0.2, 0.32)], [x + w * R(0.85, 0.98), mid - h * R(0, 0.15)]);
-    strokes.push(P);
-  } else if (style === 1) { // big round initial, a fast zigzag, a line struck through
-    const P = [], cx = x + w * R(0.12, 0.2), r = h * R(0.28, 0.4);
-    for (let t = 0; t <= 1.15; t += 0.08) { const a = Math.PI * 0.9 - t * Math.PI * 2; P.push([cx + Math.cos(a) * r * 1.2, mid - h * 0.05 + Math.sin(a) * r]); }
-    let zx = cx + r; const n = 7 + Math.floor(rnd() * 6), st = (w * R(0.5, 0.62)) / n;
-    for (let i = 0; i < n; i++) { P.push([zx + st * 0.5, mid - h * R(0.1, 0.32)], [zx + st, mid + h * R(0.02, 0.12)]); zx += st; }
-    strokes.push(P);
-    strokes.push([[x + w * R(0.05, 0.15), mid + h * R(-0.05, 0.08)], [x + w * 0.5, mid - h * R(0, 0.1)], [x + w * R(0.85, 0.97), mid - h * R(0.1, 0.25)]]);
-  } else if (style === 2) { // a long oval loop with a tail and a dot
-    const P = [], cx = x + w * R(0.3, 0.42), rx = w * R(0.18, 0.28), ry = h * R(0.25, 0.38);
-    P.push([x + w * 0.04, mid + h * 0.2]);
-    for (let t = 0; t <= 1.6; t += 0.07) { const a = Math.PI - t * Math.PI * 2; P.push([cx + Math.cos(a) * rx * (1 - t * 0.15), mid + Math.sin(a) * ry]); }
-    P.push([cx + rx * 1.3, mid + h * 0.15], [x + w * R(0.75, 0.85), mid - h * R(0.05, 0.2)], [x + w * R(0.9, 0.97), mid + h * R(0.05, 0.2)]);
-    strokes.push(P); const dx = x + w * R(0.85, 0.95), dy = mid - h * R(0.2, 0.35); strokes.push([[dx, dy], [dx + 3, dy + 2], [dx + 5, dy]]);
-  } else if (style === 3) { // slanted tall strokes like several letters, two underlines
-    const P = [], n = 4 + Math.floor(rnd() * 4), st = (w * R(0.55, 0.7)) / n; let cx = x + w * R(0.06, 0.12);
-    P.push([cx, mid + h * 0.12]);
-    for (let i = 0; i < n; i++) { const tall = rnd() < 0.5; P.push([cx + st * 0.25, mid - h * (tall ? R(0.35, 0.5) : R(0.1, 0.22))], [cx + st * 0.4, mid + h * 0.1], [cx + st * 0.75, mid - h * R(0.02, 0.12)], [cx + st, mid + h * 0.08]); cx += st; }
-    strokes.push(P);
-    const u = mid + h * R(0.22, 0.3); strokes.push([[x + w * 0.08, u], [x + w * 0.5, u + R(-4, 4)], [cx + w * 0.05, u - h * 0.04]]); strokes.push([[x + w * 0.2, u + h * 0.1], [cx - w * 0.05, u + h * 0.08]]);
-  } else { // two separate words: initials and a short scribbled name
-    const P1 = [], i0 = x + w * R(0.04, 0.1); P1.push([i0, mid + h * 0.2], [i0 + w * 0.06, y + h * R(0.08, 0.2)], [i0 + w * 0.1, mid + h * 0.2], [i0 + w * 0.04, mid], [i0 + w * 0.16, mid - h * 0.05]);
-    strokes.push(P1);
-    const P2 = []; let cx = x + w * R(0.3, 0.38); const n = 4 + Math.floor(rnd() * 4), st = (w * R(0.38, 0.5)) / n;
-    P2.push([cx, mid]); for (let i = 0; i < n; i++) { P2.push([cx + st * 0.4, mid - h * R(0.08, 0.38)], [cx + st * 0.8, mid + h * R(0.02, 0.15)]); cx += st; }
-    P2.push([cx + w * 0.05, mid + h * 0.25], [x + w * R(0.3, 0.45), mid + h * R(0.3, 0.4)]); strokes.push(P2);
+  const mid = y + h * R(0.45, 0.6), S = [];
+  const loop = (cx, cy, rx, ry, a0, turns, step = 0.07, shrink = 0) => { const P = []; for (let t = 0; t <= turns; t += step) { const a = a0 - t * Math.PI * 2, k = 1 - t * shrink; P.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); } return P; };
+  const humps = (x0, x1, n, lo, hi) => { const P = [], st = (x1 - x0) / n; let cx = x0; for (let i = 0; i < n; i++) { P.push([cx + st * 0.45, mid - h * R(lo, hi)], [cx + st, mid + h * R(0.02, 0.12)]); cx += st; } return P; };
+  switch (style) {
+    case 0: { const x0 = x + w * R(0.03, 0.1), P = [[x0 - 10, mid + h * 0.1], [x0 + w * 0.05, y + h * R(0.05, 0.25)], [x0 + w * 0.09, mid - h * 0.1], [x0 + w * 0.02, mid + h * 0.15], [x0 + w * 0.08, mid + h * 0.05]];
+      P.push(...humps(x0 + w * 0.1, x + w * 0.72, 6, 0.15, 0.5)); P.push([x + w * 0.76, mid - h * 0.12], [x + w * 0.62, mid + h * 0.3], [x + w * 0.22, mid + h * 0.36], [x + w * 0.55, mid + h * 0.26], [x + w * 0.95, mid - h * 0.08]); S.push(P); break; }
+    case 1: { const cx = x + w * 0.16, r = h * 0.34; const P = loop(cx, mid - h * 0.05, r * 1.2, r, Math.PI * 0.9, 1.15, 0.08); P.push(...humps(cx + r, x + w * 0.8, 9, 0.1, 0.32)); S.push(P);
+      S.push([[x + w * 0.08, mid + h * 0.04], [x + w * 0.5, mid - h * 0.05], [x + w * 0.94, mid - h * 0.2]]); break; }
+    case 2: { const cx = x + w * 0.36, P = [[x + w * 0.04, mid + h * 0.2], ...loop(cx, mid, w * 0.24, h * 0.32, Math.PI, 1.6, 0.07, 0.15)]; P.push([cx + w * 0.3, mid + h * 0.15], [x + w * 0.8, mid - h * 0.15], [x + w * 0.95, mid + h * 0.12]); S.push(P);
+      const dx = x + w * 0.9, dy = mid - h * 0.3; S.push([[dx, dy], [dx + 3, dy + 2], [dx + 5, dy]]); break; }
+    case 3: { const P = [], n = 6, st = (w * 0.62) / n; let cx = x + w * 0.08; P.push([cx, mid + h * 0.12]);
+      for (let i = 0; i < n; i++) { const tall = i % 2 === 0; P.push([cx + st * 0.25, mid - h * (tall ? 0.45 : 0.18)], [cx + st * 0.4, mid + h * 0.1], [cx + st * 0.75, mid - h * 0.08], [cx + st, mid + h * 0.08]); cx += st; }
+      S.push(P); const u = mid + h * 0.26; S.push([[x + w * 0.08, u], [x + w * 0.5, u + 3], [cx + w * 0.05, u - h * 0.04]]); S.push([[x + w * 0.2, u + h * 0.1], [cx - w * 0.05, u + h * 0.08]]); break; }
+    case 4: { const i0 = x + w * 0.06; S.push([[i0, mid + h * 0.2], [i0 + w * 0.06, y + h * 0.12], [i0 + w * 0.1, mid + h * 0.2], [i0 + w * 0.04, mid], [i0 + w * 0.16, mid - h * 0.05]]);
+      const P = [[x + w * 0.34, mid], ...humps(x + w * 0.34, x + w * 0.8, 5, 0.1, 0.38)]; P.push([x + w * 0.85, mid + h * 0.25], [x + w * 0.38, mid + h * 0.36]); S.push(P); break; }
+    case 5: { // a chain of tall loops, like "llll", with an underline
+      const P = [[x + w * 0.04, mid + h * 0.1]]; let cx = x + w * 0.08; for (let i = 0; i < 6; i++) { P.push([cx + w * 0.05, mid - h * 0.48], [cx + w * 0.02, mid - h * 0.4], [cx + w * 0.04, mid + h * 0.1]); cx += w * 0.1; }
+      P.push([cx + w * 0.06, mid - h * 0.05]); S.push(P); S.push([[x + w * 0.05, mid + h * 0.3], [x + w * 0.5, mid + h * 0.24], [x + w * 0.92, mid + h * 0.3]]); break; }
+    case 6: { // a big "S" swing, then a flat stroke
+      S.push([[x + w * 0.22, y + h * 0.12], [x + w * 0.06, mid - h * 0.2], [x + w * 0.2, mid], [x + w * 0.24, mid + h * 0.3], [x + w * 0.04, mid + h * 0.36]]);
+      S.push([[x + w * 0.26, mid + h * 0.05], ...humps(x + w * 0.28, x + w * 0.6, 4, 0.05, 0.2), [x + w * 0.96, mid - h * 0.02]]); break; }
+    case 7: { // a spiral, then a wave
+      const P = loop(x + w * 0.16, mid, w * 0.12, h * 0.36, Math.PI / 2, 2.2, 0.05, 0.4); const e = P[P.length - 1];
+      for (let t = 0; t <= 1; t += 0.05) P.push([e[0] + t * w * 0.75, mid + Math.sin(t * Math.PI * 4) * h * 0.15 * (1 - t)]); S.push(P); break; }
+    case 8: { // tall narrow zigzag and a ring at the end
+      const P = [[x + w * 0.05, mid + h * 0.2]]; let cx = x + w * 0.06; for (let i = 0; i < 7; i++) { P.push([cx + w * 0.04, mid - h * 0.45], [cx + w * 0.08, mid + h * 0.2]); cx += w * 0.08; }
+      P.push(...loop(cx + w * 0.08, mid - h * 0.05, w * 0.06, h * 0.18, Math.PI, 1.1)); S.push(P); break; }
+    case 9: { // two initials with dots and a long swash under them
+      S.push([[x + w * 0.08, mid + h * 0.25], [x + w * 0.14, y + h * 0.1], [x + w * 0.2, mid + h * 0.25], [x + w * 0.11, mid + h * 0.02], [x + w * 0.22, mid]]);
+      S.push([[x + w * 0.3, y + h * 0.15], [x + w * 0.3, mid + h * 0.28], [x + w * 0.42, mid - h * 0.2], [x + w * 0.36, mid + h * 0.05], [x + w * 0.46, mid + h * 0.26]]);
+      for (const dx of [0.25, 0.5]) S.push([[x + w * dx, mid + h * 0.24], [x + w * dx + 3, mid + h * 0.26], [x + w * dx + 5, mid + h * 0.24]]);
+      S.push([[x + w * 0.04, mid + h * 0.42], [x + w * 0.45, mid + h * 0.34], [x + w * 0.95, mid + h * 0.1]]); break; }
+    case 10: { // a tight ball of loops and a slash through it
+      S.push(loop(x + w * 0.3, mid, w * 0.14, h * 0.28, 0, 3.2, 0.06, 0.25).map(([a, b], i) => [a + i * 0.9, b]));
+      S.push([[x + w * 0.1, mid + h * 0.3], [x + w * 0.55, mid - h * 0.25], [x + w * 0.92, mid - h * 0.38]]); break; }
+    case 11: { // rising steeply to the right, with loops
+      const P = []; for (let i = 0; i <= 6; i++) { const bx = x + w * (0.05 + i * 0.13), by = y + h * (0.85 - i * 0.11); P.push([bx, by], [bx + w * 0.04, by - h * 0.28], [bx + w * 0.02, by - h * 0.18], [bx + w * 0.07, by - h * 0.05]); }
+      S.push(P); S.push([[x + w * 0.05, y + h * 0.95], [x + w * 0.95, y + h * 0.25]]); break; }
+    case 12: { // a big "D" bowl and a tail
+      S.push([[x + w * 0.1, y + h * 0.1], [x + w * 0.1, mid + h * 0.35], ...loop(x + w * 0.1, mid - h * 0.02, w * 0.16, h * 0.4, Math.PI / 2, 0.5, 0.05).reverse().map(([a, b]) => [2 * (x + w * 0.1) - a + w * 0.32, b])]);
+      S.push([[x + w * 0.32, mid + h * 0.1], ...humps(x + w * 0.34, x + w * 0.7, 4, 0.08, 0.28), [x + w * 0.74, mid + h * 0.3], [x + w * 0.95, mid + h * 0.36]]); break; }
+    case 13: { // cursive "eee" loops along a wave
+      const P = [[x + w * 0.04, mid + h * 0.1]]; let cx = x + w * 0.08; for (let i = 0; i < 7; i++) { P.push([cx + w * 0.05, mid - h * 0.18], [cx + w * 0.02, mid - h * 0.22], [cx + w * 0.01, mid], [cx + w * 0.09, mid + h * 0.08]); cx += w * 0.1; }
+      P.push([cx + w * 0.08, mid - h * 0.3]); S.push(P); break; }
+    case 14: { // two short words and a full stop
+      S.push([[x + w * 0.05, mid], ...humps(x + w * 0.05, x + w * 0.38, 4, 0.12, 0.36)]); S.push([[x + w * 0.46, mid + h * 0.02], ...humps(x + w * 0.46, x + w * 0.86, 5, 0.1, 0.3)]);
+      S.push([[x + w * 0.9, mid + h * 0.12], [x + w * 0.9 + 3, mid + h * 0.14], [x + w * 0.9 + 5, mid + h * 0.12]]); break; }
+    case 15: { // sharp "N" strokes and a double underline
+      const P = [[x + w * 0.05, mid + h * 0.25]]; let cx = x + w * 0.05; for (let i = 0; i < 5; i++) { P.push([cx + w * 0.02, mid - h * 0.38], [cx + w * 0.09, mid + h * 0.25], [cx + w * 0.11, mid - h * 0.38]); cx += w * 0.12; }
+      S.push(P); S.push([[x + w * 0.04, mid + h * 0.36], [cx + w * 0.1, mid + h * 0.32]]); S.push([[x + w * 0.14, mid + h * 0.44], [cx, mid + h * 0.42]]); break; }
+    case 16: { // a long underline arc first, then the letters riding on it
+      S.push([[x + w * 0.96, mid + h * 0.2], [x + w * 0.5, mid + h * 0.42], [x + w * 0.04, mid + h * 0.22], [x + w * 0.08, mid - h * 0.3]]);
+      S.push([[x + w * 0.14, mid + h * 0.05], ...humps(x + w * 0.15, x + w * 0.75, 7, 0.08, 0.3), [x + w * 0.82, mid - h * 0.2]]); break; }
+    case 17: { // a chain of figure-eights
+      const P = []; for (let i = 0; i < 4; i++) { const cx = x + w * (0.14 + i * 0.2); for (let t = 0; t <= 1.001; t += 0.06) { const a = t * Math.PI * 2; P.push([cx + Math.sin(a) * w * 0.07, mid + Math.sin(a * 2) * h * 0.2]); } }
+      P.push([x + w * 0.95, mid - h * 0.15]); S.push(P); break; }
+    case 18: { // tall hooks like "JJJ" and a swoosh back to the left
+      const P = []; let cx = x + w * 0.12; for (let i = 0; i < 5; i++) { P.push([cx, y + h * 0.1], [cx + w * 0.01, mid + h * 0.25], [cx - w * 0.04, mid + h * 0.3], [cx - w * 0.05, mid + h * 0.18], [cx + w * 0.08, mid - h * 0.05]); cx += w * 0.14; }
+      S.push(P); S.push([[cx, mid + h * 0.1], [x + w * 0.5, mid + h * 0.4], [x + w * 0.04, mid + h * 0.3]]); break; }
+    default: { // an initial inside a ring, and a trailing line
+      S.push(loop(x + w * 0.16, mid, w * 0.13, h * 0.42, Math.PI * 0.6, 1.05, 0.05));
+      S.push([[x + w * 0.1, mid + h * 0.2], [x + w * 0.16, mid - h * 0.25], [x + w * 0.22, mid + h * 0.2], [x + w * 0.13, mid + h * 0.04], [x + w * 0.2, mid + h * 0.02]]);
+      S.push([[x + w * 0.31, mid], ...humps(x + w * 0.32, x + w * 0.66, 4, 0.06, 0.2), [x + w * 0.96, mid - h * 0.1]]); }
   }
   // a little slant and a size of its own, like a real hand
-  const slant = R(-0.25, 0.1), sc = R(0.88, 1);
+  const slant = R(-0.25, 0.08), sc = R(0.9, 1);
   const tf = ([px, py]) => [x + (px - x) * sc + (mid - py) * slant, mid + (py - mid) * sc];
-  const ink = ["#13247a", "#0d1f6b", "#1b2f8f", "#111a4d", "#1a1a1a"][Math.floor(rnd() * 5)], wid = R(4.5, 7.5);
+  const ink = ["#13247a", "#0d1f6b", "#1b2f8f", "#111a4d", "#1a1a1a"][Math.floor(rnd() * 5)], wid = R(4.5, 7);
   g.save(); g.strokeStyle = ink; g.lineCap = "round"; g.lineJoin = "round";
-  for (const P0 of strokes) {
-    const P = P0.map(tf), S = [];
+  for (const P0 of S) {
+    const P = P0.map(tf), C = [];
     for (let i = 0; i < P.length - 1; i++) { const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
-      for (let t = 0; t < 1; t += 0.05) { const t2 = t * t, t3 = t2 * t;
-        S.push([0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+      for (let t = 0; t < 1; t += 0.08) { const t2 = t * t, t3 = t2 * t;
+        C.push([0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
                 0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)]); } }
-    S.push(P[P.length - 1]);
-    for (let i = 1; i < S.length; i++) { const [ax, ay] = S[i - 1], [bx, by] = S[i], f = i / S.length;
+    C.push(P[P.length - 1]);
+    for (let i = 1; i < C.length; i++) { const [ax, ay] = C[i - 1], [bx, by] = C[i], f = i / C.length;
       // the pen presses harder on down-strokes and lifts at the start and end
       const down = by > ay ? 1.25 : 0.8, taper = Math.min(1, f * 12, (1 - f) * 8);
       g.lineWidth = Math.max(1.2, wid * down * taper); g.globalAlpha = 0.88 + 0.12 * taper; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); }

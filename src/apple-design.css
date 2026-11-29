@@ -422,3 +422,11 @@ img.badge-ic{display:inline-block;vertical-align:-0.15em;object-fit:contain}
 .pp-acts{align-items:center}
 .pp-acts-stack{display:flex;flex-direction:column;align-items:stretch;gap:6px}
 .pp-acts-stack .btn{justify-content:center}
+/* the company's pen signature: one of 20 */
+.pensig{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}
+.pensig-n{font-weight:600;font-size:13px;min-width:120px;text-align:center}
+.pensig-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.pensig-t{position:relative;padding:4px;border:1px solid var(--line,#e3e3e8);border-radius:10px;background:#fff;cursor:pointer}
+.pensig-t canvas{width:100%;height:auto;display:block}
+.pensig-t span{position:absolute;top:4px;left:8px;font-size:11px;color:#667085}
+.pensig-t.on{border-color:#1f8a4c;box-shadow:0 0 0 2px rgba(31,138,76,.25)}

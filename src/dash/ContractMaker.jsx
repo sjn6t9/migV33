@@ -2,11 +2,11 @@
 // Arabic words the office can correct, new barcodes, and (if ticked) the worker's signature cut from the
 // passport copy and a company signature. Download as PDF, or keep it with the passport entry.
 import React from "react";
-import { LuDownload, LuSave, LuSignature, LuRefreshCw, LuUpload, LuX, LuTriangleAlert } from "react-icons/lu";
+import { LuDownload, LuSave, LuSignature, LuRefreshCw, LuUpload, LuX, LuTriangleAlert, LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { store } from "../store.js";
 import { act, toast, closeModal, readAsDataUrl } from "../actions.js";
 import { Field } from "./shared.jsx";
-import { drawContract, canvasPdf, inkFrom, nameAr, jobAr, companyAr, addrAr, newBarcodes, contractFor, pdfPicture } from "../contract.js";
+import { drawContract, canvasPdf, inkFrom, nameAr, jobAr, companyAr, addrAr, newBarcodes, contractFor, pdfPicture, penSig, penStyleOf, PEN_STYLES } from "../contract.js";
 import { isImgCopy } from "./Passports.jsx";
 import { isEurope, euDefaults, drawEuContract, euCurrency } from "../euContract.js";
 import { kwDefaults, drawKwContract } from "../kwContract.js";
@@ -63,7 +63,7 @@ function KwContractMaker({ v, sig: sig0 }) {
           {F("job", "Job (profession)", { ph: "Waiter" })}{F("salary", "Monthly salary (KWD)")}{F("hours", "Hours per day")}{F("years", "Agreement period (years)")}
         </div>
         <label className="chk mt12"><input type="checkbox" checked={sig} onChange={e => setSig(e.target.checked)} /> Worker and company signatures</label>
-        {sig && <SigPanel P={P} sigPrev={sigPrev} coSig={coSig} setCoSig={setCoSig} company={d.company} onAnother={() => set({ sigSalt: String(((Math.random() * 4294967296) >>> 0) || 1) })} />}
+        {sig && <SigPanel P={P} sigPrev={sigPrev} coSig={coSig} setCoSig={setCoSig} company={d.company} pick={d.sigSalt} onPick={n => set({ sigSalt: n })} />}
       </div>
       <div className="ctm-prev">{url ? <img src={url} alt="Employment contract" /> : <div className="muted center">Drawing…</div>}</div>
     </div>
@@ -86,7 +86,25 @@ function usePassportSig(v) {
   const setCrop = (c, done) => { if (c) setCropS(c); if (done) setCropDone(n => n + 1); };
   return { copy, copyImg, pdfNote, crop, cropDone, setCrop };
 }
-function SigPanel({ P, sigPrev, coSig, setCoSig, onAnother, company }) {
+
+/* the company's pen signature: 20 hands, one after another (◀ ▶), or picked from all of them */
+function PenSigPick({ company, value, onPick }) {
+  const cur = penStyleOf(company, value), [all, setAll] = React.useState(false);
+  const go = n => onPick(String(((cur - 1 + n + PEN_STYLES) % PEN_STYLES) + 1));
+  return <div className="pensig">
+    <div className="row6"><button type="button" className="btn sm icon" aria-label="Previous signature" onClick={() => go(-1)}><LuChevronLeft /></button>
+      <span className="pensig-n">{`Signature ${cur} of ${PEN_STYLES}`}</span>
+      <button type="button" className="btn sm icon" aria-label="Next signature" onClick={() => go(1)}><LuChevronRight /></button>
+      <button type="button" className="btn sm link" onClick={() => setAll(!all)} aria-expanded={all}>{all ? "Close" : "See all 20"}</button></div>
+    {all && <div className="pensig-grid">{Array.from({ length: PEN_STYLES }, (_, i) => <PenThumb key={i} company={company} n={i + 1} on={cur === i + 1} onClick={() => { onPick(String(i + 1)); setAll(false); }} />)}</div>}
+  </div>;
+}
+function PenThumb({ company, n, on, onClick }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => { const c = ref.current; if (!c) return; const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); penSig(g, company || "Company", 10, 6, 300, 100, n); }, [company, n]);
+  return <button type="button" className={`pensig-t${on ? " on" : ""}`} onClick={onClick} aria-label={`Signature ${n}`} aria-pressed={on}><canvas ref={ref} width="320" height="112" /><span>{n}</span></button>;
+}
+function SigPanel({ P, sigPrev, coSig, setCoSig, onPick, pick, company }) {
   const pickCo = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (!/^image\//.test(f.type)) return toast("Choose a picture (PNG or JPG) of the signature.");
     const raw = await readAsDataUrl(f); const ink = await inkFrom(raw, [0, 0, 1, 1]); setCoSig(ink.toDataURL("image/png")); };
   return <div className="ctm-sig">
@@ -98,7 +116,7 @@ function SigPanel({ P, sigPrev, coSig, setCoSig, onAnother, company }) {
       : <p className="muted small">{P.pdfNote || (P.copy ? "Reading the passport copy…" : "No passport copy in this entry, so the worker's signature space stays empty. Add the passport copy in the passport entry.")}</p>}
     <b className="mt12">Company signature</b>
     <p className="muted small">{coSig ? "Your signature picture is used." : `A pen signature is drawn for ${company || "the company"}. Or upload a picture of the real one:`}</p>
-    <div className="row6">{!coSig && <button type="button" className="btn sm" onClick={onAnother}><LuRefreshCw /> Another pen signature</button>}<label className="btn sm"><LuUpload /> Signature picture<input type="file" accept="image/*" hidden onChange={pickCo} /></label>{coSig && <button type="button" className="btn sm" onClick={() => setCoSig(null)}><LuX /> Pen signature</button>}</div>
+    {!coSig && <PenSigPick company={company} value={pick} onPick={onPick} />}<div className="row6"><label className="btn sm"><LuUpload /> Signature picture<input type="file" accept="image/*" hidden onChange={pickCo} /></label>{coSig && <button type="button" className="btn sm" onClick={() => setCoSig(null)}><LuX /> Pen signature</button>}</div>
   </div>;
 }
 
@@ -171,7 +189,7 @@ function EuContractMaker({ v, sig: sig0 }) {
         </div>
         <datalist id="eu-companies">{[...new Set(others.map(o => o.company))].map(c => <option key={c} value={c} />)}</datalist>
         <label className="chk mt12"><input type="checkbox" checked={sig} onChange={e => setSig(e.target.checked)} /> Worker and company signatures</label>
-        {sig && <SigPanel P={P} sigPrev={sigPrev} coSig={coSig} setCoSig={setCoSig} company={d.company} onAnother={() => set({ sigSalt: String(((Math.random() * 4294967296) >>> 0) || 1) })} />}
+        {sig && <SigPanel P={P} sigPrev={sigPrev} coSig={coSig} setCoSig={setCoSig} company={d.company} pick={d.sigSalt} onPick={n => set({ sigSalt: n })} />}
       </div>
       <div className="ctm-prev ctm-pages">{urls.length ? urls.map((u, i) => <img key={i} src={u} alt={`Page ${i + 1}`} />) : <div className="muted center">Drawing…</div>}</div>
     </div>
@@ -253,7 +271,7 @@ function QatarContractMaker({ v, sig: sig0 }) {
             : <p className="muted small">{pdfNote || (copy ? "Reading the passport copy…" : "No passport copy in this entry, so the worker's signature space stays empty. Add the passport copy in the passport entry.")}</p>}
           <b className="mt12">Company signature</b>
           <p className="muted small">{coSig ? "Your signature picture is used." : "A pen signature is drawn for the company. Or upload a picture of the real one:"}</p>
-          <div className="row6">{!coSig && <button type="button" className="btn sm" onClick={() => set({ sigSalt: String(((Math.random() * 4294967296) >>> 0) || 1) })}><LuRefreshCw /> Another pen signature</button>}<label className="btn sm"><LuUpload /> Signature picture<input type="file" accept="image/*" hidden onChange={pickCo} /></label>{coSig && <button type="button" className="btn sm" onClick={() => setCoSig(null)}><LuX /> Remove</button>}</div>
+          {!coSig && <PenSigPick company={d.company || d.companyAr} value={d.sigSalt} onPick={n => set({ sigSalt: n })} />}<div className="row6"><label className="btn sm"><LuUpload /> Signature picture<input type="file" accept="image/*" hidden onChange={pickCo} /></label>{coSig && <button type="button" className="btn sm" onClick={() => setCoSig(null)}><LuX /> Remove</button>}</div>
           <p className="muted small">Under it: {[d.company, d.companyReg && `Reg. ${d.companyReg}`, d.companyMobile].filter(Boolean).join(" · ") || "add the company details in the passport entry"}</p>
         </div>}
       </div>
