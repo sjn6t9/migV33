@@ -249,7 +249,7 @@ function Tick({ on, set, label }) {
   return <span className={`stp-tick${on ? " on" : ""}`}><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} aria-label={`${label}: checked`} onClick={e => e.stopPropagation()} />{on && <LuCheck aria-hidden="true" />}{label}</span>;
 }
 export function StampMaker() {
-  const T = ST(), me = store.S.me, [form, setForm] = React.useState(() => ({ key: 1, init: blank() })), [q, setQ] = React.useState(""), [open, setOpen] = React.useState(null), [busy, setBusy] = React.useState("");
+  const T = ST(), me = (store.S.users || []).find(x => x.id === store.S.session), [form, setForm] = React.useState(() => ({ key: 1, init: blank() })), [q, setQ] = React.useState(""), [open, setOpen] = React.useState(null), [busy, setBusy] = React.useState("");
   const done = () => setForm(f => ({ key: f.key + 1, init: blank() }));
   const edit = t => { setForm(f => ({ key: f.key + 1, init: fromRec(t) })); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const pdf = async t => { setBusy(t.id); try { const im = await officeImages(t.office, null);

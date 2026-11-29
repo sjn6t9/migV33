@@ -314,7 +314,7 @@ export function Admin({ u }) {
       {sel ? <div className="card stack" id="agent-history">
         <div className="row between"><h3>{`Payment history: ${sel.agent?.business || sel.name}`}</h3><button className="btn sm" onClick={() => { ui.ledgerAgent = null; commit(); }}><LuX /> Close</button></div>
         <Statement key={sel.id} title={sel.agent?.business || sel.name} sub={[sel.name, sel.agent?.phone, sel.email].filter(Boolean).join(" · ")} rows={agentRows(S.ledger, sel.id)}
-          onRate={(r, v) => act("admin.ledgerEdit", { id: r.id, ...v })}
+          onRate={(store.S.users || []).find(x => x.id === store.S.session)?.role === "admin" ? (r, v) => act("admin.ledgerEdit", { id: r.id, ...v }) : undefined}
           actions={r => <div className="row tight nowrap">
             {r.src?.proof?.id && <button className="btn sm" onClick={() => dlFile(`/api/files/${r.src.proof.id}`, r.src.proof.name || "payment-proof")}><LuEye /> Proof</button>}
             {r.pending && <><button className="btn sm pri" onClick={() => confirmLedger(r.id, true)}><LuCheck /> Confirm</button><button className="btn sm danger" onClick={() => confirmLedger(r.id, false)}><LuX /> Reject</button></>}

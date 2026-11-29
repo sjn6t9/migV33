@@ -15,11 +15,15 @@ const payWay = (method, channel) => {
   return (m || "Cash").toUpperCase();
 };
 
+/** an agent account line in short words: "BMET Card fee · Name: … · PP No: …" (lines are kept on the server as written) */
+export const tidyDesc = t => String(t || "").replace(/BMET clearance card fee/gi, "BMET Card fee").replace(/ · Applicant: /g, " · Name: ").replace(/ · Passport no: /gi, " · PP\u00a0No: ").replace(/ · Name: /g, " · Name:\u00a0");
+/** how an agent paid: Cash, or the bank (money given to the MD or a Director shows how it came: cash or the bank) */
+export const agentWay = (method, channel) => { const P = /^Person · ([a-z]+)(?: \| (.+))?$/.exec(String(method || "")); return P ? (P[2] ? payWay(P[2]) : "CASH") : payWay(method, channel); };
 /** agent account → statement rows (pending payments are listed but do not count) */
 export function agentRows(ledger, agentId) {
   return ledger.filter(l => l.agentId === agentId && l.status !== "rejected").map(l => ({
-    id: l.id, date: l.date, details: l.desc, ref: l.ref, pending: l.status !== "confirmed", src: l,
-    rate: l.type === "charge" ? `${amt(l.rate || l.amount)}X${l.qty || 1}` : l.opening ? "ADVANCE" : payWay(l.method), rq: l.type === "charge" && !l.mr ? { rate: l.rate || l.amount, qty: l.qty || 1 } : null,
+    id: l.id, date: l.date, details: tidyDesc(l.desc), ref: l.ref, pending: l.status !== "confirmed", src: l,
+    rate: l.type === "charge" ? `${amt(l.rate || l.amount)}X${l.qty || 1}` : l.opening ? "ADVANCE" : agentWay(l.method, l.channel), rq: l.type === "charge" && !l.mr ? { rate: l.rate || l.amount, qty: l.qty || 1 } : null,
     debit: l.type === "charge" ? Number(l.amount) : 0, credit: l.type === "payment" ? Number(l.amount) : 0
   }));
 }
@@ -58,8 +62,19 @@ const COLS = [["Date", 112, "l"], ["Details", 452, "l"], ["Rate", 142, "l"], ["D
 export async function statementCanvases(st) {
   await fontsReady(); const logo = await loadImg("/brand/logo-w320.webp?v=2");
   const { rows, debit, credit, balance } = st.calc;
-  const first = 32, rest = 42, RH = 36; // rows per page
-  const pages = []; let i = 0; do { pages.push(rows.slice(i, i + (pages.length ? rest : first))); i += pages.length === 1 ? first : rest; } while (i < rows.length);
+  const RH = 36, LH = 21; // a row of one line; each more line of a long detail adds LH
+  // long details (and a long rate) go on more lines instead of being cut: each row's lines and height, then the pages
+  const mg = document.createElement("canvas").getContext("2d");
+  const wrapTo = (t, w, font) => { mg.font = font; const out = []; let line = "";
+    for (const word of String(t || "").split(/[ \t\n]+/).filter(Boolean)) { const tt = line ? `${line} ${word}` : word;
+      if (mg.measureText(tt).width <= w || !line) line = tt; else { out.push(line); line = word; } }
+    if (line) out.push(line); return out.map(l => mg.measureText(l).width > w ? clip(mg, l, w) : l); };
+  const lay = rows.map(r => { const d = wrapTo(r.details + (r.pending ? " (pending)" : ""), COLS[1][1] - 20, `${r.opening ? 700 : 700} 17px ${F}`), rt = wrapTo(r.rate, COLS[2][1] - 20, `500 17px ${F}`);
+    const n = Math.max(1, d.length, rt.length); return { d, rt, h: n === 1 ? RH : RH + (n - 1) * LH }; });
+  const room0 = PH - 40 - 20 - (RH + 4) - (446 + RH + 4), room = PH - 40 - 20 - (RH + 4) - (84 + RH + 4);
+  const pages = [], idx = []; { let cur = [], ci = [], used = 0;
+    rows.forEach((r, k) => { const lim = pages.length ? room : room0; if (cur.length && used + lay[k].h > lim) { pages.push(cur); idx.push(ci); cur = []; ci = []; used = 0; } cur.push(r); ci.push(k); used += lay[k].h; });
+    pages.push(cur); idx.push(ci); }
   const canvases = pages.map((chunk, pi) => {
     const c = document.createElement("canvas"); c.width = PW; c.height = PH; const g = c.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, PW, PH);
@@ -96,6 +111,7 @@ export async function statementCanvases(st) {
     for (const [h0, w, al] of COLS) { const h = h0 === "Debit" && st.heads ? st.heads[0] : h0 === "Credit" && st.heads ? st.heads[1] : h0 === "Rate" && st.rateHead ? st.rateHead : h0; g.textAlign = al === "r" ? "right" : "left"; g.fillText(h, al === "r" ? x + w - 10 : x + 10, y + 26); x += w; }
     y += RH + 4;
     chunk.forEach((r, k) => {
+      const L = lay[idx[pi][k]], RH = L.h;
       g.fillStyle = r.opening ? "#eef3ea" : k % 2 ? "#f6f8f7" : "#fff"; g.fillRect(M, y, PW - 2 * M, RH);
       g.fillStyle = "#fff6c7"; g.fillRect(M + COLS[0][1] + COLS[1][1], y, COLS[2][1], RH); // rate column, as in the office sheet
       g.strokeStyle = LINE; g.lineWidth = 1; g.strokeRect(M, y, PW - 2 * M, RH);
@@ -107,6 +123,7 @@ export async function statementCanvases(st) {
         g.fillStyle = ci === 5 && r.balance != null && !st.plain ? (isBad(r.balance, st.cash) ? RED : GREEN) : r.pending ? MUTED : INK;
         g.font = `${ci === 1 || ci === 5 || r.opening ? 700 : 500} 17px ${F}`;
         if (ci === 0 && tm) { g.fillText(String(v), cx + 10, y + 17); g.font = `500 12px ${F}`; g.fillStyle = MUTED; g.fillText(tm, cx + 10, y + 32); cx += w; return; }
+        if (ci === 1 || ci === 2) { (ci === 1 ? L.d : L.rt).forEach((t, n) => g.fillText(t, cx + 10, y + 24 + n * LH)); cx += w; return; }
         g.fillText(clip(g, String(v ?? ""), w - 20), al === "r" ? cx + w - 10 : cx + 10, y + 24); cx += w;
       });
       let lx = M; for (const [, w] of COLS.slice(0, -1)) { lx += w; g.beginPath(); g.moveTo(lx, y); g.lineTo(lx, y + RH); g.stroke(); }

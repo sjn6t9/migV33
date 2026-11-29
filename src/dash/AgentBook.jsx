@@ -4,7 +4,7 @@ import React from "react";
 import { LuPencil, LuTrash2, LuSearch, LuPlus, LuWallet, LuCheck, LuX, LuArrowLeft, LuReceipt, LuBookUser } from "react-icons/lu";
 import { store, commit, bdtFmt, fdate, balanceOf, LABEL } from "../store.js";
 import { Statement } from "./Statement.jsx";
-import { agentRows } from "../statement.js";
+import { agentRows, tidyDesc, agentWay } from "../statement.js";
 import { act, openModal, closeModal, confirmBox, toast } from "../actions.js";
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
@@ -31,10 +31,10 @@ export function bookRows(a) {
     if (c.card?.fee > 0) rows.push({ id: `${c.id}c`, date: cd, at: ca, details: `BMET clearance card fee${facts}`, rate: `${amt(c.card.fee)}X1`, debit: c.card.fee, credit: 0 });
     if (c.card?.other?.amount > 0) rows.push({ id: `${c.id}o`, date: cd, at: ca, details: `${c.card.other.label || "Stamp fee"}${facts}`, rate: `${amt(c.card.other.amount)}X1`, debit: c.card.other.amount, credit: 0 });
   }
-  for (const e of a.entries || []) rows.push({ id: e.id, date: e.date, at: e.at, details: e.desc, ref: e.ref, rate: e.type === "charge" ? `${amt(e.rate)}X${e.qty}` : e.opening ? "ADVANCE" : (e.method || "Cash").toUpperCase(), debit: e.type === "charge" ? e.amount : 0, credit: e.type === "payment" ? e.amount : 0, entry: e });
+  for (const e of a.entries || []) rows.push({ id: e.id, date: e.date, at: e.at, details: e.desc, ref: e.ref, rate: e.type === "charge" ? `${amt(e.rate)}X${e.qty}` : e.opening ? "ADVANCE" : agentWay(e.method || "Cash"), debit: e.type === "charge" ? e.amount : 0, credit: e.type === "payment" ? e.amount : 0, entry: e });
   for (const r of (S.mr?.receipts || []).filter(r => !r.agentId && key(r.payer?.agent) === k && !r.void))
-    rows.push({ id: r.id, date: r.date, at: r.created, details: `Money receipt ${r.no}${r.payer?.name && key(r.payer.name) !== k ? ": " + r.payer.name : ""}${r.purpose ? ` · ${r.purpose}` : ""}`, ref: r.ref, rate: [r.method, r.channel].filter(Boolean).join(" · ").toUpperCase(), debit: 0, credit: r.amount, pending: r.status !== "approved", receipt: r });
-  return rows;
+    rows.push({ id: r.id, date: r.date, at: r.created, details: `Money receipt ${r.no}${r.payer?.name && key(r.payer.name) !== k ? ": " + r.payer.name : ""}${r.purpose ? ` · ${r.purpose}` : ""}`, ref: r.ref, rate: agentWay(r.method, r.channel), debit: 0, credit: r.amount, pending: r.status !== "approved", receipt: r });
+  return rows.map(r => ({ ...r, details: tidyDesc(r.details) }));
 }
 const amt = n => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 export function bookAccount(a) {
@@ -125,7 +125,7 @@ function AgentDetail({ reg, book, AddForm, canLedger, canMr }) {
     <div className="card mt14">
       <h3 className="bulk-h"><LuWallet /> Account</h3>
       <Statement key={name} title={name} sub={info.join(" · ")} rows={rows}
-        onRate={reg && canLedger ? (r, v) => act("admin.ledgerEdit", { id: r.id, ...v }) : undefined}
+        onRate={reg && (store.S.users || []).find(x => x.id === store.S.session)?.role === "admin" ? (r, v) => act("admin.ledgerEdit", { id: r.id, ...v }) : undefined}
         actions={r => reg ? (canLedger && !r.src?.mr ? <button className="btn sm link danger" aria-label="Delete entry" onClick={() => confirmBox("Delete this entry from the account?", () => act("admin.ledgerDelete", { id: r.id }), "Delete")}><LuTrash2 /></button> : null)
           : r.entry ? <button className="btn sm link danger" aria-label="Delete entry" onClick={() => confirmBox("Delete this entry from the account?", () => act("admin.agentBook", { op: "entryDelete", id: book.id, eid: r.entry.id }), "Delete")}><LuTrash2 /></button>
           : r.pending ? <span className="ec-badge pay-pending">Waiting for approval</span> : null} />

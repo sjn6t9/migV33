@@ -2101,7 +2101,7 @@ A["admin.ledgerAdd"] = async (d, u) => { // one entry, or several at once (d.row
   return { msg: made.length > 1 ? `${made.length} entries added.` : "Entry added." };
 };
 A["admin.ledgerEdit"] = async (d, u) => { // change rate × quantity (and details/date) of a charge
-  needPerm(u, "ledger"); const l = db.ledger.find(x => x.id === d.id); must(l && l.type === "charge", "Entry not found.");
+  must(u.role === "admin", "Only the admin can edit an agent's account.", 403); const l = db.ledger.find(x => x.id === d.id); must(l && l.type === "charge", "Entry not found.");
   must(!l.mr, "This entry comes from a money receipt.");
   const qty = numv(d.qty, 1, 10000), rate = numv(d.rate, 0, 1e8), amount = Math.round(qty * rate * 100) / 100; must(amount >= 1 && amount <= 1e9, "Enter the rate and quantity.");
   Object.assign(l, { qty, rate, amount }); if (str(d.desc)) l.desc = str(d.desc, 200); if (/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) l.date = d.date;

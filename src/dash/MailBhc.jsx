@@ -131,7 +131,7 @@ function Settings() {
 }
 
 export function MailBhc() {
-  const B = bhc(), me = store.S.me, [q, setQ] = React.useState(""), [open, setOpen] = React.useState(null), [set, setSet] = React.useState(false), [ed, setEd] = React.useState({ key: 1, L: null });
+  const B = bhc(), me = (store.S.users || []).find(x => x.id === store.S.session), [q, setQ] = React.useState(""), [open, setOpen] = React.useState(null), [set, setSet] = React.useState(false), [ed, setEd] = React.useState({ key: 1, L: null });
   const edit = L => { setEd(e => ({ key: e.key + 1, L })); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const all = B.letters.flatMap(L => L.items.map((it, i) => ({ ...it, L, i })));
   const ql = q.trim().toLowerCase();
