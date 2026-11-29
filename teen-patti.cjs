@@ -24,7 +24,7 @@ const CONFIG = {
   AUTO_SEE_TURNS: 10,         // after this many turns every player's cards are shown to them (blind players now pay double)
   MAX_STAKE_MULT: 64,         // the stake can never grow beyond boot x this
   START_ADMIN_ONLY: false,    // anyone may type !start (the first one opens the table)
-  AUTO_CALL_DELAY_MS: 700,    // pause before an "auto call" plays
+  AUTO_CALL_DELAY_MS: 2000,   // pause before an "auto call" plays
   COIN_NAME: 'coins',
   NOTIFY_REFUNDS: true,       // tell the room when coins were refunded after a crash/restart
 };
