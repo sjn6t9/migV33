@@ -31,6 +31,15 @@ function fromEntry(p) {
     job: String(E.job || K.job || J.jobTitle || B.profession || "").toUpperCase(), salary: E.salary ? `${E.salary} ${cur(E.currency)}`.trim() : "",
     employer: E.company || K.company || J.company || "", empAddress: E.companyAddress || K.companyAddress || J.companyAddress || "", empPhone: E.mobile || K.mobile || J.companyMobile || "" };
 }
+// an employer's telephone already known to the office: from stamps made before and from passport entries
+const coKey = v => String(v || "").toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim();
+export function knownPhone(employer) {
+  const k = coKey(employer); if (!k) return "";
+  for (const t of ST().list) for (const x of t.items || []) if (x.empPhone && coKey(x.employer) === k) return x.empPhone;
+  for (const p of passports()) { const J = p.job || {};
+    for (const [n, m] of [[J.eu?.company, J.eu?.mobile], [J.kw?.company, J.kw?.mobile], [J.company, J.companyMobile]]) if (m && coKey(n) === k) return m; }
+  return "";
+}
 const lastOffice = () => { const t = ST().list[0]; return t?.office ? { ...STAMP_OFFICE, ...t.office } : { ...STAMP_OFFICE }; };
 const NOTICK = { country: false, countryBn: false, count: false, sig: false };
 const blank = () => ({ id: "", ic: "", rid: "", ok: { ...NOTICK }, date: today(), country: "", countryBn: "", bnAuto: true, count: "", countAuto: true, office: lastOffice(), signatures: true, rows: [newRow(ST().list[0]?.items?.[0])], sig: null });
@@ -90,10 +99,12 @@ function StampForm({ init, onDone }) {
       const pickv = k => (k === "salary" ? String(I[k] || "").replace(/\bEUR\b/i, "EURO") : I[k]) || e[k] || "";
       const money = c => /^\d{4,}$/.test(String(c || "").replace(/[,\s]/g, "")) ? `${Number(String(c).replace(/[,\s]/g, "")).toLocaleString("en-IN")}/-` : c;
       return { ...newRow(tmpl), passport: ppKey(x.passport), name: String(x.name || e.name || "").toUpperCase(), address: shortAddr(I.address) || e.address || "", mobile: pickv("mobile"), visaNo: pickv("visaNo"),
-        job: pickv("job") || tmpl?.job || "", salary: pickv("salary") || tmpl?.salary || "", employer: pickv("employer"), empAddress: pickv("empAddress"), empPhone: phoneFmt(pickv("empPhone"), x.country || v.country) || pickv("empPhone"), cost: money(I.cost) || tmpl?.cost || "", filled: ppKey(x.passport), pre: "raims" }; });
+        job: pickv("job") || tmpl?.job || "", salary: pickv("salary") || tmpl?.salary || "", employer: pickv("employer"), empAddress: pickv("empAddress"), empPhone: (() => { const ph = pickv("empPhone") || knownPhone(pickv("employer")); return phoneFmt(ph, x.country || v.country) || ph; })(), cost: money(I.cost) || tmpl?.cost || "", filled: ppKey(x.passport), pre: "raims" }; });
     const ctry = r.people.map(x => x.country).find(Boolean) || "";
-    setV(o => ({ ...o, ic, rid, rows: [...o.rows.filter(x => x.passport.trim() || x.name.trim()), ...made], ok: { ...o.ok, count: false, ...(ctry && !o.country ? { country: false, countryBn: false } : {}) },
-      ...(ctry && !o.country ? { country: ctry, ...(o.bnAuto ? { countryBn: countryBn(ctry) } : {}) } : {}) }));
+    // the details came from RAIMS: the four fields are ticked (they can be unticked)
+    setV(o => { const rows = [...o.rows.filter(x => x.passport.trim() || x.name.trim()), ...made];
+      return { ...o, ic, rid, rows, ok: { country: true, countryBn: true, count: true, sig: true }, okN: rows.length,
+        ...(ctry && !o.country ? { country: ctry, ...(o.bnAuto ? { countryBn: countryBn(ctry) } : {}) } : {}) }; });
     toast(`${made.length} workers added from RAIMS${fresh.length < r.people.length ? ` (${r.people.length - fresh.length} already in the list)` : ""}.`);
     // what RAIMS did not give (name, address, mobile): the passport entry, then Pre EC Check, one by one
     for (const m of made) if ((!m.name || !m.address || !m.mobile) && store.S.raimsReady) {
@@ -177,7 +188,8 @@ function StampForm({ init, onDone }) {
         <Field label="Salary"><input type="text" value={r.salary} maxLength={60} placeholder="800 EURO" onChange={e => setRow(r.k, { salary: e.target.value })} /></Field>
         <Field label="Migration cost"><input type="text" value={r.cost} maxLength={40} placeholder="1,65,000/-" onChange={e => setRow(r.k, { cost: e.target.value })} /></Field>
         <span />
-        <Field label="Employer (optional)"><input type="text" value={r.employer} maxLength={120} onChange={e => setRow(r.k, { employer: e.target.value })} /></Field>
+        <Field label="Employer (optional)"><input type="text" value={r.employer} maxLength={120} onChange={e => setRow(r.k, { employer: e.target.value })}
+          onBlur={() => { if (!r.empPhone.trim()) { const ph = knownPhone(r.employer); if (ph) setRow(r.k, { empPhone: phoneFmt(ph, v.country) || ph }); } }} /></Field>
         <Field label="Employer's address (optional)"><input type="text" value={r.empAddress} maxLength={300} onChange={e => setRow(r.k, { empAddress: e.target.value })} /></Field>
         <Field label="Employer's telephone (optional)" hint="With the country code; more than one: separate with a comma"><input type="text" value={r.empPhone} maxLength={120} placeholder={`+${callingCode(v.country) || "39"} 0131 813689`}
           onChange={e => setRow(r.k, { empPhone: e.target.value })} onBlur={e => { const f = phoneFmt(e.target.value, v.country); if (f && f !== e.target.value) setRow(r.k, { empPhone: f }); }} /></Field>
