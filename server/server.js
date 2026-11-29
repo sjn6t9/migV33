@@ -2871,7 +2871,7 @@ A["admin.setLevel"] = async ({ id: uid, level }, u) => {
    Admin IDs: the level is set by hand. History older than the kept staff log is carried in db.xpCarry so XP never drops. */
 if (!db.xpCarry) db.xpCarry = {};
 const bdDate = iso => new Date(Date.parse(iso) + 6 * 3600e3).toISOString().slice(0, 10);
-function xpCarryOut(gone) { for (const e of gone) { const c = (db.xpCarry[e.uid] ||= { work: 0, days: [] }); if (e.area !== "Sign-in") c.work++; const d = bdDate(e.at); if (!c.days.includes(d)) c.days.push(d); } }
+function xpCarryOut(gone) { for (const e of gone) { const c = (db.xpCarry[e.uid] ||= { work: 0, days: [] }); if (xpWork(e)) c.work++; const d = bdDate(e.at); if (!c.days.includes(d)) c.days.push(d); } }
 // XP for the next level, from level n: 1→2 100, 2→3 200, 3→4 400, then 400 more each level (4→5 800, 5→6 1200, 6→7 1600, 7→8 2000 …); levels 1 to 1000
 const LEVEL_MAX = 1000;
 const LEVEL_NEED = n => n <= 1 ? 100 : n === 2 ? 200 : 400 * (n - 2);
@@ -2879,13 +2879,16 @@ const LEVEL_NEED = n => n <= 1 ? 100 : n === 2 ? 200 : 400 * (n - 2);
 function levelOf(xp, from = 1) { let lv = Math.max(1, Math.min(LEVEL_MAX, Math.floor(from))), left = Math.max(0, Math.floor(xp));
   while (lv < LEVEL_MAX && left >= LEVEL_NEED(lv)) { left -= LEVEL_NEED(lv); lv++; }
   return lv >= LEVEL_MAX ? { level: LEVEL_MAX, into: 0, need: 0, max: true } : { level: lv, into: left, need: LEVEL_NEED(lv) }; }
+// Pre EC checks and Passport Entry give no XP (from 29 Nov 2026; XP earned with them before stays)
+const XP_FREE_FROM = "2026-11-29T03:25:00.000Z";
+const xpWork = e => e.area !== "Sign-in" && !((e.type === "raims.preEc" || e.type === "admin.passport") && e.at >= XP_FREE_FROM);
 let xpMemo = { key: "", map: null };
 function xpAll() {
   const key = `${REV}|${bdDay()}`; if (xpMemo.key === key) return xpMemo.map;
   const map = {}, staff = db.users.filter(x => isStaffRole(x)), ids = new Set(staff.map(x => x.id)), onlyStaff = new Set(staff.filter(x => x.role === "staff").map(x => x.id));
   const W = uid => (map[uid] ||= { days: new Set(db.xpCarry[uid]?.days || []), work: db.xpCarry[uid]?.work || 0, replies: new Set(), office: 0 });
   for (const x of staff) W(x.id);
-  for (const e of db.staffLog) if (ids.has(e.uid)) { const w = W(e.uid); w.days.add(bdDate(e.at)); if (e.area !== "Sign-in") w.work++; }
+  for (const e of db.staffLog) if (ids.has(e.uid)) { const w = W(e.uid); w.days.add(bdDate(e.at)); if (xpWork(e)) w.work++; }
   for (const e of db.manualWork || []) if (ids.has(e.uid)) W(e.uid).work += e.count;
   for (const c of db.chats || []) for (const m of c.msgs || []) if (m.from === "agency" && ids.has(m.by)) W(m.by).replies.add(`${c.id}|${bdDate(m.at)}`);
   const byDay = {};
