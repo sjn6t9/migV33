@@ -19,7 +19,10 @@ const FIELDS = ["name", "address", "mobile", "visaNo", "job", "salary", "employe
 const newRow = prev => ({ k: Math.random().toString(36).slice(2), passport: "", ...Object.fromEntries(FIELDS.map(f => [f, ""])), job: prev?.job || "", salary: prev?.salary || "", cost: prev?.cost || "", pre: "", filled: "" });
 const ppKey = v => String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 // "Village …, Upazila: Keraniganj, District: Dhaka, Bangladesh" → "KERANIGANJ, DHAKA" (upazila and district)
-export const shortAddr = a => { const p = String(a || "").split(/[,\n;]/).map(x => x.replace(/^[^:]{1,24}:\s*/, "").trim()).filter(x => x && !/^bangladesh$/i.test(x) && !/^\d{3,5}$/.test(x)); return p.slice(-2).join(", ").toUpperCase(); };
+// (RAIMS: "…, Charfashion, Bhola, Barisal 8340" → "CHARFASHION, BHOLA": the post code and the division are left out)
+const DIVISIONS = /^(dhaka|chattogram|chittagong|rajshahi|khulna|barisal|barishal|sylhet|rangpur|mymensingh)$/i;
+export const shortAddr = a => { const p = String(a || "").split(/[,\n;]/).map(x => x.replace(/^[^:]{1,24}:\s*/, "").replace(/[\s-]*\d{4}$/, "").trim()).filter(x => x && !/^bangladesh$/i.test(x) && !/^\d{3,5}$/.test(x));
+  if (p.length >= 3 && DIVISIONS.test(p[p.length - 1])) p.pop(); return p.slice(-2).join(", ").toUpperCase(); };
 const cur = c => (String(c || "").toUpperCase() === "EUR" ? "EURO" : String(c || "").toUpperCase());
 // what the office's own passport entry knows about the worker
 function fromEntry(p) {

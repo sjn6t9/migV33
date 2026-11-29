@@ -1437,6 +1437,29 @@ function raimsStampInfo(person, chain = []) {
     cost: pick(all, /migration_?cost|migration_?fee|recruit(ment)?_?cost/, /_id$/),
   };
 }
+/* the same details from the RAIMS application page (…/individual/<id>/show) as its text reads: blocks of
+   "Employer Information - n" (employer, address, job title, salary) followed by their "Employee Information - n"
+   (name, phone, passport, permanent address, visa number) */
+function raimsPageStamp(txt) {
+  const T = String(txt || "").replace(/\s+/g, " "), out = new Map();
+  const between = (s, a, b) => { const m = new RegExp(`${a}\\s*(.*?)\\s*(?:${b})`).exec(s); const v = (m?.[1] || "").trim(); return /^(N\/?A|-|—)$/i.test(v) ? "" : v; };
+  const place = v => [...new Set(String(v || "").split(",").map(x => x.replace(/^\s*City\s*:\s*/i, "").trim()).filter(Boolean).map(x => x.toUpperCase()))].join(", ");
+  for (const chunk of T.split(/(?=Employer Information - \d+)/).filter(c => /^Employer Information/.test(c))) {
+    const head = chunk.split(/Employee Information - \d+/)[0];
+    const employer = between(head, "Employer Company/Owner Name", " Address | Contact Information").replace(/,\s*$/, "");
+    const empAddress = place(between(head, "Owner Name .*? Address", " Contact Information"));
+    const empPhone = between(head, "Address .*? Contact Information", " Employer Contact Person| Job Information");
+    const job = between(head, "Job Title", " Title in Bangla| Salary Range| Category Count").toUpperCase();
+    const sal = between(head, "Job Position - \\d+ Salary", " Salary Mode") || between(head, "Salary Range", " Category Count");
+    const salary = sal.replace(/(\d+)\.00\b/, "$1");
+    for (const e of chunk.split(/Employee Information - \d+/).slice(1)) {
+      const passport = (/Passport Number ([A-Z]{1,2}\d{7,8})/.exec(e) || [])[1]; if (!passport) continue;
+      out.set(passport, { name: between(e, "^\\s*Name", " Father|Mother| Gender"), mobile: between(e, "Phone Number", " Passport Number| Permanent Address| NID"), address: between(e, "Permanent Address", " Passport Issue Date| Passport Expire Date| Visa Type"),
+        visaNo: between(e, "Visa Number", " Referral ID| Sponsor ID| Sticker Number| Returnee| Employee Documents"), job, salary, employer, empAddress, empPhone: /\d{5,}/.test(empPhone) ? empPhone : "" });
+    }
+  }
+  return out;
+}
 /* workers of one EC application from the RAIMS API (api/v1/agency/ec/application/individual/<id>…, as the RAIMS page asks) */
 let raimsAppTpl = "";
 async function raimsAppApi(J, rid, key, referer) {
@@ -1871,6 +1894,7 @@ A["admin.raims"] = async (d, u) => {
       }
       for (const x of people) { if (!x.ic) x.ic = icLabel || icp; if (!x.country) x.country = country2; }
       lastRaims.set("page", { url: pg.url, html: pg.text.slice(0, 600000) });
+      if (d.stamp) { const M = raimsPageStamp(txt); for (const x of people) { const m = M.get(x.passport); if (m) x.info = { ...m, ...Object.fromEntries(Object.entries(x.info || {}).filter(([, v]) => v)) }; } }
       return { people, txt, title, url: pg.url, tables, hints: dataHints(pg.text) };
     };
     // a RAIMS page link pasted as it is (any page on raims.oep.gov.bd), or only the number in such a link
