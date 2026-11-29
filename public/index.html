@@ -2923,6 +2923,9 @@ html body .pc.face>.sv.bgs{width:60%!important;height:46%!important;top:auto!imp
 :root[data-apple=day][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp .spc button.has{background:#ffe9c7!important;border-color:#f7931e!important}
 :root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp .chips .cu{width:84px!important;min-width:84px!important;padding:0 8px!important;font-size:13px!important;text-align:center!important;box-sizing:border-box!important}
 :root[data-apple=day][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp .chips .cu::placeholder{color:#6b7280!important;opacity:1!important}
+/* CSS check mark for game bot lines (replaces the green emoji tick) */
+.b.game .ctk{display:inline-block;vertical-align:-2px;width:16px;height:16px;margin:0 2px;border-radius:50%;background:linear-gradient(145deg,#5b9bff,#2f6fe0);box-shadow:0 1px 3px rgba(47,111,224,.45);position:relative}
+.b.game .ctk::after{content:"";position:absolute;left:5px;top:2.5px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);border-radius:1px}
 </style>
 </head>
 <body>
@@ -3787,7 +3790,13 @@ const GS=(function(){
   function turn(key,active,deadline,skew){clearInterval(turn._t);if(!active||!deadline)return;
     const chk=()=>{const left=Math.ceil((deadline-(Date.now()+skew))/1000);if(left>=1&&left<=4){const k=key+':'+deadline+':'+left;if(k!==warnKey){warnKey=k;beep(2)}}};
     turn._t=setInterval(chk,250);chk()}
-  return{mode,setMode,ctx,beep,win,hit,flip,turn,demo,vib,cycle(){const m=(mode()+1)%3;setMode(m);demo();return m}}
+  // short haptic tap: Android vibrate, iOS 17.4+ via a hidden switch toggle
+  let hl=null;
+  function tap(){if(mode()===2)return;try{if(navigator.vibrate&&navigator.vibrate(10))return}catch{}try{if(!hl){hl=document.createElement('label');hl.setAttribute('aria-hidden','true');hl.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';hl.innerHTML='<input type="checkbox" switch tabindex="-1">';document.body.appendChild(hl)}hl.click()}catch{}}
+  // Royale card reveal: soft, deep "thud" with a warm overtone
+  function thud(){const a=ctx();if(a){try{const t=a.currentTime;[[150,.55,.2,'sine'],[225,.18,.16,'triangle'],[300,.1,.12,'sine']].forEach(([f,g,d,ty])=>{const o=a.createOscillator(),e=a.createGain();o.type=ty;o.frequency.setValueAtTime(f*1.35,t);o.frequency.exponentialRampToValueAtTime(f,t+.07);e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.008);e.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(e).connect(a.destination);o.start(t);o.stop(t+d+.02)});
+    const n=a.createBuffer(1,Math.floor(a.sampleRate*.035),a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=a.createBufferSource();s.buffer=n;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;const g=a.createGain();g.gain.value=.35;s.connect(lp).connect(g).connect(a.destination);s.start(t)}catch{}}vib([14])}
+  return{mode,setMode,ctx,beep,win,hit,flip,tap,thud,turn,demo,vib,cycle(){const m=(mode()+1)%3;setMode(m);demo();return m}}
 })();
 document.addEventListener('pointerdown',()=>{try{const a=GS.ctx();a&&a.state==='suspended'&&a.resume()}catch{}},{passive:true});
 const Panel = (function () {
@@ -4012,7 +4021,7 @@ const GP=(function(){
     const RV=window._rv||(window._rv={k:'',t0:0,tm:[]});let rvN=6,rvDone=true;
     if(L&&st!=='betting'){const key=JSON.stringify(L.hands);
       if(RV.k!==key){RV.k=key;RV.tm.forEach(clearTimeout);RV.tm=[];const late=st==='between'&&v.since&&(Date.now()+skew-v.since)>2500;RV.t0=late?0:Date.now();
-        if(!late)for(let k=1;k<=8;k++)RV.tm.push(setTimeout(()=>{try{if(k<=6)GS.flip();draw()}catch{}},k*650+(k>6?350:0)))}
+        if(!late)for(let k=1;k<=8;k++)RV.tm.push(setTimeout(()=>{try{if(k<=6)GS.thud();draw()}catch{}},k*650+(k>6?350:0)))}
       if(RV.t0){const e=Date.now()-RV.t0;rvN=Math.min(6,Math.floor(e/650));rvDone=e>=6*650+400}}
     const hand=side=>{if(!L)return '';const off=side==='blue'?1:0;return `<div class="mh">${L.hands[side].map((c,i)=>{const o=i*2+off;return o<rvN?`<span class="${o===rvN-1&&!rvDone?'cin':''}">${card(c)}</span>`:`<span>${card('?','bk')}</span>`}).join('')}</div><span class="tl">${rvDone?E(L.handLabel[side]):'&nbsp;'}</span>`};
     const tl=s=>v.tot[s]?`${K(v.tot[s])} bet`+(v.mine[s]?` · you ${K(v.mine[s])}`:''):'';
@@ -4472,9 +4481,10 @@ function add(m){if(m&&(!m.kind||m.kind==='msg')&&/^(Royale Battle|LowCard|Dice|C
     const [u,dur]=String(m.text).split('|');const safe=/^\/uploads\/[a-f0-9]{32}\.\w+$/.test(u)?u:'';
     const body=m.kind==='image'?`<img class="chimg" src="${esc(safe)}" alt="Photo" loading="lazy" data-big="${esc(safe)}">`:`<audio controls preload="none" src="${esc(safe)}"></audio>${dur?` <small>${fmtDur(+dur)}</small>`:''}`;
     d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b><div class="mdia">${m.kind==='image'?'📷 ':'🎤 '}</div><div>${body}</div>`;d.querySelector('.mdia').remove()}
-  else if(m.kind==='game'){d.className='b game';d.style.whiteSpace='pre-wrap';d.innerHTML=`<span class="gn">${m.priv?'🔒 ':''}${esc(m.user||'Teen Patti Gold')}:</span> ${(m.user==='Cricket Bot'?CKF:x=>x)(esc(m.text)).replace(/(^|[\s:])(10|[2-9AJQK])([♥♦♠♣])(?=$|[\s,.!—]|<)/g,(x,p,k,t)=>p+PCH(k,t,'mc').replace(/<div/,'<span').replace(/<\/div>$/,'</span>'))}`}
+  else if(m.kind==='game'){d.className='b game';d.style.whiteSpace='pre-wrap';d.innerHTML=`<span class="gn">${m.priv?'🔒 ':''}${esc(m.user||'Teen Patti Gold')}:</span> ${(m.user==='Cricket Bot'?CKF:x=>x)(esc(m.text)).replace(/[✅✔☑]️?/g,'<i class="ctk"></i>').replace(/(^|[\s:])(10|[2-9AJQK])([♥♦♠♣])(?=$|[\s,.!—]|<)/g,(x,p,k,t)=>p+PCH(k,t,'mc').replace(/<div/,'<span').replace(/<\/div>$/,'</span>'))}`}
   else{const light=$('log').classList.contains('light');d.className='b';d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b>: ${emo(esc(m.text))}`}
   $('log').append(d);if(m.kind==='msg'||m.kind==='image'||m.kind==='voice'){const sp=stamp(),w=(m.ts||Date.now())+60000-Date.now();if(w>0){sp.style.display='none';setTimeout(()=>{const L=$('log'),end=!!L&&L.contains(sp)&&L.scrollHeight-L.scrollTop-L.clientHeight<90;sp.style.display='';if(end)L.scrollTop=1e9},w)}$('log').append(sp)}$('log').scrollTop=1e9}
+document.addEventListener('click',e=>{try{if(e.target.closest('#gp .vs button,#gp .spc button,#gp .chips button'))GS.tap()}catch{}},true);
 const uno=o=>tx({t:'uno',...o});
 const lbl=c=>c==='W'?'Wild':c==='F'?'+4':({S:'Skip',V:'Rev',D:'+2'}[c[1]]||c[1]);
 function renderUno(s){
