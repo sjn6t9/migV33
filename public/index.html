@@ -2959,6 +2959,17 @@ html body .pc.face>.sv.bgs{width:60%!important;height:46%!important;top:auto!imp
 #gp .betbar.on{background:linear-gradient(180deg,#ffa638,#f7931e);color:#fff;box-shadow:0 2px 8px rgba(247,147,30,.45)}
 #gp .betbar.go{transform:scale(.96)}
 #gp .side.sel,#gp .spc button.sel{outline:2.5px solid #f7931e;outline-offset:1px}
+#gp .gh .pool{flex:none;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;background:rgba(247,147,30,.16);color:#b45f06;font-size:11px;font-weight:700;white-space:nowrap}
+#gp .gh .pool b{font-weight:800;color:inherit;font-size:11.5px}
+html[data-theme=dark] #gp .gh .pool,html[data-apple=night] #gp .gh .pool{background:rgba(247,147,30,.22);color:#ffc36b}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh{gap:4px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh>b{font-size:12px!important;flex:none!important;min-width:max-content!important;overflow:visible!important;text-overflow:clip!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh .gtb,:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh .gmin{width:26px!important;height:26px!important;min-width:26px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh>span:first-child,:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh>span:first-child>*{width:24px!important;height:24px!important;min-width:0!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh .pool{padding:2px 6px!important;font-size:10.5px!important;gap:3px!important;margin-left:auto}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh .pool b{font-size:11px!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh .chip.tm{padding:2px 6px!important;font-size:10.5px!important;margin-left:0!important}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .gh .gtl{gap:3px!important}
 </style>
 </head>
 <body>
@@ -4047,7 +4058,7 @@ const GP=(function(){
     return h+`<div class="ck-ft"><span class="ck-pot">Pot ${pot}</span> · entry ${K(v.cost)}</div>`;
   }
   function royale(){
-    const st=v.state;let h=head(`${timer()}`);
+    const st=v.state,pool=Object.values(v.tot||{}).reduce((s,x)=>s+x,0);let h=head(`<span class="pool">Pool <b>${K(pool)}</b></span>${timer()}`);
     if(st==='idle'||st==='ready')return h+`<div class="gnote">Royale Battle is ready. Type <b>!start</b> to begin.</div><div class="gacts">${btn('!start','▶ Start rounds',1)}</div>`;
     const L=v.last,pay=v.pay||{};if(st!=='betting')sel='';
     if(st==='betting')h+=bar(30);
