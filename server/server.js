@@ -3641,7 +3641,7 @@ const PP_BMET = ["regNo", "finger", "available", "nameBn", "nid", "dob", "father
 // work details for the employment contract (all optional)
 // the Europe employment contract and offer letter: its own details, kept as plain text
 const ppEu = x => { if (!x || typeof x !== "object" || Array.isArray(x)) return null; const o = Object.fromEntries(Object.entries(x).slice(0, 60).filter(([k]) => /^[a-zA-Z]{1,24}$/.test(k)).map(([k, v]) => [k, str(v, 400)]).filter(([, v]) => v)); return Object.keys(o).length ? o : null; };
-const PP_JOB = ["visaNo", "jobTitle", "jobAr", "company", "companyAr", "companyReg", "companyEmail", "companyMobile", "companyAddress", "nameAr", "nameEn", "attNo", "contractNo", "sigSalt"];
+const PP_JOB = ["visaNo", "jobTitle", "jobAr", "company", "companyAr", "companyReg", "companyEmail", "companyMobile", "companyAddress", "nameAr", "nameEn", "attNo", "contractNo", "sigSalt", "companyArVisa", "jobArVisa", "nameArVisa"]; // …Visa: the Arabic exactly as on the visa
 const PP_INFO = ["fatherName", "motherName", "dob", "birthPlace", "prevNationality", "nationality", "marital", "sect", "religion", "address", "mofaId", "oldMofaId", "issuePlace", "issueDate", "expiryDate", "validity"];
 // a passenger's mobile on a passport entry: digits (with an optional +), checked loosely; matched on the last 10 digits
 const ppMobile = v => { const m = String(v || "").replace(/[^\d+]/g, "").slice(0, 16); must(!m || m.replace(/\D/g, "").length >= 10, "Check the passenger's mobile number."); return m; };
@@ -3654,9 +3654,16 @@ const myPassports = u => { const M = last10(u.profile?.phone || u.phone), P = St
 // the visa copy (the Qatar MOI printed visa PDF): visa number, job title (English/Arabic), sponsor (company, Arabic), names
 A["visa.read"] = async (d, u) => {
   must(can(u, "clearance") || can(u, "visa"), "You do not have permission for this.", 403); limit(u.id, "visaread", 300, 3600e3);
-  const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || ""));
-  must(m, "Choose the visa file."); must(/pdf/i.test(m[1]), "Upload the visa as the PDF from MOI — a photo cannot be read.");
-  const buf = Buffer.from(m[2], "base64"); must(buf.length < 15e6 && /^%PDF/.test(buf.subarray(0, 5).toString("latin1")), "This is not a PDF file.");
+  let buf;
+  if (d.id) { // the visa copy kept with a passport entry
+    const p = db.passports.find(x => x.id === d.id), f = p?.visaCopy && db.files[p.visaCopy.id]; must(f, "This passport has no visa copy.");
+    must(/pdf/i.test(f.mime), "The visa copy is a photo, so it cannot be read. Upload the visa PDF from MOI.");
+    buf = fs.readFileSync(path.join(DATA_DIR, "files", f.id));
+  } else {
+    const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || ""));
+    must(m, "Choose the visa file."); must(/pdf/i.test(m[1]), "Upload the visa as the PDF from MOI — a photo cannot be read.");
+    buf = Buffer.from(m[2], "base64");
+  } must(buf.length < 15e6 && /^%PDF/.test(buf.subarray(0, 5).toString("latin1")), "This is not a PDF file.");
   let lines = [];
   try { lines = pdfLines(buf); } catch { throw new Fail("The visa PDF could not be read."); }
   const v = qatarVisa(lines);

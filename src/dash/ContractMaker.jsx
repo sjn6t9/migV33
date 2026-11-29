@@ -185,8 +185,14 @@ function EuContractMaker({ v, sig: sig0 }) {
 
 function QatarContractMaker({ v, sig: sig0 }) {
   const J = v.job || {}, T = contractFor(v.country);
-  const [d, setD] = React.useState(() => ({ ...newBarcodes(), ...J, name: J.nameEn || v.name || "", nameAr: J.nameAr || nameAr(J.nameEn || v.name), sigSalt: String(J.sigSalt || ""), jobAr: J.jobAr || jobAr(J.jobTitle), companyAr: J.companyAr || companyAr(J.company),
+  const [d, setD] = React.useState(() => ({ ...newBarcodes(), ...J, name: J.nameEn || v.name || "", nameAr: J.nameArVisa || J.nameAr || nameAr(J.nameEn || v.name), sigSalt: String(J.sigSalt || ""), jobAr: J.jobArVisa || J.jobAr || jobAr(J.jobTitle), companyAr: J.companyArVisa || J.companyAr || companyAr(J.company),
     visaNo: J.visaNo || "", address: v.bmet?.address || "", addressAr: addrAr(v.bmet?.address || ""), jobTitle: J.jobTitle || "", company: J.company || "", ...(J.attNo ? { attNo: J.attNo } : {}), ...(J.contractNo ? { contractNo: J.contractNo } : {}) }));
+  // the Arabic exactly as on the visa: kept from the visa upload, or read again from the visa copy kept with the passport
+  const [fromVisa, setFromVisa] = React.useState({ company: !!J.companyArVisa, job: !!J.jobArVisa, name: !!J.nameArVisa });
+  React.useEffect(() => { if (!v.id || !v.visaCopy || (J.companyArVisa && J.nameArVisa)) return; let live = true;
+    act("visa.read", { id: v.id }, { quiet: true }).then(r => { const x = r?.visa; if (!live || !x) return;
+      setD(o => ({ ...o, ...(x.companyAr ? { companyAr: x.companyAr } : {}), ...(x.jobAr ? { jobAr: x.jobAr } : {}), ...(x.nameAr ? { nameAr: x.nameAr } : {}), ...(x.visaNo && !o.visaNo ? { visaNo: x.visaNo } : {}) }));
+      setFromVisa({ company: !!x.companyAr, job: !!x.jobAr, name: !!x.nameAr }); }); return () => { live = false; }; }, []);
   const [sig, setSig] = React.useState(!!sig0), [crop, setCropS] = React.useState([0.05, 0.62, 0.42, 0.14]), [cropDone, setCropDone] = React.useState(0);
   const [coSig, setCoSig] = React.useState(null), [url, setUrl] = React.useState(""), [busy, setBusy] = React.useState(false), canvas = React.useRef(null);
   const copy = v.ppCopy?.data ? v.ppCopy : v.ppCopyRef || null;
@@ -211,7 +217,7 @@ function QatarContractMaker({ v, sig: sig0 }) {
   const download = async () => { if (!canvas.current) return; saveBlob(await canvasPdf(canvas.current), file); };
   const keep = async () => { if (!canvas.current) return; if (!v.id) return toast("Save the passport first, then save the contract with it.");
     setBusy(true); const blob = await canvasPdf(canvas.current); const data = await readAsDataUrl(blob);
-    const r = await act("admin.passport", { op: "contract", id: v.id, file: { name: file, data }, job: { ...J, ...d } }); setBusy(false); if (r) closeModal(); };
+    const r = await act("admin.passport", { op: "contract", id: v.id, file: { name: file, data }, job: { ...J, ...d, ...(fromVisa.company ? { companyArVisa: d.companyAr } : {}), ...(fromVisa.job ? { jobArVisa: d.jobAr } : {}), ...(fromVisa.name ? { nameArVisa: d.nameAr } : {}) } }); setBusy(false); if (r) closeModal(); };
   const pickCo = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (!/^image\//.test(f.type)) return toast("Choose a picture (PNG or JPG) of the signature.");
     // white paper around the signature becomes see-through
     const raw = await readAsDataUrl(f); const ink = await inkFrom(raw, [0, 0, 1, 1]); setCoSig(ink.toDataURL("image/png")); };
@@ -226,10 +232,10 @@ function QatarContractMaker({ v, sig: sig0 }) {
         <div className="fgrid">
           <Field label="Name (English)"><input type="text" value={d.name} onChange={e => set({ name: e.target.value })} /></Field>
           <Field label="Name (Arabic)"><input type="text" dir="rtl" value={d.nameAr} onChange={e => set({ nameAr: e.target.value })} /></Field>
-          <Field label="Job title (English)"><input type="text" value={d.jobTitle} onChange={e => set({ jobTitle: e.target.value, ...(jobAr(e.target.value) ? { jobAr: jobAr(e.target.value) } : {}) })} /></Field>
+          <Field label="Job title (English)"><input type="text" value={d.jobTitle} onChange={e => set({ jobTitle: e.target.value, ...(!fromVisa.job && jobAr(e.target.value) ? { jobAr: jobAr(e.target.value) } : {}) })} /></Field>
           <Field label="Job title (Arabic)"><input type="text" dir="rtl" value={d.jobAr} onChange={e => set({ jobAr: e.target.value })} /></Field>
-          <Field label="Company (English)"><input type="text" value={d.company} onChange={e => set({ company: e.target.value, companyAr: companyAr(e.target.value) })} /></Field>
-          <Field label="Company (Arabic)"><input type="text" dir="rtl" value={d.companyAr} onChange={e => set({ companyAr: e.target.value })} placeholder="اسم الشركة" /></Field>
+          <Field label="Company (English)"><input type="text" value={d.company} onChange={e => set({ company: e.target.value, ...(fromVisa.company ? {} : { companyAr: companyAr(e.target.value) }) })} /></Field>
+          <Field label="Company (Arabic)" hint={fromVisa.company ? "As on the visa" : undefined}><input type="text" dir="rtl" value={d.companyAr} onChange={e => set({ companyAr: e.target.value })} placeholder="اسم الشركة" /></Field>
           <Field label="Visa / ID number"><input type="text" value={d.visaNo} onChange={e => set({ visaNo: e.target.value.replace(/\s+/g, "") })} /></Field>
           <Field label="Worker's address" hint="From RAIMS Pre EC Check (the passport entry)"><input type="text" value={d.address} onChange={e => set({ address: e.target.value, addressAr: addrAr(e.target.value) })} /></Field>
           <Field label="Worker's address (Arabic)"><input type="text" dir="rtl" value={d.addressAr} onChange={e => set({ addressAr: e.target.value })} /></Field>

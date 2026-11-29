@@ -135,7 +135,7 @@ function JobFields({ v, set }) {
     if (x.passport && v.passport && x.passport !== v.passport.replace(/\s+/g, "").toUpperCase()) toast(`Careful: this visa is for passport ${x.passport}.`);
     const company = x.company || (x.companyAr ? companyEn(x.companyAr) : "");
     set({ visaCopy: up, job: { ...J, ...(x.visaNo ? { visaNo: x.visaNo } : {}), ...(x.jobTitle ? { jobTitle: x.jobTitle.charAt(0) + x.jobTitle.slice(1).toLowerCase() } : {}), ...(x.jobAr ? { jobAr: x.jobAr } : {}),
-      ...(x.companyAr ? { companyAr: x.companyAr } : {}), ...(company ? { company } : {}), ...(x.nameAr ? { nameAr: x.nameAr } : {}), ...(x.name ? { nameEn: x.name } : {}) }, ...(!v.name.trim() && x.name ? { name: x.name } : {}) });
+      ...(x.companyAr ? { companyAr: x.companyAr, companyArVisa: x.companyAr } : {}), ...(company ? { company } : {}), ...(x.nameAr ? { nameAr: x.nameAr, nameArVisa: x.nameAr } : {}), ...(x.jobAr ? { jobArVisa: x.jobAr } : {}), ...(x.name ? { nameEn: x.name } : {}) }, ...(!v.name.trim() && x.name ? { name: x.name } : {}) });
     toast(`From the visa: ${[x.visaNo && "visa number", x.jobTitle && "job title", company && "company"].filter(Boolean).join(", ")}.`); };
   const T = contractFor(v.country);
   return <>
