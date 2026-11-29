@@ -112,7 +112,9 @@ function StampForm({ init, onDone }) {
         job: pickv("job") || tmpl?.job || "", salary: pickv("salary") || tmpl?.salary || "", employer: pickv("employer"), empAddress: pickv("empAddress"), empPhone: (() => { const ph = pickv("empPhone") || knownPhone(pickv("employer")); return phoneFmt(ph, x.country || v.country) || ph; })(), cost: money(I.cost) || tmpl?.cost || "", agent: agentOf(x.passport), filled: ppKey(x.passport), pre: "raims" }; });
     const ctry = r.people.map(x => x.country).find(Boolean) || "";
     // the details came from RAIMS: the four fields are ticked (they can be unticked)
-    setV(o => { const rows = [...o.rows.filter(x => x.passport.trim() || x.name.trim()), ...made];
+    // the rows in the RAIMS file's serial order; rows not in the file stay after them
+    const rank = new Map(r.people.map((x, i) => [ppKey(x.passport), i])), at = x => rank.has(ppKey(x.passport)) ? rank.get(ppKey(x.passport)) : 1e6;
+    setV(o => { const rows = [...o.rows.filter(x => x.passport.trim() || x.name.trim()), ...made].map((x, i) => [x, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([x]) => x);
       return { ...o, ic, rid, rows, ok: { country: true, countryBn: true, count: true, sig: true }, okN: rows.length,
         ...(ctry && !o.country ? { country: ctry, ...(o.bnAuto ? { countryBn: countryBn(ctry) } : {}) } : {}) }; });
     toast(`${made.length} workers added from RAIMS${fresh.length < r.people.length ? ` (${r.people.length - fresh.length} already in the list)` : ""}.`);

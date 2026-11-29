@@ -1898,7 +1898,9 @@ A["admin.raims"] = async (d, u) => {
       }
       for (const x of people) { if (!x.ic) x.ic = icLabel || icp; if (!x.country) x.country = country2; }
       lastRaims.set("page", { url: pg.url, html: pg.text.slice(0, 600000) });
-      if (d.stamp) { const M = raimsPageStamp(txt); for (const x of people) { const m = M.get(x.passport); if (m) x.info = { ...m, ...Object.fromEntries(Object.entries(x.info || {}).filter(([, v]) => v)) }; } }
+      if (d.stamp) { const M = raimsPageStamp(txt), ord = [...M.keys()], at = x => { const i = ord.indexOf(x.passport); return i < 0 ? 1e6 : i; };
+        people.sort((a, b) => at(a) - at(b)); // the workers in the RAIMS file's own order (its serial)
+        for (const x of people) { const m = M.get(x.passport); if (m) x.info = { ...m, ...Object.fromEntries(Object.entries(x.info || {}).filter(([, v]) => v)) }; } }
       return { people, txt, title, url: pg.url, tables, hints: dataHints(pg.text) };
     };
     // a RAIMS page link pasted as it is (any page on raims.oep.gov.bd), or only the number in such a link
