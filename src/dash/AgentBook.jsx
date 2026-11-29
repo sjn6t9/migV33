@@ -102,6 +102,7 @@ function AgentDetail({ reg, book, AddForm, canLedger, canMr }) {
   const name = reg ? reg.agent?.business || reg.name : book.name;
   const info = reg ? [reg.agent?.ownName && `Agency: ${reg.agent.ownName}`, reg.name, reg.agent?.phone || reg.phone, reg.email, reg.agent?.address].filter(Boolean) : [book.fullName, book.mobile, book.email, book.agency, book.address].filter(Boolean);
   const pps = agentPassports(reg ? { reg: { id: reg.id } } : { book });
+  const bhcDate = pp => { const n = String(pp || "").replace(/\s+/g, "").toUpperCase(); let d = ""; for (const L of S.bhc?.letters || []) if (L.items.some(x => x.passport === n) && String(L.date) > d) d = L.date; return d; };
   const rows = reg ? agentRows(S.ledger || [], reg.id) : bookRows(book);
   const back = () => { ui.agentView = null; commit(); };
   const mr = () => openModal("mrEntry", reg ? { agentId: reg.id } : { book: book.id });
@@ -117,7 +118,7 @@ function AgentDetail({ reg, book, AddForm, canLedger, canMr }) {
       {pps.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Name</th><th>Passport</th><th>Country</th><th>Entry</th><th>Status</th><th>Added</th></tr></thead><tbody>
         {pps.map((p, i) => <tr key={p.src + p.id}><td className="num">{i + 1}</td><td className="b" data-notr>{p.name}</td><td className="num" data-notr>{p.passport}</td><td>{p.country || "—"}</td>
           <td>{p.lists.map(l => LIST_NAME[l] || l).join(", ") || "—"}</td>
-          <td>{p.cl ? <span className={`ec-badge s-${p.cl.status}`}>{p.cl.status === "custom" ? p.cl.statusText : LABEL[p.cl.status] || p.cl.status}</span> : Object.entries(p.vstatus || {}).map(([l, x]) => `${LIST_NAME[l] || l}: ${x.s}`).join(" · ") || "—"}</td>
+          <td>{p.cl ? <span className={`ec-badge s-${p.cl.status}`}>{p.cl.status === "custom" ? p.cl.statusText : LABEL[p.cl.status] || p.cl.status}</span> : bhcDate(p.passport) ? <><span className="ec-badge s-bhc">Mail sent to BHC</span> <span className="muted small">{fdate(bhcDate(p.passport))}</span></> : Object.entries(p.vstatus || {}).map(([l, x]) => `${LIST_NAME[l] || l}: ${x.s}`).join(" · ") || "—"}</td>
           <td className="nowrap small">{p.at ? fdate(p.at) : "—"}</td></tr>)}
       </tbody></table></div> : <Empty>No passports from this agent yet.</Empty>}
     </div>

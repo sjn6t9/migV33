@@ -245,6 +245,11 @@ function viewFor(u) {
     pub.leaders = leaders().map(({ k, name, title }) => ({ k, name, title })); // agents can say they paid one of them
     pub.ledger = db.ledger.filter(l => l.agentId === u.id);
     pub.passports = db.passports.filter(p => p.agentId === u.id).map(({ by, ...p }) => p); // passports the office entered with this agent as reference
+    { // the agent's workers in the office's Mail to BHC letters: the date the letter was mailed (the letter itself stays with the office)
+      const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase(), mine = new Set([...db.workers.filter(w => w.agentId === u.id).map(w => nP(w.passport)), ...pub.passports.map(p => nP(p.passport))]), sent = {};
+      for (const L of db.bhc?.letters || []) for (const it of L.items || []) if ((it.agentId === u.id || mine.has(nP(it.passport))) && (!sent[it.passport] || String(L.date) > String(sent[it.passport].date))) sent[it.passport] = { date: L.date, name: it.name, country: "Fiji" };
+      pub.bhcSent = sent;
+    }
   } else if (u.role === "admin" || u.role === "staff") {
     Object.assign(pub, {
       jobs: db.jobs, applications: db.applications, orders: db.orders, messages: can(u, "messages") ? db.messages : [], workers: db.workers,
