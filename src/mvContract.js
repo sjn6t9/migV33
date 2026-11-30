@@ -15,6 +15,16 @@ export const MV_FORM = {
   payDay: "10th every month", workSite: "Development of Dhaalu Maadheli Resort Island, Maadheli Island, Dh, Maadheli, Maldives.",
   hours: "8 hours", status: "permanent", duration: "2 years", designation: "Director",
 };
+/** the work type that goes with a job title / occupation */
+export function workTypeOf(job) {
+  const j = String(job || "").toLowerCase(); if (!j.trim()) return "";
+  const T = [[/deliver|driver|motorcycle|rider|courier|chauffeur/, "Delivery / Driving"], [/construct|mason|carpenter|plumb|electric|weld|steel|painter|scaffold|labou?r|tile|fabricat|shutter|bar bend/, "Construction"],
+    [/cook|chef|waiter|waitress|restaurant|cafe|kitchen|barista|bakery|baker|food|steward|dishwash/, "Restaurant / Food service"], [/clean|housekeep|laundry|janitor|room attend/, "Cleaning / Housekeeping"],
+    [/resort|hotel|reception|bell|guest/, "Hospitality"], [/fish|boat|seaman|deckhand|marine|diver/, "Fishing / Marine"], [/farm|agri|garden|landscap|plant/, "Agriculture / Gardening"],
+    [/sales|shop|cashier|store|retail/, "Sales"], [/mechanic|technician|engineer|maintenance|a\/c|hvac/, "Technical / Maintenance"], [/security|guard|watchman/, "Security"], [/nurse|care|doctor|medical/, "Health care"], [/office|account|clerk|admin/, "Office"]];
+  for (const [re, t] of T) if (re.test(j)) return t;
+  return String(job).replace(/\b\w/g, c => c.toUpperCase());
+}
 const today = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; };
 const isMax = c => /max\s*construction/i.test(String(c || ""));
 
@@ -24,11 +34,11 @@ export function mvDefaults(v) {
   const phone = mob ? `+880 ${mob.replace(/^880/, "").replace(/^0?/, "")}` : "";
   const max = isMax(J.company);
   const d = {
-    company: String(J.company || "").toUpperCase(), coAddress: J.companyAddress || (max ? MV_FORM.coAddress : ""), coContact: [J.companyEmail, J.companyMobile].filter(Boolean).join(" / ") || (max ? MV_FORM.coContact : ""),
+    company: String(J.company || "").toUpperCase(), coAddress: J.companyAddress || J.accommodation || (max ? MV_FORM.coAddress : ""), coContact: [J.companyEmail, J.companyMobile].filter(Boolean).join(" / ") || (max ? MV_FORM.coContact : ""),
     coCountry: "Maldives", coReg: J.companyReg || (max ? MV_FORM.coReg : ""),
     name: String(J.nameEn || v.name || "").toUpperCase(), address: String(B.address || "").replace(/\s+/g, " ").trim(), nationality: "Bangladeshi", dob: String(B.dob || "").replace(/-/g, "/"), passport: String(v.passport || "").toUpperCase(),
     emergency: B.father ? `Mr. ${B.father}${phone ? `, ${phone.replace(/\s/g, "")}` : ""}` : "", contact: phone,
-    job: J.jobTitle || "", workType: "", salary: J.salaryUsd ? `${J.salaryUsd}/-` : "", payDay: MV_FORM.payDay, workSite: J.workSite || "", commence: J.visaIssued || today(), jobDesc: J.jobTitle || "",
+    job: J.jobTitle || "", workType: workTypeOf(J.jobTitle), salary: J.salaryUsd ? `${J.salaryUsd}/-` : "", payDay: MV_FORM.payDay, workSite: J.workSite || "", commence: J.visaIssued || today(), jobDesc: J.jobTitle || "",
     hours: MV_FORM.hours, status: MV_FORM.status, duration: MV_FORM.duration, designation: MV_FORM.designation, date: J.visaIssued || today(), pad: max ? "1" : "", sigSalt: J.sigSalt || "",
   };
   return { ...d, ...M };

@@ -144,9 +144,9 @@ function JobFields({ v, set }) {
       if (x.passport && v.passport && x.passport !== v.passport.replace(/\s+/g, "").toUpperCase()) toast(`Careful: this work permit is for passport ${x.passport}.`);
       const B = v.bmet || {};
       set({ visaCopy: up, job: { ...J, ...(x.visaNo ? { visaNo: x.visaNo } : {}), ...(x.jobTitle ? { jobTitle: x.jobTitle } : {}), ...(x.company ? { company: x.company } : {}), ...(x.companyReg ? { companyReg: x.companyReg } : {}),
-        ...(x.salaryUsd ? { salaryUsd: x.salaryUsd } : {}), ...(x.workSite ? { workSite: x.workSite } : {}), ...(x.issued ? { visaIssued: x.issued } : {}) },
+        ...(x.salaryUsd ? { salaryUsd: x.salaryUsd } : {}), ...(x.workSite ? { workSite: x.workSite } : {}), ...(x.issued ? { visaIssued: x.issued } : {}), ...(x.accommodation ? { accommodation: x.accommodation } : {}) },
         ...(!v.name.trim() && x.name ? { name: x.name } : {}), ...(x.dob && !B.dob ? { bmet: { ...B, dob: x.dob.replace(/\//g, "-") } } : {}) });
-      return toast(`From the work permit: ${[x.visaNo && "entry pass number", x.jobTitle && "job", x.company && "employer", x.salaryUsd && "salary", x.workSite && "work site", x.issued && "issue date"].filter(Boolean).join(", ")}. Check them below.`);
+      return toast(`From the work permit: ${[x.visaNo && "entry pass number", x.jobTitle && "job", x.company && "employer", x.salaryUsd && "salary", x.workSite && "work site", x.issued && "issue date", x.accommodation && "address"].filter(Boolean).join(", ")}. Check them below.`);
     }
     if (v.country !== "Qatar" || !/^data:application\/pdf/.test(up.data || "")) return;
     setReading(true); const r = await act("visa.read", { data: up.data }, { quiet: true }); setReading(false);
@@ -164,8 +164,8 @@ function JobFields({ v, set }) {
       onChange={e => setJ({ [k]: k === "visaNo" ? e.target.value.replace(/\s+/g, "") : e.target.value })} /></Field>)}</>}
     {v.country === "Maldives" && <><div className="full pp-sec"><b>Work & company · Maldives</b><span className="muted small"> — read from the work permit entry pass (visa copy); used in the employment contract</span></div>
       {[["visaNo", "Entry pass number", "WP00000000"], ["jobTitle", "Job title / occupation", "e.g. Cleaner, restaurant"], ["company", "Employer", "e.g. Max Construction Maldives Pvt Ltd"], ["companyReg", "Employer registration number", "e.g. C14892022"],
-        ["salaryUsd", "Basic salary (USD)", "e.g. 400"], ["visaIssued", "Entry pass issued (date of commence)", "DD/MM/YYYY"], ["workSite", "Work site", "e.g. Maahoo Cafe (ST00076836)"]].map(([k, l, ph]) =>
-        <Field key={k} label={l} full={k === "workSite"}><input type="text" value={J[k] || ""} maxLength={k === "workSite" ? 300 : 160} placeholder={ph} onChange={e => setJ({ [k]: e.target.value })} /></Field>)}</>}
+        ["salaryUsd", "Basic salary (USD)", "e.g. 400"], ["visaIssued", "Entry pass issued (date of commence)", "DD/MM/YYYY"], ["workSite", "Work site", "e.g. Maahoo Cafe (ST00076836)"], ["accommodation", "Accommodation address (employer's address)", "e.g. Nasreenu Mage, GA. Vilingili, Maldives"]].map(([k, l, ph]) =>
+        <Field key={k} label={l} full={k === "workSite" || k === "accommodation"}><input type="text" value={J[k] || ""} maxLength={k === "workSite" || k === "accommodation" ? 300 : 160} placeholder={ph} onChange={e => setJ({ [k]: e.target.value })} /></Field>)}</>}
     {v.country === "Kuwait" && <><div className="full pp-sec"><b>Work & company · Kuwait</b><span className="muted small"> — read from the visa copy; used in the employment contract</span></div>
       <Field label="Job title / occupation"><input type="text" value={J.jobTitle || ""} maxLength={160} placeholder="e.g. WAITRESS / WAITER" onChange={e => setJ({ jobTitle: e.target.value })} /></Field>
       <Field label="Company name (English)"><input type="text" value={J.company || ""} maxLength={160} placeholder="e.g. Safina Kuwait Restaurants Company" onChange={e => setJ({ company: e.target.value })} /></Field>

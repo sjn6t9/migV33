@@ -10,7 +10,7 @@ import { drawContract, canvasPdf, inkFrom, nameAr, jobAr, companyAr, companyEn, 
 import { isImgCopy } from "./Passports.jsx";
 import { isEurope, euDefaults, drawEuContract, euCurrency } from "../euContract.js";
 import { kwDefaults, drawKwContract } from "../kwContract.js";
-import { mvDefaults, drawMvContract } from "../mvContract.js";
+import { mvDefaults, drawMvContract, workTypeOf } from "../mvContract.js";
 
 const saveBlob = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 
@@ -53,15 +53,17 @@ function MvContractMaker({ v, sig: sig0 }) {
     const r = await act("admin.passport", { op: "contract", id: v.id, file: { name: file, data }, job: { ...J, company, jobTitle: job, nameEn: name, sigSalt, mv } });
     setBusy(false); if (r) closeModal(); };
   const saved = (store.S.passports || []).find(p => p.id === v.id)?.contract;
-  const F = (k, label, o = {}) => <Field label={label} hint={o.hint} full={o.full}><input type="text" value={d[k] || ""} placeholder={o.ph} onChange={e => set({ [k]: o.up ? e.target.value.toUpperCase() : e.target.value })} /></Field>;
+  const F = (k, label, o = {}) => <Field label={label} hint={o.hint} full={o.full}><input type="text" value={d[k] || ""} placeholder={o.ph} onChange={e => { const val = o.up ? e.target.value.toUpperCase() : e.target.value;
+    // the work type follows the job title until it is changed by hand
+    set({ [k]: val, ...(k === "job" && (!d.workType || d.workType === workTypeOf(d.job)) ? { workType: workTypeOf(val) } : {}) }); }} /></Field>;
   // the work permit entry pass (the visa copy): the employer, the job, the salary and the work site
   const [reading, setReading] = React.useState(false);
   const readVisa = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (!/pdf/i.test(f.type)) return toast("Choose the work permit entry pass PDF.");
     setReading(true); const r = await act("visa.read", { data: await readAsDataUrl(f), country: "Maldives" }); setReading(false); const x = r?.visa; if (!x) return;
-    set({ ...(x.company ? { company: x.company.toUpperCase() } : {}), ...(x.companyReg ? { coReg: x.companyReg } : {}), ...(x.jobTitle ? { job: x.jobTitle, jobDesc: x.jobTitle } : {}), ...(x.salaryUsd ? { salary: `${x.salaryUsd}/-` } : {}),
+    set({ ...(x.company ? { company: x.company.toUpperCase() } : {}), ...(x.companyReg ? { coReg: x.companyReg } : {}), ...(x.jobTitle ? { job: x.jobTitle, jobDesc: x.jobTitle, workType: workTypeOf(x.jobTitle) } : {}), ...(x.accommodation ? { coAddress: x.accommodation } : {}), ...(x.salaryUsd ? { salary: `${x.salaryUsd}/-` } : {}),
       ...(x.workSite ? { workSite: x.workSite } : {}), ...(x.issued ? { commence: x.issued, date: x.issued } : {}), ...(x.dob ? { dob: x.dob } : {}), ...(!d.name && x.name ? { name: x.name } : {}), ...(!d.passport && x.passport ? { passport: x.passport } : {}) });
     if (x.passport && v.passport && x.passport !== String(v.passport).replace(/\s+/g, "").toUpperCase()) toast(`Careful: this work permit is for passport ${x.passport}.`);
-    else toast("From the work permit: employer, job, salary, work site and the issue date. Check them before saving."); };
+    else toast("From the work permit: employer, address, job, salary, work site and the issue date. Check them before saving."); };
   return <div className="ctm">
     <div className="ctm-head"><h3><LuSignature /> Employment contract · Maldives</h3><span className="muted small" data-notr>{`${v.name} · ${v.passport || ""}`}</span></div>
     <div className="ctm-grid">

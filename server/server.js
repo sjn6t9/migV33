@@ -3752,7 +3752,7 @@ const PP_BMET = ["regNo", "finger", "available", "nameBn", "nid", "dob", "father
 // work details for the employment contract (all optional)
 // the Europe employment contract and offer letter: its own details, kept as plain text
 const ppEu = x => { if (!x || typeof x !== "object" || Array.isArray(x)) return null; const o = Object.fromEntries(Object.entries(x).slice(0, 60).filter(([k]) => /^[a-zA-Z]{1,24}$/.test(k)).map(([k, v]) => [k, str(v, 400)]).filter(([, v]) => v)); return Object.keys(o).length ? o : null; };
-const PP_JOB = ["salaryUsd", "workSite", "visaIssued", "visaNo", "jobTitle", "jobAr", "company", "companyAr", "companyReg", "companyEmail", "companyMobile", "companyAddress", "nameAr", "nameEn", "attNo", "contractNo", "sigSalt", "companyArVisa", "jobArVisa", "nameArVisa"]; // …Visa: the Arabic exactly as on the visa
+const PP_JOB = ["accommodation", "salaryUsd", "workSite", "visaIssued", "visaNo", "jobTitle", "jobAr", "company", "companyAr", "companyReg", "companyEmail", "companyMobile", "companyAddress", "nameAr", "nameEn", "attNo", "contractNo", "sigSalt", "companyArVisa", "jobArVisa", "nameArVisa"]; // …Visa: the Arabic exactly as on the visa
 const PP_INFO = ["fatherName", "motherName", "dob", "birthPlace", "prevNationality", "nationality", "marital", "sect", "religion", "address", "mofaId", "oldMofaId", "issuePlace", "issueDate", "expiryDate", "validity"];
 // a passenger's mobile on a passport entry: digits (with an optional +), checked loosely; matched on the last 10 digits
 const ppMobile = v => { const m = String(v || "").replace(/[^\d+]/g, "").slice(0, 16); must(!m || m.replace(/\D/g, "").length >= 10, "Check the passenger's mobile number."); return m; };
@@ -3926,7 +3926,7 @@ A["admin.passport"] = async (d, u) => {
     // BMET details (from Pre EC Check, or typed): registration, finger, availability, Bangla name, NID, parents, mobile …
     const bm = x.bmet && typeof x.bmet === "object" ? Object.fromEntries(PP_BMET.map(k => [k, str(x.bmet[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)) : undefined;
     const ref = ag ? agentName(ag) : str(x.ref, 120), mobile = ag || ref ? "" : ppMobile(x.mobile); // no agent: the passenger's own mobile, so their portal account finds the passport
-    const job = x.job && typeof x.job === "object" ? Object.fromEntries(PP_JOB.map(k => [k, str(x.job[k], k === "companyAddress" || k === "workSite" ? 300 : 160)]).filter(([, v]) => v)) : null;
+    const job = x.job && typeof x.job === "object" ? Object.fromEntries(PP_JOB.map(k => [k, str(x.job[k], k === "companyAddress" || k === "workSite" || k === "accommodation" ? 300 : 160)]).filter(([, v]) => v)) : null;
     if (job && x.job.eu) { const eu = ppEu(x.job.eu); if (eu) job.eu = eu; }
     if (job && x.job.kw) { const kw = ppEu(x.job.kw); if (kw) job.kw = kw; }
     if (job && x.job.mv) { const mv = ppEu(x.job.mv); if (mv) job.mv = mv; }
