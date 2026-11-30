@@ -10,6 +10,7 @@ import { drawContract, canvasPdf, inkFrom, nameAr, jobAr, companyAr, companyEn, 
 import { isImgCopy } from "./Passports.jsx";
 import { isEurope, euDefaults, drawEuContract, euCurrency } from "../euContract.js";
 import { kwDefaults, drawKwContract } from "../kwContract.js";
+import { mvDefaults, drawMvContract } from "../mvContract.js";
 
 const saveBlob = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 
@@ -26,7 +27,76 @@ function SigCrop({ src, crop, setCrop }) {
   </div>;
 }
 
-export function ContractMaker(props) { return props.v.country === "Kuwait" ? <KwContractMaker {...props} /> : isEurope(props.v.country) ? <EuContractMaker {...props} /> : <QatarContractMaker {...props} />; }
+export function ContractMaker(props) { return props.v.country === "Maldives" ? <MvContractMaker {...props} /> : props.v.country === "Kuwait" ? <KwContractMaker {...props} /> : isEurope(props.v.country) ? <EuContractMaker {...props} /> : <QatarContractMaker {...props} />; }
+
+/* Maldives: EMPLOYMENT CONTRACT on the employer's form; the work permit entry pass (visa copy) fills the employer and the job */
+function MvContractMaker({ v, sig: sig0 }) {
+  const J = v.job || {};
+  const [d, setD] = React.useState(() => mvDefaults(v));
+  const set = x => setD(o => ({ ...o, ...x }));
+  const [sig, setSig] = React.useState(sig0 !== false), [coSig, setCoSig] = React.useState(null), [url, setUrl] = React.useState(""), [busy, setBusy] = React.useState(false), page = React.useRef(null), [sigPrev, setSigPrev] = React.useState(null);
+  const P = usePassportSig(v), tpl = React.useRef(null);
+  React.useEffect(() => { let live = true; const t = setTimeout(async () => {
+    try {
+      if (!tpl.current) tpl.current = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = "/contracts/mv_contract.jpg?v=1"; });
+      const workerSig = sig && P.copyImg ? await inkFrom(P.copyImg, P.crop) : null; if (live) setSigPrev(workerSig ? { url: workerSig.toDataURL("image/png"), ink: workerSig.inkShare } : null);
+      const companySig = sig && coSig ? await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = coSig; }) : null;
+      const c = drawMvContract(d, { tpl: tpl.current, signatures: sig, workerSig, companySig }); if (!live) return;
+      page.current = [c]; setUrl(c.toDataURL("image/jpeg", 0.7));
+    } catch (e) { if (live) toast(e.message || "Could not draw the contract."); }
+  }, 350); return () => { live = false; clearTimeout(t); }; }, [JSON.stringify(d), sig, P.cropDone, coSig, P.copyImg]);
+  const file = `Employment contract ${v.passport || v.name}.pdf`;
+  const download = async () => { if (page.current) saveBlob(await canvasPdf(page.current), file); };
+  const keep = async () => { if (!page.current) return; if (!v.id) return toast("Save the passport first, then save the contract with it.");
+    setBusy(true); const blob = await canvasPdf(page.current); const data = await readAsDataUrl(blob);
+    const { company, name, job, sigSalt, ...mv } = d;
+    const r = await act("admin.passport", { op: "contract", id: v.id, file: { name: file, data }, job: { ...J, company, jobTitle: job, nameEn: name, sigSalt, mv } });
+    setBusy(false); if (r) closeModal(); };
+  const saved = (store.S.passports || []).find(p => p.id === v.id)?.contract;
+  const F = (k, label, o = {}) => <Field label={label} hint={o.hint} full={o.full}><input type="text" value={d[k] || ""} placeholder={o.ph} onChange={e => set({ [k]: o.up ? e.target.value.toUpperCase() : e.target.value })} /></Field>;
+  // the work permit entry pass (the visa copy): the employer, the job, the salary and the work site
+  const [reading, setReading] = React.useState(false);
+  const readVisa = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (!/pdf/i.test(f.type)) return toast("Choose the work permit entry pass PDF.");
+    setReading(true); const r = await act("visa.read", { data: await readAsDataUrl(f), country: "Maldives" }); setReading(false); const x = r?.visa; if (!x) return;
+    set({ ...(x.company ? { company: x.company.toUpperCase() } : {}), ...(x.companyReg ? { coReg: x.companyReg } : {}), ...(x.jobTitle ? { job: x.jobTitle, jobDesc: x.jobTitle } : {}), ...(x.salaryUsd ? { salary: `${x.salaryUsd}/-` } : {}),
+      ...(x.workSite ? { workSite: x.workSite } : {}), ...(x.dob ? { dob: x.dob } : {}), ...(!d.name && x.name ? { name: x.name } : {}), ...(!d.passport && x.passport ? { passport: x.passport } : {}) });
+    if (x.passport && v.passport && x.passport !== String(v.passport).replace(/\s+/g, "").toUpperCase()) toast(`Careful: this work permit is for passport ${x.passport}.`);
+    else toast("From the work permit: employer, job, salary and work site. Check them before saving."); };
+  return <div className="ctm">
+    <div className="ctm-head"><h3><LuSignature /> Employment contract · Maldives</h3><span className="muted small" data-notr>{`${v.name} · ${v.passport || ""}`}</span></div>
+    <div className="ctm-grid">
+      <div className="ctm-form">
+        <div className="ctm-scan"><label className="btn"><LuUpload /> {reading ? "Reading…" : "Work permit entry pass (PDF)"}<input type="file" accept="application/pdf,.pdf" hidden disabled={reading} onChange={readVisa} /></label>
+          <span className="muted small">The employer, job, salary and work site are read from it. A visa copy uploaded with the passport is read already.</span></div>
+        <div className="ctm-sec"><b>Employer</b></div>
+        <div className="fgrid">
+          {F("company", "Company name", { up: true, full: true })}{F("coAddress", "Address", { full: true })}{F("coContact", "Contact details / e-mail", { full: true })}
+          {F("coCountry", "Country of origin")}{F("coReg", "Registration number / ID card")}
+          <label className="chk full"><input type="checkbox" checked={!!d.pad} onChange={e => set({ pad: e.target.checked ? "1" : "" })} /> Max Construction's pad at the foot of the page</label>
+        </div>
+        <div className="ctm-sec"><b>Employee</b></div>
+        <div className="fgrid">
+          {F("name", "Name", { up: true })}{F("passport", "Passport number", { up: true })}{F("address", "Permanent address", { full: true })}
+          {F("nationality", "Nationality")}{F("dob", "Date of birth", { ph: "DD/MM/YYYY" })}{F("emergency", "Emergency contact (name and contact)", { full: true })}{F("contact", "Employee contact no")}
+        </div>
+        <div className="ctm-sec"><b>Employment</b></div>
+        <div className="fgrid">
+          {F("job", "Job title / occupation")}{F("workType", "Work type")}{F("salary", "Basic salary (USD)", { ph: "400/-" })}{F("payDay", "Date of salary payment")}
+          {F("workSite", "Work site", { full: true })}{F("commence", "Date of commence", { ph: "DD/MM/YYYY" })}{F("jobDesc", "Job description")}
+          {F("hours", "Working hours")}{F("status", "Work status")}{F("duration", "Contract duration")}{F("designation", "Signatory's designation")}{F("date", "Date (at the signature)", { ph: "DD/MM/YYYY" })}
+        </div>
+        <label className="chk mt12"><input type="checkbox" checked={sig} onChange={e => setSig(e.target.checked)} /> Worker and company signatures</label>
+        {sig && <SigPanel P={P} sigPrev={sigPrev} coSig={coSig} setCoSig={setCoSig} company={d.company} pick={d.sigSalt} onPick={n => set({ sigSalt: n })} />}
+      </div>
+      <div className="ctm-prev">{url ? <img src={url} alt="Employment contract" /> : <div className="muted center">Drawing…</div>}</div>
+    </div>
+    <div className="row between mt14">
+      <span className="muted small">{saved ? `Saved with the passport on ${new Date(saved.at).toLocaleDateString("en-GB")}` : ""}</span>
+      <div className="row6"><button type="button" className="btn" disabled={!url} onClick={download}><LuDownload /> Download PDF</button>
+        <button type="button" className="btn pri" disabled={!url || busy} onClick={keep} title={v.id ? "Keep this with the passport entry" : "Save the passport first"}><LuSave /> Save with passport</button></div>
+    </div>
+  </div>;
+}
 
 /* Kuwait: Employment Agreement (Contract) */
 function KwContractMaker({ v, sig: sig0 }) {

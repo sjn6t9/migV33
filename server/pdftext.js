@@ -53,17 +53,28 @@ export function pdfLines(buf) {
   const O = objects(buf), runs = [];
   const fontMaps = new Map(); // font object -> { map, two }
   const fontOf = num => { if (fontMaps.has(num)) return fontMaps.get(num); const f = O.get(num); let r = { map: null, two: false };
-    if (f) { const tu = ref(f.dict, "ToUnicode"); r = { map: tu && O.get(tu)?.data ? cmap(O.get(tu).data.toString("latin1")) : null, two: /Identity-H|Identity-V|Type0/.test(f.dict) }; }
+    if (f) { const tu = ref(f.dict, "ToUnicode"); r = { map: tu && O.get(tu)?.data ? cmap(O.get(tu).data.toString("latin1")) : null, two: /Identity-H|Identity-V|Type0/.test(f.dict) };
+      // glyph widths (to know where words end): /W of the descendant CID font, or /FirstChar + /Widths
+      try {
+        const W = new Map(); let dw = 1000;
+        const df = /\/DescendantFonts\s*\[\s*(\d+)\s+0\s+R/.exec(f.dict) || (() => { const a = ref(f.dict, "DescendantFonts"); const d = a && O.get(a)?.dict; const m = d && /(\d+)\s+0\s+R/.exec(d); return m; })();
+        if (df) { const cd = O.get(+df[1])?.dict || ""; dw = +(/\/DW\s+(\d+)/.exec(cd) || [])[1] || 1000;
+          let wsrc = (/\/W\s*\[([\s\S]*)\]/.exec(cd) || [])[1]; const wr = ref(cd, "W"); if (!wsrc && wr) wsrc = (O.get(wr)?.dict || "").replace(/^\s*\[|\]\s*$/g, "");
+          if (wsrc) { const T = wsrc.match(/\[|\]|[-\d.]+/g) || []; let i = 0;
+            while (i < T.length) { const c = +T[i++]; if (T[i] === "[") { i++; let k = c; while (i < T.length && T[i] !== "]") W.set(k++, +T[i++]); i++; } else { const c2 = +T[i++], w = +T[i++]; for (let k = c; k <= c2 && k - c < 65536; k++) W.set(k, w); } } } }
+        else { const fc = +(/\/FirstChar\s+(\d+)/.exec(f.dict) || [])[1] || 0, ws = (/\/Widths\s*\[([^\]]*)\]/.exec(f.dict) || [])[1]; if (ws) ws.trim().split(/\s+/).forEach((w, i) => W.set(fc + i, +w)); dw = 500; }
+        r.w = W; r.dw = dw;
+      } catch { r.w = new Map(); r.dw = 500; } }
     fontMaps.set(num, r); return r; };
   const resFonts = dict => { const m = /\/Font\s*<<([\s\S]*?)>>/.exec(dict) || (ref(dict, "Font") && /<<([\s\S]*)>>/.exec(O.get(ref(dict, "Font"))?.dict || "")); const out = {}; if (m) for (const [, n, o] of m[1].matchAll(/\/([^\s\/]+)\s+(\d+)\s+0\s+R/g)) out[n] = +o; return out; };
   function run(content, fonts, ctm0) {
     const T = tokens(content), st = []; let ctm = ctm0.slice(), tm = [1, 0, 0, 1, 0, 0], tlm = tm.slice(), font = null, size = 10, lead = 0, args = [];
     const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
-    const show = strs => { if (!font) return; let t = "";
-      for (const x of strs) { if (typeof x === "number") { if (x < -200) t += " "; continue; }
-        if (font.two) for (let i = 0; i + 1 < x.length; i += 2) { const c = (x.charCodeAt(i) << 8) | x.charCodeAt(i + 1); t += font.map?.get(c) ?? ""; }
-        else for (const ch of x) t += font.map?.get(ch.charCodeAt(0)) ?? ch; }
-      const m = mul(tm, ctm); if (t.trim()) runs.push({ x: m[4], y: m[5], t, h: size * Math.abs(m[3] || m[0] || 1) }); };
+    const show = strs => { if (!font) return; let t = "", adv = 0; const gw = c => (font.w?.get(c) ?? font.dw ?? 500) / 1000;
+      for (const x of strs) { if (typeof x === "number") { if (x < -200) t += " "; adv -= x / 1000; continue; }
+        if (font.two) for (let i = 0; i + 1 < x.length; i += 2) { const c = (x.charCodeAt(i) << 8) | x.charCodeAt(i + 1); t += font.map?.get(c) ?? ""; adv += gw(c); }
+        else for (const ch of x) { t += font.map?.get(ch.charCodeAt(0)) ?? ch; adv += gw(ch.charCodeAt(0)); } }
+      const m = mul(tm, ctm), sc = Math.hypot(m[0], m[1]) || 1; if (t.trim()) runs.push({ x: m[4], y: m[5], t, h: size * Math.abs(m[3] || m[0] || 1), w: adv * size * sc, em: size * sc }); };
     for (const k of T) {
       if (k.op === undefined || k.op === "[" || k.op === "]") { if (k.op === "[") args.push("["); else if (k.op === "]") { const a = []; while (args.length && args[args.length - 1] !== "[") a.unshift(args.pop()); args.pop(); args.push(a); } else args.push(k.v ?? k.s ?? k.n); continue; }
       const op = k.op, A = args; args = [];
@@ -93,7 +104,29 @@ export function pdfLines(buf) {
   for (const r of runs) { const l = lines.find(l => Math.abs(l.y - r.y) < Math.max(2.5, r.h * 0.35)); if (l) l.r.push(r); else lines.push({ y: r.y, r: [r] }); }
   // Arabic is drawn in visual order (glyphs right to left): put it back in reading order, then plain letters (NFKC)
   const fix = t => (AR.test(t) ? [...t].reverse().join("").replace(/[()[\]]/g, c => ({ "(": ")", ")": "(", "[": "]", "]": "[" })[c]) : t).normalize("NFKC").replace(/\s+/g, " ").trim();
+  lastRuns = lines;
   return lines.sort((a, b) => b.y - a.y).map(l => l.r.sort((a, b) => a.x - b.x).map(r => fix(r.t)).filter(Boolean));
+}
+let lastRuns = [];
+/** the lines as text with the spaces between words (a gap wider than a fifth of the letter size), for PDFs drawn glyph by glyph */
+export function pdfTextLines(buf) {
+  pdfLines(buf);
+  return lastRuns.sort((a, b) => b.y - a.y).map(l => { const R = l.r.sort((a, b) => a.x - b.x); let out = "";
+    R.forEach((r, i) => { const p = R[i - 1]; if (p && r.x - (p.x + (p.w || 0)) > (r.em || r.h) * 0.2 && !/\s$/.test(out)) out += " "; out += r.t; });
+    return out.normalize("NFKC").replace(/\s+/g, " ").trim(); }).filter(Boolean);
+}
+/** a Maldives work permit entry pass (xpat): "Label   value" rows */
+export function maldivesVisa(lines) {
+  const L = ["Employee Name", "Passport", "Date of Birth", "Gender", "Nationality", "Entry Pass Number", "Employer Registration Number", "Employer", "Occupation", "Basic Salary", "Work Site", "Accommodation Address", "Entry Pass Issued Date", "Last Entry Allowed"];
+  const get = lab => { const i = lines.findIndex(l => l.startsWith(lab + " ") && !(lab === "Employer" && /^Employer Registration/.test(l)) && !(lab === "Passport" && /^Passport\s*(No|Number)?\s*$/.test(l))); return i < 0 ? "" : lines[i].slice(lab.length).trim(); };
+  const v = {}; for (const lab of L) { const x = get(lab); if (x) v[lab] = x; }
+  if (!v["Entry Pass Number"] || !/work permit|xpat/i.test(lines.join(" "))) return {};
+  const i = lines.findIndex(l => l.startsWith("Basic Salary ")), usd = [lines[i], lines[i + 1]].map(x => /USD\s*([\d,.]+)/.exec(x || "")).find(Boolean);
+  const mon = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
+  const day = t => { const m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(String(t || "").trim()); return m ? `${m[1].padStart(2, "0")}/${mon[m[2]] || "01"}/${m[3]}` : t || ""; };
+  return { name: v["Employee Name"] || "", passport: (v["Passport"] || "").replace(/\s+/g, "").toUpperCase(), dob: day(v["Date of Birth"]), nationality: v["Nationality"] || "",
+    visaNo: v["Entry Pass Number"] || "", company: v["Employer"] || "", companyReg: v["Employer Registration Number"] || "", jobTitle: v["Occupation"] || "",
+    salaryUsd: usd ? usd[1].replace(/,/g, "").replace(/\.00$/, "") : "", workSite: v["Work Site"] || "", accommodation: v["Accommodation Address"] || "", issued: day(v["Entry Pass Issued Date"]) };
 }
 const AR = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const isAr = t => AR.test(t) && !/[A-Za-z]/.test(t);

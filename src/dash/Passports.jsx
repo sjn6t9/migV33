@@ -7,7 +7,7 @@ import { act, openModal, toast, confirmBox, readUpload } from "../actions.js";
 import { contractFor, companyEn } from "../contract.js";
 import { isEurope } from "../euContract.js";
 // a contract form exists: Qatar's own form, or the Europe offer letter and contract
-const hasContract = c => !!contractFor(c) || isEurope(c) || c === "Kuwait";
+const hasContract = c => !!contractFor(c) || isEurope(c) || c === "Kuwait" || c === "Maldives";
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { COUNTRIES, MIDDLE_EAST, ASIA, EUROPE } from "../constants.js";
@@ -137,6 +137,17 @@ function JobFields({ v, set }) {
       set({ visaCopy: up, job: { ...J, ...(x.jobTitle ? { jobTitle: x.jobTitle } : {}), ...(x.companyAr ? { companyAr: x.companyAr, companyArVisa: x.companyAr } : {}), ...(company ? { company } : {}) }, ...(!v.name.trim() && x.name ? { name: x.name } : {}) });
       return toast(`From the visa: ${[x.jobTitle && "job", company && "company"].filter(Boolean).join(", ")}. Check them below.`);
     }
+    if (v.country === "Maldives") { // the work permit entry pass printed from Xpat: the employer, the job, the salary, the work site
+      if (!/^data:application\/pdf/.test(up.data || "")) return;
+      setReading(true); const r = await act("visa.read", { data: up.data, country: "Maldives" }); setReading(false);
+      const x = r?.visa; if (!x) return;
+      if (x.passport && v.passport && x.passport !== v.passport.replace(/\s+/g, "").toUpperCase()) toast(`Careful: this work permit is for passport ${x.passport}.`);
+      const B = v.bmet || {};
+      set({ visaCopy: up, job: { ...J, ...(x.visaNo ? { visaNo: x.visaNo } : {}), ...(x.jobTitle ? { jobTitle: x.jobTitle } : {}), ...(x.company ? { company: x.company } : {}), ...(x.companyReg ? { companyReg: x.companyReg } : {}),
+        ...(x.salaryUsd ? { salaryUsd: x.salaryUsd } : {}), ...(x.workSite ? { workSite: x.workSite } : {}) },
+        ...(!v.name.trim() && x.name ? { name: x.name } : {}), ...(x.dob && !B.dob ? { bmet: { ...B, dob: x.dob.replace(/\//g, "-") } } : {}) });
+      return toast(`From the work permit: ${[x.visaNo && "entry pass number", x.jobTitle && "job", x.company && "employer", x.salaryUsd && "salary", x.workSite && "work site"].filter(Boolean).join(", ")}. Check them below.`);
+    }
     if (v.country !== "Qatar" || !/^data:application\/pdf/.test(up.data || "")) return;
     setReading(true); const r = await act("visa.read", { data: up.data }, { quiet: true }); setReading(false);
     const x = r?.visa; if (!x) return;
@@ -151,13 +162,17 @@ function JobFields({ v, set }) {
     </div>
     {JOB_FIELDS.map(([k, l, ph]) => <Field key={k} label={l} full={k === "companyAddress" || k === "company"}><input type={k === "companyEmail" ? "email" : k === "companyMobile" ? "tel" : "text"} value={J[k] || ""} maxLength={k === "companyAddress" ? 300 : 160} placeholder={ph}
       onChange={e => setJ({ [k]: k === "visaNo" ? e.target.value.replace(/\s+/g, "") : e.target.value })} /></Field>)}</>}
+    {v.country === "Maldives" && <><div className="full pp-sec"><b>Work & company · Maldives</b><span className="muted small"> — read from the work permit entry pass (visa copy); used in the employment contract</span></div>
+      {[["visaNo", "Entry pass number", "WP00000000"], ["jobTitle", "Job title / occupation", "e.g. Cleaner, restaurant"], ["company", "Employer", "e.g. Max Construction Maldives Pvt Ltd"], ["companyReg", "Employer registration number", "e.g. C14892022"],
+        ["salaryUsd", "Basic salary (USD)", "e.g. 400"], ["workSite", "Work site", "e.g. Maahoo Cafe (ST00076836)"]].map(([k, l, ph]) =>
+        <Field key={k} label={l} full={k === "workSite"}><input type="text" value={J[k] || ""} maxLength={k === "workSite" ? 300 : 160} placeholder={ph} onChange={e => setJ({ [k]: e.target.value })} /></Field>)}</>}
     {v.country === "Kuwait" && <><div className="full pp-sec"><b>Work & company · Kuwait</b><span className="muted small"> — read from the visa copy; used in the employment contract</span></div>
       <Field label="Job title / occupation"><input type="text" value={J.jobTitle || ""} maxLength={160} placeholder="e.g. WAITRESS / WAITER" onChange={e => setJ({ jobTitle: e.target.value })} /></Field>
       <Field label="Company name (English)"><input type="text" value={J.company || ""} maxLength={160} placeholder="e.g. Safina Kuwait Restaurants Company" onChange={e => setJ({ company: e.target.value })} /></Field>
       <Field label="Company name (Arabic)"><input type="text" dir="rtl" value={J.companyAr || ""} maxLength={160} placeholder="شركة …" onChange={e => setJ({ companyAr: e.target.value })} /></Field></>}
     <Field label="Passport copy (optional)" hint="A photo or scan of the passport page; its signature can go on the contract">
       <CopyPick copy={copy} onPick={pick} onClear={() => set({ ppCopy: null })} label="Passport copy" /></Field>
-    <Field label="Visa copy (optional)" hint={v.country === "Qatar" ? "The visa PDF printed from MOI: visa number, job title and company are read from it" : v.country === "Kuwait" ? "The e-visa scan or photo: the job and the company are read from it" : "The visa PDF or a photo of it"}>
+    <Field label="Visa copy (optional)" hint={v.country === "Qatar" ? "The visa PDF printed from MOI: visa number, job title and company are read from it" : v.country === "Kuwait" ? "The e-visa scan or photo: the job and the company are read from it" : v.country === "Maldives" ? "The work permit entry pass PDF from Xpat: the employer, job, salary and work site are read from it" : "The visa PDF or a photo of it"}>
       <CopyPick copy={vcopy} onPick={pickVisa} onClear={() => set({ visaCopy: null })} label="Visa copy" busy={reading} /></Field>
   </>;
 }

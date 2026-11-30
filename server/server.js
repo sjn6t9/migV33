@@ -7,7 +7,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { pdfLines, qatarVisa } from "./pdftext.js";
+import { pdfLines, qatarVisa, pdfTextLines, maldivesVisa } from "./pdftext.js";
 import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs } from "./ocr.js";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -3752,7 +3752,7 @@ const PP_BMET = ["regNo", "finger", "available", "nameBn", "nid", "dob", "father
 // work details for the employment contract (all optional)
 // the Europe employment contract and offer letter: its own details, kept as plain text
 const ppEu = x => { if (!x || typeof x !== "object" || Array.isArray(x)) return null; const o = Object.fromEntries(Object.entries(x).slice(0, 60).filter(([k]) => /^[a-zA-Z]{1,24}$/.test(k)).map(([k, v]) => [k, str(v, 400)]).filter(([, v]) => v)); return Object.keys(o).length ? o : null; };
-const PP_JOB = ["visaNo", "jobTitle", "jobAr", "company", "companyAr", "companyReg", "companyEmail", "companyMobile", "companyAddress", "nameAr", "nameEn", "attNo", "contractNo", "sigSalt", "companyArVisa", "jobArVisa", "nameArVisa"]; // …Visa: the Arabic exactly as on the visa
+const PP_JOB = ["salaryUsd", "workSite", "visaNo", "jobTitle", "jobAr", "company", "companyAr", "companyReg", "companyEmail", "companyMobile", "companyAddress", "nameAr", "nameEn", "attNo", "contractNo", "sigSalt", "companyArVisa", "jobArVisa", "nameArVisa"]; // …Visa: the Arabic exactly as on the visa
 const PP_INFO = ["fatherName", "motherName", "dob", "birthPlace", "prevNationality", "nationality", "marital", "sect", "religion", "address", "mofaId", "oldMofaId", "issuePlace", "issueDate", "expiryDate", "validity"];
 // a passenger's mobile on a passport entry: digits (with an optional +), checked loosely; matched on the last 10 digits
 const ppMobile = v => { const m = String(v || "").replace(/[^\d+]/g, "").slice(0, 16); must(!m || m.replace(/\D/g, "").length >= 10, "Check the passenger's mobile number."); return m; };
@@ -3797,9 +3797,14 @@ A["visa.read"] = async (d, u) => {
     buf = fs.readFileSync(path.join(DATA_DIR, "files", f.id));
   } else {
     const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || ""));
-    must(m, "Choose the visa file."); must(/pdf/i.test(m[1]), "Upload the visa as the PDF from MOI — a photo cannot be read.");
+    must(m, "Choose the visa file."); must(/pdf/i.test(m[1]), "Upload the visa PDF — a photo cannot be read.");
     buf = Buffer.from(m[2], "base64");
   } must(buf.length < 15e6 && /^%PDF/.test(buf.subarray(0, 5).toString("latin1")), "This is not a PDF file.");
+  if (d.country === "Maldives") { // the work permit entry pass printed from xpat.egov.mv
+    let tl = []; try { tl = pdfTextLines(buf); } catch { throw new Fail("The visa PDF could not be read."); }
+    const mv = maldivesVisa(tl); must(Object.keys(mv).length, "No work permit details were found. Is this the work permit entry pass PDF from Xpat?");
+    return { visa: mv };
+  }
   let lines = [];
   try { lines = pdfLines(buf); } catch { throw new Fail("The visa PDF could not be read."); }
   const v = qatarVisa(lines);
@@ -3921,9 +3926,10 @@ A["admin.passport"] = async (d, u) => {
     // BMET details (from Pre EC Check, or typed): registration, finger, availability, Bangla name, NID, parents, mobile …
     const bm = x.bmet && typeof x.bmet === "object" ? Object.fromEntries(PP_BMET.map(k => [k, str(x.bmet[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)) : undefined;
     const ref = ag ? agentName(ag) : str(x.ref, 120), mobile = ag || ref ? "" : ppMobile(x.mobile); // no agent: the passenger's own mobile, so their portal account finds the passport
-    const job = x.job && typeof x.job === "object" ? Object.fromEntries(PP_JOB.map(k => [k, str(x.job[k], k === "companyAddress" ? 300 : 160)]).filter(([, v]) => v)) : null;
+    const job = x.job && typeof x.job === "object" ? Object.fromEntries(PP_JOB.map(k => [k, str(x.job[k], k === "companyAddress" || k === "workSite" ? 300 : 160)]).filter(([, v]) => v)) : null;
     if (job && x.job.eu) { const eu = ppEu(x.job.eu); if (eu) job.eu = eu; }
     if (job && x.job.kw) { const kw = ppEu(x.job.kw); if (kw) job.kw = kw; }
+    if (job && x.job.mv) { const mv = ppEu(x.job.mv); if (mv) job.mv = mv; }
     if (job?.companyEmail) must(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(job.companyEmail), "Check the company e-mail.");
     // the passport copy (optional): a new upload is stored; null removes it; leaving it out keeps the one there
     const copy = x.ppCopy?.data ? storeFile(x.ppCopy, u.id, { images: true, pdf: true }) : x.ppCopy === null ? null : undefined;
@@ -3971,6 +3977,7 @@ A["admin.passport"] = async (d, u) => {
     p.contract = { ...f, at: now(), by: u.name }; p.job = { ...(p.job || {}), ...Object.fromEntries(PP_JOB.map(k => [k, str(d.job?.[k], 300)]).filter(([, v]) => v)) };
     if (d.job?.eu) { const eu = ppEu(d.job.eu); if (eu) p.job.eu = eu; } // the Europe contract and offer letter details
     if (d.job?.kw) { const kw = ppEu(d.job.kw); if (kw) p.job.kw = kw; } // the Kuwait contract's salary, hours and period
+    if (d.job?.mv) { const mv = ppEu(d.job.mv); if (mv) p.job.mv = mv; } // the Maldives contract's details
     return { msg: `Employment contract saved with passport ${p.passport}.` };
   }
   if (d.op === "delete") { // from one list; the passport is removed when it is in no list any more
