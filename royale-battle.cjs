@@ -164,9 +164,19 @@ function makeHand(type) {
  * Both sides come from one deck (no shared cards), and the loser always has a strictly
  * lower hand, so there are never ties.
  */
-function dealRound(target = null) {
+// Picks the winning side so results mix up: after a side wins, the same side is less likely to win again,
+// and a run of 3 in a row is the longest allowed (e.g. R B R B B R B R R R B ...).
+function pickSide(recent) {
+  const last = recent && recent[0];
+  if (!last) return rnd(2) === 0 ? 'red' : 'blue';
+  let run = 1; while (run < recent.length && recent[run] === last) run++;
+  const other = last === 'red' ? 'blue' : 'red';
+  const pSame = run >= 3 ? 0 : run === 2 ? 0.28 : 0.42;
+  return Math.random() < pSame ? last : other;
+}
+function dealRound(target = null, recent = null) {
   const type = target || 'high';
-  const winner = rnd(2) === 0 ? 'red' : 'blue';
+  const winner = pickSide(recent);
   const loser = winner === 'red' ? 'blue' : 'red';
   for (let i = 0; i < 5000; i++) {
     const wCards = makeHand(type);
@@ -400,7 +410,8 @@ class RoyaleBattle {
       if (lines.length) this.send(lines.join('\n'));
 
       const target = this.planner.next();
-      const r = dealRound(target);
+      const r = dealRound(target, this.recentSides || (this.recentSides = []));
+      this.recentSides.unshift(r.winner); if (this.recentSides.length > 8) this.recentSides.length = 8;
       const show = (side) => `${r.hands[side].map(cardStr).join(' ')} — ${HAND_LABEL[r.evals[side].type]}`;
       const catLabel = HAND_LABEL[r.winningType];
       const icon = r.winner === 'red' ? '🔴' : '🔵';
