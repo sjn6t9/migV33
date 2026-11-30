@@ -1,0 +1,16 @@
+// npm postinstall on the server: one-time moves of other sites onto this server (deploy/<site>.sh), run as root in
+// their own systemd unit so the one-shot auto-updater does not stop them. Each runs once (marker in /var/lib/mam-site).
+const { execSync } = require("node:child_process");
+const fs = require("node:fs"), path = require("node:path");
+try {
+  if (process.platform !== "linux" || process.getuid?.() !== 0) process.exit(0);
+  for (const site of ["aho"]) {
+    if (fs.existsSync(`/var/lib/mam-site/${site}.done`)) continue;
+    try { execSync(`systemctl is-active -q mam-site-${site}`, { stdio: "ignore" }); continue; } catch { /* not running */ }
+    const src = path.join(__dirname, "..", "deploy", `${site}.sh`); if (!fs.existsSync(src)) continue;
+    const run = `/var/tmp/mam-site-${site}.sh`; fs.copyFileSync(src, run); fs.chmodSync(run, 0o700); // a copy: the next update may replace the original mid-run
+    try { execSync(`systemctl reset-failed mam-site-${site}`, { stdio: "ignore" }); } catch { /* none */ }
+    execSync(`systemd-run --unit=mam-site-${site} --collect --quiet /bin/bash ${run}`, { stdio: "ignore" });
+    console.log(`Moving ${site} onto this server in the background (see /var/log/mam-site-${site}.log).`);
+  }
+} catch { /* never stops the install */ }

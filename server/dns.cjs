@@ -52,8 +52,25 @@ function txtData(text) { // split into 255-byte character-strings
 }
 function dkimText(zone) { try { return fs.readFileSync(`${DKIM_DIR}/dkim-${zone}.txt`, "utf8").replace(/\s+/g, " ").trim(); } catch { return ""; } }
 
+// A zone with its own records (a site moved here whose e-mail stays elsewhere): /etc/mam-dns/zones/<zone>.json
+//   { "@": [["A","1.2.3.4"], ["MX",5,"mx1.example.com"], ["TXT","v=spf1 …"]], "www": [["A","1.2.3.4"]], … }
+// NS and SOA come from here; "@" is the zone itself; names not listed do not exist.
+function zoneFile(zone) { try { return JSON.parse(fs.readFileSync(`${DKIM_DIR}/zones/${zone}.json`, "utf8")); } catch { return null; } }
+function fromFile(Z, name, zone) {
+  const key = name === zone ? "@" : name.slice(0, -(zone.length + 1));
+  const list = Z[key]; const out = [];
+  if (name === zone) out.push(...nsFor(zone).map((n) => ({ type: T.NS, data: encName(n) })), { type: T.SOA, data: soaData(zone) });
+  if (!list) { if (name === zone) return out; return Object.keys(Z).some((k) => k.endsWith("." + key)) ? [] : null; } // empty non-terminal
+  for (const r of list) {
+    if (r[0] === "A") out.push({ type: T.A, data: aData(r[1] === "@self" ? IP : r[1]) });
+    else if (r[0] === "MX") out.push({ type: T.MX, data: Buffer.concat([u16(+r[1]), encName(r[2])]) });
+    else if (r[0] === "TXT") out.push({ type: T.TXT, data: txtData(String(r[1])) });
+  }
+  return out;
+}
 // every record of a name in the zone: [{ type, data }], or null if the name does not exist
 function recordsFor(name, zone) {
+  const Z = zoneFile(zone); if (Z) return fromFile(Z, name, zone);
   const A = { type: T.A, data: aData(IP) };
   if (name === zone) return [A, ...nsFor(zone).map((n) => ({ type: T.NS, data: encName(n) })), { type: T.SOA, data: soaData(zone) },
     { type: T.MX, data: Buffer.concat([u16(10), encName("mail." + zone)]) }, { type: T.TXT, data: txtData(`v=spf1 a mx ip4:${IP} ~all`) }];

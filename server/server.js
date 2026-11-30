@@ -332,6 +332,13 @@ async function needCaptcha(d, ctx) {
   let r; try { r = await googleVerify(db.recaptcha.secret, d.captcha, ctx?.ip); } catch (e) { console.warn("reCAPTCHA check skipped:", e.message); return; }
   must(r?.success, "The “I'm not a robot” check did not pass or has expired. Tick it again.");
 }
+// progress of a site being moved onto this server (deploy/<site>.sh writes it; no passwords in it)
+A["admin.siteLog"] = async (d, u) => {
+  must(u?.role === "admin", "Only the admin can see this.", 403);
+  const site = String(d.site || "aho").replace(/[^a-z0-9-]/g, ""), f = `/var/log/mam-site-${site}.log`;
+  let text = ""; try { text = fs.readFileSync(f, "utf8"); } catch { text = "(not started yet)"; }
+  return { log: text.split("\n").slice(-80).join("\n") };
+};
 A["admin.captcha"] = async (d, u) => {
   must(u?.role === "admin", "Only the admin can change this.", 403);
   const R = (db.recaptcha ||= { site: "", secret: "", on: false });
