@@ -60,6 +60,7 @@ function fromFile(Z, name, zone) {
   const key = name === zone ? "@" : name.slice(0, -(zone.length + 1));
   const list = Z[key]; const out = [];
   if (name === zone) out.push(...nsFor(zone).map((n) => ({ type: T.NS, data: encName(n) })), { type: T.SOA, data: soaData(zone) });
+  if (!list && nsFor(zone).includes(name)) return [{ type: T.A, data: aData(IP) }]; // the zone's own name servers (ns1.<zone>) are this server
   if (!list) { if (name === zone) return out; return Object.keys(Z).some((k) => k.endsWith("." + key)) ? [] : null; } // empty non-terminal
   for (const r of list) {
     if (r[0] === "A") out.push({ type: T.A, data: aData(r[1] === "@self" ? IP : r[1]) });
