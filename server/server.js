@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { pdfLines, qatarVisa } from "./pdftext.js";
-import { readPassportVisa, ocrReady } from "./ocr.js";
+import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs } from "./ocr.js";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { COUNTRIES, HOURLY, STAGES, CL_STAGES, STAFF_PERMS, LABEL, INITIAL, TEAM_DEPTS, VISA_FIELDS, VISA_DATES, clCountryOk, CL_REGIONS } from "../src/constants.js";
@@ -3747,6 +3747,20 @@ A["kw.readDocs"] = async (d, u) => {
 };
 A["visa.read"] = async (d, u) => {
   must(can(u, "clearance") || can(u, "visa"), "You do not have permission for this.", 403); limit(u.id, "visaread", 300, 3600e3);
+  if (d.country === "Kuwait") { // the Kuwait e-visa, a scan or a photo: the occupation and the sponsor (company) in Arabic, read by OCR
+    let buf, mime;
+    if (d.id) { const p = db.passports.find(x => x.id === d.id), f = p?.visaCopy && db.files[p.visaCopy.id]; must(f, "This passport has no visa copy."); buf = fs.readFileSync(path.join(DATA_DIR, "files", f.id)); mime = f.mime; }
+    else { const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || "")); must(m, "Choose the visa file."); mime = m[1]; buf = Buffer.from(m[2], "base64"); }
+    must(buf.length < 25e6, "The file is too large.");
+    must(await ocrReady(), "The server cannot read scanned pages yet: its reading tool (Tesseract) is still being installed. Try again in a few minutes.");
+    let pages;
+    if (/pdf/i.test(mime)) { must(/^%PDF/.test(buf.subarray(0, 5).toString("latin1")), "This is not a PDF file."); pages = pdfJpegs(buf); must(pages.length, "There is no scanned page in this PDF."); }
+    else { must(/^image\//i.test(mime), "Upload the visa as a PDF or a photo."); pages = [await imagePage(buf).catch(() => { throw new Fail("This photo could not be opened."); })]; }
+    const r = await readScanPages(pages);
+    const visa = { ...(r.job ? { jobTitle: r.job } : {}), ...(r.companyAr ? { companyAr: r.companyAr } : {}), ...(r.passport ? { passport: r.passport } : {}), ...(r.name ? { name: r.name } : {}) };
+    must(visa.jobTitle || visa.companyAr, "No visa details were found. Is this the Kuwait e-visa page? A clear scan reads best.");
+    return { visa };
+  }
   let buf;
   if (d.id) { // the visa copy kept with a passport entry
     const p = db.passports.find(x => x.id === d.id), f = p?.visaCopy && db.files[p.visaCopy.id]; must(f, "This passport has no visa copy.");

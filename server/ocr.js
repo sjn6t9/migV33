@@ -34,8 +34,18 @@ const arScore = t => (t.match(/[ء-ي]/g) || []).length + (/شرك|مؤسس|مج
 
 /* each page: the passport data page (MRZ "P<BGD…") gives the passport number, the name and where the holder's
    signature is; the Kuwait e-visa page gives the occupation and the sponsor (company) in Arabic */
-export async function readPassportVisa(buf) {
-  const pages = pdfJpegs(buf), out = { pages: pages.length };
+export async function readPassportVisa(buf) { return readScanPages(pdfJpegs(buf)); }
+// a photo (JPEG, PNG or WebP) as one page
+export async function imagePage(buf) {
+  const f = tmp("img", buf), j = f.replace(/\.img$/, ".jpg");
+  try {
+    await magick([f, "-auto-orient", "-quality", "92", j]);
+    const dim = await new Promise((res, rej) => execFile("identify", ["-format", "%w %h", j], { timeout: 15000 }, (e, o) => e ? rej(e) : res(String(o))));
+    const [w, h] = dim.trim().split(/\s+/).map(Number); return { jpg: fs.readFileSync(j), w, h };
+  } finally { fs.rmSync(f, { force: true }); fs.rmSync(j, { force: true }); }
+}
+export async function readScanPages(pages) {
+  const out = { pages: pages.length };
   for (const [n, p] of pages.entries()) {
     const f = tmp("jpg", p.jpg), g = f.replace(/\.jpg$/, ".png"); // the page twice as large, grey, full contrast: OCR reads it far better
     try {
@@ -56,6 +66,7 @@ export async function readPassportVisa(buf) {
         const below = W.filter(x => x.y > occ.y + occ.h * 0.8 && x.y < occ.y + occ.h * 4 && x.x > occ.x - Wd * 0.06 && x.x < occ.x + Wd * 0.3 && /[A-Za-z/&]/.test(x.t)).sort((a, b) => a.y - b.y);
         const ln = below.length ? below.filter(x => Math.abs(x.y - below[0].y) < occ.h * 0.8) : [];
         out.job = ln.sort((a, b) => a.x - b.x).map(x => x.t).join(" ").replace(/[^A-Za-z /&-]/g, "").replace(/\s+/g, " ").trim();
+        if (!/^[A-Z][A-Z /&-]{2,}$/.test(out.job)) out.job = ""; // the visa prints the occupation in capitals: anything else was misread
         // the sponsor: the Arabic line just above the visa's MRZ line ("V…KWT…"), on the right
         const vz = W.find(x => /^V[A-Z<]{0,3}KWT/i.test(x.t)) || W.filter(x => /<<</.test(x.t)).sort((a, b) => a.y - b.y)[0];
         if (vz) {
@@ -63,10 +74,13 @@ export async function readPassportVisa(buf) {
           for (const k of [4.7, 4.2, 5.2, 3.7]) {
             const y0 = Math.max(0, Math.round(vz.y - vz.h * k)), hh = Math.round(vz.h * 2.5), c = g.replace(/\.png$/, `-c${k}.png`);
             await magick([g, "-crop", `${Math.round(Wd * 0.4)}x${hh}+${Math.round(Wd * 0.48)}+${y0}`, "+repage", "-resize", "200%", c]);
-            const t = (await text(c, "ara", 7).catch(() => "")).replace(/[^؀-ۿ ]/g, " ").replace(/\s+/g, " ").trim(); fs.rmSync(c, { force: true });
+            // the words Tesseract is sure of (noise at the crop's edge reads as short, low-confidence words)
+            const tsv = await run([c, "stdout", "-l", "ara", "--psm", "7", "tsv"]).catch(() => "");
+            const ws = tsv.split("\n").slice(1).map(l => l.split("\t")).filter(x => x.length >= 12 && x[11].trim()).map(x => ({ c: +x[10], t: x[11].trim(), x: +x[6] }));
+            const t = ws.filter(x => x.c >= 35).sort((a, b) => b.x - a.x).map(x => x.t).join(" ").replace(/[^؀-ۿ ]/g, " ").replace(/\s+/g, " ").trim(); fs.rmSync(c, { force: true });
             if (arScore(t) > arScore(best)) best = t;
           }
-          out.companyAr = best.replace(/^ركه\b/, "شركه").replace(/^الكفيل:?\s*/, "").split(" ").filter((t, i, a) => !(t.length === 1 && (i === 0 || i === a.length - 1))).join(" ").trim();
+          out.companyAr = best.replace(/^ركه\b/, "شركه").replace(/^الكفيل:?\s*/, "").split(" ").filter(Boolean).reduce((a, t) => (a.push(t), a), []).join(" ").replace(/^(\S{1,2}\s+)+|(\s+\S{1,2})+$/g, "").trim(); // short bits of noise at either end
         }
       }
     } catch (e) { out.error = String(e.message || e).slice(0, 200); }
