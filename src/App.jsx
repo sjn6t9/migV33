@@ -1,5 +1,6 @@
 import { VisaFileForm, WafidImport, WafidBookmarkHelp } from "./dash/Visa.jsx";
 import { Headlines } from "./Headlines.jsx";
+import { Captcha, captchaOk, resetCaptcha } from "./Captcha.jsx";
 import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { LuMenu, LuBell, LuCheck, LuMoon, LuSun, LuLanguages, LuLogOut, LuLayoutDashboard, LuLogIn, LuUserPlus, LuSend, LuMailCheck, LuRefreshCw, LuDownload, LuFileText, LuKeyRound, LuWifiOff, LuPhone, LuMail, LuMegaphone, LuCamera, LuSettings2, LuChevronRight } from "react-icons/lu";
 import { FaWhatsapp, FaFacebookF, FaYoutube, FaLinkedinIn, FaTiktok } from "react-icons/fa6";
@@ -293,7 +294,8 @@ function PanelSignIn({ kind }) {
   const register = async e => {
     const [d] = formData(e);
     if (d.pass !== d.pass2) return toast("Passwords do not match. Type the same password in both fields.");
-    const r = await act("auth.register", { ...d, role: "agent" }, { quiet: true });
+    if (!captchaOk(d)) return;
+    const r = await act("auth.register", { ...d, role: "agent" }, { quiet: true }); resetCaptcha();
     if (!r) return;
     store.ui.tab.agent = "profile";
     // a 6-digit code goes to the agent's email; the account is made once the code is entered
@@ -302,7 +304,8 @@ function PanelSignIn({ kind }) {
   };
   const login = async e => {
     const [d] = formData(e);
-    const r = await act("auth.login", { email: d.email, pass: d.pass });
+    if (!captchaOk(d)) return;
+    const r = await act("auth.login", { email: d.email, pass: d.pass, captcha: d.captcha }); resetCaptcha();
     if (r?.otp) { openModal("otp", { otp: r.otp, email: r.email, code: r.code }); return; }
     if (r?.verify) { toast(r.msg); openModal("verify", { uid: r.verify, email: r.email }); return; } // registered but the email code was never entered
     if (r) afterLogin(r);
@@ -333,6 +336,7 @@ function PanelSignIn({ kind }) {
             <button type="button" className="signin-eye" onClick={() => setShow(x => !x)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}>{show ? <LuEyeOff /> : <LuEye />}</button></div></label>
           <label className="signin-f"><span>Confirm password</span><div className="signin-in"><LuLock aria-hidden="true" /><input type={show ? "text" : "password"} name="pass2" minLength={6} required autoComplete="new-password" placeholder="Type it again" /></div></label>
         </div>
+        <Captcha />
         <button className="btn pri signin-btn" type="submit" disabled={busy}>{busy ? <span className="boot-dots sm"><i /><i /><i /></span> : <><LuUserPlus /> Create agent account</>}</button>
         <p className="muted small signin-alt">Already have an account? <a href="#" onClick={e => { e.preventDefault(); setReg(false); }}>Sign in</a></p>
       </form> :
@@ -344,6 +348,7 @@ function PanelSignIn({ kind }) {
         <label className="signin-f"><span>Password</span><div className="signin-in"><LuLock aria-hidden="true" /><input type={show ? "text" : "password"} name="pass" required autoComplete="current-password" placeholder="Your password" onKeyUp={capsKey} onKeyDown={capsKey} />
           <button type="button" className="signin-eye" onClick={() => setShow(x => !x)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}>{show ? <LuEyeOff /> : <LuEye />}</button></div>
           {caps && <em className="signin-caps">Caps Lock is on.</em>}</label>
+        <Captcha />
         <button className="btn pri signin-btn" type="submit" disabled={busy}>{busy ? <span className="boot-dots sm"><i /><i /><i /></span> : <><LuLogIn /> Sign in</>}</button>
         <p className="signin-safe"><LuShieldCheck /> You stay signed in on this device for 30 days, or until you sign out.</p>
         {(agent || SITE.main) && (agent
@@ -444,7 +449,8 @@ function Auth({ mode, role: initialRole }) {
   const busy = store.ui.busy;
   const login = async e => {
     const [d] = formData(e);
-    const r = await act("auth.login", { email: d.email, pass: d.pass });
+    if (!captchaOk(d)) return;
+    const r = await act("auth.login", { email: d.email, pass: d.pass, captcha: d.captcha }); resetCaptcha();
     if (!r) return;
     if (r.verify) { toast(r.msg); openModal("verify", { uid: r.verify, email: r.email }); return; }
     if (r.otp) { openModal("otp", { otp: r.otp, email: r.email, code: r.code }); return; }
@@ -453,7 +459,8 @@ function Auth({ mode, role: initialRole }) {
   const register = async e => {
     const [d] = formData(e);
     if (d.pass !== d.pass2) return toast("Passwords do not match. Type the same password in both fields.");
-    const r = await act("auth.register", { ...d, role }, { quiet: true });
+    if (!captchaOk(d)) return;
+    const r = await act("auth.register", { ...d, role }, { quiet: true }); resetCaptcha();
     if (!r) return;
     if (role === "employer") store.ui.tab.employer = "company";
     if (role === "agent") store.ui.tab.agent = "profile";
@@ -470,6 +477,7 @@ function Auth({ mode, role: initialRole }) {
         <form className="stack12" onSubmit={login}>
           <label className="f">Email or username<input type="text" name="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus /></label>
           <label className="f">Password<input type="password" name="pass" required autoComplete="current-password" /></label>
+          <Captcha />
           <button className="btn pri" type="submit" disabled={busy}><LuLogIn /> Sign in</button>
           <p className="muted small">Forgot your password? Contact the office and we will reset it.</p>
         </form>
@@ -486,6 +494,7 @@ function Auth({ mode, role: initialRole }) {
             <label className="f">Password<input type="password" name="pass" minLength={6} required autoComplete="new-password" /><span className="hint">At least 6 characters</span></label>
             <label className="f">Confirm password<input type="password" name="pass2" minLength={6} required autoComplete="new-password" /></label>
           </div>
+          <Captcha />
           <button className="btn pri" type="submit" disabled={busy}><LuUserPlus /> Create Account</button>
         </form>
       )}

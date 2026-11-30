@@ -212,7 +212,7 @@ function viewFor(u) {
   const live = db.jobs.filter(j => j.status === "active");
   const pub = { build: BUILD,
     headlines: (db.headlines || []).filter(h => h.active && (!h.until || h.until >= bdDay())).map(h => ({ id: h.id, text: h.text, link: h.link, hot: !!h.hot })),
-    v: db.v, session: u?.id || null, settings: { ...db.settings }, needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
+    v: db.v, session: u?.id || null, settings: { ...db.settings }, captchaSite: captchaOn() ? db.recaptcha.site : "", ...(u?.role === "admin" ? { captchaAdmin: { site: db.recaptcha?.site || "", secret: !!db.recaptcha?.secret, on: !!db.recaptcha?.on } } : {}), needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
     testimonials: db.testimonials, team: [...db.team].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(m => ({ ...m, photo: m.photo ? { ...m.photo, data: `/api/files/${m.photo.id}` } : null })), gallery: db.gallery.map(g => ({ ...g, src: `/api/files/${g.fileId}` })), scenery: sceneryView(u), about: aboutView(),
     stats: { employers: db.users.filter(x => x.role === "employer" && x.status === "active").length, hired: db.applications.filter(a => a.status === "hired").length },
     jobs: live, applications: [], notifications: [], orders: [], messages: [], workers: [], clearances: [], ledger: [], tickets: [],
@@ -317,8 +317,37 @@ function newCode(u) { u.verify = { code: String(crypto.randomInt(100000, 1000000
 const A = {};
 
 /* ---- account ---- */
-A["auth.login"] = async ({ email, pass }, u, ctx) => {
-  limit(ctx.ip, "login", 10, 15 * 60e3);
+/* ---------- Google reCAPTCHA ("I'm not a robot") on sign-in, new accounts and public forms ----------
+   On when the admin has saved both keys and switched it on. CAPTCHA_OFF=1 in the server's settings switches it off
+   (if the keys are wrong and nobody can sign in). If Google cannot be reached the form goes through, so the site keeps working. */
+const captchaOn = () => !!(db.recaptcha?.on && db.recaptcha.site && db.recaptcha.secret && process.env.CAPTCHA_OFF !== "1");
+async function googleVerify(secret, token, ip) {
+  const r = await fetch("https://www.google.com/recaptcha/api/siteverify", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ secret, response: String(token || ""), ...(ip ? { remoteip: ip } : {}) }), signal: AbortSignal.timeout(8000) });
+  return r.json();
+}
+async function needCaptcha(d, ctx) {
+  if (!captchaOn()) return;
+  must(d?.captcha, "Tick “I'm not a robot” first.");
+  let r; try { r = await googleVerify(db.recaptcha.secret, d.captcha, ctx?.ip); } catch (e) { console.warn("reCAPTCHA check skipped:", e.message); return; }
+  must(r?.success, "The “I'm not a robot” check did not pass or has expired. Tick it again.");
+}
+A["admin.captcha"] = async (d, u) => {
+  must(u?.role === "admin", "Only the admin can change this.", 403);
+  const R = (db.recaptcha ||= { site: "", secret: "", on: false });
+  if (d.site !== undefined) R.site = str(d.site, 100).trim();
+  if (d.secret) R.secret = str(d.secret, 100).trim();
+  if (d.clear) { R.site = ""; R.secret = ""; R.on = false; save(); return { msg: "reCAPTCHA removed." }; }
+  if (d.on !== undefined) {
+    if (d.on) { must(R.site && R.secret, "Enter the site key and the secret key first.");
+      let r = null; try { r = await googleVerify(R.secret, "test", ""); } catch { /* Google not reached: saved as it is */ }
+      must(!r || !(r["error-codes"] || []).includes("invalid-input-secret"), "Google says the secret key is wrong. Copy it again from the reCAPTCHA admin page."); }
+    R.on = !!d.on;
+  }
+  save(); return { msg: R.on ? "reCAPTCHA is on." : "reCAPTCHA saved (off)." };
+};
+A["auth.login"] = async (d0, u, ctx) => { const { email, pass } = d0;
+  limit(ctx.ip, "login", 10, 15 * 60e3); await needCaptcha(d0, ctx);
   const who = str(email, 200).toLowerCase().replace(/^@/, "");
   // admin and staff may sign in with their username instead of the email
   const x = db.users.find(y => y.email === who) || (!who.includes("@") ? db.users.find(y => isStaffRole(y) && y.username === who) : null);
@@ -376,7 +405,7 @@ A["auth.handoff"] = async ({ token: t }, u, ctx) => {
   ctx.login(x); return { msg: `Signed in as ${x.name}` };
 };
 A["auth.logout"] = async (_, u, ctx) => { ctx.logout(); return {}; };
-A["auth.register"] = async (d, u, ctx) => {
+A["auth.register"] = async (d, u, ctx) => { await needCaptcha(d, ctx);
   // the agent panel takes new agent accounts only; the admin panel takes none
   must(ctx.zone !== "admin" && (ctx.zone !== "agent" || d.role === "agent"), zoneMsg(ctx.zone), 403);
   limit(ctx.ip, "register", 6, 3600e3);
@@ -437,7 +466,7 @@ A["notif.read"] = async (d, u) => { must(u, "Sign in first.", 401); const n = db
 A["notif.readAll"] = async (_, u) => { must(u, "Sign in first.", 401); db.notifications.forEach(n => { if (n.uid === u.id) n.read = true; }); return {}; };
 
 /* ---- public ---- */
-A["contact.send"] = async (d, u, ctx) => {
+A["contact.send"] = async (d, u, ctx) => { await needCaptcha(d, ctx);
   limit(ctx.ip, "contact", 5, 3600e3);
   must(str(d.name).length >= 2 && str(d.phone).length >= 6 && str(d.message).length >= 2, "Fill in your name, phone and message.");
   db.messages.unshift({ id: id("m"), name: str(d.name, 120), phone: str(d.phone, 30), email: str(d.email, 200), type: str(d.type, 40), country: str(d.country, 60), message: str(d.message, 3000), at: now(), read: false });
@@ -445,7 +474,7 @@ A["contact.send"] = async (d, u, ctx) => {
   return { msg: "Message sent. We will contact you soon." };
 };
 /* Track/Verify › Track: the passport number OR the mobile number (either one) finds the person's files */
-A["track.lookup"] = async ({ passport, phone }, u, ctx) => {
+A["track.lookup"] = async (d0, u, ctx) => { const { passport, phone } = d0; await needCaptcha(d0, ctx);
   must(u, "Sign in to track your file.", 401);
   limit(ctx.ip, "track", 30, 3600e3);
   const P = str(passport, 30).replace(/\s+/g, "").toUpperCase(), dg = v => String(v || "").replace(/\D/g, "").slice(-10), M = dg(phone);
@@ -471,7 +500,7 @@ A["track.lookup"] = async ({ passport, phone }, u, ctx) => {
   return { result: out.length ? out.slice(0, 10) : false };
 };
 /* Track/Verify: find a money receipt, salary receipt or statement by its number and amount, and open its verify page */
-A["verify.find"] = async ({ kind, no, amount }, u, ctx) => {
+A["verify.find"] = async (d0, u, ctx) => { const { kind, no, amount } = d0; await needCaptcha(d0, ctx);
   limit(ctx.ip, "verify", 40, 3600e3);
   const N = str(no, 30).replace(/\s+/g, "").toUpperCase(), amt = Math.round(Number(String(amount ?? "").replace(/[^\d.]/g, "")) * 100) / 100;
   must(N, "Enter the number printed on the paper."); must(amt > 0, "Enter the amount printed on the paper.");

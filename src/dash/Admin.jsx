@@ -415,6 +415,7 @@ export function Admin({ u }) {
           <div className="grid rategrid">{Object.entries(COUNTRIES).map(([n, c]) => <Field key={c} label={`${c} (${n})`}><input type="number" step="0.01" min="0" name={`rate-${c}`} defaultValue={s.rates[c] ?? ""} /></Field>)}</div></fieldset>
         <div className="full"><button className="btn pri" type="submit">Save settings</button></div>
       </form>
+      {isAdmin && <CaptchaSettings />}
       {isAdmin && <EmailSettings />}
       {isAdmin && <AttendanceSettings />}
     </>;
@@ -1087,4 +1088,30 @@ function LedgerAddForm({ sel, book, title = "Add to payment history" }) {
       {rows.length > 1 && <span className="muted small">{`${rows.length} entries · balance change ${sum >= 0 ? "+" : "−"}${num(Math.abs(sum))} BDT`}</span>}</div>
     <div className="mt14"><button className="btn pri" type="submit" disabled={busy}>{rows.length > 1 ? `Add ${rows.length} entries` : "Add"}</button></div>
   </form>;
+}
+
+/* Google reCAPTCHA ("I'm not a robot") on sign-in, new accounts and the public forms: the admin pastes the two keys */
+function CaptchaSettings() {
+  const C = store.S.captchaAdmin || { site: "", secret: false, on: false };
+  const [site, setSite] = React.useState(C.site), [secret, setSecret] = React.useState("");
+  const saveKeys = async on => { const r = await act("admin.captcha", { site: site.trim(), ...(secret.trim() ? { secret: secret.trim() } : {}), on }); if (r) setSecret(""); };
+  return <div className="card mb14 stack12">
+    <div className="row between"><h3>Google reCAPTCHA (“I'm not a robot”)</h3><span className={`ec-badge ${C.on ? "s-approved" : "s-pending"}`}>{C.on ? "On" : "Off"}</span></div>
+    <p className="muted small">When it is on, the box shows on every sign-in page (website, admin, agent), on new accounts and on the public forms (contact, file status, verify a document).</p>
+    <details className="vf-det"><summary>How to get the two keys</summary><ol className="small mt8">
+      <li>Open <a href="https://www.google.com/recaptcha/admin/create" target="_blank" rel="noopener noreferrer">google.com/recaptcha/admin/create</a> and sign in with the office's Google account.</li>
+      <li>Label: <b>mamandmam.bd</b>. reCAPTCHA type: <b>Challenge (v2)</b> → <b>“I'm not a robot” Checkbox</b>.</li>
+      <li>Domains: add <b>mamandmam.bd</b>, <b>admin.mamandmam.bd</b> and <b>agent.mamandmam.bd</b>.</li>
+      <li>Accept the terms and press Submit. Copy the <b>Site key</b> and the <b>Secret key</b> into the boxes below, then press “Save and switch on”.</li>
+    </ol></details>
+    <div className="fgrid">
+      <Field label="Site key"><input type="text" value={site} onChange={e => setSite(e.target.value)} placeholder="6L…" autoComplete="off" spellCheck={false} /></Field>
+      <Field label="Secret key" hint={C.secret ? "Saved. Type a new one only to change it." : "Kept on the server only; never shown on the website."}><input type="password" value={secret} onChange={e => setSecret(e.target.value)} placeholder={C.secret ? "••••••••" : "6L…"} autoComplete="new-password" spellCheck={false} /></Field>
+    </div>
+    <p className="muted small">Sign out and back in on another browser to check it before closing this page. If the keys are wrong and nobody can sign in, set CAPTCHA_OFF=1 in the server's settings to switch it off.</p>
+    <div className="row6 wrap">
+      <button type="button" className="btn pri" onClick={() => saveKeys(true)}><LuShieldCheck /> Save and switch on</button>
+      {C.on ? <button type="button" className="btn" onClick={() => saveKeys(false)}>Switch off</button> : <button type="button" className="btn" onClick={() => saveKeys(false)}>Save (off)</button>}
+    </div>
+  </div>;
 }

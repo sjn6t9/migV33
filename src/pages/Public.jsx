@@ -1,3 +1,4 @@
+import { Captcha, captchaOk, resetCaptcha } from "../Captcha.jsx";
 import React from "react";
 import { SCENES } from "../scenery.js";
 import { VerifyBox } from "../VCard.jsx";
@@ -348,7 +349,8 @@ export function Contact() {
   const submit = e => {
     const [d] = formData(e);
     const form = e.currentTarget;
-    act("contact.send", d).then(r => { if (r) form.reset(); });
+    if (!captchaOk(d)) return;
+    act("contact.send", d).then(r => { resetCaptcha(); if (r) form.reset(); });
   };
   return (
     <section className="sec"><div className="wrap grid split">
@@ -359,6 +361,7 @@ export function Contact() {
         <div className="fgrid"><label className="f">I am a<select name="type"><option>Job seeker</option><option>Agent</option><option>Employer / company</option><option>Other</option></select></label>
           <label className="f">Interested country<select name="country"><option value="">Any / not sure</option>{Object.keys(COUNTRIES).map(c => <option key={c}>{c}</option>)}</select></label></div>
         <label className="f">Message<textarea name="message" required /></label>
+        <Captcha />
         <button className="btn pri" type="submit"><LuSend /> Send message</button>
       </form>
       <aside className="card stack"><h3>Office</h3><OfficeTable s={s} />
@@ -393,7 +396,8 @@ function TrackFile() {
   const submit = async e => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)); const pass = String(d.passport || "").trim(), ph = String(d.phone || "").replace(/\D/g, "");
     if (pass.length < 6 && ph.length < 10) return toast("Enter the passport number or the mobile number.");
-    setBusy(true); const r = await act("track.lookup", { passport: pass, phone: ph }, { quiet: true }); setBusy(false); if (r) setRes(r.result);
+    if (!captchaOk(d)) return;
+    setBusy(true); const r = await act("track.lookup", { passport: pass, phone: ph, captcha: d.captcha }, { quiet: true }); setBusy(false); resetCaptcha(); if (r) setRes(r.result);
   };
   return <>
     <form className="card search track" onSubmit={submit} noValidate>
@@ -401,6 +405,7 @@ function TrackFile() {
       <span className="tv-or">or</span>
       <input type="tel" name="phone" placeholder="Mobile number" aria-label="Mobile number" />
       <button className="btn pri" type="submit" disabled={busy}><LuSearchCheck /> Check status</button>
+      <Captcha />
     </form>
     <p className="muted small">Fill in either one: the passport number or the mobile number given to us or your agent.</p>
     {res === false && <div className="notice">No file matches. Check the number, or contact the office.</div>}
@@ -422,7 +427,8 @@ function VerifyDoc({ kind }) {
   const submit = async e => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)); setMsg("");
     if (!String(d.no || "").trim() || !String(d.amount || "").trim()) return toast("Enter the number and the amount.");
-    setBusy(true); const r = await act("verify.find", { kind, no: d.no, amount: d.amount }, { quiet: true }); setBusy(false);
+    if (!captchaOk(d)) return;
+    setBusy(true); const r = await act("verify.find", { kind, no: d.no, amount: d.amount, captcha: d.captcha }, { quiet: true }); setBusy(false); resetCaptcha();
     if (r?.go) location.hash = r.go; else if (r?.error) setMsg(r.error);
   };
   return <form className="card verify-box" onSubmit={submit} noValidate>
@@ -431,6 +437,7 @@ function VerifyDoc({ kind }) {
       <input type="text" name="no" placeholder={ph} aria-label={ph} autoComplete="off" style={{ textTransform: "uppercase" }} maxLength={30} />
       <input type="text" name="amount" inputMode="decimal" placeholder={amt} aria-label={amt} maxLength={20} />
       <button className="btn pri" type="submit" disabled={busy}><LuSearch /> Verify</button>
+      <Captcha />
     </div>
     {msg && <div className="notice mt8">{msg}</div>}
   </form>;
