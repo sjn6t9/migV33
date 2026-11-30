@@ -2316,8 +2316,8 @@ const rbStore = {
 };
 // Royale result history (newest first) for the panel's result strip; seeded from the round log after a restart
 const RB_HIST = new Map(), RB_CODE = { high: '', jutt: 'j', color: 'c', run: 'r', doublerun: 'd', tirel: 't' };
-const rbHistPush = (room, winner, type) => { const k = String(room); const a = RB_HIST.get(k) || RB_HIST.set(k, []).get(k); a.unshift([winner === 'blue' ? 'b' : 'r', RB_CODE[type] || '']); if (a.length > 30) a.length = 30; };
-const rbHistory = room => { const k = String(room); if (!RB_HIST.has(k)) { RB_HIST.set(k, []); try { const rows = db.prepare("select info from tp_hands where info like '%\"game\":\"royale\"%' order by id desc limit 300").all(); const a = RB_HIST.get(k); for (const r of rows) { try { const i = JSON.parse(r.info); if (String(i.roomId) === k && a.length < 30) a.push([i.winner === 'blue' ? 'b' : 'r', RB_CODE[i.winningType] || '']); } catch {} } } catch {} } return RB_HIST.get(k); };
+const rbHistPush = (room, winner, type) => { const k = String(room); const a = RB_HIST.get(k) || RB_HIST.set(k, []).get(k); a.unshift([winner === 'blue' ? 'b' : 'r', RB_CODE[type] || '']); if (a.length > 60) a.length = 60; };
+const rbHistory = room => { const k = String(room); if (!RB_HIST.has(k)) { RB_HIST.set(k, []); try { const rows = db.prepare("select info from tp_hands where info like '%\"game\":\"royale\"%' order by id desc limit 300").all(); const a = RB_HIST.get(k); for (const r of rows) { try { const i = JSON.parse(r.info); if (String(i.roomId) === k && a.length < 60) a.push([i.winner === 'blue' ? 'b' : 'r', RB_CODE[i.winningType] || '']); } catch {} } } catch {} } return RB_HIST.get(k); };
 const royale = !RB ? null : new RB.RoyaleBattleManager({
   send: (room, text) => cast(room, { t: 'msg', room, user: 'Royale Battle', text, kind: 'game', ts: Date.now(), role: '' }),
   sendTo: (room, userId, text) => members.get(room)?.forEach(w => w.user === userId && send(w, { t: 'msg', room, user: 'Royale Battle', text, kind: 'game', priv: true, ts: Date.now(), role: '' })),

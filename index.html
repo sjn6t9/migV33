@@ -3006,6 +3006,10 @@ html[data-theme=dark] #gp .gh .pool,html[data-apple=night] #gp .gh .pool{backgro
 :root[data-apple][data-apple][data-apple] body #tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp .autos{gap:5px!important;margin-top:2px!important}
 :root[data-apple][data-apple][data-apple] body #tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp .autos .chip{padding:3px 9px!important;font-size:12px!important;min-height:0!important;height:26px!important}
 :root[data-apple][data-apple][data-apple] body #tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp#tp .tpsub{font-size:11px!important;margin:2px 0!important}
+.rhs .rd{flex:1 1 0;min-width:0;display:flex;gap:3px;overflow:hidden;padding:2px}
+.rhs .rc{margin-left:0!important}
+#gp .spc button b .mb{font-style:normal;font-weight:800;color:#1d1d1f;margin-left:2px}
+html[data-theme=dark] #gp .spc button b .mb,html[data-apple=night] #gp .spc button b .mb{color:#fff}
 </style>
 </head>
 <body>
@@ -4106,12 +4110,12 @@ const GP=(function(){
     const hand=side=>{if(!L)return '';const base=side==='blue'?4:0,cnt=Math.max(0,Math.min(3,stp-base)),lab=stp>=base+4;return `<div class="mh">${L.hands[side].map((c,i)=>i<cnt?`<span class="${i===cnt-1&&!lab?'cin':''}">${card(c)}</span>`:`<span>${card('?','bk')}</span>`).join('')}</div><span class="tl">${lab?E(L.handLabel[side]):'&nbsp;'}</span>`};
     const tl=s=>v.tot[s]?`${K(v.tot[s])} bet`+(v.mine[s]?` · you ${K(v.mine[s])}`:''):'';
     const side=(s,n)=>{const res=L&&st!=='betting'&&rvDone,won=res&&L.winner===s;return `<button class="side btn ${s} ${won?'won':res?'lost':''}${sel===s&&st==='betting'?' sel':''}" data-bet="${s}" ${st==='betting'?'':'disabled'}><span class="sh"><i class="dt"></i><b>${n}</b><em class="px">${pay[s]||1.9}x</em></span>${st==='betting'?`<span class="tl">${tl(s)||'&nbsp;'}</span>`:hand(s)}</button>`};
-    const HS=(v.hist||[]).slice(L&&st!=='betting'&&!rvDone?1:0,15),rhs=()=>{if(!HS.length)return '';const nr=HS.filter(x=>x[0]==='r').length;return `<div class="rhs">${HS.map((x,i)=>`<i class="d${x[0]}${i===0?' n':''}">${(x[1]||'').toUpperCase()}</i>`).join('')}<span class="rc"><u class="dr"></u>${nr}<u class="db"></u>${HS.length-nr}</span></div>`};
+    const HS=(v.hist||[]).slice(L&&st!=='betting'&&!rvDone?1:0,60),rhs=()=>{if(!HS.length)return '';const nr=HS.filter(x=>x[0]==='r').length;return `<div class="rhs"><span class="rd">${HS.map((x,i)=>`<i class="d${x[0]}${i===0?' n':''}">${(x[1]||'').toUpperCase()}</i>`).join('')}</span><span class="rc"><u class="dr"></u>${nr}<u class="db"></u>${HS.length-nr}</span></div>`};
     const w10=st==='between'?Math.ceil(10-(Date.now()+skew-(v.since||0))/1000):1;
     if(st==='between'&&w10<=0)return h+`<div class="gacts gstart">${btn('!start','▶ Start',1)}</div>`;
     h+=`<div class="vs">${side('red','Red')}${side('blue','Blue')}</div>`;
     if(st==='betting'){
-      h+=`<div class="spc">${OPT.map(([k,n])=>`<button data-bet="${k}" class="${v.mine[k]?'has':''}${sel===k?' sel':''}">${n}<b>${pay[k]}x</b><i class="ba">${v.mine[k]?K(v.mine[k]):'&nbsp;'}</i></button>`).join('')}</div>`;
+      h+=`<div class="spc">${OPT.map(([k,n])=>`<button data-bet="${k}" class="${v.mine[k]?'has':''}${sel===k?' sel':''}">${n}<b>${pay[k]}x${v.mine[k]?` <em class="mb">${K(v.mine[k])}</em>`:''}</b><i class="ba">${v.tot[k]?K(v.tot[k]):'&nbsp;'}</i></button>`).join('')}</div>`;
       const PR=[500,1000,5000,10000,20000],sh=a=>a>=1000?(a%1000?(a/1000).toFixed(1):a/1000)+'K':a;h+=`<div class="chips">${PR.map(a=>`<button class="cp ${a===chip?'on':''}" data-chip="${a}">${sh(a)}</button>`).join('')}<input id="gcv" class="cp cu ${!PR.includes(chip)?'on':''}" type="number" inputmode="numeric" min="100" placeholder="Custom" value="${cust||''}"></div>`;
       h+=rhs();
       const my=Object.values(v.mine).reduce((a,x)=>a+x,0),SN={red:'Red',blue:'Blue',...Object.fromEntries(OPT)};
