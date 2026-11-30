@@ -155,6 +155,15 @@ export async function inkFrom(src, crop) {
   const cut = Math.min(paper - 55, dark + (paper - dark) * 0.45);
   let ink = 0;
   for (let i = 0; i < n; i++) { const k = Math.max(0, Math.min(1, (cut - lum[i]) / 35)); a[i * 4] = 15; a[i * 4 + 1] = 30; a[i * 4 + 2] = 90; a[i * 4 + 3] = Math.round(k * 255); if (k > 0.5) ink++; }
+  // straight lines of the passport page's boxes and frames around the signature are not ink: rows and columns that are
+  // mostly ink (or near the crop's edges, a third) are cleared with a pixel either side
+  const on = i => a[i * 4 + 3] > 128, clr = i => { if (a[i * 4 + 3]) { a[i * 4 + 3] = 0; } };
+  const rowsOff = [], colsOff = [];
+  for (let y = 0; y < ch; y++) { let k = 0; for (let x = 0; x < cw; x++) if (on(y * cw + x)) k++; const edge = y < ch * 0.12 || y > ch * 0.88; if (k > cw * (edge ? 0.33 : 0.55)) rowsOff.push(y); }
+  for (let x = 0; x < cw; x++) { let k = 0; for (let y = 0; y < ch; y++) if (on(y * cw + x)) k++; const edge = x < cw * 0.08 || x > cw * 0.92; if (k > ch * (edge ? 0.33 : 0.6)) colsOff.push(x); }
+  for (const y of rowsOff) for (let d = -2; d <= 2; d++) { const yy = y + d; if (yy >= 0 && yy < ch) for (let x = 0; x < cw; x++) clr(yy * cw + x); }
+  for (const x of colsOff) for (let d = -2; d <= 2; d++) { const xx = x + d; if (xx >= 0 && xx < cw) for (let y = 0; y < ch; y++) clr(y * cw + xx); }
+  if (rowsOff.length || colsOff.length) { ink = 0; for (let i = 0; i < n; i++) if (a[i * 4 + 3] > 128) ink++; }
   g.putImageData(px, 0, 0); c.inkShare = ink / n; return c;
 }
 // a company signature drawn as with a pen when no picture is given: 20 hands (loops and humps, a round initial with a

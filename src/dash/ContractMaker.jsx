@@ -35,13 +35,13 @@ function MvContractMaker({ v, sig: sig0 }) {
   const [d, setD] = React.useState(() => mvDefaults(v));
   const set = x => setD(o => ({ ...o, ...x }));
   const [sig, setSig] = React.useState(sig0 !== false), [coSig, setCoSig] = React.useState(null), [url, setUrl] = React.useState(""), [busy, setBusy] = React.useState(false), page = React.useRef(null), [sigPrev, setSigPrev] = React.useState(null);
-  const P = usePassportSig(v), tpl = React.useRef(null);
+  const P = usePassportSig(v);
   React.useEffect(() => { let live = true; const t = setTimeout(async () => {
     try {
-      if (!tpl.current) tpl.current = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = "/contracts/mv_contract.jpg?v=1"; });
+      try { await document.fonts.load(`40px "Times New Roman"`); } catch { /* the system's serif then */ }
       const workerSig = sig && P.copyImg ? await inkFrom(P.copyImg, P.crop) : null; if (live) setSigPrev(workerSig ? { url: workerSig.toDataURL("image/png"), ink: workerSig.inkShare } : null);
       const companySig = sig && coSig ? await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = coSig; }) : null;
-      const c = drawMvContract(d, { tpl: tpl.current, signatures: sig, workerSig, companySig }); if (!live) return;
+      const c = drawMvContract(d, { signatures: sig, workerSig, companySig }); if (!live) return;
       page.current = [c]; setUrl(c.toDataURL("image/jpeg", 0.7));
     } catch (e) { if (live) toast(e.message || "Could not draw the contract."); }
   }, 350); return () => { live = false; clearTimeout(t); }; }, [JSON.stringify(d), sig, P.cropDone, coSig, P.copyImg]);
@@ -59,9 +59,9 @@ function MvContractMaker({ v, sig: sig0 }) {
   const readVisa = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (!/pdf/i.test(f.type)) return toast("Choose the work permit entry pass PDF.");
     setReading(true); const r = await act("visa.read", { data: await readAsDataUrl(f), country: "Maldives" }); setReading(false); const x = r?.visa; if (!x) return;
     set({ ...(x.company ? { company: x.company.toUpperCase() } : {}), ...(x.companyReg ? { coReg: x.companyReg } : {}), ...(x.jobTitle ? { job: x.jobTitle, jobDesc: x.jobTitle } : {}), ...(x.salaryUsd ? { salary: `${x.salaryUsd}/-` } : {}),
-      ...(x.workSite ? { workSite: x.workSite } : {}), ...(x.dob ? { dob: x.dob } : {}), ...(!d.name && x.name ? { name: x.name } : {}), ...(!d.passport && x.passport ? { passport: x.passport } : {}) });
+      ...(x.workSite ? { workSite: x.workSite } : {}), ...(x.issued ? { commence: x.issued, date: x.issued } : {}), ...(x.dob ? { dob: x.dob } : {}), ...(!d.name && x.name ? { name: x.name } : {}), ...(!d.passport && x.passport ? { passport: x.passport } : {}) });
     if (x.passport && v.passport && x.passport !== String(v.passport).replace(/\s+/g, "").toUpperCase()) toast(`Careful: this work permit is for passport ${x.passport}.`);
-    else toast("From the work permit: employer, job, salary and work site. Check them before saving."); };
+    else toast("From the work permit: employer, job, salary, work site and the issue date. Check them before saving."); };
   return <div className="ctm">
     <div className="ctm-head"><h3><LuSignature /> Employment contract · Maldives</h3><span className="muted small" data-notr>{`${v.name} · ${v.passport || ""}`}</span></div>
     <div className="ctm-grid">
