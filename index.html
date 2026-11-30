@@ -3015,6 +3015,10 @@ html[data-theme=dark] #gp .spc button b .mb,html[data-apple=night] #gp .spc butt
 :root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .spc button b{font-size:9px!important;white-space:nowrap!important;line-height:1.2!important}
 :root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .spc button b .mb{font-size:9px!important;margin-left:3px!important}
 :root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.vs) .spc button .ba{font-size:11.5px!important;font-weight:800!important;min-height:12px!important;line-height:1.2!important}
+/* CSS padlock before private game-bot lines */
+.b.game .clk{display:inline-block;position:relative;width:12px;height:9px;margin:0 6px 0 3px;vertical-align:0;border-radius:2.5px;background:linear-gradient(145deg,#5b9bff,#2f6fe0);box-shadow:0 1px 3px rgba(47,111,224,.45)}
+.b.game .clk::before{content:"";position:absolute;left:2px;top:-6px;width:5px;height:6px;border:2px solid #3b7ae4;border-bottom:0;border-radius:5px 5px 0 0}
+.b.game .clk::after{content:"";position:absolute;left:5px;top:2.5px;width:2px;height:3.5px;border-radius:1px;background:#fff}
 </style>
 </head>
 <body>
@@ -3188,10 +3192,12 @@ function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws');
   ws.onopen=()=>ws.send(JSON.stringify({t:'auth',token:tok(),offline:isOff(),emb:EMB?1:0,vis:document.hidden?0:1}));
   ws.onmessage=e=>{window._lastRx=Date.now();on(JSON.parse(e.data))};
-  ws.onclose=e=>{if(me){const w0=ws;setTimeout(()=>{if(!ws||ws.readyState>1)connect()},1200);setTimeout(()=>{if(!ws||ws.readyState!==1)showDC(dcWhy(e))},7000)}else if(tok()){if(++tries<4)setTimeout(connect,1500);else{delete document.documentElement.dataset.boot}}};
+  ws.onclose=e=>{if(me){const w0=ws;setTimeout(()=>{if(!ws||ws.readyState>1)connect()},1200);setTimeout(()=>{if(!document.hidden&&(!ws||ws.readyState!==1))showDC(dcWhy(e))},7000)}else if(tok()){if(++tries<4)setTimeout(connect,1500);else{delete document.documentElement.dataset.boot}}};
 }
 const tx=o=>ws.readyState===1&&ws.send(JSON.stringify(o));
-const resume=()=>{if(!tok()||document.hidden)return;if(!ws||ws.readyState>1){tries=0;connect()}};
+const resume=()=>{if(!tok()||document.hidden)return;if(!ws||ws.readyState>1){tries=0;connect();return}
+  /* coming back from the background: iOS can leave a dead socket that still says OPEN. Probe it; if nothing answers, reconnect at once and quietly */
+  if(ws.readyState===1){const t0=Date.now(),w0=ws;try{tx({t:'vis',v:true})}catch{}setTimeout(()=>{if(ws===w0&&(window._lastRx||0)<t0){try{w0.onclose=null;w0.close()}catch{}tries=0;connect()}},2500)}};
 let autoAway=false;
 document.addEventListener('visibilitychange',()=>{if(EMB||!me||!tok())return;
   if(document.hidden){if((ST.presence||'online')==='online'){autoAway=true;try{localStorage.autoAway=1}catch{}ST.presence='away';api('PUT','/me',{presence:'away'}).catch(()=>{})}}
@@ -4576,7 +4582,7 @@ function add(m,hi){if(hi===undefined&&m&&/Maximum [\d,]+ coins per board/.test(S
     const [u,dur]=String(m.text).split('|');const safe=/^\/uploads\/[a-f0-9]{32}\.\w+$/.test(u)?u:'';
     const body=m.kind==='image'?`<img class="chimg" src="${esc(safe)}" alt="Photo" loading="lazy" data-big="${esc(safe)}">`:`<audio controls preload="none" src="${esc(safe)}"></audio>${dur?` <small>${fmtDur(+dur)}</small>`:''}`;
     d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b><div class="mdia">${m.kind==='image'?'📷 ':'🎤 '}</div><div>${body}</div>`;d.querySelector('.mdia').remove()}
-  else if(m.kind==='game'){d.className='b game';d.style.whiteSpace='pre-wrap';d.innerHTML=`<span class="gn">${m.priv?'🔒 ':''}${esc(m.user||'Teen Patti Gold')}:</span> ${(m.user==='Cricket Bot'?CKF:x=>x)(esc(m.text)).replace(/[✅✔☑]️?/g,'<i class="ctk"></i>').replace(/(^|[\s:])(10|[2-9AJQK])([♥♦♠♣])(?=$|[\s,.!—]|<)/g,(x,p,k,t)=>p+PCH(k,t,'mc').replace(/<div/,'<span').replace(/<\/div>$/,'</span>'))}`}
+  else if(m.kind==='game'){d.className='b game';d.style.whiteSpace='pre-wrap';d.innerHTML=`<span class="gn">${m.priv?'<i class="clk"></i>':''}${esc(m.user||'Teen Patti Gold')}:</span> ${(m.user==='Cricket Bot'?CKF:x=>x)(esc(m.text)).replace(/[✅✔☑]️?/g,'<i class="ctk"></i>').replace(/(^|[\s:])(10|[2-9AJQK])([♥♦♠♣])(?=$|[\s,.!—]|<)/g,(x,p,k,t)=>p+PCH(k,t,'mc').replace(/<div/,'<span').replace(/<\/div>$/,'</span>'))}`}
   else{const light=$('log').classList.contains('light');d.className='b';d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b>: ${emo(esc(m.text))}`}
   $('log').append(d);if(m.kind==='msg'||m.kind==='image'||m.kind==='voice'){const sp=stamp(),w=(m.ts||Date.now())+60000-Date.now();if(w>0){sp.style.display='none';setTimeout(()=>{const L=$('log'),end=!!L&&L.contains(sp)&&L.scrollHeight-L.scrollTop-L.clientHeight<90;sp.style.display='';if(end)L.scrollTop=1e9},w)}$('log').append(sp)}$('log').scrollTop=1e9}
 document.addEventListener('click',e=>{try{if(e.target.closest('#gp .vs button,#gp .spc button,#gp .chips button,#gp .betbar'))GS.tap()}catch{}},true);

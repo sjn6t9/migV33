@@ -2907,7 +2907,7 @@ const seenUp = db.transaction(() => { const st = db.prepare('insert into room_se
 setInterval(() => { try { seenUp(); } catch {} }, 1e3).unref();
 setInterval(() => { try { db.prepare('delete from room_seen where ts<?').run(Date.now() - 3600e3); db.exec('delete from room_since where not exists(select 1 from room_seen s where s.user=room_since.user and s.room=room_since.room)'); } catch {} }, 60e3).unref();
 const recentlyIn = (u, room) => db.prepare('select 1 from room_seen where user=? and room=? and ts>?').get(u, room, Date.now() - 1800e3);
-setInterval(() => { for (const w of wss.clients) { if (w._alive === false) { try { w.terminate(); } catch {} continue; } w._alive = false; try { w.ping(); } catch {} } }, 30e3).unref();
+setInterval(() => { for (const w of wss.clients) { if (w._alive === false && !(w.hiddenAt && Date.now() - w.hiddenAt < AWAY_MS)) { try { w.terminate(); } catch {} continue; } w._alive = false; try { w.ping(); } catch {} } }, 30e3).unref();
 wss.on('connection', (ws, req) => {
   ws.ip = wsIp(req); ws.ua = String(req.headers['user-agent'] || '').slice(0, 200);
   if (IPB.has(ws.ip)) { try { ws.send(JSON.stringify({ t: 'error', error: 'blocked' })); ws.close(); } catch {} return; }
@@ -3041,7 +3041,7 @@ function onWsMessage(ws, raw) {
     if (/^song_/.test(m.t)) return onSong(ws, m);
     if (m.t === 'bye') { ws._bye = true; return; }
     if (m.t === 'ludo') return ludoAct(ws, m);
-    if (m.t === 'vis') { ws.vis = !!m.v; const was = ws.hiddenAt; if (m.v) { ws._bgOut = 0; ws._bgAll = 0; } ws.hiddenAt = m.v ? 0 : Date.now(); if (m.v && was && Date.now() - was > AWAY_MS) { goneAt.delete(ws.user); online(); userRooms(ws.user).forEach(castRoster); } return; }   // app on screen (true) or in the background (false)   // the browser/tab is closing: show offline without the grace period
+    if (m.t === 'vis') { ws.vis = !!m.v; if (m.v) send(ws, { t: 'vis_ok' }); const was = ws.hiddenAt; if (m.v) { ws._bgOut = 0; ws._bgAll = 0; } ws.hiddenAt = m.v ? 0 : Date.now(); if (m.v && was && Date.now() - was > AWAY_MS) { goneAt.delete(ws.user); online(); userRooms(ws.user).forEach(castRoster); } return; }   // app on screen (true) or in the background (false)   // the browser/tab is closing: show offline without the grace period
     if (m.t === 'logout') {   // signed out: offline, out of every room
       if (!ws.user) return;
       if (m.endpoint) { try { PUSH.drop(ws.user, m.endpoint); } catch {} }
