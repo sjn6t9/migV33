@@ -244,7 +244,9 @@ function viewFor(u) {
     pub.jobs = db.jobs.filter(j => j.status === "active" || pub.applications.some(a => a.jobId === j.id));
     pub.tickets = db.tickets.filter(t => t.agentId === u.id); pub.flightsReady = !!db.wftt?.token;
     pub.leaders = leaders().map(({ k, name, title }) => ({ k, name, title })); // agents can say they paid one of them
-    pub.ledger = db.ledger.filter(l => l.agentId === u.id);
+    pub.ledger = db.ledger.filter(l => l.agentId === u.id).map(l => (l.proof ? { ...l, proof: fileRef(l.proof) } : l));
+    // Account › Invoice Lists: the agent's approved money receipts (signatures through each receipt's own link)
+    pub.myReceipts = (db.mr?.receipts || []).filter(r => r.agentId === u.id && r.status === "approved").map(r => ({ ...mrOut(r, true), id: r.id }));
     pub.passports = db.passports.filter(p => p.agentId === u.id).map(({ by, ...p }) => p); // passports the office entered with this agent as reference
     { // the agent's workers in the office's Mail to BHC letters: the date the letter was mailed (the letter itself stays with the office)
       const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase(), mine = new Set([...db.workers.filter(w => w.agentId === u.id).map(w => nP(w.passport)), ...pub.passports.map(p => nP(p.passport))]), sent = {};

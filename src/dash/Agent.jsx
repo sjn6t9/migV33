@@ -2,6 +2,7 @@ import { FlightSearch, FlightRequest, TicketFlight } from "./Flights.jsx";
 import React from "react";
 import { Statement } from "./Statement.jsx";
 import { agentRows } from "../statement.js";
+import { receiptPdf, receiptUrl } from "../receipt.js";
 import { LuLayoutDashboard, LuUser, LuUsers, LuStamp, LuBriefcase, LuWallet, LuBell, LuPencil, LuTrash2, LuSend, LuPlus, LuEye, LuTicket, LuPlaneTakeoff } from "react-icons/lu";
 import { store, commit, worker, job, live, money, fdate, bdtFmt, balanceOf, unread, now, COUNTRIES, CL_DOCS, PAY_METHODS, loadState } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, withdraw, readUpload, act, DOC_TYPES, downloadFile, cardFileName } from "../actions.js";
@@ -165,26 +166,43 @@ export function Agent({ u }) {
   }
 
   if (t === "account") {
-    const conf = S.ledger.filter(l => l.agentId === u.id && l.status === "confirmed");
-    const ch = conf.filter(l => l.type === "charge").reduce((s, l) => s + Number(l.amount), 0);
-    const pd = conf.filter(l => l.type === "payment").reduce((s, l) => s + Number(l.amount), 0);
     const pay = async e => {
       const [d, fd] = formData(e); const form = e.currentTarget; const f = fd.get("proof");
-      try { const proof = f && f.size ? await readUpload(f, { imageMax: 1800 }) : null; const r = await act("agent.payment", { ...d, proof }); if (r) form.reset(); } catch (err) { toast(err.message); }
+      try { const proof = f && f.size ? await readUpload(f, { imageMax: 1800 }) : null; const r = await act("agent.payment", { ...d, proof }); if (r) { form.reset(); ui.agAcc = "deposits"; commit(); } } catch (err) { toast(err.message); }
     };
+    const sub = ui.agAcc || "history";
+    // Deposit List: every payment the agent sent (reported payments and clearance fee receipts), with the office's answer
+    const dep = [
+      ...S.ledger.filter(l => l.type === "payment" && !l.mr && !l.opening && !l.clPay).map(l => ({ k: l.id, date: l.date, amount: l.amount, method: l.method, ref: l.ref, what: l.desc, st: l.status === "confirmed" ? "ok" : l.status === "rejected" ? "no" : "wait", proof: l.proof })),
+      ...C.filter(c => c.payment && ["submitted", "paid", "rejected"].includes(c.payment.status)).map(c => { const p = c.payment, w = worker(c.workerId); return { k: c.id, date: String(p.at || "").slice(0, 10), amount: p.amount, method: p.method, ref: p.ref, what: `BMET clearance fee · ${w?.name || ""}${c.ref ? ` (${c.ref})` : ""}`, st: p.status === "paid" ? "ok" : p.status === "rejected" ? "no" : "wait", proof: p.file, mr: (S.myReceipts || []).find(r => r.id === p.mr) }; }),
+    ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const R = [...(S.myReceipts || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.no).localeCompare(String(a.no)));
+    const stBadge = s => s === "ok" ? <span className="ec-badge s-approved">Received</span> : s === "no" ? <span className="ec-badge s-rejected">Not received</span> : <span className="ec-badge pay-pending">Waiting for check</span>;
+    const getPdf = r => receiptPdf(r, S.settings);
+    const tabs = [["history", "Payment history"], ["make", "Make Payment"], ["deposits", "Deposit List", dep.length], ["invoices", "Invoice Lists", R.length]];
     body = <>
-      <h2>Payment history</h2>
-      <div className="card"><Statement title={u.agent?.business || u.name} sub={[u.name, u.agent?.phone].filter(Boolean).join(" · ")} rows={agentRows(S.ledger, u.id)} /></div>
-      <form className="card fgrid" onSubmit={pay}>
-        <h3 className="full">Report a payment</h3>
+      <h2>Account</h2>
+      <div className="mr-seg mb14" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => { ui.agAcc = k; commit(); }}>{l}{n != null ? <span>{n}</span> : null}</button>)}</div>
+      {sub === "history" && <div className="card"><Statement title={u.agent?.business || u.name} sub={[u.name, u.agent?.phone].filter(Boolean).join(" · ")} rows={agentRows(S.ledger, u.id)} /></div>}
+      {sub === "make" && <form className="card fgrid" onSubmit={pay}>
+        <h3 className="full">Make Payment</h3>
         <Field label="Amount (BDT)"><input type="number" name="amount" min="1" required /></Field>
         <Field label="Payment method"><select name="method"><Options list={PAY_METHODS} /></select></Field>
         <Field label="Transaction / reference no."><input type="text" name="ref" /></Field>
         <Field label="Payment date"><input type="date" name="date" defaultValue={now().slice(0, 10)} required /></Field>
         <Field label="Note" full><input type="text" name="desc" placeholder="e.g. Payment for Jamal Hossain clearance" /></Field>
         <Field label="Payment proof (optional)" hint="Screenshot of the bKash / bank transfer or a photo of the receipt. JPG, PNG or PDF." full><FilePick name="proof" accept="image/*,.pdf" /></Field>
-        <div className="full row"><button className="btn pri" type="submit"><LuWallet /> Submit payment</button><span className="muted small">The balance updates after the agency confirms receipt.</span></div>
-      </form>
+        <div className="full row"><button className="btn pri" type="submit"><LuWallet /> Submit payment</button><span className="muted small">The balance updates after the agency confirms receipt. You get the money receipt in Invoice Lists and by email.</span></div>
+      </form>}
+      {sub === "deposits" && (dep.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Date</th><th>Details</th><th>Method</th><th>Transaction / ref</th><th className="r">Amount (BDT)</th><th>Status</th><th>Proof / receipt</th></tr></thead><tbody>
+        {dep.map((x, i) => <tr key={x.k}><td>{i + 1}</td><td className="num">{fdate(x.date)}</td><td>{x.what || "Payment"}</td><td>{x.method || "—"}</td><td className="num" data-notr>{x.ref || "—"}</td><td className="num r"><b>{bdtFmt(x.amount)}</b></td><td>{stBadge(x.st)}</td>
+          <td><div className="row6">{x.proof?.data && <button className="btn sm" title="My payment proof" onClick={() => downloadFile(x.proof.data, x.proof.name)}><LuEye /></button>}{x.mr && <button className="btn sm" onClick={() => getPdf(x.mr)}><LuDownload /> {x.mr.no}</button>}</div></td></tr>)}
+      </tbody></table></div> : <Empty>No payments sent yet. Use Make Payment to send one.</Empty>)}
+      {sub === "invoices" && (R.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Receipt No.</th><th>Date</th><th>Purpose</th><th>Payment</th><th className="r">Amount (BDT)</th><th className="r">Due after</th><th>Receipt</th></tr></thead><tbody>
+        {R.map((r, i) => <tr key={r.id} className={r.void ? "mr-void" : ""}><td>{i + 1}</td><td className="ec-ref" data-notr>{r.no}</td><td className="num">{fdate(r.date)}</td><td>{r.purpose || "—"}</td><td className="small">{[r.method, r.channel].filter(Boolean).join(" · ")}{r.ref ? <div className="muted num" data-notr>{r.ref}</div> : null}</td>
+          <td className="num r"><b>{bdtFmt(r.amount)}</b></td><td className="num r">{r.balance ? bdtFmt(r.balance.after) : "—"}</td>
+          <td>{r.void ? <span className="ec-badge s-rejected">Cancelled</span> : <div className="row6"><button className="btn sm pri" onClick={() => getPdf(r)}><LuDownload /> PDF</button>{r.token && <a className="btn sm" title="Check online" href={receiptUrl(r)} target="_blank" rel="noopener"><LuEye /></a>}</div>}</td></tr>)}
+      </tbody></table></div> : <Empty>No money receipts yet. They appear here when the agency approves your payments.</Empty>)}
     </>;
   }
 
@@ -229,7 +247,7 @@ export function Agent({ u }) {
 
   return (
     <div className="wrap dash">
-      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, W.length], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["account", "Payment history", LuWallet]]} />
+      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, W.length], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["account", "Account", LuWallet]]} />
       <div className="panel">{body}</div>
     </div>
   );
