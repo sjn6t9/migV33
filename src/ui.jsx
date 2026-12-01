@@ -112,7 +112,9 @@ export function ModalFrame({ onClose, children, wide, className = "" }) {
 }
 
 export function Tiles({ items }) {
-  return <div className="tiles">{items.map(([v, l, alert], i) => <div key={i} className={`tile${alert ? " alert" : ""}`}><b>{v}</b><span>{l}</span></div>)}</div>;
+  return <div className="tiles">{items.map(([v, l, alert, onClick], i) => onClick
+    ? <button type="button" key={i} className={`tile${alert ? " alert" : ""}`} style={{ textAlign: "start", cursor: "pointer", font: "inherit" }} onClick={onClick}><b>{v}</b><span>{l}</span></button>
+    : <div key={i} className={`tile${alert ? " alert" : ""}`}><b>{v}</b><span>{l}</span></div>)}</div>;
 }
 
 export function Bars({ rows }) {

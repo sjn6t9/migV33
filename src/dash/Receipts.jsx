@@ -178,9 +178,9 @@ export function ReceiptsAdmin() {
       <div className="row6"><button className="btn" onClick={() => openModal("mrRefund", {})}><LuRotateCcw /> Pay back an advance</button>
         <button className="btn pri" onClick={() => openModal("mrEntry", {})}><LuPlus /> New payment entry</button></div></div>
     {u && !u.signature && <div className="notice">Upload your signature before you approve payments: Settings (bottom of the menu) › My signature. <button className="btn link sm" onClick={() => setTab(u.role, "mysettings")}>Open Settings</button></div>}
-    <Tiles items={[[sum(live.filter(r => r.date === d)), "Received today"], [sum(live.filter(r => r.date.startsWith(mo))), "This month"], [String(waiting), "Waiting for approval", waiting > 0], ...(clp.length ? [[String(clp.length), "Agent payments to check", true]] : []), [String(live.length), "Approved receipts"]]} />
+    <Tiles items={[[sum(live.filter(r => r.date === d)), "Received today"], [sum(live.filter(r => r.date.startsWith(mo))), "This month"], [String(waiting), "Waiting for approval", waiting > 0], ...(clp.length ? [[String(clp.length), "Agent payments to check", true, () => setView("paycheck")]] : []), [String(live.length), "Approved receipts"]]} />
     <div className="ec-tools mt14">
-      <div className="mr-seg" role="tablist">{[["receipts", "Receipts", Rall.length], ["pending", "Waiting for approval", pend.length], ["paycheck", "Payment to check", clp.length], ["accounts", "Accounts", Acc.length]].map(([k, l, c]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l} <span>{c}</span></button>)}</div>
+      <div className="mr-seg" role="tablist">{[["receipts", "Receipts", Rall.length], ["pending", "Waiting for approval", pend.length + clp.length], ["paycheck", "Payment to check", clp.length], ["accounts", "Accounts", Acc.length]].map(([k, l, c]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l} <span>{c}</span></button>)}</div>
       <span className="grow" />
       <label className="ec-search mr-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setN(25); }} placeholder="Search name, mobile, passport, email, agent or receipt no." /><LuSearch /></label>
       {!["accounts", "paycheck"].includes(view) && <button className="btn" disabled={!R.length} onClick={() => receiptsXlsx(R, q ? `Search: ${q}` : "All receipts")}><LuFileSpreadsheet /> Excel</button>}
@@ -191,7 +191,13 @@ export function ReceiptsAdmin() {
         <td className="num r"><b>{tk(p.amount)}</b></td><td className="small">{p.method || "—"}{p.ref ? <div className="muted num" data-notr>{p.ref}</div> : null}</td><td className="num">{p.at ? rDate(String(p.at).slice(0, 10)) : "—"}</td>
         <td><button className="btn sm pri" onClick={() => openModal("clPayCheck", { cid: c.id })}><LuCheck /> Check &amp; approve</button></td></tr>; })}
     </tbody></table></div> : <Empty>No agent payment is waiting to be checked.</Empty>)
-    : view !== "accounts" ? (R.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Receipt No.</th><th>Date</th><th>Name</th><th>Passport / Mobile</th><th>Agent</th><th className="r">Amount (BDT)</th><th>Status</th><th>Entry / approval</th><th>Receipt</th></tr></thead><tbody>
+    : view !== "accounts" ? (R.length || (!q && clp.length) ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Receipt No.</th><th>Date</th><th>Name</th><th>Passport / Mobile</th><th>Agent</th><th className="r">Amount (BDT)</th><th>Status</th><th>Entry / approval</th><th>Receipt</th></tr></thead><tbody>
+      {!q && clp.map(c => { const w = clPerson(c), p = c.payment, ag = user(c.agentId); return <tr key={"cl" + c.id} className="mr-paycheck">
+        <td>—</td><td className="ec-ref" data-notr>{c.ref || "—"}</td><td className="num">{p.at ? rDate(String(p.at).slice(0, 10)) : "—"}</td>
+        <td data-notr>{w.name || "—"}</td><td className="num" data-notr>{w.passport || "—"}</td><td data-notr>{ag?.name || "—"}</td>
+        <td className="num r"><b>{tk(p.amount)}</b><div className="muted small">{p.method}{p.ref ? ` · ${p.ref}` : ""}</div></td>
+        <td><span className="ec-badge pay-pending">Payment to check</span></td><td className="small muted">Agent, online</td>
+        <td><button className="btn sm pri" title="Check the receipt and approve" onClick={() => openModal("clPayCheck", { cid: c.id })}><LuCheck /> Check</button></td></tr>; })}
       {R.slice(0, n).map((r, i) => <tr key={r.id} className={r.void ? "mr-void" : ""}>
         <td>{i + 1}</td><td className="ec-ref" data-notr>{r.no}</td><td className="num">{rDate(r.date)}</td>
         <td data-notr>{r.payer.name || "—"}</td><td className="num" data-notr><div className="ec-sub"><span>{r.payer.passport || "—"}</span><span className="muted small">{r.payer.mobile}</span></div></td><td data-notr>{r.payer.agent || "—"}</td>

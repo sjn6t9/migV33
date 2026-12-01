@@ -1673,3 +1673,5 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .cp-cover img{display:block;width:100%;height:auto}
 .cp-txt{min-width:0}
 @media (max-width:640px){.cp-card{flex-direction:column;align-items:flex-start;gap:18px}.cp-cover{width:140px}}
+
+.mr-paycheck td{background:color-mix(in srgb,#f6c343 12%,transparent)}
