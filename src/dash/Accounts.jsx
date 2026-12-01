@@ -7,7 +7,7 @@ import { Field } from "./shared.jsx";
 import { Empty, RoleBadges } from "../ui.jsx";
 import { Statement } from "./Statement.jsx";
 import { PassportPick, ppLine } from "./Passports.jsx";
-import { METHODS, MFS, BANKS, channelsFor } from "../banks.js";
+import { METHODS, MFS, BANKS, BANK0, channelsFor } from "../banks.js";
 import { xlsx, drawSalary, salaryPng, salaryPdf, salaryPdfBlob, salaryUrl, monthName, tk, rDate, takaWords } from "../receipt.js";
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -26,7 +26,7 @@ const splitP = v => { const m = /^Person · ([a-z]+)(?: \| (.+))?$/.exec(String(
 /* method select used by both forms: Cash, mobile banking services, banks, cheque, and (main account only) the MD / Director / Chairman with the bank the money went to */
 export function PaidBy({ value, onChange, people }) {
   const L = people ? leadersList() : [], P = splitP(value);
-  const main = <select value={P ? `Person · ${P.k}` : value} onChange={e => { const v = e.target.value; onChange(v.startsWith("Person · ") ? `${v} | ${P?.via && P.via !== "Cash" ? P.via : "Bank transfer · " + BANKS[0]}` : v); }}>
+  const main = <select value={P ? `Person · ${P.k}` : value} onChange={e => { const v = e.target.value; onChange(v.startsWith("Person · ") ? `${v} | ${P?.via && P.via !== "Cash" ? P.via : "Bank transfer · " + BANK0}` : v); }}>
     {L.length > 0 && <optgroup label="Managing Director / Director / Chairman">{L.map(x => <option key={x.k} value={`Person · ${x.k}`}>{`${x.name} · ${x.title}`}</option>)}</optgroup>}
     <Ways /></select>;
   if (!P) return main;
@@ -330,7 +330,7 @@ function MoneyReq({ e, mk, who }) {
   </div>;
 }
 function OfficeForm() {
-  const blank = (type = "in", date = today()) => ({ k: key(), type, date, amount: "", method: "Cash", from: "Cash", to: "Bank transfer · " + BANKS[0], ref: "", desc: "" });
+  const blank = (type = "in", date = today()) => ({ k: key(), type, date, amount: "", method: "Cash", from: "Cash", to: "Bank transfer · " + BANK0, ref: "", desc: "" });
   const [rows, setRows] = React.useState(() => [blank()]); const [busy, setBusy] = React.useState(false);
   const set = (i, v) => setRows(rows.map((r, j) => (j === i ? { ...r, ...v } : r)));
   const sum = rows.reduce((t, r) => t + (r.type === "in" ? 1 : r.type === "out" ? -1 : 0) * (Number(r.amount) || 0), 0);

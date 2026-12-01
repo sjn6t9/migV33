@@ -2,6 +2,8 @@
 // Bank names follow Bangladesh Bank's scheduled-bank list (2026): state-owned, specialised, private (conventional
 // and Islami) and foreign banks, then the main non-scheduled banks. "Other" lets staff type a name not in the list.
 export const BANKS = [
+  // Bangla QR: the national QR payment (scan to pay into the office bank account)
+  "Bangla QR",
   // state-owned commercial banks
   "Sonali Bank PLC", "Janata Bank PLC", "Agrani Bank PLC", "Rupali Bank PLC", "BASIC Bank Limited", "Bangladesh Development Bank PLC", "Sammilito Islami Bank PLC",
   // specialised banks
@@ -21,4 +23,6 @@ export const BANKS = [
 ];
 export const MFS = ["bKash", "Nagad", "Rocket (Dutch-Bangla)", "Upay (UCB)", "Tap (Trust Axiata Pay)", "mCash (Islami Bank)", "SureCash", "OK Wallet (ONE Bank)", "MYCash (Mercantile Bank)", "Meghna Pay", "Islamic Wallet (Al-Arafah)"];
 export const METHODS = ["Cash", "Bank transfer", "Mobile banking", "Cheque", "Card"];
-export const channelsFor = m => (m === "Mobile banking" ? MFS : m === "Bank transfer" || m === "Cheque" ? BANKS : null);
+export const channelsFor = m => (m === "Mobile banking" ? MFS : m === "Bank transfer" ? BANKS : m === "Cheque" ? BANKS.filter(b => b !== "Bangla QR") : null);
+
+export const BANK0 = "Sonali Bank PLC"; // the bank picked first when a bank is chosen (not Bangla QR)
