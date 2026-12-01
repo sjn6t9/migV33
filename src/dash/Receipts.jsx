@@ -2,7 +2,7 @@
 // search to find and update a payer's account, and receipts downloadable as PNG, PDF and Excel.
 import React from "react";
 import { LuRotateCcw, LuPlus, LuSearch, LuEye, LuDownload, LuFileSpreadsheet, LuFileText, LuImage, LuPrinter, LuPencil, LuX, LuReceipt, LuUserRound, LuBan, LuCheck, LuSignature, LuUpload, LuTrash2, LuClock, LuQrCode, LuExternalLink, LuMail, LuBookUser } from "react-icons/lu";
-import { store, user, balanceOf } from "../store.js";
+import { store, user, balanceOf, clPerson } from "../store.js";
 import { act, openModal, closeModal, toast, confirmBox, setTab } from "../actions.js";
 import { Field } from "./shared.jsx";
 import { Tiles, Empty } from "../ui.jsx";
@@ -170,20 +170,28 @@ export function ReceiptsAdmin() {
   const R = view === "pending" ? pend : Rall, Acc = accounts.filter(a => m(a) || (q && accReceipts(a.id).some(m)));
   const d = today(), mo = d.slice(0, 7), live = receipts.filter(ok); const u = me();
   const waiting = receipts.filter(r => r.status === "pending" && !r.void).length;
+  // agents' clearance payment receipts sent online, waiting for the office to check them
+  const clp = (store.S.clearances || []).filter(c => c.payment?.status === "submitted").sort((a, b) => String(b.payment.at || "").localeCompare(String(a.payment.at || "")));
   const sum = l => `৳ ${tk(paid(l)).replace(/\.00$/, "")}`;
   return <>
     <div className="ec-head"><div><h2>Money receipts</h2><p className="muted small">Payment entry and money receipts. Search by anything to find a payer's account.</p></div>
       <div className="row6"><button className="btn" onClick={() => openModal("mrRefund", {})}><LuRotateCcw /> Pay back an advance</button>
         <button className="btn pri" onClick={() => openModal("mrEntry", {})}><LuPlus /> New payment entry</button></div></div>
     {u && !u.signature && <div className="notice">Upload your signature before you approve payments: Settings (bottom of the menu) › My signature. <button className="btn link sm" onClick={() => setTab(u.role, "mysettings")}>Open Settings</button></div>}
-    <Tiles items={[[sum(live.filter(r => r.date === d)), "Received today"], [sum(live.filter(r => r.date.startsWith(mo))), "This month"], [String(waiting), "Waiting for approval", waiting > 0], [String(live.length), "Approved receipts"]]} />
+    <Tiles items={[[sum(live.filter(r => r.date === d)), "Received today"], [sum(live.filter(r => r.date.startsWith(mo))), "This month"], [String(waiting), "Waiting for approval", waiting > 0], ...(clp.length ? [[String(clp.length), "Agent payments to check", true]] : []), [String(live.length), "Approved receipts"]]} />
     <div className="ec-tools mt14">
-      <div className="mr-seg" role="tablist">{[["receipts", "Receipts", Rall.length], ["pending", "Waiting for approval", pend.length], ["accounts", "Accounts", Acc.length]].map(([k, l, c]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l} <span>{c}</span></button>)}</div>
+      <div className="mr-seg" role="tablist">{[["receipts", "Receipts", Rall.length], ["pending", "Waiting for approval", pend.length], ["paycheck", "Payment to check", clp.length], ["accounts", "Accounts", Acc.length]].map(([k, l, c]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l} <span>{c}</span></button>)}</div>
       <span className="grow" />
       <label className="ec-search mr-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setN(25); }} placeholder="Search name, mobile, passport, email, agent or receipt no." /><LuSearch /></label>
-      {view !== "accounts" && <button className="btn" disabled={!R.length} onClick={() => receiptsXlsx(R, q ? `Search: ${q}` : "All receipts")}><LuFileSpreadsheet /> Excel</button>}
+      {!["accounts", "paycheck"].includes(view) && <button className="btn" disabled={!R.length} onClick={() => receiptsXlsx(R, q ? `Search: ${q}` : "All receipts")}><LuFileSpreadsheet /> Excel</button>}
     </div>
-    {view !== "accounts" ? (R.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Receipt No.</th><th>Date</th><th>Name</th><th>Passport / Mobile</th><th>Agent</th><th className="r">Amount (BDT)</th><th>Status</th><th>Entry / approval</th><th>Receipt</th></tr></thead><tbody>
+    {view === "paycheck" ? (clp.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker</th><th>Passport No</th><th>EC Ref No</th><th>Agent</th><th className="r">Amount (BDT)</th><th>Paid by</th><th>Sent</th><th>Check</th></tr></thead><tbody>
+      {clp.map((c, i) => { const w = clPerson(c), p = c.payment, ag = user(c.agentId); return <tr key={c.id}>
+        <td>{i + 1}</td><td data-notr><b>{w.name || "—"}</b></td><td className="num" data-notr>{w.passport || "—"}</td><td className="ec-ref" data-notr>{c.ref || "—"}</td><td data-notr>{ag?.name || "—"}</td>
+        <td className="num r"><b>{tk(p.amount)}</b></td><td className="small">{p.method || "—"}{p.ref ? <div className="muted num" data-notr>{p.ref}</div> : null}</td><td className="num">{p.at ? rDate(String(p.at).slice(0, 10)) : "—"}</td>
+        <td><button className="btn sm pri" onClick={() => openModal("clPayCheck", { cid: c.id })}><LuCheck /> Check &amp; approve</button></td></tr>; })}
+    </tbody></table></div> : <Empty>No agent payment is waiting to be checked.</Empty>)
+    : view !== "accounts" ? (R.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Receipt No.</th><th>Date</th><th>Name</th><th>Passport / Mobile</th><th>Agent</th><th className="r">Amount (BDT)</th><th>Status</th><th>Entry / approval</th><th>Receipt</th></tr></thead><tbody>
       {R.slice(0, n).map((r, i) => <tr key={r.id} className={r.void ? "mr-void" : ""}>
         <td>{i + 1}</td><td className="ec-ref" data-notr>{r.no}</td><td className="num">{rDate(r.date)}</td>
         <td data-notr>{r.payer.name || "—"}</td><td className="num" data-notr><div className="ec-sub"><span>{r.payer.passport || "—"}</span><span className="muted small">{r.payer.mobile}</span></div></td><td data-notr>{r.payer.agent || "—"}</td>
@@ -199,7 +207,7 @@ export function ReceiptsAdmin() {
           <td className="num r">{l.length}</td><td className="num r b">{tk(paid(l.filter(ok)))}</td><td className="num r"><DueCell a={a} l={l} /></td>
           <td><div className="row6"><button className="btn sm pri" onClick={() => openModal("mrEntry", { aid: a.id })}><LuPlus /> Payment</button><button className="btn sm" onClick={() => openModal("mrAccount", { aid: a.id })}><LuPencil /> Account</button></div></td>
         </tr>; })}</tbody></table></div> : <Empty>{q ? "No account matches your search." : "No accounts yet. An account is made with the first payment entry."}</Empty>)}
-    {(view !== "accounts" ? R : Acc).length > n && <div className="center mt14"><button className="btn" onClick={() => setN(n + 50)}>Show more</button></div>}
+    {view !== "paycheck" && (view !== "accounts" ? R : Acc).length > n && <div className="center mt14"><button className="btn" onClick={() => setN(n + 50)}>Show more</button></div>}
   </>;
 }
 

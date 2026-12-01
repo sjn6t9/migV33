@@ -5,13 +5,13 @@ import {
   LuCheck, LuX, LuTrash2, LuPencil, LuEye, LuEyeOff, LuBadgeCheck, LuRotateCcw, LuBan, LuTicket, LuUpload, LuImage, LuUserCog, LuImagePlus, LuQuote, LuGalleryHorizontal, LuArrowUp, LuArrowDown, LuTimer, LuPlus, LuDownload, LuMessagesSquare, LuInfo
 } from "react-icons/lu";
 import { FaWhatsapp, FaFacebookF, FaYoutube, FaLinkedinIn, FaTiktok } from "react-icons/fa6";
-import { clStage, STAFF_PERMS, TEAM_DEPTS, store, commit, user, job, worker, company, live, money, num, fdate, bdtFmt, balanceOf, candOf, clPerson, clOpen, cardPending, now, COUNTRIES, STAGES, CL_STAGES, CL_DOCS, PAY_METHODS, PAGES, LABEL } from "../store.js";
+import { me, clStage, STAFF_PERMS, TEAM_DEPTS, store, commit, user, job, worker, company, live, money, num, fdate, bdtFmt, balanceOf, candOf, clPerson, clOpen, cardPending, now, COUNTRIES, STAGES, CL_STAGES, CL_DOCS, PAY_METHODS, PAGES, LABEL } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, deleteUser, act, readUpload, compressImage } from "../actions.js";
 import { downloadFile as dlFile } from "../actions.js";
 import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges } from "../ui.jsx";
 import { StatusSelect, Field, Options, JobFields, blankJob } from "./shared.jsx";
 import { setClStatus, signOut } from "../actions.js";
-import { ReceiptsAdmin, SignatureBox, DueList } from "./Receipts.jsx";
+import { ReceiptsAdmin, SignatureBox, DueList, mailReceipt } from "./Receipts.jsx";
 import { VisaAdmin, VisaPassportEntry } from "./Visa.jsx";
 import { FijiPassportEntry } from "./FijiPassports.jsx";
 import { HeadlinesAdmin } from "./Headlines.jsx";
@@ -594,16 +594,17 @@ export function ClPayModal({ cid }) {
         {p.at && <tr><th>Sent</th><td>{ecDay(p.at)}</td></tr>}
       </tbody></table>
       {p.file && <button className="btn mt12" onClick={() => dlFile(p.file.data, p.file.name)}><LuEye /> View payment receipt</button>}
+      {!(me()?.signature) && <div className="notice mt12">Upload your signature first (Settings › My signature): approving makes a money receipt with your signature.</div>}
       <div className="card mt16" style={{ padding: 14 }}>
         <label className="f"><b>Where was this money received?</b></label>
         <PaidBy value={to} onChange={setTo} people />
         <p className="muted small mt8">It goes to: <b>{whereWords(to)}</b>. Office cash, banks and mobile wallets count in the Main account; money given to the MD, Director or Chairman counts in that boss's account (Money with me).</p>
       </div>
       <div className="row tight mt16">
-        <button className="btn pri" onClick={() => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? It is added to the agent's account as a payment (the due goes down) and counted in ${whereWords(to)}.`, async () => { if (await act("admin.clPayment", { id: c.id, op: "approve", to })) closeModal(); }, "Approve")}><LuCheck /> Approve payment</button>
+        <button className="btn pri" onClick={() => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? It is added to the agent's account as a payment (the due goes down) and counted in ${whereWords(to)}.`, async () => { const res = await act("admin.clPayment", { id: c.id, op: "approve", to }); if (res) { closeModal(); if (res.receiptId) { openModal("mrView", { rid: res.receiptId }); if (res.email) mailReceipt(res.receiptId); } } }, "Approve")}><LuCheck /> Approve payment</button>
         <button className="btn danger" onClick={() => confirmBox("Reject this receipt? Nothing is added to the agent's account and the agent is asked to send it again.", async () => { if (await act("admin.clPayment", { id: c.id, op: "reject" })) closeModal(); }, "Reject")}><LuX /> Reject</button>
       </div>
-      <p className="muted small mt12">Approve adds {bdtFmt(p.amount)} to the agent's account as a payment, so the agent's due goes down. Reject adds nothing and asks the agent to send the receipt again.</p>
+      <p className="muted small mt12">Approve makes a money receipt, adds {bdtFmt(p.amount)} to the agent's account as a payment (the due goes down) and emails the receipt to the agent{ag?.email ? <> (<span data-notr>{ag.email}</span>)</> : null}. Reject adds nothing and asks the agent to send the receipt again.</p>
     </>
   );
 }
