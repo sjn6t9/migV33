@@ -237,18 +237,18 @@ export function Services() {
   );
 }
 
-const PROFILE_PDF = "/company-profile.pdf?v=1";
+const PROFILE_URL = "/company-profile";
 export function ProfileCard() {
   return (
     <div className="card cp-card">
-      <a className="cp-cover" href={PROFILE_PDF} target="_blank" rel="noopener" aria-label="Open the company profile"><img src="/brand/company-profile-cover.webp" alt="MAM & MAM Overseas Ltd. company profile cover" loading="lazy" width="240" height="340" /></a>
+      <a className="cp-cover" href={PROFILE_URL} target="_blank" rel="noopener" aria-label="Open the company profile"><img src="/brand/company-profile-cover.webp" alt="MAM & MAM Overseas Ltd. company profile cover" loading="lazy" width="240" height="340" /></a>
       <div className="cp-txt">
         <div className="eyebrow">For employers</div>
         <h2 className="mb8">Company profile</h2>
-        <p className="muted">Our licence, services, recruitment process, destination countries and contacts in one document. Six pages, PDF, ready to share with your HR team.</p>
+        <p className="muted">Our licence, services, recruitment process, destination countries and contacts in one document. Always up to date with this website; download it as a PDF to share with your HR team.</p>
         <div className="row tight mt16">
-          <a className="btn pri" href={PROFILE_PDF} target="_blank" rel="noopener"><LuEye /> View profile</a>
-          <a className="btn" href={PROFILE_PDF} download="MAM-MAM-Overseas-Company-Profile.pdf"><LuDownload /> Download PDF</a>
+          <a className="btn pri" href={PROFILE_URL} target="_blank" rel="noopener"><LuEye /> View profile</a>
+          <a className="btn" href={`${PROFILE_URL}?print=1`} target="_blank" rel="noopener"><LuDownload /> Download PDF</a>
         </div>
       </div>
     </div>

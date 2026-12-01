@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { pdfLines, qatarVisa, pdfTextLines, maldivesVisa } from "./pdftext.js";
+import { profilePage } from "./profile.js";
 import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs } from "./ocr.js";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -2500,6 +2501,10 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith("/api/")) return await handleApi(req, res, url);
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Method not allowed." });
+    if (url.pathname === "/company-profile" || url.pathname === "/company-profile/") {
+      const canonHost = (process.env.CANONICAL_HOST || "").trim().toLowerCase() || "mamandmam.bd";
+      return send(res, 200, profilePage(db, `https://${canonHost}`), { "Content-Type": MIME[".html"], "Cache-Control": "no-cache, must-revalidate", "CDN-Cache-Control": "no-store" });
+    }
     /* main domain: visitors on any other name (old domain, www.) are sent there with the same path */
     const canon = (process.env.CANONICAL_HOST || "").trim().toLowerCase();
     if (canon) {
