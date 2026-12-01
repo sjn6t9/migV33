@@ -171,7 +171,10 @@ export function ReceiptsAdmin() {
   const d = today(), mo = d.slice(0, 7), live = receipts.filter(ok); const u = me();
   const waiting = receipts.filter(r => r.status === "pending" && !r.void).length;
   // agents' clearance payment receipts sent online, waiting for the office to check them
-  const clp = (store.S.clearances || []).filter(c => c.payment?.status === "submitted").sort((a, b) => String(b.payment.at || "").localeCompare(String(a.payment.at || "")));
+  const clp = [
+    ...(store.S.clearances || []).filter(c => c.payment?.status === "submitted").map(c => { const w = clPerson(c), p = c.payment; return { k: "c" + c.id, open: { cid: c.id }, name: w.name, passport: w.passport, ref: c.ref, what: "BMET clearance fee", agentId: c.agentId, amount: p.amount, method: p.method, tx: p.ref, at: p.at }; }),
+    ...(store.S.ledger || []).filter(l => l.type === "payment" && l.status === "pending").map(l => ({ k: "l" + l.id, open: { lid: l.id }, name: "", passport: "", ref: "", what: l.desc || "Payment to the agent account", agentId: l.agentId, amount: l.amount, method: l.method, tx: l.ref, at: l.at || l.date })),
+  ].sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
   const sum = l => `৳ ${tk(paid(l)).replace(/\.00$/, "")}`;
   return <>
     <div className="ec-head"><div><h2>Money receipts</h2><p className="muted small">Payment entry and money receipts. Search by anything to find a payer's account.</p></div>
@@ -185,19 +188,19 @@ export function ReceiptsAdmin() {
       <label className="ec-search mr-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setN(25); }} placeholder="Search name, mobile, passport, email, agent or receipt no." /><LuSearch /></label>
       {!["accounts", "paycheck"].includes(view) && <button className="btn" disabled={!R.length} onClick={() => receiptsXlsx(R, q ? `Search: ${q}` : "All receipts")}><LuFileSpreadsheet /> Excel</button>}
     </div>
-    {view === "paycheck" ? (clp.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker</th><th>Passport No</th><th>EC Ref No</th><th>Agent</th><th className="r">Amount (BDT)</th><th>Paid by</th><th>Sent</th><th>Check</th></tr></thead><tbody>
-      {clp.map((c, i) => { const w = clPerson(c), p = c.payment, ag = user(c.agentId); return <tr key={c.id}>
-        <td>{i + 1}</td><td data-notr><b>{w.name || "—"}</b></td><td className="num" data-notr>{w.passport || "—"}</td><td className="ec-ref" data-notr>{c.ref || "—"}</td><td data-notr>{ag?.name || "—"}</td>
-        <td className="num r"><b>{tk(p.amount)}</b></td><td className="small">{p.method || "—"}{p.ref ? <div className="muted num" data-notr>{p.ref}</div> : null}</td><td className="num">{p.at ? rDate(String(p.at).slice(0, 10)) : "—"}</td>
-        <td><button className="btn sm pri" onClick={() => openModal("clPayCheck", { cid: c.id })}><LuCheck /> Check &amp; approve</button></td></tr>; })}
+    {view === "paycheck" ? (clp.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>For</th><th>Worker / passport</th><th>EC Ref No</th><th>Agent</th><th className="r">Amount (BDT)</th><th>Paid by</th><th>Sent</th><th>Check</th></tr></thead><tbody>
+      {clp.map((x, i) => { const ag = user(x.agentId); return <tr key={x.k}>
+        <td>{i + 1}</td><td>{x.what}</td><td data-notr>{x.name ? <b>{x.name}</b> : "—"}{x.passport ? <div className="muted num">{x.passport}</div> : null}</td><td className="ec-ref" data-notr>{x.ref || "—"}</td><td data-notr>{ag ? ag.agent?.business || ag.name : "—"}</td>
+        <td className="num r"><b>{tk(x.amount)}</b></td><td className="small">{x.method || "—"}{x.tx ? <div className="muted num" data-notr>{x.tx}</div> : null}</td><td className="num">{x.at ? rDate(String(x.at).slice(0, 10)) : "—"}</td>
+        <td><button className="btn sm pri" onClick={() => openModal("clPayCheck", x.open)}><LuCheck /> Check &amp; approve</button></td></tr>; })}
     </tbody></table></div> : <Empty>No agent payment is waiting to be checked.</Empty>)
     : view !== "accounts" ? (R.length || (!q && clp.length) ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Receipt No.</th><th>Date</th><th>Name</th><th>Passport / Mobile</th><th>Agent</th><th className="r">Amount (BDT)</th><th>Status</th><th>Entry / approval</th><th>Receipt</th></tr></thead><tbody>
-      {!q && clp.map(c => { const w = clPerson(c), p = c.payment, ag = user(c.agentId); return <tr key={"cl" + c.id} className="mr-paycheck">
-        <td>—</td><td className="ec-ref" data-notr>{c.ref || "—"}</td><td className="num">{p.at ? rDate(String(p.at).slice(0, 10)) : "—"}</td>
-        <td data-notr>{w.name || "—"}</td><td className="num" data-notr>{w.passport || "—"}</td><td data-notr>{ag?.name || "—"}</td>
-        <td className="num r"><b>{tk(p.amount)}</b><div className="muted small">{p.method}{p.ref ? ` · ${p.ref}` : ""}</div></td>
+      {!q && clp.map(x => { const ag = user(x.agentId); return <tr key={x.k} className="mr-paycheck">
+        <td>—</td><td className="ec-ref" data-notr>{x.ref || x.what}</td><td className="num">{x.at ? rDate(String(x.at).slice(0, 10)) : "—"}</td>
+        <td data-notr>{x.name || "—"}</td><td className="num" data-notr>{x.passport || "—"}</td><td data-notr>{ag ? ag.agent?.business || ag.name : "—"}</td>
+        <td className="num r"><b>{tk(x.amount)}</b><div className="muted small">{x.method}{x.tx ? ` · ${x.tx}` : ""}</div></td>
         <td><span className="ec-badge pay-pending">Payment to check</span></td><td className="small muted">Agent, online</td>
-        <td><button className="btn sm pri" title="Check the receipt and approve" onClick={() => openModal("clPayCheck", { cid: c.id })}><LuCheck /> Check</button></td></tr>; })}
+        <td><button className="btn sm pri" title="Check the receipt and approve" onClick={() => openModal("clPayCheck", x.open)}><LuCheck /> Check</button></td></tr>; })}
       {R.slice(0, n).map((r, i) => <tr key={r.id} className={r.void ? "mr-void" : ""}>
         <td>{i + 1}</td><td className="ec-ref" data-notr>{r.no}</td><td className="num">{rDate(r.date)}</td>
         <td data-notr>{r.payer.name || "—"}</td><td className="num" data-notr><div className="ec-sub"><span>{r.payer.passport || "—"}</span><span className="muted small">{r.payer.mobile}</span></div></td><td data-notr>{r.payer.agent || "—"}</td>

@@ -425,7 +425,7 @@ function ModalHost() {
       {m.type === "memberCheck" && <VerifyBody m={findMember(m.key)} onClose={close} />}
       {m.type === "agentdocs" && user(m.uid) && <AgentDocsView u={user(m.uid)} />}
       {m.type === "clearance" && <ClearanceCard cid={m.cid} admin={m.admin} />}
-      {m.type === "clPayCheck" && <ClPayModal cid={m.cid} />}
+      {m.type === "clPayCheck" && <ClPayModal cid={m.cid} lid={m.lid} />}
       {m.type === "clPay" && <ClPayForm cid={m.cid} />}
       {m.type === "wafidHelp" && <WafidBookmarkHelp />}
       {m.type === "visaFile" && <VisaFileForm key={m.id || "new"} id={m.id} />}

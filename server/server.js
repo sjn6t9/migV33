@@ -2106,6 +2106,23 @@ A["agent.clPayment"] = async (d, u) => {
   notifyAdmins(`Clearance payment receipt: ${w?.name || "worker"} (${c.ref}), BDT ${amount} from ${agentName(u)}.`, "clearance");
   return { msg: "Payment receipt sent. The agency will check it and mark the file Paid." };
 };
+/* an approved money receipt for money an agent sent (the approver signs it); the caller links it to the agent account line.
+   where: office cash / a bank / a wallet (Main account) or "Person · md | …" (the MD / Director / Chairman's account) */
+function agentMr(u, ag, { amount, where, ref, passport, purpose, note, cl, date }) {
+  const k = personOf(where), via = k ? personVia(where) : where, method0 = via.split(" · ")[0].trim(), method = MR_METHODS.includes(method0) ? method0 : "Cash";
+  const channel = MR_CHANNEL.includes(method) ? via.split(" · ").slice(1).join(" · ").trim() : "";
+  const M = db.mr, day = /^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : bdDay(), yr = day.slice(0, 4);
+  let acc = M.accounts.find(a => a.agentId === ag.id);
+  if (!acc) { acc = { id: id("ma"), name: ag.name || agentReal(ag), mobile: mrNorm.mobile(ag.phone || ag.agent?.phone || "").slice(0, 20), passport: "", email: mrNorm.email(ag.email || ""), agent: agentReal(ag), agentId: ag.id, created: now(), updated: now() }; M.accounts.unshift(acc); }
+  M.seq[yr] = (M.seq[yr] || 0) + 1;
+  const before = agentDue(ag.id);
+  const r = { id: id("mr"), no: `MR-${yr}-${String(M.seq[yr]).padStart(4, "0")}`, accountId: acc.id, payer: { name: acc.name, mobile: acc.mobile, passport: passport || "", email: acc.email || mrNorm.email(ag.email || ""), agent: agentReal(ag) },
+    agentId: ag.id, amount, method, channel, date: day, ref: str(ref, 80), purpose: str(purpose, 160), ...(k ? { paidTo: k } : {}), note: str(note, 400), status: "approved",
+    received: mrSigner(u), approved: mrSigner(u), created: now(), token: crypto.randomBytes(12).toString("hex"), ...(cl ? { cl } : {}),
+    balance: { kind: "agent", agent: agentReal(ag), before: r2(before), paid: amount, after: r2(before - amount) } };
+  M.receipts.unshift(r);
+  return r;
+}
 A["admin.clPayment"] = async ({ id: cid, op, note, to }, u) => {
   needPerm(u, "clearance"); const c = db.clearances.find(x => x.id === cid); must(c?.payment?.status === "submitted", "No payment receipt is waiting for this file.");
   const w = worker(c.workerId);
@@ -2114,20 +2131,10 @@ A["admin.clPayment"] = async ({ id: cid, op, note, to }, u) => {
     const where = str(to, 120) || "Cash", k = personOf(where); must(!k || leaders().some(x => x.k === k), "Choose the Managing Director, Director or Chairman.");
     must(u.signature?.id && db.files[u.signature.id], "Upload your signature first (Settings › My signature): it goes on the money receipt.");
     const ag = c.agentId && db.users.find(x => x.id === c.agentId); must(ag, "The agent of this file was not found.");
-    // the approval makes an approved money receipt for the agent: it pays into the agent account and counts in the Main account or the boss's account
-    const via = k ? personVia(where) : where, method0 = via.split(" · ")[0].trim(), method = MR_METHODS.includes(method0) ? method0 : "Cash";
-    const channel = MR_CHANNEL.includes(method) ? via.split(" · ").slice(1).join(" · ").trim() : "";
-    const M = db.mr, date = bdDay(), yr = date.slice(0, 4), f = clFacts(c), amount = r2(Number(c.payment.amount) || 0);
-    let acc = M.accounts.find(a => a.agentId === ag.id);
-    if (!acc) { acc = { id: id("ma"), name: ag.name || agentReal(ag), mobile: mrNorm.mobile(ag.phone || ag.mobile || "").slice(0, 20), passport: "", email: mrNorm.email(ag.email || ""), agent: agentReal(ag), agentId: ag.id, created: now(), updated: now() }; M.accounts.unshift(acc); }
-    M.seq[yr] = (M.seq[yr] || 0) + 1;
-    const r = { id: id("mr"), no: `MR-${yr}-${String(M.seq[yr]).padStart(4, "0")}`, accountId: acc.id, payer: { name: acc.name, mobile: acc.mobile, passport: f.passport || "", email: acc.email || mrNorm.email(ag.email || ""), agent: agentReal(ag) },
-      agentId: ag.id, amount, method, channel, date, ref: str(c.payment.ref, 80), purpose: `BMET clearance fee · ${f.name || "worker"}${f.passport ? ` (${f.passport})` : ""}${c.ref ? ` · ${c.ref}` : ""}`.slice(0, 160),
-      ...(k ? { paidTo: k } : {}), note: "Sent online by the agent with the payment receipt (BMET clearance).", status: "approved", received: mrSigner(u), approved: mrSigner(u), created: now(), token: crypto.randomBytes(12).toString("hex"), cl: c.id };
-    const before = agentDue(ag.id);
-    const l = { id: id("l"), at: now(), agentId: ag.id, cl: c.id, type: "payment", desc: `Money receipt ${r.no}: ${clDesc("BMET clearance payment", c)}`, amount, date, method: [method, channel].filter(Boolean).join(" · "), ref: r.ref, status: "confirmed", confirmedAt: now(), mr: r.id, clPay: true };
-    db.ledger.push(l); r.ledgerId = l.id; r.balance = { kind: "agent", agent: agentReal(ag), before: r2(before), paid: amount, after: r2(before - amount) };
-    M.receipts.unshift(r);
+    const f = clFacts(c), amount = r2(Number(c.payment.amount) || 0);
+    const r = agentMr(u, ag, { amount, where, ref: c.payment.ref, passport: f.passport, purpose: `BMET clearance fee · ${f.name || "worker"}${f.passport ? ` (${f.passport})` : ""}${c.ref ? ` · ${c.ref}` : ""}`, note: "Sent online by the agent with the payment receipt (BMET clearance).", cl: c.id });
+    const l = { id: id("l"), at: now(), agentId: ag.id, cl: c.id, type: "payment", desc: `Money receipt ${r.no}: ${clDesc("BMET clearance payment", c)}`, amount, date: r.date, method: [r.method, r.channel].filter(Boolean).join(" · "), ref: r.ref, status: "confirmed", confirmedAt: now(), mr: r.id, clPay: true };
+    db.ledger.push(l); r.ledgerId = l.id;
     c.payment.status = "paid"; c.payment.checkedAt = now(); c.payment.checkedBy = u.id; c.payment.to = where; c.payment.ledgerId = l.id; c.payment.mr = r.id; if (c.card) c.card.feePaid = true;
     notify(ag.id, `Payment approved for ${f.name || "your worker"} (${c.ref}). BDT ${amount.toLocaleString("en-US")} is added to your account; money receipt ${r.no}.`);
     const L = k && leaders().find(x => x.k === k);
@@ -2171,8 +2178,18 @@ A["admin.ledgerEdit"] = async (d, u) => { // change rate × quantity (and detail
   Object.assign(l, { qty, rate, amount }); if (str(d.desc)) l.desc = str(d.desc, 200); if (/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) l.date = d.date;
   return { msg: `Saved: ${rate.toLocaleString("en-US")} × ${qty} = ${amount.toLocaleString("en-US")} BDT.` };
 };
-A["admin.ledgerConfirm"] = async ({ id: lid, ok }, u) => {
+A["admin.ledgerConfirm"] = async ({ id: lid, ok, to }, u) => {
   needPerm(u, "ledger"); const l = db.ledger.find(x => x.id === lid); must(l && l.status === "pending", "Entry not found.");
+  if (ok && l.type === "payment") { // money the agent sent: the office says where it was received, and an approved money receipt goes to the agent
+    const where = str(to, 120) || "Cash", k = personOf(where); must(!k || leaders().some(x => x.k === k), "Choose the Managing Director, Director or Chairman.");
+    must(u.signature?.id && db.files[u.signature.id], "Upload your signature first (Settings › My signature): it goes on the money receipt.");
+    const ag = user(l.agentId); must(ag, "Agent not found.");
+    const r = agentMr(u, ag, { amount: r2(Number(l.amount) || 0), where, ref: l.ref, purpose: l.desc && l.desc !== "Payment sent by agent" ? l.desc : "Payment to the agent account", note: `Sent online by the agent${l.method ? ` (${l.method})` : ""}.`, date: l.date });
+    l.status = "confirmed"; l.confirmedAt = now(); l.mr = r.id; l.sentAs = l.method; l.method = [r.method, r.channel].filter(Boolean).join(" · "); l.desc = `Money receipt ${r.no}${l.desc ? `: ${l.desc}` : ""}`; r.ledgerId = l.id;
+    notify(l.agentId, `Payment of ${bdt(l.amount)} received; money receipt ${r.no}. New balance: ${bdt(balanceOf(l.agentId))}.`);
+    const L = k && leaders().find(x => x.k === k);
+    return { msg: `Confirmed. Money receipt ${r.no}: ${bdt(l.amount)} added to ${agentName(ag)}'s account, counted ${L ? `in ${L.name}'s account (${L.title})` : "in the Main account"}.`, receiptId: r.id, email: r.payer.email || "" };
+  }
   l.status = ok ? "confirmed" : "rejected"; if (ok) l.confirmedAt = now();
   notify(l.agentId, ok ? `Payment of ${bdt(l.amount)} confirmed. New balance: ${bdt(balanceOf(l.agentId))}.` : `Payment of ${bdt(l.amount)} (ref ${l.ref || "—"}) could not be confirmed. Contact the office.`);
   return { msg: ok ? "Payment confirmed." : "Payment marked as not received." };

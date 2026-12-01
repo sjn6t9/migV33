@@ -173,7 +173,7 @@ export function Agent({ u }) {
     const sub = ui.agAcc || "history";
     // Deposit List: every payment the agent sent (reported payments and clearance fee receipts), with the office's answer
     const dep = [
-      ...S.ledger.filter(l => l.type === "payment" && !l.mr && !l.opening && !l.clPay).map(l => ({ k: l.id, date: l.date, amount: l.amount, method: l.method, ref: l.ref, what: l.desc, st: l.status === "confirmed" ? "ok" : l.status === "rejected" ? "no" : "wait", proof: l.proof })),
+      ...S.ledger.filter(l => l.type === "payment" && (!l.mr || l.sentAs != null) && !l.opening && !l.clPay).map(l => ({ k: l.id, date: l.date, amount: l.amount, method: l.sentAs ?? l.method, ref: l.ref, what: String(l.desc || "").replace(/^Money receipt [A-Z0-9-]+: ?/, "") || "Payment", st: l.status === "confirmed" ? "ok" : l.status === "rejected" ? "no" : "wait", proof: l.proof, mr: l.mr ? (S.myReceipts || []).find(r => r.id === l.mr) : null })),
       ...C.filter(c => c.payment && ["submitted", "paid", "rejected"].includes(c.payment.status)).map(c => { const p = c.payment, w = worker(c.workerId); return { k: c.id, date: String(p.at || "").slice(0, 10), amount: p.amount, method: p.method, ref: p.ref, what: `BMET clearance fee · ${w?.name || ""}${c.ref ? ` (${c.ref})` : ""}`, st: p.status === "paid" ? "ok" : p.status === "rejected" ? "no" : "wait", proof: p.file, mr: (S.myReceipts || []).find(r => r.id === p.mr) }; }),
     ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const R = [...(S.myReceipts || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.no).localeCompare(String(a.no)));

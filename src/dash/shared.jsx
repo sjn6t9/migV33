@@ -67,7 +67,7 @@ export function LedgerTable({ agentId, admin }) {
             <td className="num">{ok ? num(run) : "—"}</td>
             <td><Pill s={l.status} /></td>
             {admin && <td><div className="row tight nowrap">
-              {l.status === "pending" && <><button className="btn sm pri" onClick={() => confirmPayment(l.id, true)}><LuCheck /> Confirm</button><button className="btn sm danger" onClick={() => confirmPayment(l.id, false)}><LuX /> Reject</button></>}
+              {l.status === "pending" && <><button className="btn sm pri" onClick={() => (l.type === "payment" ? openModal("clPayCheck", { lid: l.id }) : confirmPayment(l.id, true))}><LuCheck /> Confirm</button><button className="btn sm danger" onClick={() => confirmPayment(l.id, false)}><LuX /> Reject</button></>}
               <button className="btn sm link danger" onClick={() => del(l.id)} aria-label="Delete entry"><LuTrash2 /></button>
             </div></td>}
           </tr>
