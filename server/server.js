@@ -1523,11 +1523,18 @@ async function raimsAppApi(J, rid, key, referer) {
       const E = Object.entries(v), pv = E.find(([k, z]) => /passport/i.test(k) && !/old|other|prev|return|issue|expir|date|place|type/i.test(k) && typeof z === "string" && /^[A-Z]{1,2}\d{7,8}$/.test(z.trim()));
       if (pv) { const nm = (E.find(([k, z]) => /^(full_?)?name(_?en(glish)?)?$|^(employee|emigrant|worker)_?name$/i.test(k) && typeof z === "string") || [])[1] || "";
         const ct = (E.find(([k, z]) => /country/i.test(k) && typeof z === "string") || [])[1] || (E.find(([k, z]) => /country/i.test(k) && z && typeof z === "object" && z.name) || [])[1]?.name || up || "";
-        out.push({ name: String(nm).trim(), passport: pv[1].trim(), country: String(ct).trim(), info: raimsStampInfo(v, chain.slice().reverse()) }); }
+        // the worker's place in the RAIMS file: its own serial field when RAIMS gives one, else its record id (RAIMS numbers workers in the order they were added)
+        const sn = E.find(([k, z]) => /^(serial|serial_?no|sl|sl_?no|seq|sequence|sort_?order|order_?no|position)$/i.test(k) && /^\d{1,4}$/.test(String(z ?? "").trim()));
+        const idn = E.find(([k, z]) => /^(id|employee_?id|emigrant_?id|worker_?id)$/i.test(k) && /^\d{1,12}$/.test(String(z ?? "").trim()));
+        out.push({ name: String(nm).trim(), passport: pv[1].trim(), country: String(ct).trim(), info: raimsStampInfo(v, chain.slice().reverse()), _sn: sn ? Number(sn[1]) : null, _id: idn ? Number(idn[1]) : null }); }
       const c2 = (E.find(([k, z]) => /country/i.test(k) && typeof z === "string") || [])[1] || (E.find(([k, z]) => /country/i.test(k) && z && typeof z === "object" && z.name) || [])[1]?.name || up;
       chain.push(v); for (const [, z] of E) if (z && typeof z === "object") walk(z, c2); chain.pop(); };
     walk(j, "");
     const seen = new Set(), people = out.filter(p => !seen.has(p.passport) && seen.add(p.passport));
+    // RAIMS's own serial order: by its serial field when every worker has one, else by record id when every worker has one
+    const key = people.every(p => p._sn != null) ? "_sn" : people.every(p => p._id != null) ? "_id" : "";
+    if (key) people.forEach((p, i) => (p._i = i)), people.sort((a, b) => a[key] - b[key] || a._i - b._i);
+    for (const p of people) { delete p._sn; delete p._id; delete p._i; }
     if (people.length) { raimsAppTpl = t; lastRaims.set("app", { url: t.replace("{id}", rid), json: j }); return { people, json: j }; }
   }
   return { people: [] };
