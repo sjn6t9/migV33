@@ -575,8 +575,33 @@ function AdminJobForm() {
 }
 
 
+/* the agent's clearance payment receipt, opened from "Payment to check" in the list */
+export function ClPayModal({ cid }) {
+  const c = (store.S.clearances || []).find(x => x.id === cid); if (!c) return <p className="muted">File not found.</p>;
+  const ag = (store.S.users || []).find(x => x.id === c.agentId); const p = c.payment || {}; const w = clPerson(c);
+  return (
+    <>
+      <h3>Clearance payment</h3>
+      <p className="muted small mb14">{w.name || "Worker"}{w.passport ? <> · <span className="num" data-notr>{w.passport}</span></> : null}{c.ref ? <> · <span data-notr>{c.ref}</span></> : null}</p>
+      <table><tbody>
+        <tr><th>Agent</th><td>{ag ? ag.name : "—"}</td></tr>
+        <tr><th>Amount</th><td><b className="num">{bdtFmt(p.amount)}</b></td></tr>
+        {p.method && <tr><th>Paid by</th><td>{p.method}</td></tr>}
+        {p.ref && <tr><th>Transaction / ref</th><td className="num" data-notr>{p.ref}</td></tr>}
+        {p.at && <tr><th>Sent</th><td>{ecDay(p.at)}</td></tr>}
+      </tbody></table>
+      {p.file && <button className="btn mt12" onClick={() => dlFile(p.file.data, p.file.name)}><LuEye /> View payment receipt</button>}
+      <div className="row tight mt16">
+        <button className="btn pri" onClick={() => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? It is added to the agent's account as a payment (the due goes down) and the file shows Paid.`, async () => { if (await act("admin.clPayment", { id: c.id, op: "approve" })) closeModal(); }, "Approve")}><LuCheck /> Approve payment</button>
+        <button className="btn danger" onClick={() => confirmBox("Reject this receipt? Nothing is added to the agent's account and the agent is asked to send it again.", async () => { if (await act("admin.clPayment", { id: c.id, op: "reject" })) closeModal(); }, "Reject")}><LuX /> Reject</button>
+      </div>
+      <p className="muted small mt12">Approve adds {bdtFmt(p.amount)} to the agent's account as a payment, so the agent's due goes down. Reject adds nothing and asks the agent to send the receipt again.</p>
+    </>
+  );
+}
+
 /* clearance payment (agent files): the agent's receipt after Final Approval, approved or rejected here */
-export function ClPayCell({ c }) {
+export function ClPayCell({ c, onDone }) {
   const p = c.payment;
   if (!c.agentId || !["final", "approved"].includes(clStage(c))) return <span className="muted small">N/A</span>;
   if (p?.status === "paid" || c.card?.feePaid) return <span className="ec-badge pay-paid">Paid</span>;
@@ -585,8 +610,8 @@ export function ClPayCell({ c }) {
       <span><b className="num">{bdtFmt(p.amount)}</b> · {p.method}{p.ref ? <> · <span className="num" data-notr>{p.ref}</span></> : null}</span>
       <div className="row tight nowrap">
         <button className="btn sm" title="View receipt" aria-label="View receipt" onClick={() => dlFile(p.file.data, p.file.name)}><LuEye /></button>
-        <button className="btn sm pri" onClick={() => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? The agent will see Paid.`, () => act("admin.clPayment", { id: c.id, op: "approve" }), "Approve")}><LuCheck /> Approve</button>
-        <button className="btn sm danger" onClick={() => confirmBox("Reject this receipt? The agent is asked to send it again.", () => act("admin.clPayment", { id: c.id, op: "reject" }), "Reject")}><LuX /></button>
+        <button className="btn sm pri" onClick={() => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? It is added to the agent's account as a payment (the due goes down) and the file shows Paid.`, async () => { if (await act("admin.clPayment", { id: c.id, op: "approve" }) && onDone) onDone(); }, "Approve")}><LuCheck /> Approve</button>
+        <button className="btn sm danger" title="Reject" aria-label="Reject" onClick={() => confirmBox("Reject this receipt? Nothing is added to the agent's account and the agent is asked to send it again.", async () => { if (await act("admin.clPayment", { id: c.id, op: "reject" }) && onDone) onDone(); }, "Reject")}><LuX /></button>
       </div>
     </div>);
   return <span className="ec-badge pay-unpaid">{p?.status === "rejected" ? "Receipt rejected" : "Unpaid"}</span>;
@@ -765,7 +790,7 @@ function AdminClearanceList({ apps }) {
           <td><div className="ec-sub">{c.candidateId ? <b>{p.via}</b> : <AgentCell c={c} via={p.via} />}<span className="num">{ecDay(c.created)}</span></div></td>
           <td>{pastSent(c)
             ? <div className="stack6"><button className="btn sm" onClick={() => openModal("clearance", { cid: c.id, admin: true })}><LuEye /> Details</button>
-                {c.payment?.status === "submitted" && <span className="ec-badge pay-pending">Payment to check</span>}
+                {c.payment?.status === "submitted" && <button type="button" className="ec-badge pay-pending" style={{ cursor: "pointer", border: 0 }} title="Check the payment receipt and approve it" onClick={() => openModal("clPayCheck", { cid: c.id })}>Payment to check</button>}
                 {cardPending(c) && <span className="ec-badge s-final">Card to upload</span>}
                 {c.card && <span className="ec-badge s-approved">Card sent</span>}</div>
             : <DocButtons c={c} />}

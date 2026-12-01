@@ -2107,7 +2107,17 @@ A["agent.clPayment"] = async (d, u) => {
 A["admin.clPayment"] = async ({ id: cid, op, note }, u) => {
   needPerm(u, "clearance"); const c = db.clearances.find(x => x.id === cid); must(c?.payment?.status === "submitted", "No payment receipt is waiting for this file.");
   const w = worker(c.workerId);
-  if (op === "approve") { c.payment.status = "paid"; c.payment.checkedAt = now(); if (c.card) c.card.feePaid = true; notify(c.agentId, `Payment approved for ${w?.name || "your worker"} (${c.ref}). The file is Paid.`); return { msg: "Payment approved. The agent now sees Paid." }; }
+  if (op === "approve") {
+    c.payment.status = "paid"; c.payment.checkedAt = now(); c.payment.checkedBy = u.id; if (c.card) c.card.feePaid = true;
+    // the money goes into the agent's account as a payment, so the agent's due goes down by the same amount
+    const ag = c.agentId && db.users.find(x => x.id === c.agentId);
+    if (ag && !c.payment.ledgerId) {
+      const l = { id: id("l"), at: now(), agentId: ag.id, cl: c.id, type: "payment", desc: clDesc("BMET clearance payment", c), amount: Number(c.payment.amount) || 0, date: now().slice(0, 10), method: c.payment.method || "", ref: c.payment.ref || "", status: "confirmed", clPay: true };
+      db.ledger.push(l); c.payment.ledgerId = l.id;
+    }
+    notify(c.agentId, `Payment approved for ${w?.name || "your worker"} (${c.ref}). BDT ${c.payment.amount} is added to your account and the file is Paid.`);
+    return { msg: `Payment approved. BDT ${c.payment.amount} is added to ${ag ? agentName(ag) : "the agent"}'s account.` };
+  }
   must(op === "reject", "Unknown action.");
   c.payment.status = "rejected"; c.payment.note = str(note, 300); c.payment.checkedAt = now();
   notify(c.agentId, `Payment receipt for ${w?.name || "your worker"} (${c.ref}) was not accepted${c.payment.note ? `: ${c.payment.note}` : ""}. Please send it again.`);
