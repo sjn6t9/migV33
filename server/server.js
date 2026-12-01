@@ -4202,6 +4202,24 @@ async function agentBookOp(d, u) {
     });
     a.entries = [...(a.entries || []), ...made]; return { msg: made.length > 1 ? `${made.length} entries added.` : "Added to the account." };
   }
+  /* the admin changes rate × quantity of a charge on an agent written by name, like on a registered agent's account:
+     an entry of the agent's own account, or a fee that comes from one of their clearance files */
+  if (d.op === "entryEdit" || d.op === "clFeeEdit") {
+    must(u.role === "admin", "Only the admin can edit an agent's account.", 403);
+    const qty = numv(d.qty, 1, 10000), rate = numv(d.rate, 0, 1e8), amount = Math.round(qty * rate * 100) / 100; must(amount >= 1 && amount <= 1e9, "Enter the rate and quantity.");
+    if (d.op === "entryEdit") {
+      const a = db.agentBook.find(x => x.id === d.id); must(a, "Agent not found."); const e = (a.entries || []).find(x => x.id === d.eid); must(e && e.type === "charge", "Entry not found.");
+      Object.assign(e, { qty, rate, amount });
+    } else {
+      const c = db.clearances.find(x => x.id === d.cid); must(c && !c.agentId, "Clearance file not found.");
+      if (d.part === "f") { c.fee = amount; c.feeQty = qty; c.feeRate = rate; }
+      else if (d.part === "d") { c.due = amount; c.dueQty = qty; c.dueRate = rate; }
+      else if (d.part === "c") { must(c.card, "No card fee on this file."); c.card.fee = amount; c.card.feeQty = qty; c.card.feeRate = rate; }
+      else if (d.part === "o") { must(c.card?.other, "No other fee on this file."); c.card.other.amount = amount; c.card.other.qty = qty; c.card.other.rate = rate; }
+      else must(false, "Unknown fee.");
+    }
+    return { msg: `Saved: ${rate.toLocaleString("en-US")} × ${qty} = ${amount.toLocaleString("en-US")} BDT.` };
+  }
   if (d.op === "entryDelete") {
     must(can(u, "ledger") || can(u, "receipts") || u.role === "admin", "You do not have permission for this.", 403);
     const a = db.agentBook.find(x => x.id === d.id); must(a, "Agent not found."); must((a.entries || []).some(e => e.id === d.eid), "Entry not found.");

@@ -24,14 +24,15 @@ export function bookRows(a) {
   for (const c of (S.clearances || []).filter(c => !c.agentId && key(c.agentName) === k)) {
     const w = (S.workers || []).find(x => x.id === c.workerId), d = c.created.slice(0, 10);
     const facts = ` · Applicant: ${w?.name || "—"} · Passport no: ${String(w?.passport || c.passport || "—").toUpperCase()} · Country: ${c.country || "—"}`;
-    if (c.fee > 0) rows.push({ id: `${c.id}f`, date: d, at: c.created, details: `BMET clearance processing${facts}`, rate: `${amt(c.fee)}X1`, debit: c.fee, credit: 0 });
-    if (c.due > 0) rows.push({ id: `${c.id}d`, date: d, at: c.created, details: `Previous due${facts}`, rate: `${amt(c.due)}X1`, debit: c.due, credit: 0 });
+    const rq = (amount, rate, qty) => ({ rate: rate || amount, qty: qty || 1 }), rt = (amount, rate, qty) => `${amt(rate || amount)}X${qty || 1}`;
+    if (c.fee > 0) rows.push({ id: `${c.id}f`, cl: { cid: c.id, part: "f" }, date: d, at: c.created, details: `BMET clearance processing${facts}`, rate: rt(c.fee, c.feeRate, c.feeQty), rq: rq(c.fee, c.feeRate, c.feeQty), debit: c.fee, credit: 0 });
+    if (c.due > 0) rows.push({ id: `${c.id}d`, cl: { cid: c.id, part: "d" }, date: d, at: c.created, details: `Previous due${facts}`, rate: rt(c.due, c.dueRate, c.dueQty), rq: rq(c.due, c.dueRate, c.dueQty), debit: c.due, credit: 0 });
     // the clearance card fee and Others fee given with Send Card (registered agents get them as ledger charges on the server)
     const cd = String(c.card?.sentAt || c.created).slice(0, 10), ca = c.card?.sentAt || c.created;
-    if (c.card?.fee > 0) rows.push({ id: `${c.id}c`, date: cd, at: ca, details: `BMET clearance card fee${facts}`, rate: `${amt(c.card.fee)}X1`, debit: c.card.fee, credit: 0 });
-    if (c.card?.other?.amount > 0) rows.push({ id: `${c.id}o`, date: cd, at: ca, details: `${c.card.other.label || "Stamp fee"}${facts}`, rate: `${amt(c.card.other.amount)}X1`, debit: c.card.other.amount, credit: 0 });
+    if (c.card?.fee > 0) rows.push({ id: `${c.id}c`, cl: { cid: c.id, part: "c" }, date: cd, at: ca, details: `BMET clearance card fee${facts}`, rate: rt(c.card.fee, c.card.feeRate, c.card.feeQty), rq: rq(c.card.fee, c.card.feeRate, c.card.feeQty), debit: c.card.fee, credit: 0 });
+    if (c.card?.other?.amount > 0) rows.push({ id: `${c.id}o`, cl: { cid: c.id, part: "o" }, date: cd, at: ca, details: `${c.card.other.label || "Stamp fee"}${facts}`, rate: rt(c.card.other.amount, c.card.other.rate, c.card.other.qty), rq: rq(c.card.other.amount, c.card.other.rate, c.card.other.qty), debit: c.card.other.amount, credit: 0 });
   }
-  for (const e of a.entries || []) rows.push({ id: e.id, date: e.date, at: e.at, details: e.desc, ref: e.ref, rate: e.type === "charge" ? `${amt(e.rate)}X${e.qty}` : e.opening ? "ADVANCE" : agentWay(e.method || "Cash"), debit: e.type === "charge" ? e.amount : 0, credit: e.type === "payment" ? e.amount : 0, entry: e });
+  for (const e of a.entries || []) rows.push({ id: e.id, date: e.date, at: e.at, details: e.desc, ref: e.ref, rq: e.type === "charge" ? { rate: e.rate || e.amount, qty: e.qty || 1 } : null, rate: e.type === "charge" ? `${amt(e.rate || e.amount)}X${e.qty || 1}` : e.opening ? "ADVANCE" : agentWay(e.method || "Cash"), debit: e.type === "charge" ? e.amount : 0, credit: e.type === "payment" ? e.amount : 0, entry: e });
   for (const r of (S.mr?.receipts || []).filter(r => !r.agentId && key(r.payer?.agent) === k && !r.void))
     rows.push({ id: r.id, date: r.date, at: r.created, details: `Money receipt ${r.no}${r.payer?.name && key(r.payer.name) !== k ? ": " + r.payer.name : ""}${r.purpose ? ` · ${r.purpose}` : ""}`, ref: r.ref, rate: agentWay(r.method, r.channel), debit: 0, credit: r.amount, pending: r.status !== "approved", receipt: r });
   return rows.map(r => ({ ...r, details: tidyDesc(r.details) }));
@@ -125,7 +126,8 @@ function AgentDetail({ reg, book, AddForm, canLedger, canMr }) {
     <div className="card mt14">
       <h3 className="bulk-h"><LuWallet /> Account</h3>
       <Statement key={name} title={name} sub={info.join(" · ")} rows={rows}
-        onRate={reg && (store.S.users || []).find(x => x.id === store.S.session)?.role === "admin" ? (r, v) => act("admin.ledgerEdit", { id: r.id, ...v }) : undefined}
+        onRate={(store.S.users || []).find(x => x.id === store.S.session)?.role === "admin" ? (r, v) => (reg ? act("admin.ledgerEdit", { id: r.id, ...v })
+          : r.cl ? act("admin.agentBook", { op: "clFeeEdit", ...r.cl, ...v }) : act("admin.agentBook", { op: "entryEdit", id: book.id, eid: r.id, ...v })) : undefined}
         actions={r => reg ? (canLedger && !r.src?.mr ? <button className="btn sm link danger" aria-label="Delete entry" onClick={() => confirmBox("Delete this entry from the account?", () => act("admin.ledgerDelete", { id: r.id }), "Delete")}><LuTrash2 /></button> : null)
           : r.entry ? <button className="btn sm link danger" aria-label="Delete entry" onClick={() => confirmBox("Delete this entry from the account?", () => act("admin.agentBook", { op: "entryDelete", id: book.id, eid: r.entry.id }), "Delete")}><LuTrash2 /></button>
           : r.pending ? <span className="ec-badge pay-pending">Waiting for approval</span> : null} />
