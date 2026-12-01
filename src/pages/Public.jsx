@@ -231,9 +231,27 @@ export function Services() {
   return (
     <section className="sec"><div className="wrap stack36">
       <div><div className="eyebrow">Services</div><h1 className="h1s">Recruitment from start to departure</h1><p className="muted mt8 measure">We work with job seekers, agents and overseas employers under recruiting licence RL 1217.</p></div>
-      <Block t="For job seekers" list={w} /><Block t="For employers" list={e} /><Block t="For agents" list={a} />
+      <Block t="For job seekers" list={w} /><Block t="For employers" list={e} /><ProfileCard /><Block t="For agents" list={a} />
       <div className="row"><a className="btn pri" href="#jobs">Find a job</a><a className="btn" href="#contact">Send an employer demand</a></div>
     </div></section>
+  );
+}
+
+const PROFILE_PDF = "/company-profile.pdf?v=1";
+export function ProfileCard() {
+  return (
+    <div className="card cp-card">
+      <a className="cp-cover" href={PROFILE_PDF} target="_blank" rel="noopener" aria-label="Open the company profile"><img src="/brand/company-profile-cover.webp" alt="MAM & MAM Overseas Ltd. company profile cover" loading="lazy" width="240" height="340" /></a>
+      <div className="cp-txt">
+        <div className="eyebrow">For employers</div>
+        <h2 className="mb8">Company profile</h2>
+        <p className="muted">Our licence, services, recruitment process, destination countries and contacts in one document. Six pages, PDF, ready to share with your HR team.</p>
+        <div className="row tight mt16">
+          <a className="btn pri" href={PROFILE_PDF} target="_blank" rel="noopener"><LuEye /> View profile</a>
+          <a className="btn" href={PROFILE_PDF} download="MAM-MAM-Overseas-Company-Profile.pdf"><LuDownload /> Download PDF</a>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -273,7 +291,9 @@ export function About() {
       {highlights.length > 0 && <div className="ab-high">{highlights.map((x, i) => <div key={i} className="card ab-hl"><b>{x.value}</b><span>{x.label}</span></div>)}</div>}
     </div></section>}
 
-    <section className={`sec${a.leader.name ? "" : " alt"}`}><div className="wrap">
+    <section className="sec"><div className="wrap"><ProfileCard /></div></section>
+
+    <section className={`sec${a.leader.name ? " alt" : ""}`}><div className="wrap">
       <div className="eyebrow">Purpose</div><h2 className="mb20">Mission &amp; vision</h2>
       <div className="grid g2">{[a.mission, a.vision].map((m, i) => m.title && (
         <article key={i} className="card ab-mv"><span className="ab-num">0{i + 1}</span><h3>{m.title}</h3><p>{m.text}</p>
@@ -281,7 +301,7 @@ export function About() {
           {m.tag && <span className="ab-valtag">{m.tag}</span>}</article>))}</div>
     </div></section>
 
-    {a.docs.length > 0 && <section className={`sec${a.leader.name ? " alt" : ""}`}><div className="wrap">
+    {a.docs.length > 0 && <section className={`sec${a.leader.name ? "" : " alt"}`}><div className="wrap">
       <div className="eyebrow">Verified</div><h2 className="mb8">Licences &amp; official documents</h2>
       {a.docsIntro && <p className="muted mb20">{a.docsIntro}</p>}
       <div className="grid g3">{a.docs.map(d => (

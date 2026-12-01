@@ -1665,3 +1665,11 @@ select.need{border-color:#d97706;box-shadow:0 0 0 2px rgba(217,119,6,.18)}
 html.theme-switching *,html.theme-switching *::before,html.theme-switching *::after{transition:none!important}
 :root[data-theme="dark"] .st-tbl .st-due{color:#f07b72}:root[data-theme="dark"] .st-tbl .st-ok{color:#5cc58f}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .st-tbl .st-due{color:#f07b72}:root:not([data-theme="light"]) .st-tbl .st-ok{color:#5cc58f}}
+
+/* company profile card (About, Services) */
+.cp-card{display:flex;gap:28px;align-items:center;padding:24px}
+.cp-cover{flex:none;display:block;width:170px;border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(3,72,46,.25);transform:rotate(-2deg);transition:transform .2s}
+.cp-cover:hover{transform:rotate(0) scale(1.02)}
+.cp-cover img{display:block;width:100%;height:auto}
+.cp-txt{min-width:0}
+@media (max-width:640px){.cp-card{flex-direction:column;align-items:flex-start;gap:18px}.cp-cover{width:140px}}
