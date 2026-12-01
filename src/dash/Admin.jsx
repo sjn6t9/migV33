@@ -16,6 +16,7 @@ import { VisaAdmin, VisaPassportEntry } from "./Visa.jsx";
 import { FijiPassportEntry } from "./FijiPassports.jsx";
 import { HeadlinesAdmin } from "./Headlines.jsx";
 import { MySettings, Attendance, AttendanceSettings } from "./MySettings.jsx";
+import { PaidBy, whereWords } from "./Accounts.jsx";
 import { OfficeAccount, SalaryAdmin, MySalary, MoneyWithMe, BossApprovals, TransactionHistory, OtherAccounts, PassportDelivery } from "./Accounts.jsx";
 import { StatementsAdmin } from "./Statements.jsx";
 import { PassportEntry, PassportPick, ppLine } from "./Passports.jsx";
@@ -579,6 +580,8 @@ function AdminJobForm() {
 export function ClPayModal({ cid }) {
   const c = (store.S.clearances || []).find(x => x.id === cid); if (!c) return <p className="muted">File not found.</p>;
   const ag = (store.S.users || []).find(x => x.id === c.agentId); const p = c.payment || {}; const w = clPerson(c);
+  const guess = m => { const x = String(m || ""); const mfs = ["bKash", "Nagad", "Rocket (Dutch-Bangla)"].find(n => n.split(" ")[0].toLowerCase() === x.toLowerCase()); return mfs ? `Mobile banking · ${mfs}` : /^bank/i.test(x) ? "Bank transfer · " : "Cash"; };
+  const [to, setTo] = React.useState(() => { const g = guess(p.method); return g === "Bank transfer · " ? "Cash" : g; });
   return (
     <>
       <h3>Clearance payment</h3>
@@ -591,8 +594,13 @@ export function ClPayModal({ cid }) {
         {p.at && <tr><th>Sent</th><td>{ecDay(p.at)}</td></tr>}
       </tbody></table>
       {p.file && <button className="btn mt12" onClick={() => dlFile(p.file.data, p.file.name)}><LuEye /> View payment receipt</button>}
+      <div className="card mt16" style={{ padding: 14 }}>
+        <label className="f"><b>Where was this money received?</b></label>
+        <PaidBy value={to} onChange={setTo} people />
+        <p className="muted small mt8">It goes to: <b>{whereWords(to)}</b>. Office cash, banks and mobile wallets count in the Main account; money given to the MD, Director or Chairman counts in that boss's account (Money with me).</p>
+      </div>
       <div className="row tight mt16">
-        <button className="btn pri" onClick={() => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? It is added to the agent's account as a payment (the due goes down) and the file shows Paid.`, async () => { if (await act("admin.clPayment", { id: c.id, op: "approve" })) closeModal(); }, "Approve")}><LuCheck /> Approve payment</button>
+        <button className="btn pri" onClick={() => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? It is added to the agent's account as a payment (the due goes down) and counted in ${whereWords(to)}.`, async () => { if (await act("admin.clPayment", { id: c.id, op: "approve", to })) closeModal(); }, "Approve")}><LuCheck /> Approve payment</button>
         <button className="btn danger" onClick={() => confirmBox("Reject this receipt? Nothing is added to the agent's account and the agent is asked to send it again.", async () => { if (await act("admin.clPayment", { id: c.id, op: "reject" })) closeModal(); }, "Reject")}><LuX /> Reject</button>
       </div>
       <p className="muted small mt12">Approve adds {bdtFmt(p.amount)} to the agent's account as a payment, so the agent's due goes down. Reject adds nothing and asks the agent to send the receipt again.</p>
@@ -604,13 +612,13 @@ export function ClPayModal({ cid }) {
 export function ClPayCell({ c, onDone }) {
   const p = c.payment;
   if (!c.agentId || !["final", "approved"].includes(clStage(c))) return <span className="muted small">N/A</span>;
-  if (p?.status === "paid" || c.card?.feePaid) return <span className="ec-badge pay-paid">Paid</span>;
+  if (p?.status === "paid" || c.card?.feePaid) return <div className="stack6 small"><span className="ec-badge pay-paid">Paid</span>{p?.status === "paid" && p.to && <span className="muted">{`${bdtFmt(p.amount)} received in ${whereWords(p.to)}`}</span>}</div>;
   if (p?.status === "submitted") return (
     <div className="stack6 small">
       <span><b className="num">{bdtFmt(p.amount)}</b> · {p.method}{p.ref ? <> · <span className="num" data-notr>{p.ref}</span></> : null}</span>
       <div className="row tight nowrap">
         <button className="btn sm" title="View receipt" aria-label="View receipt" onClick={() => dlFile(p.file.data, p.file.name)}><LuEye /></button>
-        <button className="btn sm pri" onClick={() => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? It is added to the agent's account as a payment (the due goes down) and the file shows Paid.`, async () => { if (await act("admin.clPayment", { id: c.id, op: "approve" }) && onDone) onDone(); }, "Approve")}><LuCheck /> Approve</button>
+        <button className="btn sm pri" onClick={() => openModal("clPayCheck", { cid: c.id })}><LuCheck /> Check &amp; approve</button>
         <button className="btn sm danger" title="Reject" aria-label="Reject" onClick={() => confirmBox("Reject this receipt? Nothing is added to the agent's account and the agent is asked to send it again.", async () => { if (await act("admin.clPayment", { id: c.id, op: "reject" }) && onDone) onDone(); }, "Reject")}><LuX /></button>
       </div>
     </div>);

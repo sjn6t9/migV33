@@ -24,7 +24,7 @@ function Ways() { return <><option>Cash</option>
 /* "Person · md | Bank transfer · Sonali Bank PLC" ⇄ { k, via } */
 const splitP = v => { const m = /^Person · ([a-z]+)(?: \| (.+))?$/.exec(String(v || "")); return m ? { k: m[1], via: m[2] || "Cash" } : null; };
 /* method select used by both forms: Cash, mobile banking services, banks, cheque, and (main account only) the MD / Director / Chairman with the bank the money went to */
-function PaidBy({ value, onChange, people }) {
+export function PaidBy({ value, onChange, people }) {
   const L = people ? leadersList() : [], P = splitP(value);
   const main = <select value={P ? `Person · ${P.k}` : value} onChange={e => { const v = e.target.value; onChange(v.startsWith("Person · ") ? `${v} | ${P?.via && P.via !== "Cash" ? P.via : "Bank transfer · " + BANKS[0]}` : v); }}>
     {L.length > 0 && <optgroup label="Managing Director / Director / Chairman">{L.map(x => <option key={x.k} value={`Person · ${x.k}`}>{`${x.name} · ${x.title}`}</option>)}</optgroup>}
@@ -47,6 +47,8 @@ export function holderOf(method) {
   if (m.startsWith("Cheque")) return { key: "b:Cheque", kind: "bank", name: "Cheques (not yet deposited)" };
   return { key: "cash", kind: "cash", name: "Cash in office" };
 }
+/* "Main account · Cash in office" or "Sujon Islam · Managing Director's account · Sonali Bank PLC" */
+export const whereWords = method => { const h = holderOf(method); return h.kind === "person" ? `${personName(h.k)} (boss account) · ${h.via}` : `Main account · ${h.name}`; };
 const personName = k => { const l = leadersList().find(x => x.k === k) || LEAD0.find(x => x.k === k); return l ? `${l.name} · ${l.title}` : "Director"; };
 /* a boss's account (MD / Director / Chairman) is one running balance with the office:
    below 0 = the boss gave the office more than the office money they hold (the office owes them — an advance);

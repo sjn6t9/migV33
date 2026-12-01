@@ -2104,19 +2104,22 @@ A["agent.clPayment"] = async (d, u) => {
   notifyAdmins(`Clearance payment receipt: ${w?.name || "worker"} (${c.ref}), BDT ${amount} from ${agentName(u)}.`, "clearance");
   return { msg: "Payment receipt sent. The agency will check it and mark the file Paid." };
 };
-A["admin.clPayment"] = async ({ id: cid, op, note }, u) => {
+A["admin.clPayment"] = async ({ id: cid, op, note, to }, u) => {
   needPerm(u, "clearance"); const c = db.clearances.find(x => x.id === cid); must(c?.payment?.status === "submitted", "No payment receipt is waiting for this file.");
   const w = worker(c.workerId);
   if (op === "approve") {
-    c.payment.status = "paid"; c.payment.checkedAt = now(); c.payment.checkedBy = u.id; if (c.card) c.card.feePaid = true;
+    // where the money went: office cash / a bank / a wallet (Main account) or "Person · md | …" (that boss's account)
+    const where = str(to, 120) || "Cash", k = personOf(where); must(!k || leaders().some(x => x.k === k), "Choose the Managing Director, Director or Chairman.");
+    c.payment.status = "paid"; c.payment.checkedAt = now(); c.payment.checkedBy = u.id; c.payment.to = where; if (c.card) c.card.feePaid = true;
     // the money goes into the agent's account as a payment, so the agent's due goes down by the same amount
     const ag = c.agentId && db.users.find(x => x.id === c.agentId);
     if (ag && !c.payment.ledgerId) {
-      const l = { id: id("l"), at: now(), agentId: ag.id, cl: c.id, type: "payment", desc: clDesc("BMET clearance payment", c), amount: Number(c.payment.amount) || 0, date: now().slice(0, 10), method: c.payment.method || "", ref: c.payment.ref || "", status: "confirmed", clPay: true };
+      const l = { id: id("l"), at: now(), agentId: ag.id, cl: c.id, type: "payment", desc: clDesc("BMET clearance payment", c), amount: Number(c.payment.amount) || 0, date: now().slice(0, 10), method: where, ref: c.payment.ref || "", status: "confirmed", confirmedAt: now(), clPay: true };
       db.ledger.push(l); c.payment.ledgerId = l.id;
     }
     notify(c.agentId, `Payment approved for ${w?.name || "your worker"} (${c.ref}). BDT ${c.payment.amount} is added to your account and the file is Paid.`);
-    return { msg: `Payment approved. BDT ${c.payment.amount} is added to ${ag ? agentName(ag) : "the agent"}'s account.` };
+    const L = k && leaders().find(x => x.k === k);
+    return { msg: `Payment approved. BDT ${c.payment.amount} is added to ${ag ? agentName(ag) : "the agent"}'s account and counted ${L ? `in ${L.name}'s account (${L.title})` : "in the Main account"}.` };
   }
   must(op === "reject", "Unknown action.");
   c.payment.status = "rejected"; c.payment.note = str(note, 300); c.payment.checkedAt = now();
