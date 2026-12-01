@@ -54,13 +54,14 @@ export function Agent({ u }) {
   const C = S.clearances.filter(c => c.agentId === u.id).sort((a, b) => b.created.localeCompare(a.created));
   const A = S.applications.filter(a => a.agentId === u.id).sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
   const bal = balanceOf(u.id); const active = u.status === "active";
+  const myWorkers = new Set([...(S.passports || []).filter(p => (p.lists || [p.fiji && "fiji", p.info && "ksa"]).some(l => l === "ksa" || l === "fiji")).map(p => String(p.passport).toUpperCase()), ...(S.myVisa || []).map(v => String(v.passport).toUpperCase())]).size;
   const banner = !active && <div className="notice">Your agent account is waiting for approval by the agency. You can add workers now; clearance and job applications open after approval.</div>;
   let body;
 
   if (t === "overview") body = <>
     <div className="row"><Avatar name={u.name} src={ag.docs?.photo?.data} size={56} /><h2>{ag.business || u.name}</h2></div>{banner}
     {AGENT_DOCS.some(([k]) => !ag.docs?.[k]) && <div className="notice">Your profile documents are incomplete. <button className="btn link sm" onClick={() => setTab("agent", "profile")}>Upload photo, NID and trade licence</button></div>}
-    <Tiles items={[[(S.myVisa || []).length, "My workers"], [C.filter(open).length, "Clearance in progress"], [C.filter(c => c.card).length, "Clearance cards received"], [A.length, "Job applications"], [bdtFmt(bal), "Balance due to agency", true]]} />
+    <Tiles items={[[myWorkers, "My workers"], [C.filter(open).length, "Clearance in progress"], [C.filter(c => c.card).length, "Clearance cards received"], [A.length, "Job applications"], [bdtFmt(bal), "Balance due to agency", true]]} />
     <div className="row">
       <button className="btn pri" onClick={() => setTab("agent", "clearance")}><LuStamp /> New clearance application</button>
       <button className="btn" onClick={() => setTab("agent", "jobs")}><LuBriefcase /> Apply workers to a job</button>
@@ -88,16 +89,22 @@ export function Agent({ u }) {
   }
 
   if (t === "workers") {
-    // only the workers the office entered for this agent in Visa applications
-    const V = [...(S.myVisa || [])].sort((x, y) => String(y.created || "").localeCompare(String(x.created || "")));
+    // the agent's workers the office entered in Passport Entry › Visa applications entry (KSA / Fiji), and in the KSA HR files
+    const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase();
+    const lists = p => p.lists || [p.fiji && "fiji", p.info && "ksa", !p.fiji && !p.info && "bmet"].filter(Boolean);
+    const pp = (S.passports || []).filter(p => lists(p).some(l => l === "ksa" || l === "fiji")).map(p => ({ k: "p" + p.id, name: p.name, passport: p.passport, country: p.country || (lists(p).includes("fiji") ? "Fiji" : "Saudi Arabia"), profession: p.fiji?.profession || p.info?.profession || "", status: <PpStatus p={p} />, at: p.at || p.created || "" }));
+    const seen = new Set(pp.map(x => nP(x.passport)));
     const vb = s => (s === "Stamped" || s === "Issued" ? "s-approved" : s === "Rejected" || s === "Cancelled" ? "s-rejected" : "pay-pending");
+    const hr = (S.myVisa || []).filter(v => !seen.has(nP(v.passport))).map(v => ({ k: "v" + v.id, name: v.name, passport: v.passport, country: v.country === "KSA" ? "Saudi Arabia" : v.country, profession: v.profession, status: <><span className={`ec-badge ${vb(v.visaStatus)}`}>{`Visa ${v.visaStatus || "Pending"}`}</span>{v.visaNo ? <div className="muted small num" data-notr>{v.visaNo}</div> : null}{v.mofaStatus ? <div className="muted small">{`MOFA: ${v.mofaStatus}`}</div> : null}</>, at: v.created || "" }));
+    const clOf = n => C.find(c => nP(c.passport || worker(c.workerId)?.passport) === nP(n));
+    const V = [...pp, ...hr].sort((x, y) => String(y.at).localeCompare(String(x.at)));
     body = <>
       <h2>My workers</h2>
-      <p className="muted">Your workers entered by the agency in Visa applications, with their medical, MOFA and visa status.</p>
-      {V.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>Country</th><th>Profession</th><th>Medical</th><th>MOFA</th><th>Visa</th><th>Added</th></tr></thead><tbody>
-        {V.map((v, i) => <tr key={v.id}><td>{i + 1}</td><td data-notr><b>{v.name}</b></td><td className="num" data-notr>{v.passport}{v.expiry ? <div className="muted small">Exp. {fdate(v.expiry)}</div> : null}</td><td>{v.country}</td><td>{v.profession || "—"}</td>
-          <td>{v.medical || "—"}</td><td>{v.mofaStatus || "—"}</td><td><span className={`ec-badge ${vb(v.visaStatus)}`}>{v.visaStatus || "Pending"}</span>{v.visaNo ? <div className="muted small num" data-notr>{v.visaNo}{v.visaDate ? ` · ${fdate(v.visaDate)}` : ""}</div> : null}</td>
-          <td className="num">{v.created ? fdate(v.created) : "—"}</td></tr>)}
+      <p className="muted">Your workers entered by the agency in Visa applications, with their status.</p>
+      {V.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>Country</th><th>Profession</th><th>Status</th><th>Added</th></tr></thead><tbody>
+        {V.map((v, i) => { const c = clOf(v.passport); return <tr key={v.k}><td>{i + 1}</td><td data-notr><b>{v.name}</b></td><td className="num" data-notr>{v.passport}</td><td>{v.country || "—"}</td><td>{v.profession || "—"}</td>
+          <td>{c ? <><span className={`ec-badge ${ecStatus(c)[1]}`}>{ecStatus(c)[0]}</span><div className="muted small">BMET clearance</div></> : v.status}</td>
+          <td className="num">{v.at ? fdate(v.at) : "—"}</td></tr>; })}
       </tbody></table></div> : <Empty>No workers yet. Workers appear here when the agency enters them in Visa applications.</Empty>}
     </>;
   }
@@ -212,7 +219,7 @@ export function Agent({ u }) {
 
   return (
     <div className="wrap dash">
-      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, (S.myVisa || []).length], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["account", "Account", LuWallet]]} />
+      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, myWorkers], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["account", "Account", LuWallet]]} />
       <div className="panel">{body}</div>
     </div>
   );
