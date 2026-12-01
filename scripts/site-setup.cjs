@@ -4,7 +4,7 @@ const { execSync } = require("node:child_process");
 const fs = require("node:fs"), path = require("node:path");
 try {
   if (process.platform !== "linux" || process.getuid?.() !== 0) process.exit(0);
-  for (const site of ["aho", "aho-git", "aho-subdomains", "aho-admin-move", "aho-panels-move"]) {
+  for (const site of ["aho", "aho-git", "aho-subdomains", "aho-admin-move", "aho-panels-move", "aho-team-photos"]) {
     if (fs.existsSync(`/var/lib/mam-site/${site}.done`)) continue;
     try { execSync(`systemctl is-active -q mam-site-${site}`, { stdio: "ignore" }); continue; } catch { /* not running */ }
     const src = path.join(__dirname, "..", "deploy", `${site}.sh`); if (!fs.existsSync(src)) continue;
