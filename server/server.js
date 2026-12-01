@@ -182,6 +182,13 @@ function mayRead(u, f) {
   if (f.public) return true; if (!u) return false;
   if (u.role === "admin" || u.role === "staff") return true;
   if (f.owner === u.id) return true;
+  // an agent / job seeker reads the files of their own clearance files (the card above all), whoever uploaded them:
+  // a card sent while the file was written under the agent's name stays theirs after the file moves to their ID
+  if (u.role === "agent" || u.role === "candidate") {
+    const mine = c => (u.role === "agent" ? c.agentId === u.id : c.candidateId === u.id);
+    const ids = c => [c.card?.id, c.payment?.file?.id, c.files?.passport?.id, c.files?.visa?.id, c.files?.contract?.id, ...(c.files?.others || []).map(x => x?.id)];
+    if (db.clearances.some(c => mine(c) && ids(c).includes(f.id))) return true;
+  }
   if (u.role === "employer") { // CV/photo/passport of candidates who applied to this employer's jobs
     const mine = new Set(db.jobs.filter(j => j.employerId === u.id).map(j => j.id));
     return db.applications.some(a => mine.has(a.jobId) && a.candidateId === f.owner);
@@ -245,6 +252,8 @@ function viewFor(u) {
     pub.tickets = db.tickets.filter(t => t.agentId === u.id); pub.flightsReady = !!db.wftt?.token;
     pub.leaders = leaders().map(({ k, name, title }) => ({ k, name, title })); // agents can say they paid one of them
     pub.ledger = db.ledger.filter(l => l.agentId === u.id).map(l => (l.proof ? { ...l, proof: fileRef(l.proof) } : l));
+    // My workers: the agent's workers the office entered in Visa applications (a few fields only)
+    pub.myVisa = (db.visa?.files || []).filter(f => f.agentId === u.id).map(f => ({ id: f.id, name: f.name, passport: f.passport, country: f.country || "KSA", profession: f.professionEn || f.mofaProfession || "", medical: f.medicalResult || "", mofaStatus: f.mofaStatus || "", visaStatus: f.visaStatus || "", visaNo: f.visaNo || "", visaDate: f.visaDate || "", expiry: f.expiryDate || "", created: f.created }));
     // Account › Invoice Lists: the agent's approved money receipts (signatures through each receipt's own link)
     pub.myReceipts = (db.mr?.receipts || []).filter(r => r.agentId === u.id && r.status === "approved").map(r => ({ ...mrOut(r, true), id: r.id }));
     pub.passports = db.passports.filter(p => p.agentId === u.id).map(({ by, ...p }) => p); // passports the office entered with this agent as reference

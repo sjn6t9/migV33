@@ -60,7 +60,7 @@ export function Agent({ u }) {
   if (t === "overview") body = <>
     <div className="row"><Avatar name={u.name} src={ag.docs?.photo?.data} size={56} /><h2>{ag.business || u.name}</h2></div>{banner}
     {AGENT_DOCS.some(([k]) => !ag.docs?.[k]) && <div className="notice">Your profile documents are incomplete. <button className="btn link sm" onClick={() => setTab("agent", "profile")}>Upload photo, NID and trade licence</button></div>}
-    <Tiles items={[[W.length, "My workers"], [C.filter(open).length, "Clearance in progress"], [C.filter(c => c.card).length, "Clearance cards received"], [A.length, "Job applications"], [bdtFmt(bal), "Balance due to agency", true]]} />
+    <Tiles items={[[(S.myVisa || []).length, "My workers"], [C.filter(open).length, "Clearance in progress"], [C.filter(c => c.card).length, "Clearance cards received"], [A.length, "Job applications"], [bdtFmt(bal), "Balance due to agency", true]]} />
     <div className="row">
       <button className="btn pri" onClick={() => setTab("agent", "clearance")}><LuStamp /> New clearance application</button>
       <button className="btn" onClick={() => setTab("agent", "jobs")}><LuBriefcase /> Apply workers to a job</button>
@@ -88,52 +88,17 @@ export function Agent({ u }) {
   }
 
   if (t === "workers") {
-    const e0 = ui.editWorker ? worker(ui.editWorker) : null; const w = e0 || {};
-    const save = e => {
-      const [d] = formData(e); const pass = d.passport.trim().toUpperCase();
-      if (S.workers.some(x => x.passport.toUpperCase() === pass && x.id !== ui.editWorker)) return toast("A worker with this passport number is already registered.");
-      const form = e.currentTarget;
-      act("agent.workerSave", { ...d, id: e0?.id }).then(r => { if (!r) return; if (e0) { ui.editWorker = null; commit(); } else form.reset(); });
-    };
-    const del = w => {
-      if (S.clearances.some(c => c.workerId === w.id && c.status !== "rejected") || S.applications.some(a => a.workerId === w.id)) return toast("This worker has a clearance file or job application, so they cannot be removed.");
-      confirmBox(`Remove ${w.name} from your list?`, () => act("agent.workerDelete", { id: w.id }), "Remove");
-    };
-    // the office's Passport Entry for the same passport: its status shows here until the file is in BMET clearance
-    const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase();
-    const ppOf = n => (S.passports || []).find(p => nP(p.passport) === nP(n));
-    const ppOnly = (S.passports || []).filter(p => !W.some(w => nP(w.passport) === nP(p.passport)));
-    const BS = S.bhcSent || {}, bhcOf = n => BS[nP(n)];
-    const bhcOnly = Object.entries(BS).filter(([pp]) => !W.some(w => nP(w.passport) === pp) && !ppOnly.some(p => nP(p.passport) === pp));
-    const clOf = n => C.find(c => nP(c.passport || worker(c.workerId)?.passport) === nP(n));
+    // only the workers the office entered for this agent in Visa applications
+    const V = [...(S.myVisa || [])].sort((x, y) => String(y.created || "").localeCompare(String(x.created || "")));
+    const vb = s => (s === "Stamped" || s === "Issued" ? "s-approved" : s === "Rejected" || s === "Cancelled" ? "s-rejected" : "pay-pending");
     body = <>
       <h2>My workers</h2>
-      <form className="card fgrid" onSubmit={save} key={e0?.id || "new"}>
-        <h3 className="full">{e0 ? "Edit worker" : "Add a worker"}</h3>
-        <Field label="Full name (as in passport)"><input type="text" name="name" defaultValue={w.name} required /></Field>
-        <Field label="Father's name"><input type="text" name="father" defaultValue={w.father} /></Field>
-        <Field label="Passport number"><input type="text" name="passport" defaultValue={w.passport} required /></Field>
-        <Field label="Passport expiry"><input type="date" name="passportExpiry" defaultValue={w.passportExpiry} /></Field>
-        <Field label="Date of birth"><input type="date" name="dob" defaultValue={w.dob} /></Field>
-        <Field label="Mobile number"><input type="tel" name="phone" defaultValue={w.phone} /></Field>
-        <Field label="District"><input type="text" name="district" defaultValue={w.district} /></Field>
-        <Field label="Trade"><input type="text" name="trade" defaultValue={w.trade} placeholder="e.g. Mason" /></Field>
-        <Field label="Experience (years)"><input type="number" name="experience" min="0" defaultValue={w.experience ?? 0} /></Field>
-        <div className="full row"><button className="btn pri" type="submit">{e0 ? "Save changes" : <><LuPlus /> Add worker</>}</button>{e0 && <button className="btn" type="button" onClick={() => { ui.editWorker = null; commit(); }}>Cancel</button>}</div>
-      </form>
-      <div className="tbl"><table><thead><tr><th>Worker</th><th>Passport</th><th>Trade</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-        {W.length || ppOnly.length || bhcOnly.length ? W.map(w => { const c = C.find(x => x.workerId === w.id); return (
-          <tr key={w.id}><td><b>{w.name}</b><div className="muted small">{w.district}{w.phone ? ` · ${w.phone}` : ""}</div></td><td className="num">{w.passport}<div className="muted small">Exp. {fdate(w.passportExpiry)}</div></td>
-            <td>{w.trade || "—"} <span className="muted small">{w.experience ? `${w.experience} yr` : ""}</span></td><td>{c ? <><Pill s={c.status} label={c.status === "custom" ? c.statusText : undefined} /><div className="muted small">BMET clearance</div></> : bhcOf(w.passport) ? <BhcStatus x={bhcOf(w.passport)} /> : <PpStatus p={ppOf(w.passport)} />}</td>
-            <td><div className="row tight nowrap"><button className="btn sm" onClick={() => { ui.editWorker = w.id; commit(); window.scrollTo(0, 0); }}><LuPencil /> Edit</button>
-              {!c && <button className="btn sm" onClick={() => { ui.clWorker = w.id; setTab("agent", "clearance"); }}><LuStamp /> Apply clearance</button>}
-              <button className="btn sm danger" onClick={() => del(w)} aria-label={`Remove ${w.name}`}><LuTrash2 /></button></div></td></tr>); })
-          .concat(ppOnly.map(p => <tr key={p.id}><td><b data-notr>{p.name}</b><div className="muted small">Entered by the office</div></td><td className="num" data-notr>{p.passport}</td>
-            <td>{p.fiji?.profession || "—"}</td><td>{(c => c ? <><Pill s={c.status} label={c.status === "custom" ? c.statusText : undefined} /><div className="muted small">BMET clearance</div></> : bhcOf(p.passport) ? <BhcStatus x={bhcOf(p.passport)} /> : <PpStatus p={p} />)(clOf(p.passport))}</td><td><span className="muted small">{p.country || ""}</span></td></tr>))
-          .concat(bhcOnly.map(([pp, x]) => <tr key={"bhc" + pp}><td><b data-notr>{x.name}</b><div className="muted small">Entered by the office</div></td><td className="num" data-notr>{pp}</td><td>—</td>
-            <td>{(c => c ? <><Pill s={c.status} label={c.status === "custom" ? c.statusText : undefined} /><div className="muted small">BMET clearance</div></> : <BhcStatus x={x} />)(clOf(pp))}</td><td><span className="muted small">{x.country}</span></td></tr>))
-          : <tr><td colSpan={5}><Empty>No workers yet. Add your first worker above.</Empty></td></tr>}
-      </tbody></table></div>
+      <p className="muted">Your workers entered by the agency in Visa applications, with their medical, MOFA and visa status.</p>
+      {V.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>Country</th><th>Profession</th><th>Medical</th><th>MOFA</th><th>Visa</th><th>Added</th></tr></thead><tbody>
+        {V.map((v, i) => <tr key={v.id}><td>{i + 1}</td><td data-notr><b>{v.name}</b></td><td className="num" data-notr>{v.passport}{v.expiry ? <div className="muted small">Exp. {fdate(v.expiry)}</div> : null}</td><td>{v.country}</td><td>{v.profession || "—"}</td>
+          <td>{v.medical || "—"}</td><td>{v.mofaStatus || "—"}</td><td><span className={`ec-badge ${vb(v.visaStatus)}`}>{v.visaStatus || "Pending"}</span>{v.visaNo ? <div className="muted small num" data-notr>{v.visaNo}{v.visaDate ? ` · ${fdate(v.visaDate)}` : ""}</div> : null}</td>
+          <td className="num">{v.created ? fdate(v.created) : "—"}</td></tr>)}
+      </tbody></table></div> : <Empty>No workers yet. Workers appear here when the agency enters them in Visa applications.</Empty>}
     </>;
   }
 
@@ -247,7 +212,7 @@ export function Agent({ u }) {
 
   return (
     <div className="wrap dash">
-      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, W.length], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["account", "Account", LuWallet]]} />
+      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, (S.myVisa || []).length], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["account", "Account", LuWallet]]} />
       <div className="panel">{body}</div>
     </div>
   );
@@ -269,15 +234,19 @@ const ecPay = c => {
 };
 const ecDate = iso => { const d = new Date(iso); return isNaN(d) ? "N/A" : `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`; };
 const PAY_LABEL = { na: "N/A", paid: "Paid", unpaid: "Unpaid", pending: "Payment Pending" };
-const TYPES = [["all", "All Types"], ["open", "In progress"], ["approved", "Approved"], ["card", "Card received"], ["rejected", "Rejected"]];
+const TYPES = [["all", "All Types"], ["open", "In progress"], ["bhc", "Mail sent to BHC"], ["approved", "Approved"], ["card", "Card received"], ["rejected", "Rejected"]];
 
 function ClearanceList({ C, W, active }) {
   const [q, setQ] = React.useState(""); const [type, setType] = React.useState("all");
   const [per, setPer] = React.useState(10); const [page, setPage] = React.useState(1);
   const [full, setFull] = React.useState(false); const [spin, setSpin] = React.useState(false);
   const [form, setForm] = React.useState(!!ui.clWorker);
-  const rows = C.map(c => ({ c, w: worker(c.workerId) || { name: "Removed worker", passport: "" } }))
-    .filter(({ c }) => type === "all" || (type === "open" ? open(c) : type === "card" ? !!c.card : c.status === type))
+  // the agent's workers in the office's Mail to BHC letters, until their clearance file exists
+  const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase();
+  const clPP = new Set(C.map(c => nP(c.passport || worker(c.workerId)?.passport)));
+  const bhc = Object.entries(store.S.bhcSent || {}).filter(([pp]) => !clPP.has(nP(pp))).map(([pp, x]) => ({ bhc: x, w: { name: x.name, passport: pp }, at: x.date }));
+  const rows = [...bhc, ...C.map(c => ({ c, w: worker(c.workerId) || { name: "Removed worker", passport: "" }, at: c.created }))].sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")))
+    .filter(({ c }) => type === "all" || (type === "bhc" ? !c : !c ? false : type === "open" ? open(c) : type === "card" ? !!c.card : c.status === type))
     .filter(({ c, w }) => { const k = q.trim().toLowerCase(); return !k || [c.ref, w.name, w.passport].some(v => String(v || "").toLowerCase().includes(k)); });
   const pages = Math.max(1, Math.ceil(rows.length / per)); const pg = Math.min(page, pages);
   const shown = rows.slice((pg - 1) * per, pg * per);
@@ -285,7 +254,7 @@ function ClearanceList({ C, W, active }) {
   const exportCsv = () => {
     const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [["SL", "Worker name", "Passport No", "EC Ref No", "Country", "Status", "Submission Date", "Payment Status"].map(esc).join(",")]
-      .concat(rows.map(({ c, w }, i) => [i + 1, w.name, w.passport, c.ref, c.country, ecStatus(c)[0], ecDate(c.created), PAY_LABEL[ecPay(c)]].map(esc).join(",")));
+      .concat(rows.map(({ c, w, bhc: x }, i) => (c ? [i + 1, w.name, w.passport, c.ref, c.country, ecStatus(c)[0], ecDate(c.created), PAY_LABEL[ecPay(c)]] : [i + 1, w.name, w.passport, "", x.country, "Mail sent to BHC", ecDate(x.date), ""]).map(esc).join(",")));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
     a.download = `EC-Applications-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -308,7 +277,11 @@ function ClearanceList({ C, W, active }) {
         <label className="ec-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} placeholder="EC Ref No, name or passport" /><LuSearch /></label>
       </div>
       <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>EC Ref No</th><th>Country</th><th>Status</th><th>Submission Date</th><th>Payment Status</th><th>Option</th></tr></thead><tbody>
-        {shown.length ? shown.map(({ c, w }, i) => { const pay = ecPay(c); return (
+        {shown.length ? shown.map(({ c, w, bhc: x }, i) => { if (!c) return (
+          <tr key={"bhc" + w.passport}>
+            <td>{(pg - 1) * per + i + 1}</td><td><b data-notr>{w.name}</b></td><td className="num" data-notr>{w.passport}</td><td className="muted">—</td><td>{x.country || "—"}</td>
+            <td><span className="ec-badge s-bhc">Mail sent to BHC</span></td><td className="num">{ecDate(x.date)}</td><td className="muted">—</td><td className="muted small">Entered by the office</td>
+          </tr>); const pay = ecPay(c); return (
           <tr key={c.id}>
             <td>{(pg - 1) * per + i + 1}</td>
             <td><b>{w.name}</b></td>
@@ -320,10 +293,10 @@ function ClearanceList({ C, W, active }) {
             <td><span className={`ec-badge pay-${pay}`}>{PAY_LABEL[pay]}</span>{pay === "unpaid" && c.payment?.status === "rejected" && <div className="small bad mt4">{c.payment.note ? `Receipt not accepted: ${c.payment.note}` : "Receipt not accepted"}</div>}</td>
             <td><div className="ec-opts">
               <button className="ec-ico view" title="View details" aria-label="View details" onClick={() => openModal("clearance", { cid: c.id })}><LuEye /></button>
-              {c.card && <button className="ec-ico pdf" title="Download clearance card" aria-label="Download clearance card" onClick={() => downloadFile(c.card.data, cardFileName(c))}><LuFileText /></button>}
+              {c.card && <button className="ec-ico pdf" title="Download clearance card" aria-label="Download clearance card" onClick={() => downloadFile(c.card.data, cardFileName(c))}><LuDownload /></button>}
               {pay === "unpaid" && <button className="ec-ico pay" title="Submit payment receipt" aria-label="Submit payment receipt" onClick={() => openModal("clPay", { cid: c.id })}><LuBanknote /></button>}
             </div></td>
-          </tr>); }) : <tr><td colSpan={9}><Empty>{C.length ? "No application matches your search." : "No clearance applications yet."}</Empty></td></tr>}
+          </tr>); }) : <tr><td colSpan={9}><Empty>{C.length || bhc.length ? "No application matches your search." : "No clearance applications yet."}</Empty></td></tr>}
       </tbody></table></div>
       {rows.length > 0 && <div className="row between mt8 ec-foot"><span className="muted small">{`Showing ${(pg - 1) * per + 1} to ${Math.min(pg * per, rows.length)} of ${rows.length} entries`}</span>
         <div className="row tight"><button className="btn sm" disabled={pg <= 1} onClick={() => setPage(pg - 1)}>Previous</button><span className="small b">{pg} / {pages}</span><button className="btn sm" disabled={pg >= pages} onClick={() => setPage(pg + 1)}>Next</button></div></div>}
