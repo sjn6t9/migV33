@@ -1504,9 +1504,10 @@ function raimsPageStamp(txt) {
     const job = between(head, "Job Title", " Title in Bangla| Salary Range| Category Count").toUpperCase();
     const sal = between(head, "Job Position - \\d+ Salary", " Salary Mode") || between(head, "Salary Range", " Category Count");
     const salary = sal.replace(/(\d+)\.00\b/, "$1");
+    const jobRef = (/Job Ref No\s*([A-Z]{2}-[A-Z0-9]+-\d{4}-\d+)/i.exec(head) || [])[1] || "";
     for (const e of chunk.split(/Employee Information - \d+/).slice(1)) {
       const passport = (/Passport Number ([A-Z]{1,2}\d{7,8})/.exec(e) || [])[1]; if (!passport) continue;
-      out.set(passport, { name: between(e, "^\\s*Name", " Father|Mother| Gender"), mobile: between(e, "Phone Number", " Passport Number| Permanent Address| NID"), address: between(e, "Permanent Address", " Passport Issue Date| Passport Expire Date| Visa Type"),
+      out.set(passport, { jobRef, name: between(e, "^\\s*Name", " Father|Mother| Gender"), mobile: between(e, "Phone Number", " Passport Number| Permanent Address| NID"), address: between(e, "Permanent Address", " Passport Issue Date| Passport Expire Date| Visa Type"),
         visaNo: between(e, "Visa Number", " Referral ID| Sponsor ID| Sticker Number| Returnee| Employee Documents"), job, salary, employer, empAddress, empPhone: [empPhone, (/Contact Person Name .*? Contact Information\s*(.*?)\s*(?:Job Information|$)/.exec(head) || [])[1] || ""].filter((x, i, a) => /\d{5,}/.test(x) && a.indexOf(x) === i).join(", ") });
     }
   }
@@ -1953,7 +1954,9 @@ A["admin.raims"] = async (d, u) => {
       }
       for (const x of people) { if (!x.ic) x.ic = icLabel || icp; if (!x.country) x.country = country2; }
       lastRaims.set("page", { url: pg.url, html: pg.text.slice(0, 600000) });
-      if (d.stamp) { const M = raimsPageStamp(txt), ord = [...M.keys()], at = x => { const i = ord.indexOf(x.passport); return i < 0 ? 1e6 : i; };
+      // RAIMS shows the employer blocks in a different order on each load; their Job Ref Nos (…-610198, …-610199) are the file's fixed serial
+      if (d.stamp) { const M = raimsPageStamp(txt), refN = v => Number((/(\d+)$/.exec(v?.jobRef || "") || [])[1]) || 1e12;
+        const ord = [...M.entries()].map(([k, v], i) => [k, refN(v), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([k]) => k), at = x => { const i = ord.indexOf(x.passport); return i < 0 ? 1e6 : i; };
         people.sort((a, b) => at(a) - at(b)); // the workers in the RAIMS file's own order (its serial)
         for (const x of people) { const m = M.get(x.passport); if (m) x.info = { ...m, ...Object.fromEntries(Object.entries(x.info || {}).filter(([, v]) => v)) }; } }
       return { people, txt, title, url: pg.url, tables, hints: dataHints(pg.text) };
