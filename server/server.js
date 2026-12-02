@@ -164,12 +164,20 @@ const SIG = [["pdf", "application/pdf", b => b.slice(0, 5).toString() === "%PDF-
   ["m4a", "audio/mp4", b => b.slice(4, 8).toString() === "ftyp"], ["mp3", "audio/mpeg", b => b.slice(0, 3).toString() === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)],
   ["wav", "audio/wav", b => b.slice(0, 4).toString() === "RIFF" && b.slice(8, 12).toString() === "WAVE"]];
 /* f = { name, data: "data:...;base64,..." }; kinds limit which formats are accepted */
-function storeFile(f, owner, { images = true, pdf = true, word = false, audio = false, isPublic = false, chat = null } = {}) {
+// Mail attachments: office documents and archives too (served only as downloads)
+const ANY_DOC = { xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ppt: "application/vnd.ms-powerpoint", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", txt: "text/plain", csv: "text/csv", rtf: "application/rtf", zip: "application/zip", rar: "application/vnd.rar", "7z": "application/x-7z-compressed",
+  gif: "image/gif", heic: "image/heic", heif: "image/heif", tif: "image/tiff", tiff: "image/tiff", bmp: "image/bmp", odt: "application/vnd.oasis.opendocument.text", ods: "application/vnd.oasis.opendocument.spreadsheet", mp4: "video/mp4", mov: "video/quicktime" };
+function storeFile(f, owner, { images = true, pdf = true, word = false, audio = false, any = false, maxSize = MAX_FILE, isPublic = false, chat = null } = {}) {
   must(f && typeof f.data === "string" && f.data.startsWith("data:"), "File is missing.");
   const buf = Buffer.from(f.data.slice(f.data.indexOf(",") + 1), "base64");
-  must(buf.length > 0, "File is empty."); must(buf.length <= MAX_FILE, "File is larger than 6 MB.");
-  const sig = SIG.find(s => s[2](buf)); must(sig, "Unsupported file. Upload PDF or JPG.");
-  const ok = (["jpg", "png", "webp"].includes(sig[0]) && images) || (sig[0] === "pdf" && pdf) || (["doc", "docx"].includes(sig[0]) && word) || (["webm", "ogg", "m4a", "mp3", "wav"].includes(sig[0]) && audio);
+  must(buf.length > 0, "File is empty."); must(buf.length <= maxSize, `File is larger than ${Math.round(maxSize / 1048576)} MB.`);
+  let sig = SIG.find(s => s[2](buf));
+  if (any) { const ext = (/\.([a-z0-9]{1,5})$/i.exec(String(f.name || "")) || [])[1]?.toLowerCase();
+    if (ext && ANY_DOC[ext] && (!sig || ["doc", "docx"].includes(sig[0]) || (sig[0] === "pdf" && ext !== "pdf"))) sig = [ext, ANY_DOC[ext], null];
+    must(sig, "This kind of file cannot be attached. Send PDF, JPG, PNG, Word, Excel, PowerPoint, text, CSV or ZIP."); }
+  must(sig, "Unsupported file. Upload PDF or JPG.");
+  const ok = any || (["jpg", "png", "webp"].includes(sig[0]) && images) || (sig[0] === "pdf" && pdf) || (["doc", "docx"].includes(sig[0]) && word) || (["webm", "ogg", "m4a", "mp3", "wav"].includes(sig[0]) && audio);
   must(ok, images && !pdf ? "Upload a photo (JPG)." : "Upload a PDF or JPG file.");
   const fid = id("f"); fs.writeFileSync(path.join(DATA_DIR, "files", fid), buf);
   const name = str(f.name, 120).replace(/[^\w.\- ]+/g, "_") || `file.${sig[0]}`;
@@ -188,6 +196,7 @@ function mayRead(u, f) {
     const mine = c => (u.role === "agent" ? c.agentId === u.id : c.candidateId === u.id);
     const ids = c => [c.card?.id, c.payment?.file?.id, c.files?.passport?.id, c.files?.visa?.id, c.files?.contract?.id, ...(c.files?.others || []).map(x => x?.id)];
     if (db.clearances.some(c => mine(c) && ids(c).includes(f.id))) return true;
+    if (u.role === "agent" && f.mail && (db.mail || []).some(m => m.agentId === u.id && m.id === f.mail)) return true;
   }
   if (u.role === "employer") { // CV/photo/passport of candidates who applied to this employer's jobs
     const mine = new Set(db.jobs.filter(j => j.employerId === u.id).map(j => j.id));
@@ -253,6 +262,7 @@ function viewFor(u) {
     pub.leaders = leaders().map(({ k, name, title }) => ({ k, name, title })); // agents can say they paid one of them
     pub.ledger = db.ledger.filter(l => l.agentId === u.id).map(l => (l.proof ? { ...l, proof: fileRef(l.proof) } : l));
     // My workers: the agent's workers the office entered in Visa applications (a few fields only)
+    pub.mail = db.mail.filter(m => m.agentId === u.id).map(mailView);
     pub.myVisa = (db.visa?.files || []).filter(f => f.agentId === u.id).map(f => ({ id: f.id, name: f.name, passport: f.passport, country: f.country || "KSA", profession: f.professionEn || f.mofaProfession || "", medical: f.medicalResult || "", mofaStatus: f.mofaStatus || "", visaStatus: f.visaStatus || "", visaNo: f.visaNo || "", visaDate: f.visaDate || "", expiry: f.expiryDate || "", created: f.created }));
     // Account › Invoice Lists: the agent's approved money receipts (signatures through each receipt's own link)
     pub.myReceipts = (db.mr?.receipts || []).filter(r => r.agentId === u.id && r.status === "approved").map(r => ({ ...mrOut(r, true), id: r.id }));
@@ -268,6 +278,7 @@ function viewFor(u) {
       clearances: db.clearances.map(cleanCl), ledger: db.ledger, tickets: db.tickets, users: db.users.map(x => cleanUser(x, true))
     });
     if (can(u, "jobs")) pub.jobTemplates = db.jobTemplates;
+    if (can(u, "mail") || u.role === "admin") pub.mail = db.mail.map(mailView);
     { const ks = personalKeysOf(u); if (ks.length) pub.personal = leaders().filter(x => ks.includes(x.k)).map(x => ({ k: x.k, name: x.name, title: x.title, rows: personalRows(x.k) })); }
     if (can(u, "office")) pub.office = { entries: db.office.entries, auto: officeAuto(), leaders: leaders(), from: db.office.from || "" };
     { const me = leaders().find(x => x.uid === u.id); if (isStaffRole(u)) { const ow = me ? me.k : `u:${u.id}`; pub.myKhata = db.khata.filter(x => x.owner === ow); } if (me) pub.myMoney = { entries: [...db.office.entries.filter(e => e.people?.includes(me.k)), ...officeAuto().filter(e => personOf(e.method) === me.k)], me, delegates: delegatesOf(me.k),
@@ -3212,6 +3223,54 @@ if (!db.khata) db.khata = [];
    A money receipt can put part (or all) of its amount here: the agent's account gets the whole payment,
    the Main account (or the boss's office account) only the rest; the personal part is in neither of them. */
 if (!db.personal) db.personal = { entries: [] };
+/* ---------- Mail: the office (admin / staff with "Mail") and each agent write to each other, with attachments ----------
+   one conversation per subject (thread); "out" = from the office to the agent, "in" = from the agent to the office */
+if (!db.mail) db.mail = [];
+const MAIL_MAX = 10 * 1048576;
+const mailView = m => ({ ...m, files: (m.files || []).map(fileRef) });
+async function mailEmail(m, ag) { // the agent also gets the office's mail by email, with the attachments
+  const t = await getMailer(); if (!t || !ag?.email) return false;
+  try {
+    const files = (m.files || []).map(f => db.files[f.id] && { filename: db.files[f.id].name, path: path.join(DATA_DIR, "files", f.id) }).filter(Boolean);
+    const big = (m.files || []).reduce((n, f) => n + (f.size || 0), 0) > 15 * 1048576;
+    await t.sendMail({ from: `"Mam & Mam Overseas Ltd." <${mailFrom()}>`, to: ag.email, subject: m.subject, replyTo: db.settings.email || undefined,
+      text: `${m.body}\n\n— ${m.byName}, Mam & Mam Overseas Ltd. (RL 1217)\n\nReply from your agent panel: ${AGENT_HOST ? `https://${AGENT_HOST}` : mainUrl()}/#dashboard/mail${big ? "\nThe attachments are in your agent panel (too large for email)." : ""}`, attachments: big ? [] : files });
+    return true;
+  } catch (e) { console.error("Mail email failed:", e.message); return false; }
+}
+A["mail.send"] = async (d, u) => {
+  const office = isStaffRole(u); must(office ? can(u, "mail") || u.role === "admin" : u.role === "agent", "You cannot send mail.", 403);
+  const parent = d.thread ? db.mail.find(m => m.id === d.thread) : null; if (d.thread) must(parent, "That conversation was not found.");
+  const to = office ? (parent ? [parent.agentId] : [...new Set((Array.isArray(d.to) ? d.to : [d.to]).filter(Boolean))]).slice(0, 200) : [u.id];
+  if (!office && parent) must(parent.agentId === u.id, "That conversation was not found.", 404);
+  const ags = to.map(x => user(x)); must(ags.length && ags.every(a => a?.role === "agent"), office ? "Choose the agent(s) to write to." : "Agent not found.");
+  const subject = parent ? parent.subject : str(d.subject, 200), body = str(d.body, 20000);
+  must(subject, "Write the subject."); must(body || (d.files || []).length, "Write the message or attach a file.");
+  const F = (Array.isArray(d.files) ? d.files : []).slice(0, 10);
+  const total = F.reduce((n, f) => n + Math.round((String(f?.data || "").length * 3) / 4), 0); must(total <= 24 * 1048576, "The attachments are more than 24 MB together. Send them in two mails.");
+  const out = [];
+  for (const ag of ags) {
+    const m = { id: id("ml"), thread: parent ? parent.thread || parent.id : null, agentId: ag.id, dir: office ? "out" : "in", by: u.id, byName: office ? u.name : agentName(ag), subject, body, files: [], at: now(), readOffice: !office, readAgent: office ? false : true };
+    m.thread = m.thread || m.id;
+    // each agent gets their own copy of the files, so a file opened by one agent is never another agent's
+    for (const f of F) { const ref = storeFile(f, u.id, { any: true, maxSize: MAIL_MAX }); db.files[ref.id].mail = m.id; m.files.push(ref); }
+    db.mail.push(m); out.push(m);
+    if (office) { notify(ag.id, `New mail from the office: ${subject.slice(0, 80)}`); m.emailed = await mailEmail(m, ag); }
+  }
+  if (!office) for (const x of db.users) if (isStaffRole(x) && x.status !== "suspended" && (x.role === "admin" || x.perms?.includes("mail"))) notify(x.id, `New mail from ${agentName(u)}: ${subject.slice(0, 80)}`);
+  return { msg: office ? (out.length > 1 ? `Mail sent to ${out.length} agents.` : `Mail sent to ${agentName(ags[0])}${out[0].emailed ? " (and to their email)" : ""}.`) : "Mail sent to the office.", thread: out[0].thread };
+};
+A["mail.read"] = async (d, u) => {
+  const office = isStaffRole(u) && (can(u, "mail") || u.role === "admin");
+  for (const m of db.mail) if (m.thread === d.thread && (office || m.agentId === u.id)) { if (office) m.readOffice = true; else if (m.agentId === u.id) m.readAgent = true; }
+  return {};
+};
+A["mail.delete"] = async (d, u) => { // the office removes a whole conversation (admin only), with its files
+  must(u.role === "admin", "Only the admin can delete mail.", 403);
+  const gone = db.mail.filter(m => m.thread === d.thread); must(gone.length, "Conversation not found.");
+  for (const m of gone) for (const f of m.files || []) dropFile(f);
+  db.mail = db.mail.filter(m => m.thread !== d.thread); return { msg: "Conversation deleted." };
+};
 function personalPart(P, amount, at = "") {
   if (!P || !P.k) return null;
   must(leaders().some(x => x.k === P.k), "Choose whose personal account.");

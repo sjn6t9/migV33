@@ -1675,3 +1675,49 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 @media (max-width:640px){.cp-card{flex-direction:column;align-items:flex-start;gap:18px}.cp-cover{width:140px}}
 
 .mr-paycheck td{background:color-mix(in srgb,#f6c343 12%,transparent)}
+/* office ↔ agent mail */
+.mail-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.mail-list li+li{border-top:1px solid var(--line)}
+.mail-list li button{display:grid;grid-template-columns:200px 1fr auto;gap:12px;align-items:center;width:100%;text-align:start;background:none;border:0;padding:12px 14px;font:inherit;color:var(--ink);cursor:pointer}
+.mail-list li button:hover{background:var(--soft)}
+.mail-list li.unread{background:color-mix(in srgb,var(--brand) 6%,var(--surface))}
+.mail-list li.unread .mail-who,.mail-list li.unread .mail-sub b{font-weight:700}
+.mail-list li:not(.unread) .mail-sub b{font-weight:500}
+.mail-who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.mail-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mail-sub span{color:var(--muted);margin-inline-start:6px}
+.mail-meta{font-size:12.5px;color:var(--muted);white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.mail-list .badge,.mail-thread .badge{display:inline-block;min-width:18px;padding:1px 6px;border-radius:20px;background:var(--accent);color:var(--accent-ink);font-size:11.5px;font-weight:700;text-align:center}
+.mail-compose,.mail-reply{padding:16px;margin-top:12px}
+.mail-compose .f,.mail-reply .f{margin-bottom:12px}
+.mail-compose textarea,.mail-reply textarea{min-height:140px;width:100%}
+.mail-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.mail-pick{border:1px solid var(--line);border-radius:10px;padding:8px}
+.search-in{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);color:var(--muted)}
+.search-in input{border:0;outline:0;background:none;font:inherit;color:var(--ink);padding:8px 0;min-width:0;flex:1}
+.search-in:focus-within{border-color:var(--brand)}
+.mail-pick .search-in{display:flex;margin-bottom:6px}
+.mail-pick-list{max-height:240px;overflow:auto}
+.mail-pick-row{display:flex;gap:8px;align-items:center;padding:6px 4px;border-radius:6px;cursor:pointer}
+.mail-pick-row:hover{background:var(--soft)}
+.mail-att input[type=file]{max-width:100%}
+.mail-files{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.mail-files li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface)}
+.mail-files li .grow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mail-thread{max-width:860px}
+.mail-subj{margin:4px 0 14px;font-size:20px}
+.mail-msg{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--surface)}
+.mail-msg.mine{background:var(--soft)}
+.mail-body{white-space:pre-wrap;word-break:break-word;margin-top:8px;line-height:1.55}
+@media (max-width:640px){
+  .mail-list li button{grid-template-columns:1fr auto;grid-template-areas:"who meta" "sub sub";gap:4px 10px}
+  .mail-who{grid-area:who}.mail-sub{grid-area:sub}.mail-meta{grid-area:meta}
+}
+.mail-att>.row,.mail-att{gap:10px}
+.mail-att{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.mail-att .mail-files{flex-basis:100%}
+.mail-chips .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:20px;background:var(--soft);border:1px solid var(--line);font-size:13.5px}
+.mail-chips .chip button{border:0;background:none;color:var(--muted);cursor:pointer;display:inline-flex;padding:2px;border-radius:50%}
+.mail-chips .chip button:hover{background:var(--line);color:var(--ink)}
+.mail-msg>header,.mail-msg>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+@media (max-width:640px){.mr-seg{max-width:100%;overflow-x:auto}.mr-seg button{white-space:nowrap}}
