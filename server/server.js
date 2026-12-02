@@ -268,6 +268,7 @@ function viewFor(u) {
       clearances: db.clearances.map(cleanCl), ledger: db.ledger, tickets: db.tickets, users: db.users.map(x => cleanUser(x, true))
     });
     if (can(u, "jobs")) pub.jobTemplates = db.jobTemplates;
+    { const ks = personalKeysOf(u); if (ks.length) pub.personal = leaders().filter(x => ks.includes(x.k)).map(x => ({ k: x.k, name: x.name, title: x.title, rows: personalRows(x.k) })); }
     if (can(u, "office")) pub.office = { entries: db.office.entries, auto: officeAuto(), leaders: leaders(), from: db.office.from || "" };
     { const me = leaders().find(x => x.uid === u.id); if (isStaffRole(u)) { const ow = me ? me.k : `u:${u.id}`; pub.myKhata = db.khata.filter(x => x.owner === ow); } if (me) pub.myMoney = { entries: [...db.office.entries.filter(e => e.people?.includes(me.k)), ...officeAuto().filter(e => personOf(e.method) === me.k)], me, delegates: delegatesOf(me.k),
       staff: db.users.filter(y => isStaffRole(y) && y.id !== u.id && y.status === "active").map(y => ({ id: y.id, name: y.name, title: idCard(y)?.title || "" })) };
@@ -2127,7 +2128,7 @@ A["agent.clPayment"] = async (d, u) => {
 };
 /* an approved money receipt for money an agent sent (the approver signs it); the caller links it to the agent account line.
    where: office cash / a bank / a wallet (Main account) or "Person · md | …" (the MD / Director / Chairman's account) */
-function agentMr(u, ag, { amount, where, ref, passport, purpose, note, cl, date }) {
+function agentMr(u, ag, { amount, where, ref, passport, purpose, note, cl, date, personal }) {
   const k = personOf(where), via = k ? personVia(where) : where, method0 = via.split(" · ")[0].trim(), method = MR_METHODS.includes(method0) ? method0 : "Cash";
   const channel = MR_CHANNEL.includes(method) ? via.split(" · ").slice(1).join(" · ").trim() : "";
   const M = db.mr, day = /^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : bdDay(), yr = day.slice(0, 4);
@@ -2136,13 +2137,13 @@ function agentMr(u, ag, { amount, where, ref, passport, purpose, note, cl, date 
   M.seq[yr] = (M.seq[yr] || 0) + 1;
   const before = agentDue(ag.id);
   const r = { id: id("mr"), no: `MR-${yr}-${String(M.seq[yr]).padStart(4, "0")}`, accountId: acc.id, payer: { name: acc.name, mobile: acc.mobile, passport: passport || "", email: acc.email || mrNorm.email(ag.email || ""), agent: agentReal(ag) },
-    agentId: ag.id, amount, method, channel, date: day, ref: str(ref, 80), purpose: str(purpose, 160), ...(k ? { paidTo: k } : {}), note: str(note, 400), status: "approved",
+    agentId: ag.id, amount, method, channel, date: day, ref: str(ref, 80), purpose: str(purpose, 160), ...(k ? { paidTo: k } : {}), ...(personal ? { personal } : {}), note: str(note, 400), status: "approved",
     received: mrSigner(u), approved: mrSigner(u), created: now(), token: crypto.randomBytes(12).toString("hex"), ...(cl ? { cl } : {}),
     balance: { kind: "agent", agent: agentReal(ag), before: r2(before), paid: amount, after: r2(before - amount) } };
   M.receipts.unshift(r);
   return r;
 }
-A["admin.clPayment"] = async ({ id: cid, op, note, to }, u) => {
+A["admin.clPayment"] = async ({ id: cid, op, note, to, personal: P }, u) => {
   needPerm(u, "clearance"); const c = db.clearances.find(x => x.id === cid); must(c?.payment?.status === "submitted", "No payment receipt is waiting for this file.");
   const w = worker(c.workerId);
   if (op === "approve") {
@@ -2151,7 +2152,7 @@ A["admin.clPayment"] = async ({ id: cid, op, note, to }, u) => {
     must(u.signature?.id && db.files[u.signature.id], "Upload your signature first (Settings › My signature): it goes on the money receipt.");
     const ag = c.agentId && db.users.find(x => x.id === c.agentId); must(ag, "The agent of this file was not found.");
     const f = clFacts(c), amount = r2(Number(c.payment.amount) || 0);
-    const r = agentMr(u, ag, { amount, where, ref: c.payment.ref, passport: f.passport, purpose: `BMET clearance fee · ${f.name || "worker"}${f.passport ? ` (${f.passport})` : ""}${c.ref ? ` · ${c.ref}` : ""}`, note: "Sent online by the agent with the payment receipt (BMET clearance).", cl: c.id });
+    const r = agentMr(u, ag, { amount, where, personal: personalPart(P, amount), ref: c.payment.ref, passport: f.passport, purpose: `BMET clearance fee · ${f.name || "worker"}${f.passport ? ` (${f.passport})` : ""}${c.ref ? ` · ${c.ref}` : ""}`, note: "Sent online by the agent with the payment receipt (BMET clearance).", cl: c.id });
     const l = { id: id("l"), at: now(), agentId: ag.id, cl: c.id, type: "payment", desc: `Money receipt ${r.no}: ${clDesc("BMET clearance payment", c)}`, amount, date: r.date, method: [r.method, r.channel].filter(Boolean).join(" · "), ref: r.ref, status: "confirmed", confirmedAt: now(), mr: r.id, clPay: true };
     db.ledger.push(l); r.ledgerId = l.id;
     c.payment.status = "paid"; c.payment.checkedAt = now(); c.payment.checkedBy = u.id; c.payment.to = where; c.payment.ledgerId = l.id; c.payment.mr = r.id; if (c.card) c.card.feePaid = true;
@@ -2197,13 +2198,13 @@ A["admin.ledgerEdit"] = async (d, u) => { // change rate × quantity (and detail
   Object.assign(l, { qty, rate, amount }); if (str(d.desc)) l.desc = str(d.desc, 200); if (/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) l.date = d.date;
   return { msg: `Saved: ${rate.toLocaleString("en-US")} × ${qty} = ${amount.toLocaleString("en-US")} BDT.` };
 };
-A["admin.ledgerConfirm"] = async ({ id: lid, ok, to }, u) => {
+A["admin.ledgerConfirm"] = async ({ id: lid, ok, to, personal: P }, u) => {
   needPerm(u, "ledger"); const l = db.ledger.find(x => x.id === lid); must(l && l.status === "pending", "Entry not found.");
   if (ok && l.type === "payment") { // money the agent sent: the office says where it was received, and an approved money receipt goes to the agent
     const where = str(to, 120) || "Cash", k = personOf(where); must(!k || leaders().some(x => x.k === k), "Choose the Managing Director, Director or Chairman.");
     must(u.signature?.id && db.files[u.signature.id], "Upload your signature first (Settings › My signature): it goes on the money receipt.");
     const ag = user(l.agentId); must(ag, "Agent not found.");
-    const r = agentMr(u, ag, { amount: r2(Number(l.amount) || 0), where, ref: l.ref, purpose: l.desc && l.desc !== "Payment sent by agent" ? l.desc : "Payment to the agent account", note: `Sent online by the agent${l.method ? ` (${l.method})` : ""}.`, date: l.date });
+    const r = agentMr(u, ag, { amount: r2(Number(l.amount) || 0), where, personal: personalPart(P, r2(Number(l.amount) || 0)), ref: l.ref, purpose: l.desc && l.desc !== "Payment sent by agent" ? l.desc : "Payment to the agent account", note: `Sent online by the agent${l.method ? ` (${l.method})` : ""}.`, date: l.date });
     l.status = "confirmed"; l.confirmedAt = now(); l.mr = r.id; l.sentAs = l.method; l.method = [r.method, r.channel].filter(Boolean).join(" · "); l.desc = `Money receipt ${r.no}${l.desc ? `: ${l.desc}` : ""}`; r.ledgerId = l.id;
     notify(l.agentId, `Payment of ${bdt(l.amount)} received; money receipt ${r.no}. New balance: ${bdt(balanceOf(l.agentId))}.`);
     const L = k && leaders().find(x => x.k === k);
@@ -2827,9 +2828,9 @@ const mrSigner = u => { const m = u.memberId && db.team.find(x => x.id === u.mem
 const mrRefunds = r => db.office.entries.filter(e => e.mr?.rid === r.id && e.status !== "rejected");
 const mrOut = (r, pub) => {
   const sig = (s, k) => s ? { name: s.name, title: s.title, at: s.at, sigUrl: s.sig && db.files[s.sig] ? (pub ? `/api/receipt/${r.token}/sig/${k}` : `/api/files/${s.sig}`) : "" } : null;
-  const x = { id: r.id, no: r.no, accountId: r.accountId, payer: r.payer, agentId: r.agentId || null, amount: r.amount, method: r.method, channel: r.channel || "", paidTo: r.paidTo || "", balance: r.balance || null, mailed: r.mailed || null, ref: r.ref, purpose: r.purpose, note: r.note, date: r.date, created: r.created,
+  const x = { id: r.id, no: r.no, accountId: r.accountId, payer: r.payer, agentId: r.agentId || null, amount: r.amount, method: r.method, channel: r.channel || "", paidTo: r.paidTo || "", personal: r.personal || null, balance: r.balance || null, mailed: r.mailed || null, ref: r.ref, purpose: r.purpose, note: r.note, date: r.date, created: r.created,
     status: r.status, token: r.status === "approved" ? r.token : "", received: sig(r.received, "r"), approved: sig(r.approved, "a"), void: r.void || null, refunds: mrRefunds(r).map(e => ({ amount: e.amount, date: e.date, status: e.status || "accepted", method: e.method })) };
-  if (pub) { delete x.accountId; delete x.id; delete x.mailed; delete x.agentId; delete x.paidTo; if (x.payer) x.payer = { ...x.payer, email: x.payer.email ? x.payer.email.replace(/^(.).*(@.*)$/, "$1***$2") : "" }; }
+  if (pub) { delete x.accountId; delete x.id; delete x.mailed; delete x.agentId; delete x.paidTo; delete x.personal; if (x.payer) x.payer = { ...x.payer, email: x.payer.email ? x.payer.email.replace(/^(.).*(@.*)$/, "$1***$2") : "" }; }
   return x;
 };
 const MR_METHODS = ["Cash", "Bank transfer", "Mobile banking", "Cheque", "Card"];
@@ -2863,7 +2864,8 @@ A["admin.mr"] = async (d, u) => {
       must(channel || method === "Cheque" || !MR_CHANNEL.includes(method), (method === "Mobile banking" ? "Choose the mobile banking service" : "Choose the bank") + `${at}.`);
       const date = /^\d{4}-\d{2}-\d{2}$/.test(L.date || "") ? L.date : new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10); // Bangladesh date
       const paidTo = leaders().some(x => x.k === L.paidTo) ? L.paidTo : ""; // given to the MD / a Director / the Chairman: not in the main account
-      return { amount, method, channel, date, ref: str(L.ref, 80), purpose: str(L.purpose ?? d.purpose, 160), ...(paidTo ? { paidTo } : {}) };
+      const personal = personalPart(L.personal, amount, at);
+      return { amount, method, channel, date, ref: str(L.ref, 80), purpose: str(L.purpose ?? d.purpose, 160), ...(paidTo ? { paidTo } : {}), ...(personal ? { personal } : {}) };
     });
     const ag = d.agentId ? user(d.agentId) : null; must(!d.agentId || ag?.role === "agent", "Agent not found.");
     if (ag) x.agent = agentReal(ag); // goes on the receipt the agent gets
@@ -3205,6 +3207,35 @@ A["attendance.tick"] = async (d, u, ctx) => {
 if (!db.headlines) db.headlines = [];
 if (!db.agentBook) db.agentBook = [];
 if (!db.khata) db.khata = [];
+/* Personal accounts of the bosses (MD / Director / Chairman): money the agents owed a boss personally.
+   A money receipt can put part (or all) of its amount here: the agent's account gets the whole payment,
+   the Main account (or the boss's office account) only the rest; the personal part is in neither of them. */
+if (!db.personal) db.personal = { entries: [] };
+function personalPart(P, amount, at = "") {
+  if (!P || !P.k) return null;
+  must(leaders().some(x => x.k === P.k), "Choose whose personal account.");
+  const a = r2(Number(P.amount)); must(a > 0 && a <= amount, `The personal account part must be more than 0 and not more than the amount${at}.`);
+  return { k: P.k, amount: a };
+}
+const personalRows = k => {
+  const out = [];
+  for (const r of db.mr.receipts) if (r.status === "approved" && !r.void && r.personal?.k === k)
+    out.push({ id: "r-" + r.id, auto: true, date: r.date, type: "in", amount: r.personal.amount, desc: `Money receipt ${r.no} · ${r.payer?.agent || r.payer?.name || ""}${r.purpose ? " · " + r.purpose : ""}`, method: [r.method, r.channel].filter(Boolean).join(" · "), of: r.amount, at: r.approved?.at || r.created });
+  for (const e of db.personal.entries) if (e.k === k) out.push({ ...e });
+  return out.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.at || "").localeCompare(String(b.at || "")));
+};
+const personalKeysOf = u => (u.role === "admin" ? leaders().map(x => x.k) : leaders().filter(x => x.uid === u.id).map(x => x.k));
+A["admin.personal"] = async (d, u) => {
+  must(isStaffRole(u), "Sign in.", 403); const k = String(d.k || ""); must(personalKeysOf(u).includes(k), "Only the admin or the account's own boss can do this.", 403);
+  if (d.op === "add") {
+    const amount = r2(Number(d.amount)); must(amount > 0 && amount < 1e9, "Enter the amount.");
+    const e = { id: id("pe"), k, type: d.type === "out" ? "out" : "in", amount, date: /^\d{4}-\d{2}-\d{2}$/.test(d.date || "") ? d.date : bdDay(), desc: str(d.desc, 200), method: str(d.method, 120), by: u.name, at: now() };
+    must(e.desc, "Write what it is for."); db.personal.entries.push(e);
+    return { msg: `${e.type === "in" ? "Received" : "Spent"} ${amount.toLocaleString("en-US")} BDT saved in the personal account.` };
+  }
+  if (d.op === "delete") { const e = db.personal.entries.find(x => x.id === d.id && x.k === k); must(e, "Entry not found."); db.personal.entries = db.personal.entries.filter(x => x !== e); return { msg: "Entry removed." }; }
+  must(false, "Unknown action.");
+};
 if (!db.dueReceipts) db.dueReceipts = { seq: {}, list: [] }; // due receipts: a paper telling an agent what they owe; no money moves // Payments & receipts › Other accounts: named accounts kept only for the record
 // the old "Visa & BMET processing" department is now two: BMET section and Visa section (a title with BMET goes to BMET section)
 for (const m of db.team || []) if (m.dept === "Visa & BMET processing") m.dept = /bmet|clearance|emigration/i.test(`${m.title} ${m.bio}`) ? "BMET section" : "Visa section";
@@ -3250,8 +3281,8 @@ const okDate = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : bdDay());
 function officeAuto() {
   // after a reset, only what happened after it (by the time it was confirmed / paid; by date if no time is known)
   const out = [], from = db.office?.from || "", fromAt = db.office?.fromAt || "", keep = e => !from || (fromAt && e.at ? String(e.at) >= fromAt : String(e.date || "") >= from);
-  for (const r of db.mr.receipts) if (r.status === "approved" && !r.void)
-    out.push({ id: "a-" + r.id, auto: "receipt", date: r.date, type: "in", desc: `Money receipt ${r.no}${r.payer.name ? " · " + r.payer.name : r.payer.passport ? " · " + r.payer.passport : ""}${r.purpose ? " · " + r.purpose : ""}`, amount: r.amount, method: (r.paidTo ? `Person · ${r.paidTo} | ` : "") + [r.method, r.channel].filter(Boolean).join(" · "), ref: r.ref, at: r.approved?.at || r.created || null });
+  for (const r of db.mr.receipts) if (r.status === "approved" && !r.void && r2(r.amount - (r.personal?.amount || 0)) > 0)
+    out.push({ id: "a-" + r.id, auto: "receipt", date: r.date, type: "in", desc: `Money receipt ${r.no}${r.payer.name ? " · " + r.payer.name : r.payer.passport ? " · " + r.payer.passport : ""}${r.purpose ? " · " + r.purpose : ""}${r.personal ? ` (of ${r.amount.toLocaleString("en-US")}; ${r.personal.amount.toLocaleString("en-US")} to a personal account)` : ""}`, amount: r2(r.amount - (r.personal?.amount || 0)), method: (r.paidTo ? `Person · ${r.paidTo} | ` : "") + [r.method, r.channel].filter(Boolean).join(" · "), ref: r.ref, at: r.approved?.at || r.created || null });
   for (const l of db.ledger) if (l.type === "payment" && l.status === "confirmed" && !l.mr && !l.opening) { // opening balances (previous due / advance) stay out of the Main account
     const ag = user(l.agentId);
     out.push({ id: "a-" + l.id, auto: "agent", date: l.date, type: "in", desc: `Agent payment · ${agentName(ag) || "Agent"}${l.desc ? " · " + l.desc : ""}`, amount: Number(l.amount), method: l.method, ref: l.ref, at: l.confirmedAt || l.at || null });

@@ -13,6 +13,7 @@ import { bookAgents, bookByName, bookAccount } from "./AgentBook.jsx";
 import { drawReceipt, receiptPng, receiptPdf, receiptPdfBlob, receiptXlsx, receiptsXlsx, takaWords, tk, rDate, receiptUrl, payText } from "../receipt.js";
 
 import { METHODS, channelsFor } from "../banks.js";
+import { PersonalPart, personalOut } from "./Accounts.jsx";
 const PURPOSES = ["Visa processing fee", "Medical fee", "BMET clearance fee", "Air ticket", "Service charge", "Advance payment", "Final payment", "Training fee"];
 const PAYER = [["name", "Name", "text", "Full name"], ["mobile", "Mobile number", "tel", "01XXXXXXXXX"], ["passport", "Passport No.", "text", "A01234567"], ["email", "Email address", "email", "name@example.com"], ["agent", "Agent name", "text", "Agent or office"]];
 const MR = () => store.S.mr || { accounts: [], receipts: [] };
@@ -204,7 +205,7 @@ export function ReceiptsAdmin() {
       {R.slice(0, n).map((r, i) => <tr key={r.id} className={r.void ? "mr-void" : ""}>
         <td>{i + 1}</td><td className="ec-ref" data-notr>{r.no}</td><td className="num">{rDate(r.date)}</td>
         <td data-notr>{r.payer.name || "—"}</td><td className="num" data-notr><div className="ec-sub"><span>{r.payer.passport || "—"}</span><span className="muted small">{r.payer.mobile}</span></div></td><td data-notr>{r.payer.agent || "—"}</td>
-        <td className="num r"><b>{tk(r.amount)}</b><div className="muted small">{r.method}</div>{(r.refunds || []).length > 0 && <div className="small mr-boss">{"Paid back "}{tk(r.refunds.reduce((t, e) => t + e.amount, 0))}</div>}{r.paidTo && <div className="small mr-boss">{"Given to "}{(store.S.leaders || []).find(x => x.k === r.paidTo)?.title || "director"}</div>}</td>
+        <td className="num r"><b>{tk(r.amount)}</b><div className="muted small">{r.method}</div>{r.personal && <div className="small mr-boss">{`${tk(r.personal.amount)} to personal account · ${(store.S.leaders || []).find(x => x.k === r.personal.k)?.name || ""}`}</div>}{(r.refunds || []).length > 0 && <div className="small mr-boss">{"Paid back "}{tk(r.refunds.reduce((t, e) => t + e.amount, 0))}</div>}{r.paidTo && <div className="small mr-boss">{"Given to "}{(store.S.leaders || []).find(x => x.k === r.paidTo)?.title || "director"}</div>}</td>
         <td><StatusBadge r={r} /></td>
         <td><div className="ec-sub"><span className="small" data-notr>{r.received?.name || "—"}</span>{r.approved ? <span className="small mr-ok" data-notr><LuCheck /> {r.approved.name}</span> : null}</div></td>
         <td><div className="row6"><button className="ec-ico view" title="View receipt" aria-label="View receipt" onClick={() => openModal("mrView", { rid: r.id })}><LuEye /></button>
@@ -294,7 +295,7 @@ export function MrEntry({ aid: aid0, pp: pp0, agentId: ag0, book: bk0 }) {
     setBusy(true);
     const r = await act("admin.mr", { op: "entry", accountId: aid || (auto ? auto.id : undefined), payer: { ...p, agent: ag ? ag.name : agentOther ? p.agent : "" }, agentId: agentId || "",
       price: agentId ? undefined : price, note: d.note,
-      lines: lines.map(L => ({ amount: Number(L.amount), date: L.date, method: L.method, channel: channelsFor(L.method) ? L.channel : "", ref: L.ref, purpose: L.purpose, paidTo: L.paidTo || "" })) });
+      lines: lines.map(L => ({ amount: Number(L.amount), date: L.date, method: L.method, channel: channelsFor(L.method) ? L.channel : "", ref: L.ref, purpose: L.purpose, paidTo: L.paidTo || "", personal: personalOut(L.personal) })) });
     if (r?.receiptIds?.length > 1) { setBusy(false); openModal("mrAccount", { aid: r.accountId }); return; }
     setBusy(false); if (r?.receiptId) openModal("mrView", { rid: r.receiptId, fresh: true });
   };
@@ -335,6 +336,7 @@ export function MrEntry({ aid: aid0, pp: pp0, agentId: ag0, book: bk0 }) {
           {(store.S.leaders || []).length > 0 && <Field label="Money given to"><select value={L.paidTo || ""} onChange={e => setLine(i, { paidTo: e.target.value })}>
             <option value="">Office (main account)</option>{store.S.leaders.map(x => <option key={x.k} value={x.k} data-notr>{`${x.name} · ${x.title}`}</option>)}</select>
             {L.paidTo && <small className="muted">Not added to the main account. It shows in Transaction history and in their own account.</small>}</Field>}
+          {(store.S.leaders || []).length > 0 && <div className="full"><PersonalPart value={L.personal} total={L.amount} mainWord={L.paidTo ? "The boss's office account" : "The main account"} onChange={pv => setLine(i, { personal: pv })} /></div>}
           <Field label="Purpose of payment" full><input type="text" value={L.purpose} onChange={e => setLine(i, { purpose: e.target.value })} maxLength={160} list="mr-purposes" placeholder="e.g. Visa processing fee" /></Field>
         </div>
       </div>; })}

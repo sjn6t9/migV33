@@ -16,8 +16,8 @@ import { VisaAdmin, VisaPassportEntry } from "./Visa.jsx";
 import { FijiPassportEntry } from "./FijiPassports.jsx";
 import { HeadlinesAdmin } from "./Headlines.jsx";
 import { MySettings, Attendance, AttendanceSettings } from "./MySettings.jsx";
-import { PaidBy, whereWords } from "./Accounts.jsx";
-import { OfficeAccount, SalaryAdmin, MySalary, MoneyWithMe, BossApprovals, TransactionHistory, OtherAccounts, PassportDelivery } from "./Accounts.jsx";
+import { PaidBy, whereWords, PersonalPart, personalOut } from "./Accounts.jsx";
+import { OfficeAccount, SalaryAdmin, MySalary, MoneyWithMe, BossApprovals, TransactionHistory, OtherAccounts, PassportDelivery, PersonalAccounts } from "./Accounts.jsx";
 import { StatementsAdmin } from "./Statements.jsx";
 import { PassportEntry, PassportPick, ppLine } from "./Passports.jsx";
 import { MailBhc } from "./MailBhc.jsx";
@@ -47,7 +47,7 @@ function FilterButtons({ items, cur, onPick }) {
 }
 
 // sections inside "Payments & receipts" (each still needs its own staff permission)
-const PAY_SUB = [["receipts", "Money receipts", LuReceipt], ["ledger", "Agent accounts", LuWallet], ["office", "Main account", LuLandmark], ["txhist", "Transaction history", LuHistory], ["khata", "Other accounts", LuNotebookPen], ["delivery", "Passport Delivery List", LuStamp], ["duelist", "Due Amount List", LuReceipt], ["salary", "Salary accounts", LuBanknote], ["statements", "Statements", LuScrollText], ["packages", "Employer packages", LuPackage]];
+const PAY_SUB = [["receipts", "Money receipts", LuReceipt], ["ledger", "Agent accounts", LuWallet], ["office", "Main account", LuLandmark], ["txhist", "Transaction history", LuHistory], ["khata", "Other accounts", LuNotebookPen], ["personal", "Personal accounts", LuWallet], ["delivery", "Passport Delivery List", LuStamp], ["duelist", "Due Amount List", LuReceipt], ["salary", "Salary accounts", LuBanknote], ["statements", "Statements", LuScrollText], ["packages", "Employer packages", LuPackage]];
 // sections inside "Website" (each still needs its own staff permission)
 const WEB_SUB = [["content", "Website content", LuImage], ["headlines", "Headlines", LuMegaphone], ["about", "About page", LuInfo], ["slides", "Home slideshow", LuGalleryHorizontal], ["blog", "Blog", LuNewspaper], ["seo", "SEO", LuSearch], ["settings", "Site settings", LuSettings], ["staff", "Staff & permissions", LuUserCog], ["staffhist", "Staff history", LuHistory], ["raimsids", "RAIMS IDs", LuKeyRound]];
 const TABS = [
@@ -61,7 +61,7 @@ export function Admin({ u }) {
   const chatUnread = useInboxUnread(isAdmin || !!u.perms?.includes("chat"));
   const can0 = k => k === "agents" ? ["clearance", "receipts", "ledger", "office", "visa"].some(can0) : k === "passports" ? can0("clearance") || can0("visa") : k === "mymoney" ? !!S.myMoney : k === "approvals" ? !!S.bossApprovals?.length : k === "myaccounts" ? !S.myMoney : k === "overview" || k === "mysalary" || k === "attendance" || k === "mysettings" || isAdmin || (k !== "staff" && k !== "staffhist" && u.perms?.includes(k === "slides" || k === "about" ? "content" : k));
   // employer packages only matter when paid job posting is on (or orders are still open)
-  const paySubs = PAY_SUB.filter(([k]) => (k === "statements" ? ["ledger", "receipts", "salary", "office"].some(can0) : k === "txhist" || k === "khata" ? ["office", "ledger", "receipts"].some(can0) : k === "delivery" ? ["office", "ledger", "receipts", "clearance"].some(can0) : k === "duelist" ? ["ledger", "receipts"].some(can0) : can0(k)) && (k !== "packages" || S.settings.paidPosting || S.orders.some(o => o.status === "pending")));
+  const paySubs = PAY_SUB.filter(([k]) => (k === "statements" ? ["ledger", "receipts", "salary", "office"].some(can0) : k === "txhist" || k === "khata" ? ["office", "ledger", "receipts"].some(can0) : k === "delivery" ? ["office", "ledger", "receipts", "clearance"].some(can0) : k === "duelist" ? ["ledger", "receipts"].some(can0) : k === "personal" ? (S.personal || []).length > 0 : can0(k)) && (k !== "packages" || S.settings.paidPosting || S.orders.some(o => o.status === "pending")));
   const webSubs = WEB_SUB.filter(([k]) => can0(k));
   const can = k => k === "pay" ? paySubs.length > 0 : k === "web" ? webSubs.length > 0 : PAY_SUB.some(x => x[0] === k) ? paySubs.some(x => x[0] === k) : can0(k);
   if (PAY_SUB.some(x => x[0] === ui.tab[R])) { ui.paySub = ui.tab[R]; ui.tab[R] = "pay"; } // old links to the separate sections
@@ -428,6 +428,7 @@ export function Admin({ u }) {
   if (t === "office") body = <OfficeAccount />;
   if (t === "txhist") body = <TransactionHistory />;
   if (t === "khata") body = <OtherAccounts />;
+  if (t === "personal") body = <PersonalAccounts />;
   if (t === "delivery") body = <PassportDelivery />;
   if (t === "duelist") body = <DueList />;
   if (t === "salary") body = <SalaryAdmin />;
@@ -582,11 +583,11 @@ export function ClPayModal({ cid, lid }) {
   const c = cid ? (store.S.clearances || []).find(x => x.id === cid) : null, l = lid ? (store.S.ledger || []).find(x => x.id === lid) : null;
   const p = c ? c.payment || {} : l ? { amount: l.amount, method: l.method, ref: l.ref, at: l.at || l.date, file: l.proof?.id ? { data: `/api/files/${l.proof.id}`, name: l.proof.name || "payment-proof" } : null } : {};
   const guess = m => { const x = String(m || ""); const mfs = ["bKash", "Nagad", "Rocket (Dutch-Bangla)"].find(n => n.split(" ")[0].toLowerCase() === x.split(" ")[0].toLowerCase()); return mfs ? `Mobile banking · ${mfs}` : "Cash"; };
-  const [to, setTo] = React.useState(() => guess(p.method));
+  const [to, setTo] = React.useState(() => guess(p.method)), [pp, setPp] = React.useState({ k: "", amount: "" });
   if (!c && !l) return <p className="muted">This payment is no longer waiting.</p>;
   const ag = (store.S.users || []).find(x => x.id === (c ? c.agentId : l.agentId)); const w = c ? clPerson(c) : null;
   const done = res => { if (!res) return; closeModal(); if (res.receiptId) { openModal("mrView", { rid: res.receiptId }); if (res.email) mailReceipt(res.receiptId); } };
-  const approveIt = () => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? It is added to the agent's account as a payment (the due goes down) and counted in ${whereWords(to)}.`, async () => done(c ? await act("admin.clPayment", { id: c.id, op: "approve", to }) : await act("admin.ledgerConfirm", { id: l.id, ok: true, to })), "Approve");
+  const approveIt = () => confirmBox(`Approve the payment of ${bdtFmt(p.amount)}? It is added to the agent's account as a payment (the due goes down) and counted in ${whereWords(to)}.`, async () => done(c ? await act("admin.clPayment", { id: c.id, op: "approve", to, personal: personalOut(pp) }) : await act("admin.ledgerConfirm", { id: l.id, ok: true, to, personal: personalOut(pp) })), "Approve");
   const rejectIt = () => confirmBox("Reject this payment? Nothing is added to the agent's account and the agent is told it was not received.", async () => { if (c ? await act("admin.clPayment", { id: c.id, op: "reject" }) : await act("admin.ledgerConfirm", { id: l.id, ok: false })) closeModal(); }, "Reject");
   return (
     <>
@@ -605,6 +606,7 @@ export function ClPayModal({ cid, lid }) {
         <label className="f"><b>Where was this money received?</b></label>
         <PaidBy value={to} onChange={setTo} people />
         <p className="muted small mt8">It goes to: <b>{whereWords(to)}</b>. Office cash, banks and mobile wallets count in the Main account; money given to the MD, Director or Chairman counts in that boss's account (Money with me).</p>
+        <div className="mt12"><PersonalPart value={pp} onChange={setPp} total={p.amount} mainWord={/^Person · /.test(to) ? "The boss's office account" : "The main account"} /></div>
       </div>
       <div className="row tight mt16">
         <button className="btn pri" onClick={approveIt}><LuCheck /> Approve payment</button>

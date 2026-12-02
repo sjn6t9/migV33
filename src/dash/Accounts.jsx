@@ -646,3 +646,48 @@ export function MySalary() {
       actions={r => <button className="ec-ico view" aria-label="View salary receipt" title="View salary receipt" onClick={() => openModal("salaryView", { id: r.id })}><LuEye /></button>} /></div>
   </>;
 }
+
+/* part of a payment for a boss's Personal account (money the payer owed that boss personally):
+   the agent's account gets the whole payment; the Main / office account only the rest */
+export function PersonalPart({ value, onChange, total, mainWord = "Main account" }) {
+  const L = store.S.leaders || []; if (!L.length) return null;
+  const v = value || { k: "", amount: "" }, part = Number(v.amount) || 0, rest = Math.round(((Number(total) || 0) - part) * 100) / 100;
+  return (
+    <div className="stack6">
+      <label className="f"><b>Part for a boss's personal account</b><span className="muted small"> (optional)</span></label>
+      <div className="row tight">
+        <select value={v.k} onChange={e => onChange({ ...v, k: e.target.value })} aria-label="Personal account of">
+          <option value="">No personal part</option>{L.map(x => <option key={x.k} value={x.k} data-notr>{`Personal account · ${x.name} (${x.title})`}</option>)}</select>
+        {v.k && <input type="number" min="1" step="0.01" inputMode="decimal" placeholder="Amount (BDT)" value={v.amount} onChange={e => onChange({ ...v, amount: e.target.value })} aria-label="Amount for the personal account" style={{ maxWidth: 170 }} />}
+      </div>
+      {v.k && part > 0 && <small className={rest < 0 ? "err" : "muted"}>{rest < 0 ? "The personal part is more than the payment." : `${mainWord} gets ${rest.toLocaleString("en-US")} BDT; the personal account gets ${part.toLocaleString("en-US")} BDT; the payer's account shows the whole ${(Number(total) || 0).toLocaleString("en-US")} BDT.`}</small>}
+    </div>
+  );
+}
+export const personalOut = v => (v && v.k && Number(v.amount) > 0 ? { k: v.k, amount: Number(v.amount) } : null);
+
+/* Personal accounts of the bosses: money the agents owed a boss personally, received as part of a money receipt,
+   plus what the boss notes in or out by hand. Not part of the Main account or the boss's office account. */
+export function PersonalAccounts() {
+  const P = store.S.personal || []; const [k, setK] = React.useState(P[0]?.k || ""); const [f, setF] = React.useState({ type: "in", amount: "", date: new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10), desc: "", method: "Cash" });
+  if (!P.length) return <Empty>No personal account for this ID.</Empty>;
+  const A = P.find(x => x.k === k) || P[0];
+  const rows = A.rows.map(r => ({ id: r.id, date: r.date, at: r.at, details: r.desc, sub: [r.method, r.of ? `Receipt total ${tk(r.of)} BDT` : "", r.by ? `by ${r.by}` : ""].filter(Boolean).join(" · "), rate: "", debit: r.type === "in" ? r.amount : 0, credit: r.type === "out" ? r.amount : 0, own: !r.auto, rid: r.id }));
+  const add = async e => { e.preventDefault(); if (await act("admin.personal", { op: "add", k: A.k, ...f, amount: Number(f.amount) })) setF({ ...f, amount: "", desc: "" }); };
+  return <>
+    <h2>Personal accounts</h2>
+    <p className="muted">Money the agents owed a boss personally. It comes in as a part of a money receipt (Part for a boss's personal account), or is noted here by hand. The agent's account shows the whole payment; the Main account and the boss's office account do not include this part.</p>
+    {P.length > 1 && <div className="mr-seg mb14" role="tablist">{P.map(x => <button key={x.k} role="tab" aria-selected={x.k === A.k} className={x.k === A.k ? "on" : ""} onClick={() => setK(x.k)} data-notr>{`${x.name} · ${x.title}`}</button>)}</div>}
+    <div className="card"><Statement title={`Personal account · ${A.name}`} sub={A.title} kind="PERSONAL ACCOUNT" rows={rows} cash plain heads={["Money in", "Money out"]} times
+      actions={r => (r.own ? <button className="btn sm link danger" title="Remove" aria-label="Remove" onClick={() => confirmBox("Remove this entry from the personal account?", () => act("admin.personal", { op: "delete", k: A.k, id: r.rid }), "Remove")}><LuTrash2 /></button> : null)} /></div>
+    <form className="card fgrid mt16" onSubmit={add}>
+      <h3 className="full">Add an entry</h3>
+      <Field label="Type"><select value={f.type} onChange={e => setF({ ...f, type: e.target.value })}><option value="in">Money received</option><option value="out">Money spent / taken</option></select></Field>
+      <Field label="Amount (BDT)"><input type="number" min="1" step="0.01" required value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></Field>
+      <Field label="Date"><input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></Field>
+      <Field label="Method"><input type="text" value={f.method} onChange={e => setF({ ...f, method: e.target.value })} maxLength={120} placeholder="Cash, bKash, bank …" /></Field>
+      <Field label="Details" full><input type="text" required value={f.desc} onChange={e => setF({ ...f, desc: e.target.value })} maxLength={200} placeholder="e.g. Old due from AHO - SHAKIB" /></Field>
+      <div className="full"><button className="btn pri" type="submit"><LuPlus /> Save</button></div>
+    </form>
+  </>;
+}
