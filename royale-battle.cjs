@@ -21,7 +21,7 @@ const CONFIG = {
   PAYOUTS: { red: 1.9, blue: 1.9, jutt: 5, color: 10, run: 20, doublerun: 100, tirel: 200 },
   // How often the WINNING side should show each special hand.
   // Every window a random count in [min, max] is chosen and spread at random times.
-  CYCLE: { size: 100, counts: { jutt: 12, color: 6, run: 3, doublerun: 2, tirel: 1 } },   // per 100 boards, shuffled
+  CYCLE: { size: 500, counts: { jutt: 30, color: 15, run: 10, doublerun: 3, tirel: 2 } },   // per 500 boards, shuffled (counts get a small random jitter each cycle)
   COIN_NAME: 'coins',
   AUTO_NEXT: false,           // false: after a round, wait for a player to type !start
   START_ADMIN_ONLY: false,    // anyone may type !start
@@ -186,7 +186,7 @@ function dealRound(target = null, recent = null) {
     for (let j = 0; j < 300; j++) {
       const lCards = shuffle([...remaining]).slice(0, 3);
       const lEval = evaluate(lCards);
-      if (compareHands(wEval, lEval) > 0) {
+      if (lEval.type === 'high' && compareHands(wEval, lEval) > 0) {
         return {
           winner,
           hands: { [winner]: wCards, [loser]: lCards },
@@ -213,8 +213,10 @@ class Planner {
   _refill() {
     const bag = [];
     let n = 0;
-    for (const [k, c] of Object.entries(this.cycle.counts)) { for (let i = 0; i < c; i++) bag.push(k); n += c; }
+    // each window the counts wobble by about +-15% so nobody can count down to the next special hand
+    for (const [k, c] of Object.entries(this.cycle.counts)) { const j = Math.max(1, Math.round(c * (0.85 + Math.random() * 0.3))); for (let i = 0; i < j; i++) bag.push(k); n += j; }
     while (bag.length < this.cycle.size) bag.push(null);
+    if (bag.length > this.cycle.size) bag.length = this.cycle.size;
     this.bag = shuffle(bag);
   }
   /** Returns the special hand type the next round must show, or null (plain Red/Blue round). */
@@ -388,7 +390,7 @@ class RoyaleBattle {
     this.send(
       `🎴 New board! Type !bet [option] [amount] to bet (e.g. !bet red 500).\n` +
       `Options: ${opts}\n` +
-      `Category bets pay only when the winning side has that hand; a category on the losing side does not win.\n` +
+      `Jutt / Color / Run / Double Run / Tirel win whenever either hand shows it.\n` +
       `[${c.BET_SECONDS} seconds]`
     );
     this.deadline = Date.now() + c.BET_SECONDS * 1000;
@@ -414,14 +416,15 @@ class RoyaleBattle {
       this.recentSides.unshift(r.winner); if (this.recentSides.length > 8) this.recentSides.length = 8;
       const show = (side) => `${r.hands[side].map(cardStr).join(' ')} — ${HAND_LABEL[r.evals[side].type]}`;
       const catLabel = HAND_LABEL[r.winningType];
+      const specials = [...new Set([r.evals.red.type, r.evals.blue.type])].filter((t) => t !== 'high').map((t) => HAND_LABEL[t]).join(', ') || 'none (High Card)';
       const icon = r.winner === 'red' ? '🔴' : '🔵';
 
-      // Payouts: the winning side + the winning side's hand category
+      // Payouts: Red / Blue pay when that side wins; every special option (Jutt, Color, Run, Double Run, Tirel) pays when ANY hand on the table is that type
       const payouts = []; const winnerLines = [];
       for (const [userId, b] of this.bets) {
         let paid = 0; const hit = [];
         for (const [opt, amount] of Object.entries(b.opts)) {
-          if (opt === r.winner || (r.winningType !== 'high' && opt === r.winningType)) {
+          if (opt === r.winner || (opt !== 'red' && opt !== 'blue' && (r.evals.red.type === opt || r.evals.blue.type === opt))) {
             paid += Math.floor(amount * c.PAYOUTS[opt] + 1e-9);
             hit.push(`${fmt(amount)} on ${OPTION_LABEL[opt]}`);
           }
@@ -450,13 +453,14 @@ class RoyaleBattle {
       this.last = { roundId: this.roundId, winner: r.winner, type: r.winningType, label: catLabel,
         hands: { red: r.hands.red.map(cardStr), blue: r.hands.blue.map(cardStr) },
         handLabel: { red: HAND_LABEL[r.evals.red.type], blue: HAND_LABEL[r.evals.blue.type] },
-        payouts: payouts.map((p) => ({ userId: p.userId, amount: p.amount })) };
+        payouts: payouts.map((p) => ({ userId: p.userId, amount: p.amount })),
+        staked: Object.fromEntries([...this.bets].map(([u, b]) => [String(u), Object.values(b.opts).reduce((a, x) => a + x, 0)])) };
       // let the panel reveal the cards one by one first, then post the result to the chat
-      await new Promise((res) => setTimeout(res, 6200));
+      await new Promise((res) => setTimeout(res, 7400));
       this.send(
         `🔴 Red: ${show('red')}\n🔵 Blue: ${show('blue')}\n\n` +
         `${icon} ${OPTION_LABEL[r.winner]} wins with ${catLabel}!\n` +
-        `Hand-category result: ${catLabel} (only the winning side's category pays).` +
+        `Special hand on the table: ${specials}.` +
         (winnerLines.length ? `\n\n${winnerLines.join('\n')}` : '')
       );
     } catch (e) {
@@ -607,7 +611,7 @@ class RoyaleBattleManager {
 
   _create(roomId) {
     const planner = new Planner(this.cfg.CYCLE);
-    if (this.savedPlans[roomId]) { try { planner.bag = Array.isArray(this.savedPlans[roomId].bag) ? this.savedPlans[roomId].bag : []; } catch (e) { /* ignore */ } }
+    if (this.savedPlans[roomId]) { try { planner.bag = (Array.isArray(this.savedPlans[roomId].bag) && this.savedPlans[roomId].sig === JSON.stringify(this.cfg.CYCLE)) ? this.savedPlans[roomId].bag : []; } catch (e) { /* ignore */ } }
     const game = new RoyaleBattle({
       roomId, store: this.store, config: this.cfg, planner, now: this.now, onRound: this.onRound,
       send: (text) => this.send(roomId, text),
@@ -620,7 +624,7 @@ class RoyaleBattleManager {
 
   savePlanners() {
     if (!this.plannerFile) return;
-    for (const [roomId, g] of this.rooms) this.savedPlans[roomId] = { bag: g.planner.bag };
+    for (const [roomId, g] of this.rooms) this.savedPlans[roomId] = { bag: g.planner.bag, sig: JSON.stringify(this.cfg.CYCLE) };
     require('fs').writeFileSync(this.plannerFile, JSON.stringify(this.savedPlans));
   }
 

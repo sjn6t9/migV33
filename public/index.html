@@ -3042,6 +3042,15 @@ html[data-theme=dark] #gp .spc button b .mb,html[data-apple=night] #gp .spc butt
 :root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.rmk) .rhs{height:26px!important;min-height:26px!important;max-height:26px!important;box-sizing:border-box!important}
 :root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.rmk) .spc button{white-space:nowrap!important;font-size:8.5px!important}
 @media(max-width:340px){:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.rmk) .gh>span:first-child{display:none!important}:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.rmk) .gh .pool{max-width:42%!important}}
+/* Royale card reveal: back -> front 3D flip */
+#gp .mh .fcw{display:inline-block;perspective:520px}
+#gp .mh .fci{position:relative;display:block;transform-style:preserve-3d;animation:cflip .6s cubic-bezier(.3,.7,.3,1) both}
+#gp .mh .fci.slow{animation-duration:1s;animation-timing-function:cubic-bezier(.25,.6,.25,1)}
+#gp .mh .fci .ff{display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+#gp .mh .fci .fb{position:absolute;inset:0;display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg)}
+#gp .mh .fci .fb .pc{width:100%!important;height:100%!important;margin:0!important}
+@keyframes cflip{0%{transform:rotateY(180deg) translateY(-6px) scale(1.08)}60%{transform:rotateY(18deg) translateY(-3px) scale(1.06)}100%{transform:rotateY(0) translateY(0) scale(1)}}
+:root[data-apple][data-apple][data-apple] body #gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp#gp:has(.rmk) .side:disabled{height:auto!important;min-height:50px!important;max-height:none!important;overflow:visible!important;padding:4px 4px 5px!important}
 </style>
 </head>
 <body>
@@ -3895,28 +3904,52 @@ const GS=(function(){
   const setMode=m=>{try{localStorage.gpmode=m;localStorage.gpmute=m===2?'1':''}catch{}};
   const ctx=()=>{if(mode()!==0)return null;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch{return null}};
   const vib=p=>{if(mode()===2)return;try{navigator.vibrate&&navigator.vibrate(p)}catch{}};
-  const tone=(a,f,at,d,g,type)=>{const t=a.currentTime+at,o=a.createOscillator(),e=a.createGain();o.type=type||'square';o.frequency.value=f;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.006);e.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(e).connect(a.destination);o.start(t);o.stop(t+d+.03)};
-  function beep(n=1,deep){const a=ctx();if(a)for(let i=0;i<n;i++){if(deep){tone(a,196,i*.2,.22,.5,'sine');tone(a,294,i*.2,.16,.12,'triangle')}else tone(a,1175,i*.17,.09,.1)}vib(n>1?[30,70,30]:[30])}
-  function win(deep){const a=ctx();if(a){if(deep){[131,165,196,262].forEach((f,i)=>{tone(a,f,i*.14,.3,.45,'sine');tone(a,f*2,i*.14,.2,.1,'triangle')});tone(a,330,.6,.6,.35,'sine')}else{[523,659,784,1047].forEach((f,i)=>tone(a,f,i*.11,.22,.12,'triangle'));tone(a,1319,.46,.5,.1,'triangle')}}vib([50,40,50,40,120])}
-  // cricket bat hitting the ball: sharp "tok" crack + short wooden thump
-  function hit(){const a=ctx();if(a){const t=a.currentTime,n=a.createBuffer(1,Math.floor(a.sampleRate*.09),a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4);
-    const s=a.createBufferSource();s.buffer=n;const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2200;bp.Q.value=.9;const g=a.createGain();g.gain.value=.9;s.connect(bp).connect(g).connect(a.destination);s.start(t);
-    const o=a.createOscillator(),e=a.createGain();o.type='sine';o.frequency.setValueAtTime(260,t);o.frequency.exponentialRampToValueAtTime(90,t+.12);e.gain.setValueAtTime(.5,t);e.gain.exponentialRampToValueAtTime(.0001,t+.14);o.connect(e).connect(a.destination);o.start(t);o.stop(t+.16)}vib([40])}
-  function flip(){const a=ctx();if(a){try{const t=a.currentTime,n=a.createBuffer(1,Math.floor(a.sampleRate*.06),a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=a.createBufferSource();s.buffer=n;const f=a.createBiquadFilter();f.type='highpass';f.frequency.value=1800;const g=a.createGain();g.gain.value=.5;s.connect(f).connect(g).connect(a.destination);s.start(t);tone(a,620,0,.05,.08)}catch{}}vib([12])}
-   function demo(){const m=mode();if(m===0)beep(1);else if(m===1)vib([60])}
+  /* ---- premium synth: compressed master bus + soft room reverb ---- */
+  function bus(a){if(a._gs)return a._gs;const comp=a.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=18;comp.ratio.value=3.5;comp.attack.value=.004;comp.release.value=.2;comp.connect(a.destination);
+    const dry=a.createGain();dry.gain.value=.92;dry.connect(comp);
+    const len=Math.floor(a.sampleRate*1.4),buf=a.createBuffer(2,len,a.sampleRate);for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.8)}
+    const conv=a.createConvolver();conv.buffer=buf;const wet=a.createGain();wet.gain.value=.2;conv.connect(wet).connect(comp);
+    const b=a.createGain();b.connect(dry);b.connect(conv);return a._gs=b}
+  // glassy FM bell
+  function bell(a,f,at,dur,g,bright){const t=a.currentTime+at,o=a.createOscillator(),m=a.createOscillator(),mg=a.createGain(),e=a.createGain();o.type='sine';m.type='sine';o.frequency.value=f;m.frequency.value=f*2;
+    mg.gain.setValueAtTime(f*(bright||1.4),t);mg.gain.exponentialRampToValueAtTime(.01,t+dur*.8);m.connect(mg).connect(o.frequency);
+    e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.005);e.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(e).connect(bus(a));o.start(t);m.start(t);o.stop(t+dur+.05);m.stop(t+dur+.05)}
+  // warm, soft body (sine + triangle through a lowpass)
+  function warm(a,f,at,dur,g,slide){const t=a.currentTime+at,e=a.createGain(),lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1900;lp.Q.value=.5;
+    [['sine',0],['triangle',3]].forEach(([ty,det],k)=>{const o=a.createOscillator();o.type=ty;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur*.9);o.detune.value=det;const og=a.createGain();og.gain.value=k?.35:1;o.connect(og).connect(lp);o.start(t);o.stop(t+dur+.05)});
+    e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.014);e.gain.exponentialRampToValueAtTime(.0001,t+dur);lp.connect(e).connect(bus(a))}
+  // low "thump" with a pitch drop
+  function thump(a,f,at,dur,g){const t=a.currentTime+at,o=a.createOscillator(),e=a.createGain();o.type='sine';o.frequency.setValueAtTime(f*1.5,t);o.frequency.exponentialRampToValueAtTime(f,t+.07);e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.006);e.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(e).connect(bus(a));o.start(t);o.stop(t+dur+.03)}
+  function noise(a,at,dur,type,freq,q,g,pw){const t=a.currentTime+at,n=a.createBuffer(1,Math.max(1,Math.floor(a.sampleRate*dur)),a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,pw||3);
+    const s=a.createBufferSource();s.buffer=n;const f=a.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q||.8;const gg=a.createGain();gg.gain.value=g;s.connect(f).connect(gg).connect(bus(a));s.start(t)}
+  const safe=fn=>(...x)=>{const a=ctx();if(!a)return;try{fn(a,...x)}catch{}};
+  // alert (your turn / countdown): bright chime, or deep double thump
+  const beep=(n=1,deep)=>{safe(a=>{for(let i=0;i<n;i++){if(deep){thump(a,150,i*.2,.28,.55);warm(a,225,i*.2,.22,.16)}else{bell(a,i?1319:988,i*.13,.45,.2,1.1);warm(a,494,i*.13,.18,.05)}}})();vib(n>1?[30,70,30]:[30])};
+  // win fanfare. deep = thick, low register (Royale); normal = bright (other games)
+  const win=deep=>{safe(a=>{if(deep){thump(a,70,0,.5,.5);[[262,0],[330,.1],[392,.2],[523,.3]].forEach(([f,d])=>{bell(a,f,d,.9,.26,1.1);warm(a,f/2,d,.7,.16)});[262,330,392,523].forEach(f=>bell(a,f,.52,1.5,.14,.8));noise(a,.5,.5,'highpass',7000,.7,.05,1.6)}
+      else{[[523,0],[659,.09],[784,.18],[1047,.27]].forEach(([f,d])=>bell(a,f,d,.7,.2,1.4));[1047,1319,1568].forEach(f=>bell(a,f,.45,1.2,.12,1));noise(a,.4,.45,'highpass',8000,.7,.05,1.6)}})();vib([50,40,50,40,120])};
+  const lose=safe(a=>{warm(a,233,0,.35,.2,208);warm(a,185,.2,.5,.18,156)});
+  // cricket bat hitting the ball
+  const hit=()=>{safe(a=>{noise(a,0,.09,'bandpass',2200,.9,.9,4);thump(a,170,0,.16,.5);noise(a,0,.03,'highpass',5000,.6,.25,2)})();vib([40])};
+  // card slide
+  const flip=()=>{safe(a=>{noise(a,0,.07,'highpass',1800,.6,.32,2.4);noise(a,.01,.05,'bandpass',3200,1.2,.12,2)})();vib([12])};
+  // card landing: soft deep thud (slow = the dramatic third card)
+  const thud=slow=>{safe(a=>{thump(a,slow?118:146,0,slow?.34:.24,slow?.6:.52);warm(a,slow?176:219,0,slow?.3:.2,.15);noise(a,0,.04,'lowpass',900,.6,.3,3);if(slow){bell(a,660,.05,.9,.05,.8);noise(a,0,.28,'bandpass',900,.8,.06,1)}})();vib([slow?22:14])};
+  // coin / chip clink
+  const chip=()=>{safe(a=>{bell(a,2637,0,.18,.13,.6);bell(a,3520,.03,.14,.08,.5);noise(a,0,.03,'highpass',6000,.7,.1,3)})();vib([8])};
+  // deal a card
+  const deal=(n=1)=>{for(let i=0;i<n;i++)setTimeout(flip,i*110)};
+  function demo(){const m=mode();if(m===0)beep(1);else if(m===1)vib([60])}
   // own-turn countdown: Beep Beep every second during the last 4 seconds
   function turn(key,active,deadline,skew,deep){clearInterval(turn._t);if(!active||!deadline)return;
     const chk=()=>{const left=Math.ceil((deadline-(Date.now()+skew))/1000);if(left>=1&&left<=4){const k=key+':'+deadline+':'+left;if(k!==warnKey){warnKey=k;beep(2,deep)}}};
     turn._t=setInterval(chk,250);chk()}
-  // short haptic tap: Android vibrate, iOS 17.4+ via a hidden switch toggle
+  // short haptic tap: Android vibrate, iOS 17.4+ via a hidden switch toggle (silent on purpose)
   let hl=null;
   function tap(){if(mode()===2)return;try{if(navigator.vibrate&&navigator.vibrate(10))return}catch{}try{if(!hl){hl=document.createElement('label');hl.setAttribute('aria-hidden','true');hl.style.display='none';const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');hl.appendChild(i);(document.head||document.body).appendChild(hl)}hl.click()}catch{}}
   // limit reached: two low, falling thuds
-  function deny(){if(mode()===2)return;const a=ctx();if(a){try{const t=a.currentTime;[0,.17].forEach(d=>{const o=a.createOscillator(),e=a.createGain();o.type='sine';o.frequency.setValueAtTime(190,t+d);o.frequency.exponentialRampToValueAtTime(105,t+d+.14);e.gain.setValueAtTime(0,t+d);e.gain.linearRampToValueAtTime(.6,t+d+.01);e.gain.exponentialRampToValueAtTime(.0001,t+d+.16);o.connect(e).connect(a.destination);o.start(t+d);o.stop(t+d+.18)})}catch{}}vib([40,60,40])}
-  // Royale card reveal: soft, deep "thud" with a warm overtone
-  function thud(){const a=ctx();if(a){try{const t=a.currentTime;[[150,.55,.2,'sine'],[225,.18,.16,'triangle'],[300,.1,.12,'sine']].forEach(([f,g,d,ty])=>{const o=a.createOscillator(),e=a.createGain();o.type=ty;o.frequency.setValueAtTime(f*1.35,t);o.frequency.exponentialRampToValueAtTime(f,t+.07);e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.008);e.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(e).connect(a.destination);o.start(t);o.stop(t+d+.02)});
-    const n=a.createBuffer(1,Math.floor(a.sampleRate*.035),a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=a.createBufferSource();s.buffer=n;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;const g=a.createGain();g.gain.value=.35;s.connect(lp).connect(g).connect(a.destination);s.start(t)}catch{}}vib([14])}
-  return{mode,setMode,ctx,beep,win,hit,flip,tap,thud,deny,turn,demo,vib,cycle(){const m=(mode()+1)%3;setMode(m);demo();return m}}
+  const deny=()=>{safe(a=>{[0,.17].forEach(d=>{thump(a,105,d,.2,.55);warm(a,150,d,.16,.12,110)})})();vib([40,60,40])};
+  return{mode,setMode,ctx,beep,win,lose,hit,flip,tap,thud,deny,chip,deal,turn,demo,vib,cycle(){const m=(mode()+1)%3;setMode(m);demo();return m}}
 })();
 document.addEventListener('pointerdown',()=>{try{const a=GS.ctx();a&&a.state==='suspended'&&a.resume()}catch{}},{passive:true});
 const Panel = (function () {
@@ -4047,10 +4080,11 @@ const Panel = (function () {
     if (!v || !v.you) { GS.turn('tp', false); return; }
     const y = v.you, py = p && p.you, auto = y.autoCall || (y.autoBlind && y.state === 'blind');
     const sk = (v.serverNow || Date.now()) - Date.now();
+    if (p && p.phase !== 'playing' && v.phase === 'playing') GS.deal(6);
     if (p && py) {
       if (y.isTurn && !py.isTurn && !auto) GS.beep(1);
       const pa = py.autoCall ? 2 : (py.autoBlind && py.state === 'blind' ? 1 : 0);
-      if (y.invested > py.invested && pa) GS.beep(pa);
+      if (y.invested > py.invested && pa) GS.chip();
       const w = (v.seats || []).some((s) => s.isYou && s.isWinner), pw = (p.seats || []).some((s) => s.isYou && s.isWinner);
       if (w && !pw) GS.win();
     }
@@ -4139,12 +4173,12 @@ const GP=(function(){
     if(st==='idle'||st==='ready')return h+`<div class="gnote">Royale Battle is ready. Type <b>!start</b> to begin.</div><div class="gacts">${btn('!start','▶ Start rounds',1)}</div>`;
     const L=v.last,pay=v.pay||{};if(st!=='betting')sel='';
     if(st==='betting')h+=bar(30);
-    const RV=window._rv||(window._rv={k:'',t0:0,tm:[]});let stp=9,rvDone=true;
+    const RV=window._rv||(window._rv={k:'',t0:0,tm:[]});let stp=9,rvDone=true,eMs=1e9;const TLN=[500,1100,2000,2700,3500,4100,5000,5700,6500];
     if(L&&st!=='betting'){const key=JSON.stringify(L.hands);
       if(RV.k!==key){RV.k=key;RV.tm.forEach(clearTimeout);RV.tm=[];const late=st==='between'&&v.since&&(Date.now()+skew-v.since)>2500;RV.t0=late?0:Date.now();
-        if(!late)for(let k=1;k<=9;k++)RV.tm.push(setTimeout(()=>{try{if(k<=3||(k>=5&&k<=7))GS.thud();if(k===9&&v&&v.last&&v.last.won>0)GS.win(true);draw()}catch{}},k*650+(k>8?350:0)))}
-      if(RV.t0){const e=Date.now()-RV.t0;stp=Math.min(9,Math.floor(e/650));rvDone=stp>=9&&e>=9*650+350}}
-    const hand=side=>{if(!L)return '';const base=side==='blue'?4:0,cnt=Math.max(0,Math.min(3,stp-base)),lab=stp>=base+4;return `<div class="mh">${L.hands[side].map((c,i)=>i<cnt?`<span class="${i===cnt-1&&!lab?'cin':''}">${card(c)}</span>`:`<span>${card('?','bk')}</span>`).join('')}</div><span class="tl">${lab?E(L.handLabel[side]):'&nbsp;'}</span>`};
+        if(!late)for(let k=1;k<=9;k++)RV.tm.push(setTimeout(()=>{try{if(k<=3||(k>=5&&k<=7))GS.thud(k===3||k===7);if(k===9&&v&&v.last)(v.last.won>0?GS.win(true):(v.last.bet>0&&GS.lose()));draw()}catch{}},TLN[k-1]))}
+      if(RV.t0){const e=Date.now()-RV.t0;eMs=e;stp=TLN.filter(t=>e>=t).length;rvDone=stp>=9}}
+    const hand=side=>{if(!L)return '';const base=side==='blue'?4:0,cnt=Math.max(0,Math.min(3,stp-base)),lab=stp>=base+4;return `<div class="mh">${L.hands[side].map((c,i)=>{if(i>=cnt)return `<span>${card('?','bk')}</span>`;const age=eMs-TLN[base+i],dur=i===2?1000:600;return age<dur?`<span class="fcw"><span class="fci${i===2?' slow':''}" style="animation-delay:-${Math.max(0,age)}ms"><span class="ff">${card(c)}</span><span class="fb">${card('?','bk')}</span></span></span>`:`<span>${card(c)}</span>`}).join('')}</div><span class="tl">${lab?E(L.handLabel[side]):'&nbsp;'}</span>`};
     const tl=s=>v.tot[s]?`${K(v.tot[s])} bet`+(v.mine[s]?` · you ${K(v.mine[s])}`:''):'';
     const side=(s,n)=>{const res=L&&st!=='betting'&&rvDone,won=res&&L.winner===s;return `<button class="side btn ${s} ${won?'won':res?'lost':''}${sel===s&&st==='betting'?' sel':''}" data-bet="${s}" ${st==='betting'?'':'disabled'}><span class="sh"><i class="dt"></i><b>${n}</b><em class="px">${pay[s]||1.9}x</em></span>${st==='betting'?`<span class="tl">${tl(s)||'&nbsp;'}</span>`:hand(s)}</button>`};
     const HS=(v.hist||[]).slice(L&&st!=='betting'&&!rvDone?1:0,60),rhs=()=>{if(!HS.length)return '';const nr=HS.filter(x=>x[0]==='r').length;return `<div class="rhs"><span class="rd">${HS.map((x,i)=>`<i class="d${x[0]}${i===0?' n':''}">${(x[1]||'').toUpperCase()}</i>`).join('')}</span><span class="rc"><u class="dr"></u>${nr}<u class="db"></u>${HS.length-nr}</span></div>`};
