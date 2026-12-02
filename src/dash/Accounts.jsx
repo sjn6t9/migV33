@@ -675,9 +675,8 @@ export function PersonalAccounts() {
   const rows = A.rows.map(r => ({ id: r.id, date: r.date, at: r.at, details: r.desc, sub: [r.method, r.of ? `Receipt total ${tk(r.of)} BDT` : "", r.by ? `by ${r.by}` : ""].filter(Boolean).join(" · "), rate: "", debit: r.type === "in" ? r.amount : 0, credit: r.type === "out" ? r.amount : 0, own: !r.auto, rid: r.id }));
   const add = async e => { e.preventDefault(); if (await act("admin.personal", { op: "add", k: A.k, ...f, amount: Number(f.amount) })) setF({ ...f, amount: "", desc: "" }); };
   return <>
-    <h2>Personal accounts</h2>
-    <p className="muted">Money the agents owed a boss personally. It comes in as a part of a money receipt (Part for a boss's personal account), or is noted here by hand. The agent's account shows the whole payment; the Main account and the boss's office account do not include this part.</p>
-    {P.length > 1 && <div className="mr-seg mb14" role="tablist">{P.map(x => <button key={x.k} role="tab" aria-selected={x.k === A.k} className={x.k === A.k ? "on" : ""} onClick={() => setK(x.k)} data-notr>{`${x.name} · ${x.title}`}</button>)}</div>}
+    <h3>{`Personal account · ${A.name}`}</h3>
+    <p className="muted">Money the agents owed you personally. It comes in as a part of a money receipt (Part for a boss's personal account), or is noted here by hand. The agent's account shows the whole payment; the Main account and the boss's office account do not include this part.</p>
     <div className="card"><Statement title={`Personal account · ${A.name}`} sub={A.title} kind="PERSONAL ACCOUNT" rows={rows} cash plain heads={["Money in", "Money out"]} times
       actions={r => (r.own ? <button className="btn sm link danger" title="Remove" aria-label="Remove" onClick={() => confirmBox("Remove this entry from the personal account?", () => act("admin.personal", { op: "delete", k: A.k, id: r.rid }), "Remove")}><LuTrash2 /></button> : null)} /></div>
     <form className="card fgrid mt16" onSubmit={add}>

@@ -187,6 +187,7 @@ function notifTab(text, role) {
   const R = [
     [/New BMET clearance application|Clearance applications/i, staff ? "apps" : "clearance"],
     [/BMET clearance|clearance card|Clearance status|EC Ref|IC No|RAIMS/i, "clearance"],
+    [/personal account/i, staff ? "personal" : "overview"],
     [/asks you to confirm|money with you|Money with me|gave BDT .* to the office/i, staff ? "mymoney" : "overview"],
     [/salary/i, staff ? "mysalary" : "overview"],
     [/Money receipt|receipt/i, staff ? "receipts" : role === "agent" ? "account" : "overview"],

@@ -2185,7 +2185,8 @@ A["admin.ledgerAdd"] = async (d, u) => { // one entry, or several at once (d.row
     const charge = x.type !== "payment", qty = charge && x.qty != null && x.qty !== "" ? numv(x.qty, 1, 10000) : 1;
     const rate = x.rate != null && x.rate !== "" ? numv(x.rate, 0, 1e8) : numv(x.amount, 0, 1e8);
     const amount = Math.round(qty * rate * 100) / 100; must(amount >= 1 && amount <= 1e9 && str(x.desc), `Enter the amount and description${at}.`);
-    return { id: id("l"), at: now(), agentId: ag.id, type: charge ? "charge" : "payment", desc: str(x.desc, 200), amount, ...(charge ? { qty, rate } : {}), date: /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : now().slice(0, 10), method: charge || x.opening ? "" : str(x.method, 120), ref: charge ? "" : str(x.ref, 80), status: "confirmed", ...(x.opening ? { opening: true } : {}) };
+    const personal = !charge && !x.opening ? personalPart(x.personal, amount, at) : null;
+    return { ...(personal ? { personal } : {}), id: id("l"), at: now(), agentId: ag.id, type: charge ? "charge" : "payment", desc: str(x.desc, 200), amount, ...(charge ? { qty, rate } : {}), date: /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? x.date : now().slice(0, 10), method: charge || x.opening ? "" : str(x.method, 120), ref: charge ? "" : str(x.ref, 80), status: "confirmed", ...(x.opening ? { opening: true } : {}) };
   });
   db.ledger.push(...made);
   for (const l of made) if (!l.opening) notify(ag.id, l.type === "charge" ? `New charge on your account: ${l.desc.slice(0, 100)} (${bdt(l.amount)}).` : `Payment of ${bdt(l.amount)} recorded.`);
@@ -3221,12 +3222,16 @@ const personalRows = k => {
   const out = [];
   for (const r of db.mr.receipts) if (r.status === "approved" && !r.void && r.personal?.k === k)
     out.push({ id: "r-" + r.id, auto: true, date: r.date, type: "in", amount: r.personal.amount, desc: `Money receipt ${r.no} · ${r.payer?.agent || r.payer?.name || ""}${r.purpose ? " · " + r.purpose : ""}`, method: [r.method, r.channel].filter(Boolean).join(" · "), of: r.amount, at: r.approved?.at || r.created });
+  for (const l of db.ledger) if (l.type === "payment" && l.status === "confirmed" && !l.mr && l.personal?.k === k)
+    out.push({ id: "l-" + l.id, auto: true, date: l.date, type: "in", amount: l.personal.amount, desc: `Agent payment · ${agentName(user(l.agentId)) || "Agent"}${l.desc ? " · " + l.desc : ""}`, method: l.method, of: Number(l.amount), at: l.confirmedAt || l.at });
+  for (const b of db.agentBook || []) for (const e of b.entries || []) if (e.type === "payment" && e.personal?.k === k)
+    out.push({ id: "e-" + e.id, auto: true, date: e.date, type: "in", amount: e.personal.amount, desc: `Agent payment · ${b.name}${e.desc ? " · " + e.desc : ""}`, method: e.method || "Cash", of: Number(e.amount), at: e.at });
   for (const e of db.personal.entries) if (e.k === k) out.push({ ...e });
   return out.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.at || "").localeCompare(String(b.at || "")));
 };
-const personalKeysOf = u => (u.role === "admin" ? leaders().map(x => x.k) : leaders().filter(x => x.uid === u.id).map(x => x.k));
+const personalKeysOf = u => leaders().filter(x => x.uid === u.id).map(x => x.k); // each boss sees only their own personal account
 A["admin.personal"] = async (d, u) => {
-  must(isStaffRole(u), "Sign in.", 403); const k = String(d.k || ""); must(personalKeysOf(u).includes(k), "Only the admin or the account's own boss can do this.", 403);
+  must(isStaffRole(u), "Sign in.", 403); const k = String(d.k || ""); must(personalKeysOf(u).includes(k), "Only the boss can change their own personal account.", 403);
   if (d.op === "add") {
     const amount = r2(Number(d.amount)); must(amount > 0 && amount < 1e9, "Enter the amount.");
     const e = { id: id("pe"), k, type: d.type === "out" ? "out" : "in", amount, date: /^\d{4}-\d{2}-\d{2}$/.test(d.date || "") ? d.date : bdDay(), desc: str(d.desc, 200), method: str(d.method, 120), by: u.name, at: now() };
@@ -3283,13 +3288,13 @@ function officeAuto() {
   const out = [], from = db.office?.from || "", fromAt = db.office?.fromAt || "", keep = e => !from || (fromAt && e.at ? String(e.at) >= fromAt : String(e.date || "") >= from);
   for (const r of db.mr.receipts) if (r.status === "approved" && !r.void && r2(r.amount - (r.personal?.amount || 0)) > 0)
     out.push({ id: "a-" + r.id, auto: "receipt", date: r.date, type: "in", desc: `Money receipt ${r.no}${r.payer.name ? " · " + r.payer.name : r.payer.passport ? " · " + r.payer.passport : ""}${r.purpose ? " · " + r.purpose : ""}${r.personal ? ` (of ${r.amount.toLocaleString("en-US")}; ${r.personal.amount.toLocaleString("en-US")} to a personal account)` : ""}`, amount: r2(r.amount - (r.personal?.amount || 0)), method: (r.paidTo ? `Person · ${r.paidTo} | ` : "") + [r.method, r.channel].filter(Boolean).join(" · "), ref: r.ref, at: r.approved?.at || r.created || null });
-  for (const l of db.ledger) if (l.type === "payment" && l.status === "confirmed" && !l.mr && !l.opening) { // opening balances (previous due / advance) stay out of the Main account
+  for (const l of db.ledger) if (l.type === "payment" && l.status === "confirmed" && !l.mr && !l.opening && r2(Number(l.amount) - (l.personal?.amount || 0)) > 0) { // opening balances (previous due / advance) stay out of the Main account
     const ag = user(l.agentId);
-    out.push({ id: "a-" + l.id, auto: "agent", date: l.date, type: "in", desc: `Agent payment · ${agentName(ag) || "Agent"}${l.desc ? " · " + l.desc : ""}`, amount: Number(l.amount), method: l.method, ref: l.ref, at: l.confirmedAt || l.at || null });
+    out.push({ id: "a-" + l.id, auto: "agent", date: l.date, type: "in", desc: `Agent payment · ${agentName(ag) || "Agent"}${l.desc ? " · " + l.desc : ""}${l.personal ? ` (of ${Number(l.amount).toLocaleString("en-US")}; ${l.personal.amount.toLocaleString("en-US")} to a personal account)` : ""}`, amount: r2(Number(l.amount) - (l.personal?.amount || 0)), method: l.method, ref: l.ref, at: l.confirmedAt || l.at || null });
   }
   // agents kept in the office's own agent list (no account of their own): money received from them counts the same way
-  for (const b of db.agentBook || []) for (const e of b.entries || []) if (e.type === "payment" && !e.opening)
-    out.push({ id: "a-" + e.id, auto: "agent", date: e.date, type: "in", desc: `Agent payment · ${b.name}${e.desc ? " · " + e.desc : ""}`, amount: Number(e.amount), method: e.method || "Cash", ref: e.ref, at: e.at || null });
+  for (const b of db.agentBook || []) for (const e of b.entries || []) if (e.type === "payment" && !e.opening && r2(Number(e.amount) - (e.personal?.amount || 0)) > 0)
+    out.push({ id: "a-" + e.id, auto: "agent", date: e.date, type: "in", desc: `Agent payment · ${b.name}${e.desc ? " · " + e.desc : ""}${e.personal ? ` (of ${Number(e.amount).toLocaleString("en-US")}; ${e.personal.amount.toLocaleString("en-US")} to a personal account)` : ""}`, amount: r2(Number(e.amount) - (e.personal?.amount || 0)), method: e.method || "Cash", ref: e.ref, at: e.at || null });
   for (const p of db.salary.pays) if (salaryDone(p) && p.paid > 0)
     out.push({ id: "a-" + p.id, auto: "salary", date: p.date, type: "out", desc: `Salary ${p.no} · ${p.name} · ${monthName(p.month)}`, amount: p.paid, method: [p.method, p.channel].filter(Boolean).join(" · "), ref: p.ref, at: p.recv?.at || p.created || null });
   return out.filter(keep); // books started again on db.office.from: older automatic entries stay out
@@ -4248,7 +4253,8 @@ async function agentBookOp(d, u) {
       const at = rows.length > 1 ? ` (row ${i + 1})` : "", type = r.type === "payment" ? "payment" : "charge";
       const rate = Math.round(Number(r.rate) * 100) / 100, qty = type === "charge" ? Math.max(1, Math.min(10000, Math.round(Number(r.qty) || 1))) : 1;
       must(rate > 0 && rate < 1e9 && str(r.desc), `Enter the amount and description${at}.`);
-      return { id: id("ae"), type, date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : now().slice(0, 10), desc: str(r.desc, 200), rate, qty, amount: Math.round(rate * qty * 100) / 100, method: type === "payment" && !r.opening ? str(r.method, 120) : "", ref: str(r.ref, 80), by: u.name, at: now(), ...(r.opening ? { opening: true } : {}) };
+      const personal = type === "payment" && !r.opening ? personalPart(r.personal, Math.round(rate * qty * 100) / 100, at) : null;
+      return { ...(personal ? { personal } : {}), id: id("ae"), type, date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : now().slice(0, 10), desc: str(r.desc, 200), rate, qty, amount: Math.round(rate * qty * 100) / 100, method: type === "payment" && !r.opening ? str(r.method, 120) : "", ref: str(r.ref, 80), by: u.name, at: now(), ...(r.opening ? { opening: true } : {}) };
     });
     a.entries = [...(a.entries || []), ...made]; return { msg: made.length > 1 ? `${made.length} entries added.` : "Added to the account." };
   }

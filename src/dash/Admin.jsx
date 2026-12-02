@@ -47,30 +47,32 @@ function FilterButtons({ items, cur, onPick }) {
 }
 
 // sections inside "Payments & receipts" (each still needs its own staff permission)
-const PAY_SUB = [["receipts", "Money receipts", LuReceipt], ["ledger", "Agent accounts", LuWallet], ["office", "Main account", LuLandmark], ["txhist", "Transaction history", LuHistory], ["khata", "Other accounts", LuNotebookPen], ["personal", "Personal accounts", LuWallet], ["delivery", "Passport Delivery List", LuStamp], ["duelist", "Due Amount List", LuReceipt], ["salary", "Salary accounts", LuBanknote], ["statements", "Statements", LuScrollText], ["packages", "Employer packages", LuPackage]];
+const PAY_SUB = [["receipts", "Money receipts", LuReceipt], ["ledger", "Agent accounts", LuWallet], ["office", "Main account", LuLandmark], ["txhist", "Transaction history", LuHistory], ["khata", "Other accounts", LuNotebookPen], ["delivery", "Passport Delivery List", LuStamp], ["duelist", "Due Amount List", LuReceipt], ["salary", "Salary accounts", LuBanknote], ["statements", "Statements", LuScrollText], ["packages", "Employer packages", LuPackage]];
 // sections inside "Website" (each still needs its own staff permission)
 const WEB_SUB = [["content", "Website content", LuImage], ["headlines", "Headlines", LuMegaphone], ["about", "About page", LuInfo], ["slides", "Home slideshow", LuGalleryHorizontal], ["blog", "Blog", LuNewspaper], ["seo", "SEO", LuSearch], ["settings", "Site settings", LuSettings], ["staff", "Staff & permissions", LuUserCog], ["staffhist", "Staff history", LuHistory], ["raimsids", "RAIMS IDs", LuKeyRound]];
 const TABS = [
   ["overview", "Overview", LuLayoutDashboard], ["users", "Accounts", LuUsers], ["jobs", "Job moderation", LuBriefcase], ["apps", "Applications", LuFileText],
-  ["clearance", "BMET clearance", LuStamp], ["passports", "Passport Entry", LuBookUser], ["agents", "Agents", LuContact], ["visa", "Visa applications", LuPlaneTakeoff], ["tickets", "Air tickets", LuTicket], ["pay", "Payments & receipts", LuReceipt], ["mysalary", "My salary", LuWallet], ["myaccounts", "My Accounts", LuNotebookPen], ["mymoney", "Money with me", LuHandCoins], ["approvals", "Approvals", LuBadgeCheckA], ["attendance", "Office attendance", LuCalendarCheck],
+  ["clearance", "BMET clearance", LuStamp], ["passports", "Passport Entry", LuBookUser], ["agents", "Agents", LuContact], ["visa", "Visa applications", LuPlaneTakeoff], ["tickets", "Air tickets", LuTicket], ["pay", "Payments & receipts", LuReceipt], ["myaccounts", "My Accounts", LuWallet], ["approvals", "Approvals", LuBadgeCheckA], ["attendance", "Office attendance", LuCalendarCheck],
   ["chat", "Live chat", LuMessagesSquare], ["messages", "Messages", LuMessageSquare], ["web", "Website", LuGlobe]
 ];
 
 export function Admin({ u }) {
   const S = store.S; const R = u.role; const isAdmin = R === "admin";
   const chatUnread = useInboxUnread(isAdmin || !!u.perms?.includes("chat"));
-  const can0 = k => k === "agents" ? ["clearance", "receipts", "ledger", "office", "visa"].some(can0) : k === "passports" ? can0("clearance") || can0("visa") : k === "mymoney" ? !!S.myMoney : k === "approvals" ? !!S.bossApprovals?.length : k === "myaccounts" ? !S.myMoney : k === "overview" || k === "mysalary" || k === "attendance" || k === "mysettings" || isAdmin || (k !== "staff" && k !== "staffhist" && u.perms?.includes(k === "slides" || k === "about" ? "content" : k));
+  const can0 = k => k === "agents" ? ["clearance", "receipts", "ledger", "office", "visa"].some(can0) : k === "passports" ? can0("clearance") || can0("visa") : k === "approvals" ? !!S.bossApprovals?.length : k === "myaccounts" ? true : k === "overview" || k === "mysalary" || k === "attendance" || k === "mysettings" || isAdmin || (k !== "staff" && k !== "staffhist" && u.perms?.includes(k === "slides" || k === "about" ? "content" : k));
   // employer packages only matter when paid job posting is on (or orders are still open)
-  const paySubs = PAY_SUB.filter(([k]) => (k === "statements" ? ["ledger", "receipts", "salary", "office"].some(can0) : k === "txhist" || k === "khata" ? ["office", "ledger", "receipts"].some(can0) : k === "delivery" ? ["office", "ledger", "receipts", "clearance"].some(can0) : k === "duelist" ? ["ledger", "receipts"].some(can0) : k === "personal" ? (S.personal || []).length > 0 : can0(k)) && (k !== "packages" || S.settings.paidPosting || S.orders.some(o => o.status === "pending")));
+  const paySubs = PAY_SUB.filter(([k]) => (k === "statements" ? ["ledger", "receipts", "salary", "office"].some(can0) : k === "txhist" || k === "khata" ? ["office", "ledger", "receipts"].some(can0) : k === "delivery" ? ["office", "ledger", "receipts", "clearance"].some(can0) : k === "duelist" ? ["ledger", "receipts"].some(can0) : can0(k)) && (k !== "packages" || S.settings.paidPosting || S.orders.some(o => o.status === "pending")));
   const webSubs = WEB_SUB.filter(([k]) => can0(k));
   const can = k => k === "pay" ? paySubs.length > 0 : k === "web" ? webSubs.length > 0 : PAY_SUB.some(x => x[0] === k) ? paySubs.some(x => x[0] === k) : can0(k);
   if (PAY_SUB.some(x => x[0] === ui.tab[R])) { ui.paySub = ui.tab[R]; ui.tab[R] = "pay"; } // old links to the separate sections
   if (WEB_SUB.some(x => x[0] === ui.tab[R])) { ui.webSub = ui.tab[R]; ui.tab[R] = "web"; }
+  // My salary, Money with me (and the personal account) now live inside My Accounts
+  if (ui.tab[R] === "mysalary" || ui.tab[R] === "mymoney" || ui.tab[R] === "personal") { ui.myAcc = ui.tab[R]; ui.tab[R] = "myaccounts"; }
   if (!can(ui.tab[R])) ui.tab[R] = "overview";
   if (ui.tab[R] === "pay" && !paySubs.some(x => x[0] === ui.paySub)) ui.paySub = paySubs[0]?.[0];
   if (ui.tab[R] === "web" && !webSubs.some(x => x[0] === ui.webSub)) ui.webSub = webSubs[0]?.[0];
   const top = ui.tab[R], t = top === "pay" ? ui.paySub : top === "web" ? ui.webSub : top;
-  const go = tab => { if (PAY_SUB.some(x => x[0] === tab)) { ui.paySub = tab; tab = "pay"; } if (WEB_SUB.some(x => x[0] === tab)) { ui.webSub = tab; tab = "web"; } setTab(R, tab); };
+  const go = tab => { if (tab === "mysalary" || tab === "mymoney" || tab === "personal") { ui.myAcc = tab; tab = "myaccounts"; } if (PAY_SUB.some(x => x[0] === tab)) { ui.paySub = tab; tab = "pay"; } if (WEB_SUB.some(x => x[0] === tab)) { ui.webSub = tab; tab = "web"; } setTab(R, tab); };
   const agents = S.users.filter(x => x.role === "agent");
   const pendU = S.users.filter(x => x.status === "pending" || x.company?.verify === "pending").length;
   const pendJ = S.jobs.filter(j => j.status === "pending").length;
@@ -428,13 +430,19 @@ export function Admin({ u }) {
   if (t === "office") body = <OfficeAccount />;
   if (t === "txhist") body = <TransactionHistory />;
   if (t === "khata") body = <OtherAccounts />;
-  if (t === "personal") body = <PersonalAccounts />;
   if (t === "delivery") body = <PassportDelivery />;
   if (t === "duelist") body = <DueList />;
   if (t === "salary") body = <SalaryAdmin />;
-  if (t === "mysalary") body = <MySalary />;
-  if (t === "myaccounts") body = <OtherAccounts own title="My Accounts" />;
-  if (t === "mymoney") body = <MoneyWithMe />;
+  if (t === "myaccounts") {
+    // My Accounts: the boss's Personal account, My salary, Money with me (bosses) and the person's own other accounts
+    const subs = [(S.personal || []).length > 0 && ["personal", "Personal account"], ["mysalary", "My salary"], S.myMoney && ["mymoney", "Money with me"], ["own", "Other accounts"]].filter(Boolean);
+    const sub = subs.some(x => x[0] === ui.myAcc) ? ui.myAcc : subs[0][0];
+    body = <>
+      <h2>My Accounts</h2>
+      <div className="mr-seg mb14" role="tablist">{subs.map(([k, l]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => { ui.myAcc = k; commit(); }}>{l}</button>)}</div>
+      {sub === "personal" && <PersonalAccounts />}{sub === "mysalary" && <MySalary />}{sub === "mymoney" && <MoneyWithMe />}{sub === "own" && <OtherAccounts own title="Other accounts" />}
+    </>;
+  }
   if (t === "approvals") body = <BossApprovals />;
   if (t === "mysettings") body = <MySettings />;
   if (t === "headlines") body = <HeadlinesAdmin />;
@@ -1101,7 +1109,7 @@ function LedgerAddForm({ sel, book, title = "Add to payment history" }) {
     e.preventDefault();
     for (const [i, r] of rows.entries()) if (!(total(r) >= 1) || (!r.desc.trim() && !OPEN[r.type])) { toast(`Enter the amount and description${rows.length > 1 ? ` (row ${i + 1})` : ""}.`); return; }
     setBusy(true);
-    const res = await act(book ? "admin.agentBook" : "admin.ledgerAdd", { ...(book ? { op: "entries", id: sel.id } : { agentId: sel.id }), rows: rows.map(r => { const o = OPEN[r.type]; return o ? { type: o[0], opening: true, date: r.date, desc: `${o[1]}${r.desc.trim() ? `: ${r.desc.trim()}` : ""}`, rate: r.rate, qty: 1, method: "", ref: r.ref } : { type: r.type, date: r.date, desc: r.desc, rate: r.rate, qty: r.type === "charge" ? r.qty : 1, method: r.method, ref: r.ref }; }) });
+    const res = await act(book ? "admin.agentBook" : "admin.ledgerAdd", { ...(book ? { op: "entries", id: sel.id } : { agentId: sel.id }), rows: rows.map(r => { const o = OPEN[r.type]; return o ? { type: o[0], opening: true, date: r.date, desc: `${o[1]}${r.desc.trim() ? `: ${r.desc.trim()}` : ""}`, rate: r.rate, qty: 1, method: "", ref: r.ref } : { type: r.type, date: r.date, desc: r.desc, rate: r.rate, qty: r.type === "charge" ? r.qty : 1, method: r.method, ref: r.ref, ...(r.type === "payment" && personalOut(r.personal) ? { personal: personalOut(r.personal) } : {}) }; }) });
     setBusy(false); if (res) setRows([blankRow(rows[rows.length - 1].type, rows[rows.length - 1].date)]);
   };
   const sum = rows.reduce((t, r) => t + (r.type === "payment" || r.type === "advance" ? -1 : 1) * total(r), 0);
@@ -1123,6 +1131,7 @@ function LedgerAddForm({ sel, book, title = "Add to payment history" }) {
         <Field label="Amount (BDT)"><input type="number" min="1" value={r.rate} onChange={e => set(i, { rate: e.target.value })} /></Field>
         <Field label="Received by"><select value={r.method} onChange={e => set(i, { method: e.target.value })}><option>Cash</option><optgroup label="Mobile banking">{MFS.map(x => <option key={x} value={`Mobile banking · ${x}`}>{x}</option>)}</optgroup><optgroup label="Bank">{BANKS.map(x => <option key={x} value={`Bank transfer · ${x}`}>{x}</option>)}</optgroup><option value="Cheque">Cheque</option><optgroup label="Given to (counted with them, not in office cash)">{(store.S.leaders || store.S.office?.leaders || []).map(l => <option key={l.k} value={`Person · ${l.k}`}>{`${l.name} · ${l.title}`}</option>)}</optgroup></select></Field>
         <Field label="Reference no."><input type="text" value={r.ref} onChange={e => set(i, { ref: e.target.value })} /></Field>
+        <div className="full"><PersonalPart value={r.personal} total={r.rate} onChange={pv => set(i, { personal: pv })} /></div>
       </>}
       <Field label={<span className="field-head">Details<PassportPick onPick={pp => set(i, { desc: ppLine(pp) })} /></span>} full><input type="text" value={r.desc} onChange={e => set(i, { desc: e.target.value })} placeholder={OPEN[r.type] ? "Optional, e.g. Old account up to Oct 2026" : r.type === "charge" ? "e.g. 1 QATAR (NON) (FC) PP (A16406219)" : "e.g. Money Received"} /></Field>
     </div>)}
