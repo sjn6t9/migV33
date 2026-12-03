@@ -11,7 +11,7 @@ import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { saveBlob, xlsx } from "../receipt.js";
 import { agentsList } from "./Passports.jsx";
-import { AgentDatalist } from "./AgentBook.jsx";
+import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
 
 const bhc = () => store.S.bhc || { letters: [], companies: [], settings: {} };
 const blankCo = { name: "", address: "", email: "", phone: "" };
@@ -90,7 +90,7 @@ function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter alrea
           {r.pre === "found" && <span className="small ok-txt">Found in Pre EC</span>}{r.pre === "none" && <span className="small bhc-warn">Not in Pre EC yet — type the name</span>}</Field>
         <Field label="Worker Name"><input type="text" value={r.name} maxLength={120} onChange={e => set(r.k, { name: e.target.value.toUpperCase() })} /></Field>
         <Field label="Visa (WP No.)"><input type="text" value={r.wp} maxLength={40} placeholder="PWDS…" style={{ textTransform: "uppercase" }} onChange={e => set(r.k, { wp: e.target.value.toUpperCase() })} /></Field>
-        <Field label="Agent / Ref."><input type="text" value={r.ref} list="pp-ref-agents" maxLength={120} placeholder="Agent or reference" onChange={e => { const a = ags.find(x => x.name === e.target.value); set(r.k, { ref: e.target.value, agentId: a ? a.id : "" }); }} /></Field>
+        <Field label="Agent / Ref."><AgentInput value={r.ref} maxLength={120} placeholder="Agent or reference" onChange={e => { const a = ags.find(x => x.name === e.target.value); set(r.k, { ref: e.target.value, agentId: a ? a.id : "" }); }} /></Field>
         <Field label="Company Name & Address" full><CompanyPick value={r.company} onChange={c => set(r.k, { company: c })} /></Field>
         {rows.length > 1 && <button type="button" className="btn sm link bhc-x" aria-label="Remove worker" onClick={() => setRows(rs => rs.filter(x => x.k !== r.k))}><LuX /></button>}
       </div>)}

@@ -4,7 +4,7 @@ import React from "react";
 import { FilePick } from "../ui.jsx";
 import { LuSearch, LuTriangleAlert, LuShieldCheck, LuX, LuCircleCheck, LuCircleX, LuListPlus, LuDownload, LuSend, LuFileCheck, LuCirclePlus } from "react-icons/lu";
 import { CountrySelect, agentsList } from "./Passports.jsx";
-import { AgentDatalist } from "./AgentBook.jsx";
+import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
 import { AgentPreEcLog } from "./AgentHistory.jsx";
 import { store } from "../store.js";
 import { act, toast, readUpload } from "../actions.js";
@@ -36,7 +36,7 @@ function AddToEntry({ res }) {
     <div className="fgrid mt8">
       <Field label="Country *"><CountrySelect value={v.country} onChange={c => setV({ ...v, country: c })} /></Field>
       {!res.entry.gender && <Field label="Male/Female *"><select value={v.gender} onChange={e => setV({ ...v, gender: e.target.value })}><option value="">Select</option><option>Male</option><option>Female</option></select></Field>}
-      <Field label="Ref. / Agent"><input type="text" list="preec-agents" value={v.ref} maxLength={120} placeholder="Agent or reference" onChange={e => { const a = ags.find(x => x.name === e.target.value); setV({ ...v, ref: e.target.value, agentId: a ? a.id : "" }); }} /><AgentDatalist id="preec-agents" /></Field>
+      <Field label="Ref. / Agent"><AgentInput value={v.ref} maxLength={120} placeholder="Agent or reference" onChange={e => { const a = ags.find(x => x.name === e.target.value); setV({ ...v, ref: e.target.value, agentId: a ? a.id : "" }); }} /><AgentDatalist id="preec-agents" /></Field>
     </div>
     <button type="button" className="btn pri mt8" disabled={busy} onClick={add}><LuListPlus /> {busy ? "Adding…" : done ? "Update in Entry List" : "Add to Entry List"}</button>
   </div>;

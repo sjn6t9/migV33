@@ -9,7 +9,7 @@ import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { PassportPick, passports, inList, findPP, findOther, fillKsaFrom, ppListNames, ppNo } from "./Passports.jsx";
 import { xlsx } from "../receipt.js";
-import { AgentDatalist, VStatusCell, vsRow } from "./AgentBook.jsx";
+import { AgentDatalist, VStatusCell, vsRow, AgentInput } from "./AgentBook.jsx";
 
 /* The MOFA image code: a person reads it and types it (it is there to stop bots).
    To make that quick: the box is ready as soon as the image shows, only digits are kept,
@@ -77,7 +77,7 @@ export function VisaPassportEntry() {
           <Field label="Home address" full>{I("address", { maxLength: 1000 })}</Field>
           <Field label="MOFA application ID">{I("mofaId", { placeholder: "New MOFA" })}</Field>
           <Field label="Old MOFA application ID">{I("oldMofaId", { placeholder: "Old MOFA" })}</Field>
-          <Field label="Agent" hint={f.agentId ? "Registered agent" : f.ref.trim() ? "From the agent list (a new name is added to it)" : "Choose an agent or type a name; empty = office client"}><input type="text" list="ksa-agents" value={f.ref} maxLength={120} placeholder="Agent name" onChange={e => { const a = agentsList().find(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase()); set({ ref: e.target.value, agentId: a ? a.id : "" }); }} /><AgentDatalist id="ksa-agents" /></Field>
+          <Field label="Agent" hint={f.agentId ? "Registered agent" : f.ref.trim() ? "From the agent list (a new name is added to it)" : "Choose an agent or type a name; empty = office client"}><AgentInput value={f.ref} maxLength={120} placeholder="Agent name" onChange={e => { const a = agentsList().find(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase()); set({ ref: e.target.value, agentId: a ? a.id : "" }); }} /><AgentDatalist id="ksa-agents" /></Field>
           {!f.agentId && !f.ref.trim() && <Field label="Passenger's mobile number" hint="No agent: when the passenger makes an account on the portal with this number, they see this passport and its status there."><input type="tel" inputMode="tel" value={f.mobile} maxLength={20} placeholder="01XXXXXXXXX" onChange={e => set({ mobile: e.target.value })} /></Field>}
         </div>
       </Sec>
@@ -392,7 +392,7 @@ export function VisaFileForm({ id }) {
       </div>}
       <WafidPaste passport={f.passport || qp} onFill={v => set(v)} />
       <div className="fgrid">
-        <Field label="Agent"><select value={f.agentId || ""} onChange={e => set({ agentId: e.target.value })}><option value="">No agent (office client)</option>{agentsList().map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+        <Field label="Agent" hint={f.agentId ? "Registered agent" : (f.agent || "").trim() ? "From the agent list" : "Empty = office client"}><AgentInput value={f.agentId ? (agentsList().find(a => a.id === f.agentId)?.name || f.agent || "") : f.agent || ""} maxLength={120} placeholder="Agent name" onChange={e => { const t = e.target.value, a = agentsList().find(x => x.name.trim().toLowerCase() === t.trim().toLowerCase()); set({ agentId: a ? a.id : "", agent: a ? a.name : t }); }} /></Field>
         <Field label="Remark">{T("remark", { placeholder: "Remark" })}</Field>
         <Field label="Mofa status">{S("mofaStatus", MOFA_ST, "Not applied")}</Field>
         <Field label="Visa status">{S("visaStatus", VISA_ST, "Pending")}</Field>

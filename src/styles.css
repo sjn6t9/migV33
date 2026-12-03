@@ -1722,3 +1722,13 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .mail-msg>header,.mail-msg>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 @media (max-width:640px){.mr-seg{max-width:100%;overflow-x:auto}.mr-seg button{white-space:nowrap}}
 .mail-to-fixed{background:var(--soft);color:var(--ink);font-weight:600;cursor:default}
+/* agent picker: registered agents and the agent list */
+.ag-in{position:relative;display:block;min-width:0}
+.ag-in>input{width:100%}
+.ag-pop{position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;min-width:240px;max-height:280px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:4px}
+.ag-pop button{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:100%;text-align:start;background:none;border:0;padding:7px 10px;border-radius:7px;font:inherit;color:var(--ink);cursor:pointer}
+.ag-pop button.on{background:var(--soft)}
+.ag-pop .ag-n{font-weight:600}
+.ag-pop small{flex-basis:100%;font-size:12px}
+.ag-k{font-size:11px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+.ag-k.reg{color:var(--brand);border-color:color-mix(in srgb,var(--brand) 40%,transparent)}

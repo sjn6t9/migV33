@@ -12,7 +12,7 @@ import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { COUNTRIES, MIDDLE_EAST, ASIA, EUROPE } from "../constants.js";
 import { xlsx } from "../receipt.js";
-import { AgentDatalist } from "./AgentBook.jsx";
+import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
 
 export const passports = () => store.S.passports || [];
 /* the passports of one entry list: "bmet", "ksa" or "fiji" */
@@ -123,7 +123,7 @@ function Fields({ v, set, idx, lookup }) {
     <Field label="Mobile"><input type="tel" value={B.mobile || ""} maxLength={20} onChange={e => setB({ mobile: e.target.value })} /></Field>
     {(B.finger || B.available) && <Field label="BIO Finger · Availability"><div className="row6"><span className={`ec-badge ${/success/i.test(B.finger) ? "s-approved" : "s-rejected"}`}>{B.finger || "—"}</span><span className={`ec-badge ${/^available/i.test(B.available) ? "s-approved" : "s-rejected"}`}>{B.available || "—"}</span></div></Field>}
     <Field label="Ref." hint={refAgent ? `${refAgent.name} can use this passport in the agent panel.` : "An agent, or who referred the person"}>
-      <input type="text" value={v.ref} list="pp-ref-agents" onChange={e => { const a = ags.find(x => x.name === e.target.value); set({ ref: e.target.value, agentId: a ? a.id : "" }); }} maxLength={120} placeholder="Agent or reference" /></Field>
+      <AgentInput value={v.ref} onChange={e => { const a = ags.find(x => x.name === e.target.value); set({ ref: e.target.value, agentId: a ? a.id : "" }); }} maxLength={120} placeholder="Agent or reference" /></Field>
     <Field label="Worker's address" hint="Filled from RAIMS Pre EC Check" full><input type="text" value={B.address || ""} maxLength={600} onChange={e => setB({ address: e.target.value })} placeholder="Village, post office, upazila, district" /></Field>
     <JobFields v={v} set={set} />
   </>}

@@ -9,7 +9,7 @@ import { store, commit, worker, job, live, money, fdate, bdtFmt, balanceOf, unre
 import { toast, formData, setTab, openModal, closeModal, confirmBox, withdraw, readUpload, act, DOC_TYPES, downloadFile, cardFileName } from "../actions.js";
 import { LuShieldCheck, LuDownload, LuMaximize2, LuMinimize2, LuRefreshCw, LuSearch, LuFileText, LuBanknote, LuCirclePlus, LuX } from "react-icons/lu";
 import { FilePick, Rail, Tiles, Pill, Pipe, ClPipe, Empty, CardDownload, Avatar } from "../ui.jsx";
-import { AgentDatalist } from "./AgentBook.jsx";
+import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
 import { PreEcCheck } from "./PreEc.jsx";
 import { JobSlides } from "./JobSlides.jsx";
 import { NotifPanel, Field, Options, ClCountryOptions, AgentDocUploads, AGENT_DOCS } from "./shared.jsx";
@@ -364,7 +364,7 @@ export function GroupEcForm({ C, W, active, onDone, admin }) {
       <h3 className="full">Create New Application Manually</h3>
       <p className="muted small full">Choose the workers going to the same country and employer. Each worker gets their own EC Ref No.</p>
       {admin && <Field label="Agent" hint={ag ? "Registered agent: the file also shows in this agent's portal." : agText.trim() ? "From the agent list (a new name is added to it)." : "Pick a registered agent from the list, or type a name."} full>
-        <input type="text" list="ec-agent-list" value={agText} onChange={e => setAgText(e.target.value)} maxLength={120} placeholder="Select an agent or type a name" />
+        <AgentInput value={agText} onChange={e => setAgText(e.target.value)} maxLength={120} placeholder="Select an agent or type a name" />
         <AgentDatalist id="ec-agent-list" />
       </Field>}
       <Field label="Destination country"><select name="country" defaultValue="Saudi Arabia"><ClCountryOptions /></select></Field>

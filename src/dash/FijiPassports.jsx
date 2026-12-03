@@ -7,7 +7,7 @@ import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { passports, inList, CountrySelect, findPP, findOther } from "./Passports.jsx";
 import { xlsx } from "../receipt.js";
-import { AgentDatalist, VStatusCell, vsRow } from "./AgentBook.jsx";
+import { AgentDatalist, VStatusCell, vsRow, AgentInput } from "./AgentBook.jsx";
 
 const agentsList = () => store.S.users.filter(u => u.role === "agent").map(u => ({ id: u.id, name: u.agent?.business || u.name })).sort((a, b) => a.name.localeCompare(b.name));
 const DOCS = [["photo", "Photo"], ["police", "Police clearance"], ["medical", "Medical report"]];
@@ -48,7 +48,7 @@ export function FijiPassportEntry() {
           <button key={k} type="button" role="radio" aria-checked={J.returnee === k} className={J.returnee === k ? "on" : ""} onClick={() => setJ({ returnee: k, ...(k === "no" ? { prevCountry: "" } : {}) })}>{l}</button>)}</div></Field>
         {J.returnee === "yes" && <Field label={<span>Came back from (country)<span className="req"> *</span></span>}><CountrySelect value={J.prevCountry} onChange={c => setJ({ prevCountry: c })} placeholder="— Choose the country —" label="Came back from" /></Field>}
         <Field label="Reference / agent" hint={refAgent ? `Agent: ${refAgent.name}` : "Choose an agent or type who referred the person"}>
-          <input type="text" value={f.ref} list="fj-agents" onChange={e => { const a = ags.find(x => x.name === e.target.value); set({ ref: e.target.value, agentId: a ? a.id : "" }); }} maxLength={120} placeholder="Agent or reference name" />
+          <AgentInput value={f.ref} onChange={e => { const a = ags.find(x => x.name === e.target.value); set({ ref: e.target.value, agentId: a ? a.id : "" }); }} maxLength={120} placeholder="Agent or reference name" />
           <AgentDatalist id="fj-agents" /></Field>
         {!f.agentId && !f.ref.trim() && <Field label="Passenger's mobile number" hint="No agent: when the passenger makes an account on the portal with this number, they see this passport and its status there."><input type="tel" inputMode="tel" value={f.mobile} maxLength={20} placeholder="01XXXXXXXXX" onChange={e => set({ mobile: e.target.value })} /></Field>}
         <Field label="Passport handed in"><div className="seg2" role="radiogroup" aria-label="Passport handed in">{[["original", "Original passport"], ["photocopy", "Photocopy"]].map(([k, l]) =>

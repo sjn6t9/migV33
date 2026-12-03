@@ -12,7 +12,7 @@ import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { saveBlob } from "../receipt.js";
 import { passports, CountrySelect } from "./Passports.jsx";
-import { AgentDatalist } from "./AgentBook.jsx";
+import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
 
 const ST = () => store.S.stamps || { list: [], offices: [] };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -224,7 +224,7 @@ function StampForm({ init, onDone }) {
           <div className="stp-bulk-com"><Field label="Visa type"><select value={v.visaType} onChange={e => setV(o => ({ ...o, visaType: e.target.value }))}>{["Work visa", "Free visa", "Group visa", "Other"].map(x => <option key={x}>{x}</option>)}</select></Field></div>
           <div className="tbl"><table><thead><tr><th>#</th><th>Passport No.</th><th>Worker Name</th><th>Agent *</th><th>Processing fee</th><th>Due amount</th></tr></thead><tbody>
             {ready.map((r, i) => <tr key={r.k}><td>{i + 1}</td><td className="num" data-notr>{r.passport}</td><td data-notr>{r.name}</td>
-              <td><input type="text" value={r.agent} list="stamp-agents" maxLength={120} className={r.agent.trim() ? "" : "need"} aria-label="Agent" onChange={e => setRow(r.k, { agent: e.target.value })} /></td>
+              <td><AgentInput value={r.agent} maxLength={120} className={r.agent.trim() ? "" : "need"} aria-label="Agent" onChange={e => setRow(r.k, { agent: e.target.value })} /></td>
               <td><input type="number" min="0" value={r.fee} aria-label="Processing fee" onChange={e => setRow(r.k, { fee: e.target.value })} /></td>
               <td><input type="number" min="0" value={r.due} aria-label="Due amount" onChange={e => setRow(r.k, { due: e.target.value })} /></td></tr>)}
           </tbody></table></div>

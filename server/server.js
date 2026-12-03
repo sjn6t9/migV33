@@ -3904,7 +3904,7 @@ A["admin.visa"] = async (d, u) => {
     const ag = x.agentId ? user(x.agentId) : null; must(!x.agentId || ag?.role === "agent", "Agent not found.");
     const v = { country: "KSA" };
     for (const k of VISA_FIELDS) v[k] = VISA_DATES.includes(k) ? okDay(x[k]) : str(x[k], ["address", "note", "pcUrl", "remark"].includes(k) ? 1000 : 160);
-    Object.assign(v, { passport: ppNorm(x.passport).slice(0, 20), agentId: ag ? ag.id : null, agent: ag ? agentName(ag) : "",
+    Object.assign(v, { passport: ppNorm(x.passport).slice(0, 20), agentId: ag ? ag.id : null, agent: ag ? agentName(ag) : str(x.agent, 120), // an agent from the agent list is kept by name
       mofaStatus: MOFA_ST.includes(x.mofaStatus) ? x.mofaStatus : "Not applied", visaStatus: VISA_ST.includes(x.visaStatus) ? x.visaStatus : "Pending", name: str(x.name, 120) });
     must(v.name.length >= 2, "Enter the client's full name."); must(/^[A-Z0-9]{6,15}$/.test(v.passport), "Check the passport number (letters and numbers, 6 to 15).");
     must(!db.visa.files.some(f => f !== old && f.passport === v.passport && f.visaStatus !== "Cancelled"), `A file for passport ${v.passport} already exists.`);

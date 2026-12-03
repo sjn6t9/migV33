@@ -4,7 +4,7 @@ import { CL_REGIONS } from "../constants.js";
 import { store, balanceOf, bdtFmt, COUNTRIES } from "../store.js";
 import { toast, act } from "../actions.js";
 import { Field, Options, ClCountryOptions } from "./shared.jsx";
-import { AgentDatalist, bookAgents, bookByName, bookAccount } from "./AgentBook.jsx";
+import { AgentDatalist, bookAgents, bookByName, bookAccount, AgentInput } from "./AgentBook.jsx";
 
 /* Admin/staff: many BMET clearance files at once. Destination and employer are the same for every row;
    each row is one candidate with their own agent (registered or a typed name), processing fee and previous due. */
@@ -142,7 +142,7 @@ export function BulkEcForm({ onDone }) {
               <td><input type="text" value={r.name} maxLength={120} placeholder="Full name" onChange={e => set(r.k, { name: e.target.value, auto: { ...(r.auto || {}), name: false } })} aria-label="Candidate name" /></td>
               <td><input type="text" value={r.icNo} maxLength={40} placeholder={lic || "Optional"} onChange={e => set(r.k, { icNo: e.target.value, auto: { ...(r.auto || {}), icNo: false } })} aria-label="IC No." /></td>
               <td><input type="tel" value={r.phone} maxLength={30} placeholder="Candidate or agent" onChange={e => pickPhone(r, e.target.value)} aria-label="Mobile" /></td>
-              <td><input type="text" value={r.agent} list="bulk-agent-list" maxLength={120} placeholder="Select or type" onChange={e => set(r.k, { agent: e.target.value, auto: { ...(r.auto || {}), agent: false } })} aria-label="Agent" />
+              <td><AgentInput value={r.agent} maxLength={120} placeholder="Select or type" onChange={e => set(r.k, { agent: e.target.value, auto: { ...(r.auto || {}), agent: false } })} aria-label="Agent" />
                 {r.agent.trim() && (() => { const bk = !a && bookByName(r.agent), bd = bk ? bookAccount(bk).due : 0;
                   return <div className={`bulk-hint ${(a ? bal : bd) > 0 ? "bad" : "muted"}`}>{a ? (bal > 0 ? `Due now: ${bdtFmt(bal)}` : "No due") : r.agent.trim().toLowerCase() === "self" ? "Self (no agent)" : bk ? (bd > 0 ? `Agent list · due ${bdtFmt(bd)}` : "Agent list") : "New name: added to the agent list"}</div>; })()}</td>
               <td><input type="number" min="0" step="any" value={r.fee} placeholder={defFee ? String(defFee) : "0"} onChange={e => set(r.k, { fee: e.target.value })} aria-label="Processing fee" /></td>

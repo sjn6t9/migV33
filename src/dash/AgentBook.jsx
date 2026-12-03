@@ -15,6 +15,25 @@ const key = v => String(v || "").trim().replace(/\s+/g, " ").toLowerCase();
 export const regAgents = () => (store.S.users || []).filter(u => u.role === "agent").map(u => ({ id: u.id, name: u.agent?.business || u.name, phone: u.agent?.phone || u.phone || "" }));
 /* every agent name to offer in an Agent field: registered agents and the agent list */
 export const agentNames = () => [...new Set([...regAgents().map(a => a.name), ...bookAgents().map(a => a.name)])].sort((a, b) => a.localeCompare(b));
+/* an Agent field: type a name, or open the list and pick any agent — registered (with an agent ID) or from the agent list.
+   It behaves like a text input (value / onChange(e)), so a new name can still be typed. */
+export function AgentInput({ value, onChange, extra = [], className = "", ...rest }) {
+  const [open, setOpen] = React.useState(false), [hi, setHi] = React.useState(0), ref = React.useRef(null);
+  React.useEffect(() => { if (!open) return; const f = e => { if (!ref.current?.contains(e.target)) setOpen(false); }; document.addEventListener("pointerdown", f); return () => document.removeEventListener("pointerdown", f); }, [open]);
+  const all = [...extra.map(n => ({ name: n, kind: "" })), ...(store.S.users || []).filter(u => u.role === "agent" && u.status !== "deleted").map(u => ({ name: u.agent?.business || u.name, kind: "reg", sub: [u.agent?.business && u.name !== u.agent.business ? u.name : "", u.agent?.phone || u.phone].filter(Boolean).join(" · ") })),
+    ...bookAgents().map(b => ({ name: b.name, kind: "book", sub: [b.fullName, b.mobile].filter(Boolean).join(" · ") }))];
+  const seen = new Set(), uniq = all.filter(a => { const k = key(a.name); if (!k || seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => (b.kind === "") - (a.kind === "") || a.name.localeCompare(b.name));
+  const q = key(value), list = (q && !uniq.some(a => key(a.name) === q) ? uniq.filter(a => key(a.name).includes(q) || key(a.sub).includes(q)) : uniq).slice(0, 200);
+  const pick = n => { onChange({ target: { value: n } }); setOpen(false); };
+  return <span className={`ag-in ${className}`} ref={ref}>
+    <input type="text" autoComplete="off" {...rest} value={value} onFocus={() => { setOpen(true); setHi(0); }} onClick={() => setOpen(true)}
+      onChange={e => { onChange(e); setOpen(true); setHi(0); }}
+      onKeyDown={e => { if (open && list.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setHi(h => (h + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length); }
+        else if (open && e.key === "Enter" && list[hi] && key(value) !== key(list[hi].name)) { e.preventDefault(); pick(list[hi].name); } else if (e.key === "Escape") setOpen(false); rest.onKeyDown?.(e); }} />
+    {open && list.length > 0 && <div className="ag-pop" role="listbox">{list.map((a, i) => <button type="button" role="option" aria-selected={i === hi} key={a.kind + a.name} className={i === hi ? "on" : ""} onMouseEnter={() => setHi(i)} onClick={() => pick(a.name)}>
+      <span className="ag-n" data-notr>{a.name}</span>{a.kind && <span className={`ag-k ${a.kind}`}>{a.kind === "reg" ? "Registered" : "Agent list"}</span>}{a.sub ? <small className="muted" data-notr>{a.sub}</small> : null}</button>)}</div>}
+  </span>;
+}
 export const AgentDatalist = ({ id }) => <datalist id={id}>{agentNames().map(n => <option key={n} value={n} />)}</datalist>;
 export const bookByName = n => bookAgents().find(a => key(a.name) === key(n));
 
