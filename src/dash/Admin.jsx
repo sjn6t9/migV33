@@ -60,7 +60,7 @@ const TABS = [
 export function Admin({ u }) {
   const S = store.S; const R = u.role; const isAdmin = R === "admin";
   const chatUnread = useInboxUnread(isAdmin || !!u.perms?.includes("chat"));
-  const can0 = k => k === "agents" ? ["clearance", "receipts", "ledger", "office", "visa"].some(can0) : k === "passports" ? can0("clearance") || can0("visa") : k === "approvals" ? !!S.bossApprovals?.length : k === "myaccounts" ? true : k === "mail" ? isAdmin || !!u.perms?.includes("mail") : k === "overview" || k === "mysalary" || k === "attendance" || k === "mysettings" || isAdmin || (k !== "staff" && k !== "staffhist" && u.perms?.includes(k === "slides" || k === "about" ? "content" : k));
+  const can0 = k => k === "agents" ? ["clearance", "receipts", "ledger", "office", "visa"].some(can0) : k === "passports" ? can0("clearance") || can0("visa") : k === "approvals" ? !!S.bossApprovals?.length : k === "myaccounts" ? true : k === "mail" ? true : k === "overview" || k === "mysalary" || k === "attendance" || k === "mysettings" || isAdmin || (k !== "staff" && k !== "staffhist" && u.perms?.includes(k === "slides" || k === "about" ? "content" : k));
   // employer packages only matter when paid job posting is on (or orders are still open)
   const paySubs = PAY_SUB.filter(([k]) => (k === "statements" ? ["ledger", "receipts", "salary", "office"].some(can0) : k === "txhist" || k === "khata" ? ["office", "ledger", "receipts"].some(can0) : k === "delivery" ? ["office", "ledger", "receipts", "clearance"].some(can0) : k === "duelist" ? ["ledger", "receipts"].some(can0) : can0(k)) && (k !== "packages" || S.settings.paidPosting || S.orders.some(o => o.status === "pending")));
   const webSubs = WEB_SUB.filter(([k]) => can0(k));

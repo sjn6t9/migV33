@@ -31,6 +31,8 @@ function Attach({ files, setFiles }) {
 }
 const packFiles = async files => Promise.all(files.map(async f => ({ name: f.name, data: await readAsDataUrl(f) })));
 
+/* the office mailbox address shown to agents (the server delivers there too) */
+export const officeEmail = () => { const e = String(store.S.settings?.email || "").trim(); return /@mamandmam\.bd$/i.test(e) ? e : "info@mamandmam.bd"; };
 function Compose({ office, onDone, onCancel }) {
   const agents = (store.S.users || []).filter(u => u.role === "agent" && u.status !== "deleted").sort((a, b) => agentLabel(a).localeCompare(agentLabel(b)));
   const [to, setTo] = React.useState(ui.mailTo ? [ui.mailTo] : []); const [q, setQ] = React.useState(""); const [subject, setSubject] = React.useState(""); const [body, setBody] = React.useState("");
@@ -49,12 +51,12 @@ function Compose({ office, onDone, onCancel }) {
         <div className="mail-pick-list">{shown.slice(0, 60).map(a => <label key={a.id} className="mail-pick-row"><input type="checkbox" checked={to.includes(a.id)} onChange={e => setTo(e.target.checked ? [...to, a.id] : to.filter(x => x !== a.id))} /><span data-notr>{agentLabel(a)}</span><small className="muted" data-notr>{a.email}</small></label>)}
           {!shown.length && <p className="muted small">No agent found.</p>}</div>
         {shown.length > 1 && <button type="button" className="btn sm link" onClick={() => setTo([...new Set([...to, ...shown.map(a => a.id)])])}>Choose all {shown.length} shown</button>}</div></div>
-      : <p className="muted small">To: <b>Mam &amp; Mam Overseas Ltd. (office)</b></p>}
+      : <div className="f"><label><b>To</b></label><input type="email" readOnly value={officeEmail()} aria-label="To" className="mail-to-fixed" data-notr /></div>}
     <label className="f"><b>Subject</b><input type="text" required maxLength={200} value={subject} onChange={e => setSubject(e.target.value)} placeholder="e.g. Visa copies of 5 workers" /></label>
     <label className="f"><b>Message</b><textarea rows={7} maxLength={20000} value={body} onChange={e => setBody(e.target.value)} placeholder="Write your message" /></label>
     <Attach files={files} setFiles={setFiles} />
     <div className="row mt12"><button className="btn pri" type="submit" disabled={busy}><LuSend /> {busy ? "Sending…" : "Send"}</button>
-      {office && <span className="muted small">The agent sees it in their agent panel (Mail) and gets it by email with the attachments.</span>}</div>
+      <span className="muted small">{office ? "The agent sees it in their agent panel (Mail) and gets it by email with the attachments, sent from " : "The office sees it in the admin panel and gets it at "}<span data-notr>{officeEmail()}</span></span></div>
   </form>;
 }
 

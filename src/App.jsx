@@ -8,6 +8,7 @@ import { ChatWidget } from "./Chat.jsx";
 import { TeamChatWidget } from "./TeamChat.jsx";
 import { ShareJob } from "./Share.jsx";
 import { store, subscribe, getVersion, touch, me, user, job, unread, PAGES, fdate, kb, candOf, worker, clPerson, LABEL, CL_STAGES, CL_DOCS , findMember, bdtFmt, balanceOf } from "./store.js";
+import { mailUnread } from "./dash/Mail.jsx";
 import { openModal, closeModal, signOut, toast, formData, setClStatus, downloadFile, fileExt, act, afterLogin, readUpload, DOC_TYPES, confirmBox, dashHash, setTab } from "./actions.js";
 import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer } from "./ui.jsx";
 import { CardAdmin, AgentDocsView, DocView, RaimsCard } from "./dash/shared.jsx";
@@ -151,7 +152,7 @@ function Header({ navOn }) {
       <div className="acct">
         {u ? <>
           <a className="btn sm pri" href="#dashboard"><LuLayoutDashboard /> {panel[u.role]}</a>
-          <NotifBell key={u.id} u={u} />
+          {["admin", "staff", "agent"].includes(u.role) && <MailBtn key={"m" + u.id} u={u} />}<NotifBell key={u.id} u={u} />
           <button className="btn sm" onClick={() => openModal("password")} aria-label="Change password" title="Change password"><LuKeyRound /></button>
           <button className="btn sm" onClick={signOut} aria-label="Sign out" title="Sign out"><LuLogOut /><span className="hide-lg">Sign out</span></button>
         </> : <>
@@ -201,10 +202,33 @@ function notifTab(text, role) {
   ];
   return (R.find(([re]) => re.test(t)) || [0, "overview"])[1];
 }
+/* mail sound: three soft rising notes, unlike the bell's chime */
+function mailChime() {
+  try {
+    unlockAudio(); if (!AC || AC.state !== "running") return; const t = AC.currentTime;
+    [[659.3, 0], [880, 0.12], [1174.7, 0.24]].forEach(([f, d]) => {
+      const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.35);
+      o.connect(g).connect(AC.destination); o.start(t + d); o.stop(t + d + 0.4);
+    });
+  } catch {}
+}
+const mailAckKey = uid => `mam.mailAck.${uid}`;
+/* mail button beside the bell: unread mail count; a sound when new mail comes in (repeated for the office until it is opened) */
+function MailBtn({ u }) {
+  const office = u.role === "admin" || u.role === "staff";
+  const L = (store.S.mail || []).filter(m => (office ? m.dir === "in" && !m.readOffice : m.dir === "out" && !m.readAgent));
+  const n = mailUnread(office), newest = L.reduce((a, m) => (m.at > a ? m.at : a), "");
+  const [ack, setAckS] = useState(() => { try { const a = localStorage.getItem(mailAckKey(u.id)); if (a == null) { localStorage.setItem(mailAckKey(u.id), newest); return newest; } return a; } catch { return newest; } });
+  const ringing = !!newest && newest > (ack || "");
+  useEffect(() => { if (!ringing) return; mailChime(); if (!office) return; const t = setInterval(mailChime, 8000); return () => clearInterval(t); }, [ringing, newest]);
+  const open = () => { try { localStorage.setItem(mailAckKey(u.id), newest); } catch {} setAckS(newest); setTab(u.role, "mail"); };
+  return <button type="button" className={`btn sm bell-btn mail-btn${ringing ? " ringing" : ""}`} onClick={open} aria-label={n ? `Mail, ${n} unread` : "Mail"} title="Mail"><LuMail />{n > 0 && <span className="count">{n > 99 ? "99+" : n}</span>}</button>;
+}
 function NotifBell({ u }) {
   const [pos, setPos] = useState(null); const ref = React.useRef(null);
   const N = store.S.notifications.filter(n => n.uid === u.id).slice(0, 40); const n = N.filter(x => !x.read).length;
-  const staff = u.role === "admin" || u.role === "staff", newest = N.find(x => !x.read)?.at || "";
+  const staff = u.role === "admin" || u.role === "staff", newest = N.find(x => !x.read && !/^New mail from/i.test(x.text))?.at || "";
   const [ack, setAckS] = useState(() => { const a = getAck(u.id); if (a == null) { setAck(u.id, newest); return newest; } return a; });
   const ringing = staff && newest && newest > (ack || "");
   useEffect(() => { if (!ringing) return; chime(); const t = setInterval(chime, 5000); return () => clearInterval(t); }, [ringing, newest]);
@@ -236,7 +260,7 @@ function PanelHeader({ kind, dash }) {
       <div className="utilbar"><div className="wrap"><div className="util-l"><span className="util-lic"><LuShieldCheck /> {kind === "agent" ? "Agent panel · Mam & Mam Overseas Ltd." : "Admin panel · Mam & Mam Overseas Ltd."}</span></div>
         {kind === "agent" ? <Prefs /> : <div className="prefs panel-tools">{/* admin / staff: language is in Settings */}
           {SITE.main && <a className="btn sm icon" href={SITE.main} target="_blank" rel="noopener noreferrer" aria-label="View website" title="View website"><LuExternalLink /></a>}
-          {u && <NotifBell key={u.id} u={u} />}
+          {u && ["admin", "staff", "agent"].includes(u.role) && <MailBtn key={"m" + u.id} u={u} />}{u && <NotifBell key={u.id} u={u} />}
           <ThemeBtn /></div>}</div></div>
       <div className="wrap topbar">
         {dash && <button className="btn menu-btn panel-menu" onClick={() => { store.ui.railOpen = true; touch(); }} aria-label="Open menu" aria-expanded={!!store.ui.railOpen}><LuMenu /></button>}
@@ -244,7 +268,7 @@ function PanelHeader({ kind, dash }) {
         {kind === "agent" && <div className="acct">
           {SITE.main && <a className="btn sm" href={SITE.main} target="_blank" rel="noopener noreferrer"><LuExternalLink /> <span className="hide-sm">View website</span></a>}
           {u && <>
-            <NotifBell key={u.id} u={u} />
+            {["admin", "staff", "agent"].includes(u.role) && <MailBtn key={"m" + u.id} u={u} />}<NotifBell key={u.id} u={u} />
             {kind === "agent" && <>{/* admin and staff change the password and log out from Settings, at the bottom of the menu */}
               <button className="btn sm mob-only" onClick={() => openModal("password")} aria-label="Change password" title="Change password"><LuKeyRound /></button>
               <button className="btn sm mob-only" onClick={SITE.main ? agentSignOut : signOut} aria-label="Sign out" title="Sign out"><LuLogOut /><span className="hide-lg">Sign out</span></button></>}

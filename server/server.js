@@ -278,7 +278,7 @@ function viewFor(u) {
       clearances: db.clearances.map(cleanCl), ledger: db.ledger, tickets: db.tickets, users: db.users.map(x => cleanUser(x, true))
     });
     if (can(u, "jobs")) pub.jobTemplates = db.jobTemplates;
-    if (can(u, "mail") || u.role === "admin") pub.mail = db.mail.map(mailView);
+    if (isStaffRole(u)) pub.mail = db.mail.map(mailView); // every admin / staff member shares the office mailbox
     { const ks = personalKeysOf(u); if (ks.length) pub.personal = leaders().filter(x => ks.includes(x.k)).map(x => ({ k: x.k, name: x.name, title: x.title, rows: personalRows(x.k) })); }
     if (can(u, "office")) pub.office = { entries: db.office.entries, auto: officeAuto(), leaders: leaders(), from: db.office.from || "" };
     { const me = leaders().find(x => x.uid === u.id); if (isStaffRole(u)) { const ow = me ? me.k : `u:${u.id}`; pub.myKhata = db.khata.filter(x => x.owner === ow); } if (me) pub.myMoney = { entries: [...db.office.entries.filter(e => e.people?.includes(me.k)), ...officeAuto().filter(e => personOf(e.method) === me.k)], me, delegates: delegatesOf(me.k),
@@ -3228,18 +3228,32 @@ if (!db.personal) db.personal = { entries: [] };
 if (!db.mail) db.mail = [];
 const MAIL_MAX = 10 * 1048576;
 const mailView = m => ({ ...m, files: (m.files || []).map(fileRef) });
+/* the office mailbox: office mail goes out from it, agents' mail is copied to it */
+const OFFICE_EMAIL = () => { const e = String(db.settings?.email || "").trim(); return /@mamandmam\.bd$/i.test(e) ? e : "info@mamandmam.bd"; };
+// send as the office address when the mail server is ours (same domain); otherwise send as the server's own address and reply to the office
+const officeFrom = () => { const f = mailFrom() || "", o = OFFICE_EMAIL(); return f.split("@")[1]?.toLowerCase() === o.split("@")[1].toLowerCase() ? o : f; };
+async function mailOffice(m, ag) { // a copy of the agent's mail to the office mailbox, with the attachments
+  const t = await getMailer(); if (!t) return false;
+  try {
+    const big = (m.files || []).reduce((n, f) => n + (f.size || 0), 0) > 15 * 1048576;
+    const files = big ? [] : (m.files || []).map(f => db.files[f.id] && { filename: db.files[f.id].name, path: path.join(DATA_DIR, "files", f.id) }).filter(Boolean);
+    await t.sendMail({ from: `"${agentName(ag).replace(/"/g, "")} (agent)" <${mailFrom()}>`, to: OFFICE_EMAIL(), replyTo: ag.email || undefined, subject: `[Agent mail] ${m.subject}`,
+      text: `${m.body}\n\n— ${agentName(ag)}${ag.email ? ` <${ag.email}>` : ""}, agent\n\nAnswer from the admin panel (Mail): ${ADMIN_HOST ? `https://${ADMIN_HOST}` : mainUrl()}/#dashboard/mail${big ? "\nThe attachments are in the admin panel (too large for email)." : ""}`, attachments: files });
+    return true;
+  } catch (e) { console.error("Office mail copy failed:", e.message); return false; }
+}
 async function mailEmail(m, ag) { // the agent also gets the office's mail by email, with the attachments
   const t = await getMailer(); if (!t || !ag?.email) return false;
   try {
     const files = (m.files || []).map(f => db.files[f.id] && { filename: db.files[f.id].name, path: path.join(DATA_DIR, "files", f.id) }).filter(Boolean);
     const big = (m.files || []).reduce((n, f) => n + (f.size || 0), 0) > 15 * 1048576;
-    await t.sendMail({ from: `"Mam & Mam Overseas Ltd." <${mailFrom()}>`, to: ag.email, subject: m.subject, replyTo: db.settings.email || undefined,
+    await t.sendMail({ from: `"Mam & Mam Overseas Ltd." <${officeFrom()}>`, to: ag.email, subject: m.subject, replyTo: OFFICE_EMAIL(),
       text: `${m.body}\n\n— ${m.byName}, Mam & Mam Overseas Ltd. (RL 1217)\n\nReply from your agent panel: ${AGENT_HOST ? `https://${AGENT_HOST}` : mainUrl()}/#dashboard/mail${big ? "\nThe attachments are in your agent panel (too large for email)." : ""}`, attachments: big ? [] : files });
     return true;
   } catch (e) { console.error("Mail email failed:", e.message); return false; }
 }
 A["mail.send"] = async (d, u) => {
-  const office = isStaffRole(u); must(office ? can(u, "mail") || u.role === "admin" : u.role === "agent", "You cannot send mail.", 403);
+  const office = isStaffRole(u); must(office || u.role === "agent", "You cannot send mail.", 403);
   const parent = d.thread ? db.mail.find(m => m.id === d.thread) : null; if (d.thread) must(parent, "That conversation was not found.");
   const to = office ? (parent ? [parent.agentId] : [...new Set((Array.isArray(d.to) ? d.to : [d.to]).filter(Boolean))]).slice(0, 200) : [u.id];
   if (!office && parent) must(parent.agentId === u.id, "That conversation was not found.", 404);
@@ -3250,18 +3264,19 @@ A["mail.send"] = async (d, u) => {
   const total = F.reduce((n, f) => n + Math.round((String(f?.data || "").length * 3) / 4), 0); must(total <= 24 * 1048576, "The attachments are more than 24 MB together. Send them in two mails.");
   const out = [];
   for (const ag of ags) {
-    const m = { id: id("ml"), thread: parent ? parent.thread || parent.id : null, agentId: ag.id, dir: office ? "out" : "in", by: u.id, byName: office ? u.name : agentName(ag), subject, body, files: [], at: now(), readOffice: !office, readAgent: office ? false : true };
+    const m = { id: id("ml"), thread: parent ? parent.thread || parent.id : null, agentId: ag.id, dir: office ? "out" : "in", by: u.id, byName: office ? u.name : agentName(ag), subject, body, files: [], at: now(), readOffice: office, readAgent: !office };
     m.thread = m.thread || m.id;
     // each agent gets their own copy of the files, so a file opened by one agent is never another agent's
     for (const f of F) { const ref = storeFile(f, u.id, { any: true, maxSize: MAIL_MAX }); db.files[ref.id].mail = m.id; m.files.push(ref); }
     db.mail.push(m); out.push(m);
     if (office) { notify(ag.id, `New mail from the office: ${subject.slice(0, 80)}`); m.emailed = await mailEmail(m, ag); }
   }
-  if (!office) for (const x of db.users) if (isStaffRole(x) && x.status !== "suspended" && (x.role === "admin" || x.perms?.includes("mail"))) notify(x.id, `New mail from ${agentName(u)}: ${subject.slice(0, 80)}`);
+  if (!office) out[0].emailed = await mailOffice(out[0], u);
+  if (!office) for (const x of db.users) if (isStaffRole(x) && x.status !== "suspended" && x.id !== u.id) notify(x.id, `New mail from ${agentName(u)}: ${subject.slice(0, 80)}`);
   return { msg: office ? (out.length > 1 ? `Mail sent to ${out.length} agents.` : `Mail sent to ${agentName(ags[0])}${out[0].emailed ? " (and to their email)" : ""}.`) : "Mail sent to the office.", thread: out[0].thread };
 };
 A["mail.read"] = async (d, u) => {
-  const office = isStaffRole(u) && (can(u, "mail") || u.role === "admin");
+  const office = isStaffRole(u);
   for (const m of db.mail) if (m.thread === d.thread && (office || m.agentId === u.id)) { if (office) m.readOffice = true; else if (m.agentId === u.id) m.readAgent = true; }
   return {};
 };

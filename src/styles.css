@@ -1721,3 +1721,4 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .mail-chips .chip button:hover{background:var(--line);color:var(--ink)}
 .mail-msg>header,.mail-msg>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 @media (max-width:640px){.mr-seg{max-width:100%;overflow-x:auto}.mr-seg button{white-space:nowrap}}
+.mail-to-fixed{background:var(--soft);color:var(--ink);font-weight:600;cursor:default}
