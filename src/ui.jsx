@@ -146,16 +146,43 @@ export function Drawer({ open, onClose, title, children, label = "Menu" }) {
   </div>, document.body);
 }
 
+/* New marks on the menu: a section shows "New" when something in it changed since the person last opened it.
+   Admin / staff: changes made by someone else in that section. Agents: their unread notifications about that section. */
+const seenKey = uid => `mam.seen.${uid}`;
+const getSeen = uid => { try { return JSON.parse(localStorage.getItem(seenKey(uid)) || "null"); } catch { return null; } };
+const putSeen = (uid, v) => { try { localStorage.setItem(seenKey(uid), JSON.stringify(v)); } catch {} };
+function freshCounts(role, keys) {
+  const uid = store.S.session; if (!uid) return {};
+  if (role === "agent") {
+    const N = (store.S.notifications || []).filter(n => n.uid === uid && !n.read), out = {};
+    for (const n of N) { const k = store.notifTab ? store.notifTab(n.text, role) : ""; if (keys.includes(k)) out[k] = (out[k] || 0) + 1; }
+    return out;
+  }
+  const T = store.S.touch; if (!T) return {};
+  let seen = getSeen(uid); if (!seen) { seen = { _: new Date().toISOString() }; putSeen(uid, seen); } // first time on this device: start from now
+  const out = {};
+  for (const k of keys) { const since = seen[k] || seen._ || ""; const n = (T[k] || []).filter(([at, by]) => by !== uid && at > since).length; if (n) out[k] = n; }
+  return out;
+}
+const marking = new Set();
+function markSeen(role, k) {
+  const uid = store.S.session; if (!uid) return;
+  if (role === "agent") { for (const n of (store.S.notifications || []).filter(n => n.uid === uid && !n.read && !marking.has(n.id) && store.notifTab?.(n.text, role) === k)) { marking.add(n.id); act("notif.read", { id: n.id }, { quiet: true }); } return; }
+  const seen = getSeen(uid) || {}; seen[k] = new Date().toISOString(); putSeen(uid, seen);
+}
 export function Rail({ role, items, foot = [], head = null }) {
   const cur = store.ui.tab[role]; const [open0, setOpen0] = React.useState(false);
+  const fresh = freshCounts(role, items.map(x => x[0]));
+  // the open section counts as seen while it is open
+  React.useEffect(() => { if (cur && fresh[cur]) { markSeen(role, cur); if (role !== "agent") touch(); } });
   const inPanel = !!(SITE.admin || SITE.agent); // the panels open this drawer from the ☰ button in their header
   const open = inPanel ? !!store.ui.railOpen : open0;
   const setOpen = v => { if (inPanel) { store.ui.railOpen = v; touch(); } else setOpen0(v); };
-  const pick = k => { store.ui.tab[role] = k; if (k !== "post") store.ui.editJob = null; setOpen(false); go("dashboard"); touch(); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const now = [...items, ...foot].find(x => x[0] === cur) || items[0]; const total = items.reduce((s, x) => s + (Number(x[3]) || 0), 0);
+  const pick = k => { if (fresh[k]) markSeen(role, k); store.ui.tab[role] = k; if (k !== "post") store.ui.editJob = null; setOpen(false); go("dashboard"); touch(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const now = [...items, ...foot].find(x => x[0] === cur) || items[0]; const total = items.reduce((s, x) => s + (Number(x[3]) || 0) + (x[0] !== cur && fresh[x[0]] ? 1 : 0), 0);
   const btn = ([k, label, Icon, c, onClick], foot) => (
     <button key={k} className={`${cur === k && !onClick ? "on" : ""}${foot === true ? " rail-foot-item" : ""}`.trim() || undefined} aria-current={cur === k && !onClick ? "page" : undefined} onClick={() => (onClick ? (setOpen(false), onClick()) : pick(k))}>
-      <span className="rail-l">{Icon && <Icon />}{label}</span><Count n={c} />
+      <span className="rail-l">{Icon && <Icon />}{label}</span>{fresh[k] > 0 && cur !== k && <span className="rail-new" title={`${fresh[k]} new update${fresh[k] > 1 ? "s" : ""}`}>New</span>}<Count n={c} />
     </button>);
   // foot: Settings and Log out sit at the bottom of the menu
   const list = cls => <nav className={cls} aria-label="Dashboard sections">{head}{items.map(btn)}{foot.length > 0 && <><hr className="rail-sep rail-foot-item" />{foot.map(x => btn(x, true))}</>}</nav>;

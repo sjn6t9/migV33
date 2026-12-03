@@ -183,6 +183,7 @@ const ackKey = uid => `mam.bellAck.${uid}`;
 const getAck = uid => { try { return localStorage.getItem(ackKey(uid)); } catch { return null; } };
 const setAck = (uid, at) => { try { localStorage.setItem(ackKey(uid), at || ""); } catch {} };
 /* where a notification leads: the panel page it is about (read from its text) */
+store.notifTab = (t, r) => notifTab(t, r); // the menu uses it for its New marks
 function notifTab(text, role) {
   const t = String(text || ""), staff = role === "admin" || role === "staff";
   const R = [

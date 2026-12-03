@@ -279,6 +279,7 @@ function viewFor(u) {
     });
     if (can(u, "jobs")) pub.jobTemplates = db.jobTemplates;
     if (isStaffRole(u)) pub.mail = db.mail.map(mailView); // every admin / staff member shares the office mailbox
+    if (isStaffRole(u)) { const since = new Date(Date.now() - 14 * 864e5).toISOString(); pub.touch = Object.fromEntries(Object.entries(db.touch || {}).map(([k, L]) => [k, L.filter(x => x[0] >= since)]).filter(([, L]) => L.length)); }
     if (isStaffRole(u)) { const L = [...loanRows("staff", u.id), ...personalKeysOf(u).flatMap(k => loanRows("boss", k))]; if (L.length) pub.myLoans = L; }
     { const ks = personalKeysOf(u); if (ks.length) pub.personal = leaders().filter(x => ks.includes(x.k)).map(x => ({ k: x.k, name: x.name, title: x.title, rows: personalRows(x.k) })); }
     if (can(u, "office")) pub.office = { entries: db.office.entries, auto: officeAuto(), leaders: leaders(), from: db.office.from || "",
@@ -1711,6 +1712,26 @@ const ST_SKIP = /^(chat\.|notif|inbox\.|me\.read|admin\.(agentLog|staffLog)$|fli
 const ST_AREA = [[/^auth\./, "Sign-in"], [/clearance|^admin\.cl|^raims\.|clStatus|clRef|clAgent|bulk/i, "BMET clearance"], [/passport|agentBook/i, "Passport Entry / Agents"], [/ledger|^admin\.agent/i, "Agent accounts"],
   [/receipt|^mr\./i, "Money receipts"], [/office/i, "Main account"], [/salary/i, "Salary"], [/ticket|wftt|flight/i, "Air tickets"], [/visa|mofa|hr/i, "Visa applications"], [/job/i, "Jobs"],
   [/attendance/i, "Attendance"], [/user|staff|perm/i, "Accounts / staff"], [/content|blog|seo|slide|headline|about|setting/i, "Website"]];
+/* "something changed here": each change is noted against the admin menu section it belongs to, so the menu can show a
+   New mark on that section (for everyone who did not make the change) until they open it */
+const TOUCH = { pay: /^(admin\.(mr|office|dueReceipt|khata|salary|statement|agentReceive|clPayment)|office\.(give|accept)|staff\.salary|agent\.(payment|clPayment))$/,
+  agents: /^(admin\.(ledger\w*|agentReceive|agentBook|agentAlias)|agent\.(payment|workerSave|workerDelete|profile))$/,
+  clearance: /^(agent\.clearance|admin\.(clearanceBulk|clearance|clDoc|clDelete|clEntry|clStatus|raimsIds|raims|clAgent|clRef|card|clRaimsCard|cardFeePaid|clPayment)|raims\.(clearanceCheck|ecCard)|agent\.clPayment|cand\.clearance)$/,
+  passports: /^(admin\.passport|bhc|stamp)$/, visa: /^(admin\.visa|kw\.readDocs)$/,
+  tickets: /^(agent\.(ticket|ticketCancel)|cand\.(ticket|ticketCancel)|admin\.(ticketBook|ticketCancel|wftt))$/,
+  jobs: /^(emp\.(jobSave|jobState)|admin\.(jobSave|job|jobTemplate))$/, apps: /^(cand\.apply|app\.(withdraw|status)|agent\.applyJob)$/,
+  users: /^(auth\.register|admin\.(userState|markVerified|verifyCompany|deleteUser|staff|setLevel)|staff\.rank|emp\.requestVerify)$/,
+  mail: /^mail\.(send|delete)$/, attendance: /^admin\.(attendance|manualWork)$/, messages: /^(contact\.send|admin\.msg)$/,
+  myaccounts: /^admin\.personal$/, web: /^admin\.(content|post|seo|settings|scenery|headlines|about|fabs|paidPosting|packages|smtp|captcha)$/ };
+const TOUCH_SKIP = new Set(["fetch", "check", "preview", "list", "search", "find", "read", "lookup", "log", "raimsFill"]);
+if (!db.touch) db.touch = {};
+function touchArea(type, d, out, who) {
+  try {
+    if (!who || out?.error || TOUCH_SKIP.has(String(d?.op || ""))) return;
+    const at = now();
+    for (const [k, re] of Object.entries(TOUCH)) if (re.test(type)) { const L = db.touch[k] || (db.touch[k] = []); L.push([at, who.id]); if (L.length > 60) L.splice(0, L.length - 60); }
+  } catch {}
+}
 function staffTrail(type, d, out, who, ip, ua) {
   try {
     if (!who || !isStaffRole(who) || ST_SKIP.test(type)) return;
@@ -2504,6 +2525,7 @@ async function handleApi(req, res, url) {
       const out = (await fn(body.payload || {}, u, ctx)) || {};
       agentTrail(body.type, body.payload || {}, out, ctx.user || u, ctx.ip, req.headers["user-agent"]);
       staffTrail(body.type, body.payload || {}, out, ctx.user || u, ctx.ip, req.headers["user-agent"]);
+      touchArea(body.type, body.payload || {}, out, ctx.user || u);
       for (const [t, s] of Object.entries(db.sessions)) if (Date.parse(s.exp) < Date.now()) delete db.sessions[t];
       save();
       if (ctx.redirect) out.redirect = ctx.redirect;
