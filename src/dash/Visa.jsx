@@ -7,7 +7,7 @@ import { store, commit } from "../store.js";
 import { act, openModal, closeModal, confirmBox, toast } from "../actions.js";
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
-import { PassportPick, passports, inList, findPP, fillKsaFrom, ppListNames, ppNo } from "./Passports.jsx";
+import { PassportPick, passports, inList, findPP, findOther, fillKsaFrom, ppListNames, ppNo } from "./Passports.jsx";
 import { xlsx } from "../receipt.js";
 import { AgentDatalist, VStatusCell, vsRow } from "./AgentBook.jsx";
 
@@ -83,10 +83,10 @@ export function VisaPassportEntry() {
       </Sec>
       <Sec n="2" title="Passport Information" sub="Travel document details">
         <div className="fgrid">
-          <Field label={<span>Passport no.<span className="req"> *</span></span>}><input type="text" value={f.passport} onChange={e => { const no = e.target.value.toUpperCase(), k = !edit && findPP(no);
-            if (k && k.id !== f.from) { const F = fillKsaFrom(k); setF(o => ({ ...o, ...F, passport: no, from: k.id, info: { ...o.info, ...F.info } })); toast(`Filled from ${ppListNames(k) || "the passport list"}. Check and change anything you need.`); }
+          <Field label={<span>Passport no.<span className="req"> *</span></span>}><input type="text" value={f.passport} onChange={e => { const no = e.target.value.toUpperCase(), k = !edit && !findPP(no, "visa") && findOther(no, "visa");
+            if (k && k.id !== f.from) { const F = fillKsaFrom(k); setF(o => ({ ...o, ...F, passport: no, from: k.id, info: { ...o.info, ...F.info } })); toast(`Filled from ${ppListNames(k) || "the passport list"}. Check and change anything you need — the agent here can be a different one.`); }
             else set({ passport: no, ...(!k && f.from ? { from: "" } : {}) }); }} maxLength={20} autoComplete="off" />
-            {!edit && findPP(f.passport) && (findPP(f.passport).lists || []).includes("ksa") ? <p className="notice small mt8">{`Passport ${ppNo(f.passport)} is already in KSA entry. Use Edit in the list below.`}</p> : null}</Field>
+            {!edit && (findPP(f.passport, "visa")?.lists || []).includes("ksa") ? <p className="notice small mt8">{`Passport ${ppNo(f.passport)} is already in KSA entry. Use Edit in the list below.`}</p> : null}</Field>
           <Field label="Issue place">{I("issuePlace")}</Field>
           <Field label="Issue date"><input type="date" value={f.info.issueDate || ""} onChange={e => setI({ issueDate: e.target.value, ...(f.info.validity && e.target.value ? { expiryDate: addYears(e.target.value, parseInt(f.info.validity, 10)) } : {}) })} /></Field>
           <Field label="Expiry date">{I("expiryDate")}</Field>

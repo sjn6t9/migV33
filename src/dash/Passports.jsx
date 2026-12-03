@@ -31,7 +31,11 @@ export function CountrySelect({ value, onChange, placeholder = "— Choose —",
 export const ppMatch = q => { const s = q.trim().toLowerCase(), n = s.replace(/\s+/g, ""); return p => !s || p.passport.toLowerCase().includes(n) || p.name.toLowerCase().includes(s) || String(p.bmet?.regNo || "").toLowerCase().includes(n) || String(p.bmet?.nid || "").includes(n) || (p.ref || "").toLowerCase().includes(s) || p.country.toLowerCase().includes(s); };
 /* one passport entered in any list (BMET, KSA, Fiji), by its number */
 export const ppNo = v => String(v || "").replace(/\s+/g, "").toUpperCase();
-export const findPP = no => { const n = ppNo(no); return n.length >= 6 ? passports().find(p => p.passport === n) || null : null; };
+/* BMET Passport Entry and Visa applications entry (KSA / Fiji) keep their own entry of a passport, each with its own agent */
+export const ppSide = p => ((p.lists || []).includes("bmet") ? "bmet" : "visa");
+export const findPP = (no, side) => { const n = ppNo(no); if (n.length < 6) return null; const L = passports().filter(p => p.passport === n); return (side ? L.find(p => ppSide(p) === side) : L[0]) || null; };
+/* the entry of the other side, to copy its details into a new entry here */
+export const findOther = (no, side) => findPP(no, side === "bmet" ? "visa" : "bmet");
 export const ppListNames = p => (p.lists || []).map(l => ({ bmet: "BMET Passport Entry", ksa: "KSA Visa entry", fiji: "Fiji Visa entry" }[l] || l)).join(", ");
 // dates: the BMET fields are written DD-MM-YYYY, the visa fields are calendar dates (YYYY-MM-DD)
 export const toDmy = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? `${m[3]}-${m[2]}-${m[1]}` : String(v || ""); };
@@ -103,8 +107,8 @@ function Fields({ v, set, idx, lookup }) {
   };
   return <>
     <Field label="Country"><CountrySelect value={v.country} onChange={c => set({ country: c })} /></Field>
-    <Field label="Passport number"><div className="preec-pp"><input type="text" value={v.passport} onChange={e => { const no = e.target.value.toUpperCase(), k = lookup && findPP(no);
-        if (k && k.id !== v.from) { const F = fillBmetFrom(k); set({ ...F, passport: no, country: F.country || v.country, from: k.id }); toast(`Filled from ${ppListNames(k) || "the passport list"}. Check and change anything you need.`); }
+    <Field label="Passport number"><div className="preec-pp"><input type="text" value={v.passport} onChange={e => { const no = e.target.value.toUpperCase(), k = lookup && !findPP(no, "bmet") && findOther(no, "bmet");
+        if (k && k.id !== v.from) { const F = fillBmetFrom(k); set({ ...F, passport: no, country: F.country || v.country, from: k.id }); toast(`Filled from ${ppListNames(k) || "the passport list"}. Check and change anything you need — the agent here can be a different one.`); }
         else set({ passport: no, ...(!k && v.from ? { from: "" } : {}) }); }} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} />
       {store.S.raimsReady && <button type="button" className="btn sm" disabled={busy} title="Fill from RAIMS Pre EC Check" onClick={fill}><LuShieldCheck /> {busy ? "…" : "Pre EC"}</button>}</div></Field>
     {!ready ? <p className="full muted small pp-wait">Choose the country and enter the passport number — the other fields for that country then show here.</p> : <>
@@ -227,12 +231,12 @@ function PassportForm() {
     {rows.map((r, i) => <div key={r.k} className={`fgrid${rows.length > 1 ? " mr-line" : ""}`}>
       {rows.length > 1 && <div className="mr-line-head full"><b>{`Passport ${i + 1}`}</b><button type="button" className="btn sm link danger" onClick={() => setRows(rows.filter((_, j) => j !== i))}><LuX /> Remove</button></div>}
       <Fields v={r} set={v => set(i, v)} idx={rows.length > 1 ? i + 1 : 0} lookup />
-      {(() => { const k = findPP(r.passport); return k && (k.lists || []).includes("bmet") ? <p className="full notice small">{`Passport ${k.passport} is already in BMET Passport Entry (${k.name}). Use Edit in the list below to change it.`}</p> : null; })()}
+      {(() => { const k = findPP(r.passport, "bmet"); return k ? <p className="full notice small">{`Passport ${k.passport} is already in BMET Passport Entry (${k.name}). Use Edit in the list below to change it.`}</p> : null; })()}
     </div>)}
     <AgentDatalist id="pp-ref-agents" />
     <div className="row6 mt8"><button type="button" className="btn sm" onClick={() => { const l = rows[rows.length - 1]; setRows([...rows, blank(undefined, l.country)]); }}><LuPlus /> Add another passport</button></div>
     <div className="mt14 pp-save-row"><button className="btn pri" disabled={busy}>{rows.length > 1 ? `Save ${rows.length} passports` : "Save passport"}</button>
-      {rows.length === 1 && hasContract(rows[0].country) && <ContractBar v={rows[0]} id={passports().find(p => p.passport === rows[0].passport.replace(/\s+/g, ""))?.id} />}</div>
+      {rows.length === 1 && hasContract(rows[0].country) && <ContractBar v={rows[0]} id={findPP(rows[0].passport, "bmet")?.id} />}</div>
   </form>;
 }
 function EditRow({ p, onDone }) {

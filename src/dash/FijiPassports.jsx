@@ -5,7 +5,7 @@ import { store } from "../store.js";
 import { act, confirmBox, openModal, toast } from "../actions.js";
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
-import { passports, inList, CountrySelect } from "./Passports.jsx";
+import { passports, inList, CountrySelect, findPP, findOther } from "./Passports.jsx";
 import { xlsx } from "../receipt.js";
 import { AgentDatalist, VStatusCell, vsRow } from "./AgentBook.jsx";
 
@@ -21,7 +21,7 @@ export function FijiPassportEntry() {
   const all = passports().filter(p => p.fiji && inList("fiji")(p)), s0 = q.trim().toLowerCase();
   const list = all.filter(p => !s0 || [p.name, p.passport, p.ref, p.fiji.profession, p.fiji.prevCountry].some(v => (v || "").toLowerCase().includes(s0)));
   // a passport already entered (e.g. in BMET) fills the name and reference
-  const known = !edit && f.passport.length >= 6 && passports().find(p => p.passport === f.passport.replace(/\s+/g, "").toUpperCase());
+  const known = !edit && findPP(f.passport, "visa");
   const save = async e => {
     e.preventDefault(); setBusy(true);
     const r = await act("admin.passport", { op: "fiji", id: edit, name: f.name, passport: f.passport, ref: f.ref, agentId: f.agentId, mobile: f.agentId || f.ref.trim() ? "" : f.mobile, fiji: { ...J, experience: Number(J.experience) || 0 } }); setBusy(false);
@@ -39,7 +39,7 @@ export function FijiPassportEntry() {
       <div className="fgrid">
         <Field label={<span>Full name<span className="req"> *</span></span>}><input type="text" value={f.name} onChange={e => set({ name: e.target.value })} maxLength={120} placeholder="As in the passport" /></Field>
         <Field label={<span>Passport number<span className="req"> *</span></span>} hint={known ? `Already in the passport list (${known.name}); the Fiji details are added to it.` : ""}>
-          <input type="text" value={f.passport} onChange={e => { const v = e.target.value.toUpperCase(); const k = !edit && passports().find(p => p.passport === v.replace(/\s+/g, ""));
+          <input type="text" value={f.passport} onChange={e => { const v = e.target.value.toUpperCase(); const k = !edit && (findPP(v, "visa") || findOther(v, "visa"));
             if (k && k.id !== f.from) { setF(o => ({ ...o, passport: v, from: k.id, name: k.name || o.name, ref: k.ref || "", agentId: k.agentId || "", mobile: k.mobile || o.mobile, fiji: { ...o.fiji, ...(k.fiji || {}), ...(!k.fiji?.profession && k.bmet?.profession ? { profession: k.bmet.profession } : {}), experience: String(k.fiji?.experience ?? o.fiji.experience ?? "") } })); toast("Filled from the passport list. Check and change anything you need."); }
             else set({ passport: v, ...(!k && f.from ? { from: "" } : {}) }); }} maxLength={20} placeholder="A01234567" autoComplete="off" /></Field>
         <Field label={<span>Profession<span className="req"> *</span></span>}><input type="text" value={J.profession} onChange={e => setJ({ profession: e.target.value })} maxLength={80} placeholder="e.g. Carpenter, Mason, Driver" /></Field>

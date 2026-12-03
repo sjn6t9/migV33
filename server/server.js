@@ -268,7 +268,7 @@ function viewFor(u) {
     pub.myReceipts = (db.mr?.receipts || []).filter(r => r.agentId === u.id && r.status === "approved").map(r => ({ ...mrOut(r, true), id: r.id }));
     pub.passports = db.passports.filter(p => p.agentId === u.id).map(({ by, ...p }) => p); // passports the office entered with this agent as reference
     { // the agent's workers in the office's Mail to BHC letters: the date the letter was mailed (the letter itself stays with the office)
-      const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase(), mine = new Set([...db.workers.filter(w => w.agentId === u.id).map(w => nP(w.passport)), ...pub.passports.map(p => nP(p.passport))]), sent = {};
+      const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase(), mine = new Set([...db.workers.filter(w => w.agentId === u.id).map(w => nP(w.passport)), ...pub.passports.filter(p => ppLists(p).includes("bmet")).map(p => nP(p.passport))]), sent = {}; // only the BMET entries: a passport this agent brought for a visa may be another agent's in BMET
       for (const L of db.bhc?.letters || []) for (const it of L.items || []) if ((it.agentId === u.id || mine.has(nP(it.passport))) && (!sent[it.passport] || String(L.date) > String(sent[it.passport].date))) sent[it.passport] = { date: L.date, name: it.name, country: "Fiji" };
       pub.bhcSent = sent;
     }
@@ -516,7 +516,7 @@ A["track.lookup"] = async (d0, u, ctx) => { const { passport, phone } = d0; awai
   const strip = c => ({ id: c.id, country: c.country, status: c.status, statusText: c.statusText, baseStage: c.baseStage, history: c.history, created: c.created, card: c.card ? { sentAt: c.card.sentAt } : null });
   const appView = a => { const j = job(a.jobId); return { id: a.id, status: a.status, history: a.history, appliedAt: a.appliedAt, job: j ? { title: j.title, city: j.city, country: j.country } : null }; };
   const LN = { bmet: "BMET", ksa: "KSA (Saudi Arabia)", fiji: "Fiji" };
-  const visaOf = pass => { const p = db.passports.find(x => byPassOf(x.passport, pass)); return p ? Object.entries(p.vstatus || {}).map(([k, v]) => ({ list: LN[k] || k, status: v.s, at: v.at })) : []; };
+  const visaOf = pass => db.passports.filter(x => byPassOf(x.passport, pass)).flatMap(p => Object.entries(p.vstatus || {}).map(([k, v]) => ({ list: LN[k] || k, status: v.s, at: v.at })));
   const byPassOf = (a, b) => String(a || "").replace(/\s+/g, "").toUpperCase() === String(b || "").replace(/\s+/g, "").toUpperCase();
   const out = [], seen = new Set();
   for (const w of db.workers.filter(x => byPass(x.passport) || byPhone(x.phone))) {
@@ -529,7 +529,7 @@ A["track.lookup"] = async (d0, u, ctx) => { const { passport, phone } = d0; awai
     out.push({ name: c.name, passport: c.profile?.passportNo || "", clearances: db.clearances.filter(x => x.candidateId === c.id).map(strip), apps: db.applications.filter(a => a.candidateId === c.id).map(appView), tickets: [], visa: visaOf(pp) });
   }
   // a passport only in the office lists (KSA / Fiji entry): its status
-  if (P.length >= 6 && !seen.has(P)) { const p = db.passports.find(x => byPass(x.passport)); if (p && (p.vstatus && Object.keys(p.vstatus).length)) out.push({ name: p.name, passport: p.passport, clearances: [], apps: [], tickets: [], visa: visaOf(p.passport) }); }
+  if (P.length >= 6 && !seen.has(P)) { const p = db.passports.find(x => byPass(x.passport) && x.vstatus && Object.keys(x.vstatus).length); if (p) out.push({ name: p.name, passport: p.passport, clearances: [], apps: [], tickets: [], visa: visaOf(p.passport) }); }
   return { result: out.length ? out.slice(0, 10) : false };
 };
 /* Track/Verify: find a money receipt, salary receipt or statement by its number and amount, and open its verify page */
@@ -1110,11 +1110,11 @@ A["admin.clEntry"] = async (d, u) => {
   const passport = ppNorm(w?.passport || cu?.profile?.passportNo || c.passport || "").slice(0, 20), name = str(w?.name || cu?.name || c.name, 120);
   must(/^[A-Z0-9]{6,15}$/.test(passport), "This file has no passport number."); must(name.length >= 2, "This file has no worker name.");
   const v = { name, country: c.country || "", ref: ag ? agentName(ag) : str(c.agentName, 120), agentId: ag ? ag.id : null };
-  const old = db.passports.find(p => p.passport === passport);
+  const old = ppOn(passport, "bmet");
   if (old) Object.assign(old, { ...v, lists: [...new Set([...ppLists(old), "bmet"])], updated: now() }, old.country ? { country: old.country } : {});
   else db.passports.unshift({ id: id("pp"), ...v, passport, gender: w?.gender === "Female" ? "Female" : w?.gender === "Male" ? "Male" : "", ...(w?.phone && !ag ? { mobile: w.phone } : {}), lists: ["bmet"], by: u.name, at: now() });
   c.entryList = now();
-  ppFillQueue([db.passports.find(p => p.passport === passport)].filter(Boolean)); // BMET details from RAIMS, when signed in
+  ppFillQueue([ppOn(passport, "bmet")].filter(Boolean)); // BMET details from RAIMS, when signed in
   return { msg: `${name} (${passport}) saved to BMET Passport Entry. Now enter the IC number and Send to BMET.` };
 };
 A["admin.clStatus"] = async (d, u) => {
@@ -1442,7 +1442,7 @@ async function preEcCheck({ passport, returnee, otherPassport }) {
     if (!fx.exact && fields.length <= 2 && fields.some(([k, v]) => /^(message|error)$/i.test(k) && /unauth|login|expired|forbidden|csrf/i.test(v))) return { ok: false, problem: `RAIMS answered: ${fields.map(([, v]) => v).join(" ")}`, tried, page: htmlText(pg.text).slice(0, 600) };
     if (!fields.length && !fx.alerts.length) return { ok: false, problem: "RAIMS did not show a result for this passport.", tried, page: htmlText(res?.text || pg.text).slice(0, 800) };
     const entry = fx.entry || (() => { const v = l => (fields.find(([k]) => new RegExp(`^${l}`, "i").test(k)) || [])[1] || ""; return { name: v("Name") || v("Bang") || v("Employee Name") || v("Full Name"), gender: /female/i.test(v("Gender")) ? "Female" : /male/i.test(v("Gender")) ? "Male" : "", bmet: { regNo: v("BMET Registration"), finger: v("BIO Finger"), available: v("Availability"), nameBn: v("Bangali Name"), nid: v("NID"), dob: v("Date of Birth"), address: v("Permanent Address") || v("Present Address") || v("Address"), checked: true } }; })();
-    const have = db.passports.find(p => p.passport === pp);
+    const have = ppOn(pp, "bmet");
     // the worker's photo, as RAIMS shows it (siteUrl + user.photo); "Employee Photo Not Found" when there is none
     let photo = null;
     if (fx.exact && fx.photo && /^[\w./-]{3,200}$/.test(fx.photo)) { try { const r = await fetch(`${RAIMS}/${fx.photo.replace(/^\/+/, "")}`, { headers: { "User-Agent": "Mozilla/5.0 (MAM Overseas portal)", Cookie: J.get() }, signal: AbortSignal.timeout(20000) });
@@ -2049,7 +2049,7 @@ A["admin.clAgent"] = async (d, u) => {
   // the processing fee / previous due this file charged move to the new registered agent
   let moved = 0, left = 0;
   if (oldId) for (const l of db.ledger) if (l.agentId === oldId && clOwns(l, c, wname)) { if (ag) { l.agentId = ag.id; moved++; } else left++; }
-  const pp = w ? db.passports.find(x => x.passport === ppNorm(w.passport)) : null; if (pp) { pp.agentId = ag ? ag.id : null; pp.ref = newName; }
+  const pp = w ? ppOn(ppNorm(w.passport), "bmet") : null; if (pp) { pp.agentId = ag ? ag.id : null; pp.ref = newName; }
   c.history.push({ s: c.status, t: `Agent changed: ${oldName} → ${newName}`, at: now(), by: u.name });
   if (ag) notify(ag.id, `BMET clearance file ${c.ref} (${wname}) is now under your account.`);
   if (oldId && oldId !== ag?.id) notify(oldId, `BMET clearance file ${c.ref} (${wname}) was moved to another agent.`);
@@ -3917,7 +3917,7 @@ A["admin.visa"] = async (d, u) => {
     const pp = ppNorm(d.passport); must(/^[A-Z0-9]{6,15}$/.test(pp), "Enter the passport number.");
     const out = {}, put = o => { for (const [k, w] of Object.entries(o)) if (w && !out[k]) out[k] = w; };
     const med = db.visa.medical?.[pp]; if (med) put({ medicalResult: med.medicalResult, medicalCenter: med.medicalCenter, medicalSlipDate: med.medicalSlipDate });
-    const p = db.passports.find(x => x.passport === pp);
+    const p = ppOn(pp, "visa") || ppOn(pp, "bmet");
     if (p) put({ name: p.name, sex: p.gender, agentId: p.agentId, ...(p.info || {}) }); // the Passport Entry first: it is the office's checked copy
     const old = db.visa.files.filter(f => f.passport === pp && f.id !== d.id).sort((a, b) => b.created.localeCompare(a.created))[0];
     if (old) { const { id: _i, sl, created, by, updated, updatedBy, ...rest } = old; put(rest); }
@@ -3962,6 +3962,19 @@ const PP_PERMS = ["clearance", "receipts", "ledger", "office", "visa"];
 // which entry lists a passport belongs to: BMET, KSA, Fiji (one passport can be in several)
 const ppLists = p => p.lists || (p.lists = [p.fiji && "fiji", p.info && "ksa", !p.fiji && !p.info && "bmet"].filter(Boolean));
 for (const p of db.passports || []) ppLists(p);
+/* one passport can be entered twice, each time with its own agent and status: once in BMET Passport Entry (the agent the visa
+   came from) and once in Visa applications entry, KSA / Fiji (the agent who brought the passport). The two entries are kept apart. */
+const ppSide = p => (ppLists(p).includes("bmet") ? "bmet" : "visa"), sideOf = tag => (tag === "bmet" ? "bmet" : "visa");
+const ppOn = (no, side) => db.passports.find(p => p.passport === no && ppSide(p) === side) || null;
+{ // older entries that were in both: split into a BMET entry and a Visa applications entry (same agent for now)
+  const add = [];
+  for (const p of db.passports || []) { const L = ppLists(p), V = L.filter(k => k !== "bmet"); if (!L.includes("bmet") || !V.length) continue;
+    const vs = Object.fromEntries(Object.entries(p.vstatus || {}).filter(([k]) => k !== "bmet")), bs = Object.fromEntries(Object.entries(p.vstatus || {}).filter(([k]) => k === "bmet"));
+    add.push({ id: id("pp"), name: p.name, passport: p.passport, country: p.country, gender: p.gender, ref: p.ref, agentId: p.agentId, mobile: p.mobile, ...(p.info ? { info: p.info } : {}), ...(p.fiji ? { fiji: p.fiji } : {}),
+      ...(Object.keys(vs).length ? { vstatus: vs } : {}), lists: V, by: p.by, at: p.at, split: now() });
+    p.lists = ["bmet"]; delete p.fiji; p.vstatus = bs; if (!Object.keys(bs).length) delete p.vstatus; }
+  if (add.length) { db.passports.push(...add); console.log(`Passport entries: ${add.length} split into BMET and Visa applications entries.`); }
+}
 /* BMET Passport Entry: fill a passport's BMET details (Reg. No, finger, availability, NID, birth date …) from RAIMS Pre EC Check,
    one passport at a time in the background — for rows added from Add bulk, which bring only the name and passport number */
 const ppFillQ = new Set(); let ppFilling = false;
@@ -3973,7 +3986,7 @@ async function ppFillRun() {
   try {
     while (ppFillQ.size) {
       const pp = ppFillQ.values().next().value; ppFillQ.delete(pp);
-      const p = db.passports.find(x => x.passport === pp); if (!p || p.bmet?.regNo) continue;
+      const p = ppOn(pp, "bmet"); if (!p || p.bmet?.regNo) continue;
       try {
         const r = await preEcCheck({ passport: pp, returnee: "no" });
         if (r.ok && r.entry && (r.entry.bmet?.regNo || r.entry.bmet?.nid)) {
@@ -4184,17 +4197,17 @@ A["admin.passport"] = async (d, u) => {
     const tag = d.list === "ksa" ? "ksa" : "bmet";
     must(!made.find((v, i) => made.findIndex(w => w.passport === v.passport) !== i), "The same passport is twice in the list.");
     // a passport already in another list is added to this one (its details updated), not entered twice
-    const dup = made.find(v => db.passports.some(p => p.passport === v.passport && ppLists(p).includes(tag)));
+    const side = sideOf(tag), dup = made.find(v => db.passports.some(p => p.passport === v.passport && ppLists(p).includes(tag)));
     must(!dup || d.upsert, `Passport ${dup?.passport} is already in the list.`);
     let merged = 0;
     for (const v of made) {
-      const old = db.passports.find(p => p.passport === v.passport);
+      const old = ppOn(v.passport, side); // the same passport in the other entry (BMET / Visa applications) is a separate entry with its own agent
       // Add bulk › Add to Entry List: a passport already entered keeps its Male/Female and gets the new name, country and Ref.
       if (old && d.upsert) { const { gender, ...rest } = v; Object.assign(old, rest, old.gender ? {} : { gender }, { lists: [...new Set([...ppLists(old), tag])], updated: now() }); merged++; continue; }
       if (old) { Object.assign(old, v, { info: { ...(old.info || {}), ...(v.info || {}) }, ...(v.bmet || old.bmet ? { bmet: { ...(old.bmet || {}), ...(v.bmet || {}) } } : {}), lists: [...new Set([...ppLists(old), tag])], updated: now() }); merged++; }
       else db.passports.unshift({ id: id("pp"), ...v, lists: [tag], by: u.name, at: now() });
     }
-    if (tag === "bmet") ppFillQueue(made.map(v => db.passports.find(p => p.passport === v.passport)).filter(Boolean));
+    if (tag === "bmet") ppFillQueue(made.map(v => ppOn(v.passport, "bmet")).filter(Boolean));
     return { msg: made.length > 1 ? `${made.length} passports added.` : merged ? `Passport ${made[0].passport} was already entered elsewhere; it is now in this list too.` : `Passport ${made[0].passport} added.` };
   }
   if (d.op === "raimsFill") { // fill BMET details from RAIMS for every passport in the list that has none yet
@@ -4204,7 +4217,7 @@ A["admin.passport"] = async (d, u) => {
   }
   if (d.op === "update") {
     const p = db.passports.find(x => x.id === d.id); must(p, "Passport not found."); const v = read(d);
-    must(!db.passports.some(x => x !== p && x.passport === v.passport), `Passport ${v.passport} is already in the list.`);
+    must(!db.passports.some(x => x !== p && x.passport === v.passport && ppSide(x) === ppSide(p)), `Passport ${v.passport} is already in the list.`);
     if (v.ppCopy !== undefined && p.ppCopy?.id && p.ppCopy.id !== v.ppCopy?.id) dropFile(p.ppCopy);
     if (v.ppCopy === null) { delete p.ppCopy; delete v.ppCopy; }
     if (v.visaCopy !== undefined && p.visaCopy?.id && p.visaCopy.id !== v.visaCopy?.id) dropFile(p.visaCopy);
@@ -4246,10 +4259,10 @@ A["admin.passport"] = async (d, u) => {
       submitted: x.submitted === "photocopy" ? "photocopy" : "original", docs: ["photo", "police", "medical"].filter(k => (x.docs || []).includes(k)), note: str(x.note, 1000), at: now(), by: u.name };
     must(fiji.profession, "Enter the profession."); must(returnee === "no" || fiji.prevCountry, "Enter the country the person came back from.");
     const ref = ag ? agentName(ag) : str(d.ref, 120), mobile = ag || ref ? "" : ppMobile(d.mobile);
-    const old = d.id ? db.passports.find(p => p.id === d.id) : db.passports.find(p => p.passport === passport);
+    const old = d.id ? db.passports.find(p => p.id === d.id) : ppOn(passport, "visa");
     must(!d.id || old, "Passport not found.");
     if (old) {
-      must(!db.passports.some(p => p !== old && p.passport === passport), `Passport ${passport} is already in the list.`);
+      must(!db.passports.some(p => p !== old && p.passport === passport && ppSide(p) === "visa"), `Passport ${passport} is already in the list.`);
       Object.assign(old, { name, passport, ref, agentId: ag ? ag.id : null, mobile, fiji, lists: [...new Set([...ppLists(old), "fiji"])], updated: now() }); if (!old.country) old.country = "Fiji";
       return { msg: d.id ? "Passport updated." : `Fiji details added to passport ${passport}.` };
     }

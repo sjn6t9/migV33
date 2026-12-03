@@ -46,7 +46,7 @@ const agentsAll = () => (store.S.users || []).filter(x => x.role === "agent");
 const agName = a => a.agent?.business || a.name;
 const findAg = t => agentsAll().find(a => agName(a).trim().toLowerCase() === String(t || "").trim().toLowerCase());
 function agentOf(pp) {
-  const k = ppKey(pp), w = (store.S.workers || []).find(y => ppKey(y.passport) === k), p = passports().find(y => ppKey(y.passport) === k);
+  const k = ppKey(pp), w = (store.S.workers || []).find(y => ppKey(y.passport) === k), p = passports().find(y => ppKey(y.passport) === k && (y.lists || []).includes("bmet")) || passports().find(y => ppKey(y.passport) === k);
   const a = agentsAll().find(x => x.id === (w?.agentId || p?.agentId));
   return a ? agName(a) : w?.agentName || p?.ref || "";
 }
@@ -83,7 +83,7 @@ function StampForm({ init, onDone }) {
   const fill = async r => { // the worker's details: the office's passport entry, then RAIMS Pre EC Check
     const pp = ppKey(r.passport); if (pp.length < 6 || r.filled === pp) return;
     if (v.rows.some(x => x.k !== r.k && ppKey(x.passport) === pp)) return toast(`Passport ${pp} is in the list already.`);
-    const p = passports().find(x => ppKey(x.passport) === pp), got = p ? fromEntry(p) : {};
+    const p = passports().find(x => ppKey(x.passport) === pp && (x.lists || []).includes("bmet")) || passports().find(x => ppKey(x.passport) === pp), got = p ? fromEntry(p) : {};
     const keep = Object.fromEntries(Object.entries(got).filter(([, x]) => x));
     setRow(r.k, { passport: pp, ...keep, ...(r.agent ? {} : { agent: agentOf(pp) }), filled: pp, pre: p ? "entry" : "" });
     if (p && !v.country) set({ country: p.country, ...(v.bnAuto ? { countryBn: countryBn(p.country) } : {}) });
@@ -105,7 +105,7 @@ function StampForm({ init, onDone }) {
     const have = new Set(v.rows.map(x => ppKey(x.passport)).filter(Boolean));
     const fresh = r.people.filter(x => x.passport && !have.has(ppKey(x.passport)));
     const tmpl = v.rows.find(x => x.passport.trim()) || v.rows[v.rows.length - 1];
-    const made = fresh.map(x => { const p = passports().find(y => ppKey(y.passport) === ppKey(x.passport)), e = p ? fromEntry(p) : {}, I = x.info || {};
+    const made = fresh.map(x => { const p = passports().find(y => ppKey(y.passport) === ppKey(x.passport) && (y.lists || []).includes("bmet")) || passports().find(y => ppKey(y.passport) === ppKey(x.passport)), e = p ? fromEntry(p) : {}, I = x.info || {};
       const pickv = k => (k === "salary" ? String(I[k] || "").replace(/\bEUR\b/i, "EURO") : I[k]) || e[k] || "";
       const money = c => /^\d{4,}$/.test(String(c || "").replace(/[,\s]/g, "")) ? `${Number(String(c).replace(/[,\s]/g, "")).toLocaleString("en-IN")}/-` : c;
       return { ...newRow(tmpl), passport: ppKey(x.passport), name: String(x.name || e.name || "").toUpperCase(), address: shortAddr(I.address) || e.address || "", mobile: pickv("mobile"), visaNo: pickv("visaNo"),
