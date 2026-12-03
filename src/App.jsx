@@ -18,7 +18,7 @@ import { ClPayForm } from "./dash/Agent.jsx";
 import { MrEntry, MrView, MrAccount, VerifyReceipt, DueReceipt, DueView } from "./dash/Receipts.jsx";
 import { SalaryPay, SalaryView, VerifySalary, MrRefund } from "./dash/Accounts.jsx";
 import { VerifyStatement } from "./dash/Statements.jsx";
-import { StatusCell, ClPayCell, ClPayModal } from "./dash/Admin.jsx";
+import { StatusCell, ClPayCell, ClPayModal, AgentReceiveModal } from "./dash/Admin.jsx";
 import { LANGS, getLang, setLang, t, onLang } from "./i18n.js";
 import { VisitingCard, VerifyMember, VerifyBody } from "./VCard.jsx";
 import { currentTheme, toggleTheme } from "./theme.js";
@@ -451,6 +451,7 @@ function ModalHost() {
       {m.type === "memberCheck" && <VerifyBody m={findMember(m.key)} onClose={close} />}
       {m.type === "agentdocs" && user(m.uid) && <AgentDocsView u={user(m.uid)} />}
       {m.type === "clearance" && <ClearanceCard cid={m.cid} admin={m.admin} />}
+      {m.type === "agentReceive" && <AgentReceiveModal agentId={m.agentId} book={m.book} />}
       {m.type === "clPayCheck" && <ClPayModal cid={m.cid} lid={m.lid} />}
       {m.type === "clPay" && <ClPayForm cid={m.cid} />}
       {m.type === "wafidHelp" && <WafidBookmarkHelp />}

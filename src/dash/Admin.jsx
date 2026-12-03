@@ -18,7 +18,7 @@ import { HeadlinesAdmin } from "./Headlines.jsx";
 import { MySettings, Attendance, AttendanceSettings } from "./MySettings.jsx";
 import { PaidBy, whereWords, PersonalPart, personalOut } from "./Accounts.jsx";
 import { MailBox, mailUnread } from "./Mail.jsx";
-import { OfficeAccount, SalaryAdmin, MySalary, MoneyWithMe, BossApprovals, TransactionHistory, OtherAccounts, PassportDelivery, PersonalAccounts } from "./Accounts.jsx";
+import { OfficeAccount, SalaryAdmin, MySalary, MyLoans, MoneyWithMe, BossApprovals, TransactionHistory, OtherAccounts, PassportDelivery, PersonalAccounts } from "./Accounts.jsx";
 import { StatementsAdmin } from "./Statements.jsx";
 import { PassportEntry, PassportPick, ppLine } from "./Passports.jsx";
 import { MailBhc } from "./MailBhc.jsx";
@@ -437,12 +437,12 @@ export function Admin({ u }) {
   if (t === "mail") body = <MailBox office />;
   if (t === "myaccounts") {
     // My Accounts: the boss's Personal account, My salary, Money with me (bosses) and the person's own other accounts
-    const subs = [(S.personal || []).length > 0 && ["personal", "Personal account"], ["mysalary", "My salary"], S.myMoney && ["mymoney", "Money with me"], ["own", "Other accounts"]].filter(Boolean);
+    const subs = [(S.personal || []).length > 0 && ["personal", "Personal account"], ["mysalary", "My salary"], (S.myLoans || []).length > 0 && ["loans", "Loans"], S.myMoney && ["mymoney", "Money with me"], ["own", "Other accounts"]].filter(Boolean);
     const sub = subs.some(x => x[0] === ui.myAcc) ? ui.myAcc : subs[0][0];
     body = <>
       <h2>My Accounts</h2>
       <div className="mr-seg mb14" role="tablist">{subs.map(([k, l]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => { ui.myAcc = k; commit(); }}>{l}</button>)}</div>
-      {sub === "personal" && <PersonalAccounts />}{sub === "mysalary" && <MySalary />}{sub === "mymoney" && <MoneyWithMe />}{sub === "own" && <OtherAccounts own title="Other accounts" />}
+      {sub === "personal" && <PersonalAccounts />}{sub === "mysalary" && <MySalary />}{sub === "loans" && <MyLoans />}{sub === "mymoney" && <MoneyWithMe />}{sub === "own" && <OtherAccounts own title="Other accounts" />}
     </>;
   }
   if (t === "approvals") body = <BossApprovals />;
@@ -586,6 +586,36 @@ function AdminJobForm() {
   </>;
 }
 
+
+/* Agents › an agent's page › Receive payment: money the agent paid, entered the way the Main account receives it */
+export function AgentReceiveModal({ agentId, book }) {
+  const ag = agentId && (store.S.users || []).find(x => x.id === agentId), bk = book && (store.S.agentBook || store.S.office?.people?.book || []).find(x => x.id === book);
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const [f, setF] = React.useState({ amount: "", date: today, ref: "", desc: "" }), [to, setTo] = React.useState("Cash"), [pp, setPp] = React.useState({ k: "", amount: "" }), [busy, setBusy] = React.useState(false);
+  if (!ag && !bk) return <p className="muted">Agent not found.</p>;
+  const name = ag ? ag.agent?.business || ag.name : bk.name;
+  const save = async e => {
+    e.preventDefault(); if (!(Number(f.amount) > 0)) return toast("Enter the amount.");
+    setBusy(true); const res = await act("admin.agentReceive", { ...(ag ? { agentId: ag.id } : { book: bk.id }), ...f, to, personal: personalOut(pp) }); setBusy(false);
+    if (!res) return; closeModal(); if (res.receiptId) { openModal("mrView", { rid: res.receiptId, fresh: true }); if (res.email) mailReceipt(res.receiptId); }
+  };
+  return <form onSubmit={save} noValidate>
+    <h3>Receive payment</h3>
+    <p className="muted small mb14" data-notr>{name}</p>
+    {ag && !(me()?.signature) && <div className="notice mb12">Upload your signature first (Settings › My signature): this makes a money receipt with your signature.</div>}
+    <div className="fgrid">
+      <Field label="Amount (BDT)"><input type="number" min="1" step="0.01" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} autoFocus /></Field>
+      <Field label="Date"><input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></Field>
+      <Field label="Received by / into" full><PaidBy value={to} onChange={setTo} people /></Field>
+      <Field label="Reference / transaction no."><input type="text" value={f.ref} onChange={e => setF({ ...f, ref: e.target.value })} maxLength={80} placeholder="Optional" /></Field>
+      <Field label={<span className="field-head">Details<PassportPick onPick={x => setF({ ...f, desc: ppLine(x) })} /></span>}><input type="text" value={f.desc} onChange={e => setF({ ...f, desc: e.target.value })} maxLength={200} placeholder="e.g. Fiji visa, 3 workers" /></Field>
+    </div>
+    <p className="muted small mt8">It goes to: <b>{whereWords(to)}</b>.</p>
+    <div className="mt12"><PersonalPart value={pp} onChange={setPp} total={f.amount} mainWord={/^Person · /.test(to) ? "The boss's office account" : "The main account"} /></div>
+    <p className="muted small mt12">{ag ? "Saving adds the payment to the agent's account (the due goes down), makes an approved money receipt, puts it in the agent's Invoice Lists and emails it to the agent." : "Saving adds the payment to this agent's account (the due goes down). This agent has no agent ID, so no money receipt is emailed."}</p>
+    <div className="row tight mt14"><button className="btn pri" type="submit" disabled={busy}><LuCheck /> {ag ? "Save and make money receipt" : "Save payment"}</button><button type="button" className="btn" onClick={closeModal}>Cancel</button></div>
+  </form>;
+}
 
 /* the agent's clearance payment receipt, opened from "Payment to check" in the list */
 export function ClPayModal({ cid, lid }) {

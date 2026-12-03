@@ -88,7 +88,7 @@ function officeRows(list, key, pendingToo) {
       continue;
     }
     const h = holderOf(e.method); if (key ? h.key !== key : h.kind === "person") continue; // money with the MD / Directors / Chairman is theirs until they give it to the office
-    out.push({ id: e.id, date: e.date, at: e.at, details: e.desc, ref: e.ref, rate: h.kind === "person" ? h.via.toUpperCase() : way(e.method), debit: e.type === "in" ? e.amount : 0, credit: e.type === "out" ? e.amount : 0, manual: !e.auto, auto: e.auto, pending: pend || e.status === "rejected",
+    out.push({ id: e.id, date: e.date, at: e.at, details: e.give ? `${e.give.loan ? "Loan" : "Payment"} to ${e.give.name} · ${e.desc}` : e.back ? `Loan paid back by ${e.back.name} · ${e.desc}` : e.desc, ref: e.ref, rate: h.kind === "person" ? h.via.toUpperCase() : way(e.method), debit: e.type === "in" ? e.amount : 0, credit: e.type === "out" ? e.amount : 0, manual: !e.auto, auto: e.auto, pending: pend || e.status === "rejected",
       sub: [h.kind === "person" && !key && `With ${personName(h.k)}`, sub].filter(Boolean).join(" · "), e });
   }
   return out;
@@ -109,6 +109,7 @@ export function OfficeAccount() {
   return <>
     <div className="ec-head"><div><h2>Main account</h2><p className="muted small">The office cash book, run by the Account Manager. Approved money receipts, agent payments to the office and salaries are added automatically. Money an agent pays to the Managing Director, a Director or the Chairman goes to their own account (below) and comes into the main account only when they give it to the office. Money they take from the office goes out of the main account.</p></div></div>
     <Holdings H={H} waiting={waiting} sel={key} onPick={k => setKey(k === key ? "" : k)} />
+    <LoansGiven entries={O.entries} />
     <div className="card">
       {sel && <div className="row6 mb8"><span className="ec-badge">{`Showing: ${holderName(sel)}`}</span><button className="btn sm link" onClick={() => setKey("")}><LuX /> Show the whole main account</button></div>}
       <div className="day-bar">
@@ -329,11 +330,42 @@ function MoneyReq({ e, mk, who }) {
       : <div className="row6"><button className="btn sm pri" onClick={() => act("office.accept", { id: e.id, k: mk, ok: true })}><LuCheck /> {who ? `Confirm for ${who}` : "Yes, confirm"}</button><button className="btn sm" onClick={() => setNo(true)}><LuX /> Not received</button></div>}
   </div>;
 }
+/* who gets a loan / payment from the Main account (or pays a loan back) */
+function WhoPick({ value, onChange, back }) {
+  const P = store.S.office?.people || { staff: [], agents: [], book: [] }, L = leadersList();
+  const kinds = [["boss", "Boss (MD / Director / Chairman)"], ["staff", "Staff"], ...(back ? [] : [["agent", "Agent (with agent ID)"], ["book", "Agent (agent list)"]])];
+  const list = value.kind === "boss" ? L.map(x => ({ id: x.k, name: `${x.name} · ${x.title}` })) : value.kind === "staff" ? P.staff : value.kind === "agent" ? P.agents : P.book;
+  const sorted = [...(list || [])].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  return <>
+    <Field label={back ? "Paid back by" : "Given to"}><select value={value.kind} onChange={e => onChange({ kind: e.target.value, id: "" })}>{kinds.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Field>
+    <Field label="Name"><select value={value.id} onChange={e => onChange({ ...value, id: e.target.value })}><option value="">Choose…</option>{sorted.map(x => <option key={x.id} value={x.id} data-notr>{x.name}</option>)}</select></Field>
+  </>;
+}
+/* Main account: loans and payments given to bosses, staff and agents, and what has been paid back */
+function LoansGiven({ entries }) {
+  const [open, setOpen] = React.useState(false);
+  const map = new Map();
+  for (const e of entries) { if ((e.status || "accepted") !== "accepted") continue; const g = e.give || e.back; if (!g) continue;
+    const k = g.kind + ":" + g.id, x = map.get(k) || { ...g, loan: 0, pay: 0, back: 0, list: [] };
+    if (e.give) e.give.loan ? (x.loan += e.amount) : (x.pay += e.amount); else x.back += e.amount; x.list.push(e); map.set(k, x); }
+  const L = [...map.values()].sort((a, b) => (b.loan - b.back) - (a.loan - a.back));
+  if (!L.length) return null;
+  const due = L.filter(x => x.kind === "boss" || x.kind === "staff").reduce((t, x) => t + x.loan - x.back, 0);
+  const KIND = { boss: "Boss", staff: "Staff", agent: "Agent", book: "Agent" };
+  return <div className="card mb12">
+    <div className="row6"><h4 className="grow">Loans &amp; payments given</h4><span className="muted small">{`Loans still to come back (bosses and staff): ${tk(due)} BDT`}</span><button className="btn sm" onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"}</button></div>
+    {open && <div className="table-wrap mt8"><table className="tbl"><thead><tr><th>Name</th><th>Loan given</th><th>Payment given</th><th>Paid back</th><th>Loan still due</th></tr></thead><tbody>
+      {L.map(x => <tr key={x.kind + x.id}><td><b data-notr>{x.name}</b> <span className="muted small">{KIND[x.kind]}</span></td><td>{tk(x.loan)}</td><td>{tk(x.pay)}</td>
+        <td>{x.kind === "agent" || x.kind === "book" ? <span className="muted small">In the agent's account</span> : tk(x.back)}</td>
+        <td>{x.kind === "agent" || x.kind === "book" ? <span className="muted small">In the agent's account</span> : <b>{tk(x.loan - x.back)}</b>}</td></tr>)}
+    </tbody></table></div>}
+  </div>;
+}
 function OfficeForm() {
-  const blank = (type = "in", date = today()) => ({ k: key(), type, date, amount: "", method: "Cash", from: "Cash", to: "Bank transfer · " + BANK0, ref: "", desc: "" });
+  const blank = (type = "in", date = today()) => ({ k: key(), type, date, amount: "", method: "Cash", from: "Cash", to: "Bank transfer · " + BANK0, ref: "", desc: "", who: { kind: type === "back" ? "staff" : "staff", id: "" }, loan: true });
   const [rows, setRows] = React.useState(() => [blank()]); const [busy, setBusy] = React.useState(false);
   const set = (i, v) => setRows(rows.map((r, j) => (j === i ? { ...r, ...v } : r)));
-  const sum = rows.reduce((t, r) => t + (r.type === "in" ? 1 : r.type === "out" ? -1 : 0) * (Number(r.amount) || 0), 0);
+  const sum = rows.reduce((t, r) => t + (r.type === "in" || r.type === "back" ? 1 : r.type === "out" || r.type === "give" ? -1 : 0) * (Number(r.amount) || 0), 0);
   const hasPerson = rows.some(r => (r.type === "transfer" ? [r.from, r.to] : [r.method]).some(m => m.startsWith("Person · ")));
   const add = async e => {
     e.preventDefault();
@@ -341,23 +373,26 @@ function OfficeForm() {
       const at = rows.length > 1 ? ` (row ${i + 1})` : "";
       if (!(Number(r.amount) > 0) || !r.desc.trim()) { toast(`Enter the amount and details${at}.`); return; }
       if (r.type === "transfer" && r.from === r.to) { toast(`From and To must be different${at}.`); return; }
+      if ((r.type === "give" || r.type === "back") && !r.who.id) { toast(`Choose who gets the money${at}.`); return; }
     }
-    setBusy(true); const res = await act("admin.office", { op: "add", rows: rows.map(({ k, ...r }) => r.type === "transfer" ? { ...r, method: "" } : { ...r, from: "", to: "" }) }); setBusy(false);
+    setBusy(true); const res = await act("admin.office", { op: "add", rows: rows.map(({ k, who, loan, ...r }) => r.type === "transfer" ? { ...r, method: "" } : { ...r, from: "", to: "", ...(r.type === "give" || r.type === "back" ? { who, loan } : {}) }) }); setBusy(false);
     if (res) { const l = rows[rows.length - 1]; setRows([blank(l.type, l.date)]); }
   };
   return <form className="divider ledger-add" onSubmit={add} noValidate>
     <h4>Add to main account</h4>
     {rows.map((r, i) => <div key={r.k} className={`fgrid${rows.length > 1 ? " mr-line" : ""}`}>
       {rows.length > 1 && <div className="mr-line-head full"><b>{`Entry ${i + 1}`}</b><button type="button" className="btn sm link danger" onClick={() => setRows(rows.filter((_, j) => j !== i))}><LuX /> Remove</button></div>}
-      <Field label="Type"><select value={r.type} onChange={e => set(i, { type: e.target.value })}><option value="in">Money in (income)</option><option value="out">Money out (expense)</option><option value="transfer">Move money (e.g. cash to bank)</option></select></Field>
+      <Field label="Type"><select value={r.type} onChange={e => { const type = e.target.value; set(i, { type, ...(type === "back" && !["boss", "staff"].includes(r.who.kind) ? { who: { kind: "staff", id: "" } } : {}) }); }}><option value="in">Money in (income)</option><option value="out">Money out (expense)</option><option value="transfer">Move money (e.g. cash to bank)</option><option value="give">Loan / payment to a boss, staff or agent</option><option value="back">Loan paid back by a boss or staff</option></select></Field>
       <Field label="Date"><input type="date" value={r.date} onChange={e => set(i, { date: e.target.value })} /></Field>
       <Field label="Amount (BDT)"><input type="number" min="1" step="0.01" value={r.amount} onChange={e => set(i, { amount: e.target.value })} /></Field>
       {r.type === "transfer" ? <>
         <Field label="From"><PaidBy people value={r.from} onChange={v => set(i, { from: v })} /></Field>
         <Field label="To"><PaidBy people value={r.to} onChange={v => set(i, { to: v })} /></Field>
-      </> : <Field label={r.type === "in" ? "Received by / into" : "Paid by / from"}><PaidBy people value={r.method} onChange={v => set(i, { method: v })} /></Field>}
+      </> : <Field label={r.type === "in" || r.type === "back" ? "Received by / into" : "Paid by / from"}><PaidBy people value={r.method} onChange={v => set(i, { method: v })} /></Field>}
+      {(r.type === "give" || r.type === "back") && <WhoPick back={r.type === "back"} value={r.who} onChange={who => set(i, { who })} />}
+      {r.type === "give" && <Field label="Loan or payment"><select value={r.loan ? "loan" : "pay"} onChange={e => set(i, { loan: e.target.value === "loan" })}><option value="loan">Loan (to be paid back)</option><option value="pay">Payment (not paid back)</option></select></Field>}
       <Field label="Reference no."><input type="text" value={r.ref} onChange={e => set(i, { ref: e.target.value })} maxLength={80} placeholder="Optional" /></Field>
-      <Field label={<span className="field-head">Details<PassportPick onPick={pp => set(i, { desc: ppLine(pp) })} /></span>} full><input type="text" value={r.desc} onChange={e => set(i, { desc: e.target.value })} maxLength={200} placeholder={r.type === "in" ? "e.g. Service charge, Fiji visa (5 workers)" : r.type === "out" ? "e.g. Office rent, November" : "e.g. Cash deposited to the bank"} /></Field>
+      <Field label={<span className="field-head">Details<PassportPick onPick={pp => set(i, { desc: ppLine(pp) })} /></span>} full><input type="text" value={r.desc} onChange={e => set(i, { desc: e.target.value })} maxLength={200} placeholder={r.type === "give" ? "e.g. Loan for house rent" : r.type === "back" ? "e.g. Loan paid back, first part" : r.type === "in" ? "e.g. Service charge, Fiji visa (5 workers)" : r.type === "out" ? "e.g. Office rent, November" : "e.g. Cash deposited to the bank"} /></Field>
     </div>)}
     <div className="row6 mt8"><button type="button" className="btn sm" onClick={() => { const l = rows[rows.length - 1]; setRows([...rows, blank(l.type, l.date)]); }}><LuPlus /> Add another entry</button>
       {rows.length > 1 && <span className="muted small">{`${rows.length} entries · balance change ${sum >= 0 ? "+" : "−"}${tk(Math.abs(sum))} BDT`}</span>}</div>
@@ -645,6 +680,16 @@ export function MySalary() {
       empty="No salary received yet."
       actions={r => <button className="ec-ico view" aria-label="View salary receipt" title="View salary receipt" onClick={() => openModal("salaryView", { id: r.id })}><LuEye /></button>} /></div>
   </>;
+}
+/* loans / payments the office gave me from the Main account, and what I paid back */
+export function MyLoans() {
+  const L = store.S.myLoans || []; if (!L.length) return null; const me = user(store.S.session);
+  const loan = L.filter(x => x.kind === "loan").reduce((t, x) => t + x.amount, 0), back = L.filter(x => x.kind === "back").reduce((t, x) => t + x.amount, 0);
+  return <div className="card"><h4>Loans &amp; payments from the office</h4>
+    <p className="muted small">{`Loan still to pay back: ${tk(Math.max(0, loan - back))} BDT`}</p>
+    <Statement title={me?.name || "Loans"} kind="LOAN ACCOUNT" heads={["Received", "Paid back"]} balText={b => (b > 0 ? "Received (loans and payments)" : b < 0 ? "Paid back more" : "Settled")}
+      rows={L.map(x => ({ id: x.id, date: x.date, at: x.at, details: `${x.kind === "loan" ? "Loan" : x.kind === "payment" ? "Payment" : "Loan paid back"} · ${x.desc}`, ref: x.ref, rate: way(x.method), debit: x.kind === "back" ? 0 : x.amount, credit: x.kind === "back" ? x.amount : 0 }))} empty="Nothing yet." />
+  </div>;
 }
 
 /* part of a payment for a boss's Personal account (money the payer owed that boss personally):

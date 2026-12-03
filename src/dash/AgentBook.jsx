@@ -113,6 +113,7 @@ function AgentDetail({ reg, book, AddForm, canLedger, canMr }) {
       <div className="row6">{book && <button className="btn" onClick={() => openModal("agentBook", { id: book.id })}><LuPencil /> Update</button>}
         {reg && <button className="btn" onClick={() => openModal("agentAlias", { id: reg.id })}><LuPencil /> Agent Name</button>}
         {(canLedger || canMr) && <button className="btn" onClick={() => openModal("dueReceipt", reg ? { agentId: reg.id } : { book: book.id })}><LuReceipt /> Due receipt</button>}
+        {(canLedger || canMr) && <button className="btn pri" onClick={() => openModal("agentReceive", reg ? { agentId: reg.id } : { book: book.id })}><LuWallet /> Receive payment</button>}
         {canMr && <button className="btn pri" onClick={mr}><LuReceipt /> Money receipt</button>}</div></div>
     <div className="card">
       <h3 className="bulk-h"><LuBookUser /> Passports <span className="bulk-count">{pps.length}</span></h3>

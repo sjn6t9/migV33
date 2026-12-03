@@ -279,8 +279,10 @@ function viewFor(u) {
     });
     if (can(u, "jobs")) pub.jobTemplates = db.jobTemplates;
     if (isStaffRole(u)) pub.mail = db.mail.map(mailView); // every admin / staff member shares the office mailbox
+    if (isStaffRole(u)) { const L = [...loanRows("staff", u.id), ...personalKeysOf(u).flatMap(k => loanRows("boss", k))]; if (L.length) pub.myLoans = L; }
     { const ks = personalKeysOf(u); if (ks.length) pub.personal = leaders().filter(x => ks.includes(x.k)).map(x => ({ k: x.k, name: x.name, title: x.title, rows: personalRows(x.k) })); }
-    if (can(u, "office")) pub.office = { entries: db.office.entries, auto: officeAuto(), leaders: leaders(), from: db.office.from || "" };
+    if (can(u, "office")) pub.office = { entries: db.office.entries, auto: officeAuto(), leaders: leaders(), from: db.office.from || "",
+      people: { staff: db.users.filter(x => isStaffRole(x) && x.status !== "deleted").map(x => ({ id: x.id, name: x.name })), agents: db.users.filter(x => x.role === "agent" && x.status !== "deleted").map(x => ({ id: x.id, name: agentName(x) })), book: (db.agentBook || []).map(b => ({ id: b.id, name: b.name })) } };
     { const me = leaders().find(x => x.uid === u.id); if (isStaffRole(u)) { const ow = me ? me.k : `u:${u.id}`; pub.myKhata = db.khata.filter(x => x.owner === ow); } if (me) pub.myMoney = { entries: [...db.office.entries.filter(e => e.people?.includes(me.k)), ...officeAuto().filter(e => personOf(e.method) === me.k)], me, delegates: delegatesOf(me.k),
       staff: db.users.filter(y => isStaffRole(y) && y.id !== u.id && y.status === "active").map(y => ({ id: y.id, name: y.name, title: idCard(y)?.title || "" })) };
       // the approvals a boss let this staff member make for them
@@ -2226,6 +2228,28 @@ A["admin.ledgerConfirm"] = async ({ id: lid, ok, to, personal: P }, u) => {
   notify(l.agentId, ok ? `Payment of ${bdt(l.amount)} confirmed. New balance: ${bdt(balanceOf(l.agentId))}.` : `Payment of ${bdt(l.amount)} (ref ${l.ref || "—"}) could not be confirmed. Contact the office.`);
   return { msg: ok ? "Payment confirmed." : "Payment marked as not received." };
 };
+/* Agents › an agent's page › Receive payment: the same as receiving an agent's money in the Main account —
+   where it was received (office cash / a bank / a wallet, or a boss's account), an optional part for a boss's personal account,
+   and (for an agent with an ID) an approved money receipt that is emailed to the agent */
+A["admin.agentReceive"] = async (d, u) => {
+  must(can(u, "ledger") || can(u, "receipts") || u.role === "admin", "You do not have permission for this.", 403);
+  const amount = r2(Number(d.amount)); must(amount > 0 && amount < 1e10, "Enter the amount.");
+  const where = str(d.to, 120) || "Cash", k = personOf(where); must(!k || leaders().some(x => x.k === k), "Choose the Managing Director, Director or Chairman.");
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(d.date || "") ? d.date : bdDay(), desc = str(d.desc, 200), personal = personalPart(d.personal, amount);
+  const L = k && leaders().find(x => x.k === k), whereWord = L ? `in ${L.name}'s account (${L.title})` : "in the Main account";
+  if (d.book) {
+    const b = (db.agentBook || []).find(x => x.id === d.book); must(b, "Agent not found.");
+    b.entries = [...(b.entries || []), { ...(personal ? { personal } : {}), id: id("ae"), type: "payment", date, desc: desc || "Payment received", rate: amount, qty: 1, amount, method: where, ref: str(d.ref, 80), by: u.name, at: now() }];
+    return { msg: `${bdt(amount)} received from ${b.name}, counted ${whereWord}.` };
+  }
+  const ag = db.users.find(x => x.id === d.agentId && x.role === "agent"); must(ag, "Agent not found.");
+  must(u.signature?.id && db.files[u.signature.id], "Upload your signature first (Settings › My signature): it goes on the money receipt.");
+  const r = agentMr(u, ag, { amount, where, personal, ref: d.ref, purpose: desc || "Payment to the agent account", note: "", date });
+  const l = { id: id("l"), at: now(), agentId: ag.id, type: "payment", desc: `Money receipt ${r.no}${desc ? `: ${desc}` : ""}`, amount, date: r.date, method: [r.method, r.channel].filter(Boolean).join(" · "), ref: r.ref, status: "confirmed", confirmedAt: now(), mr: r.id, ...(personal ? { personal } : {}) };
+  db.ledger.push(l); r.ledgerId = l.id;
+  notify(ag.id, `Payment of ${bdt(amount)} received; money receipt ${r.no}. New balance: ${bdt(balanceOf(ag.id))}.`);
+  return { msg: `Money receipt ${r.no}: ${bdt(amount)} added to ${agentName(ag)}'s account, counted ${whereWord}.`, receiptId: r.id, email: r.payer.email || "" };
+};
 A["admin.ledgerDelete"] = async ({ id: lid }, u) => { needPerm(u, "ledger"); db.ledger = db.ledger.filter(l => l.id !== lid); return { msg: "Entry deleted." }; };
 /* floating buttons on the website: WhatsApp and the "i" help assistant can be switched on/off (off by default) */
 A["admin.fabs"] = async ({ key, v }, u) => {
@@ -3301,6 +3325,8 @@ const personalRows = k => {
   for (const b of db.agentBook || []) for (const e of b.entries || []) if (e.type === "payment" && e.personal?.k === k)
     out.push({ id: "e-" + e.id, auto: true, date: e.date, type: "in", amount: e.personal.amount, desc: `Agent payment · ${b.name}${e.desc ? " · " + e.desc : ""}`, method: e.method || "Cash", of: Number(e.amount), at: e.at });
   for (const e of db.personal.entries) if (e.k === k) out.push({ ...e });
+  for (const e of db.office.entries) if ((e.status || "accepted") === "accepted" && ((e.give?.kind === "boss" && e.give.id === k) || (e.back?.kind === "boss" && e.back.id === k)))
+    out.push({ id: "o-" + e.id, auto: true, date: e.date, type: e.give ? "in" : "out", amount: e.amount, desc: `${e.give ? (e.give.loan ? "Loan from the Main account" : "Payment from the Main account") : "Loan paid back to the Main account"} · ${e.desc}`, method: e.method, at: e.at });
   return out.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.at || "").localeCompare(String(b.at || "")));
 };
 const personalKeysOf = u => leaders().filter(x => x.uid === u.id).map(x => x.k); // each boss sees only their own personal account
@@ -3407,6 +3433,10 @@ A["admin.office"] = async (d, u) => {
       const e = { id: id("of"), date: okDate(x.date), type, desc: str(x.desc, 200), amount, ref: str(x.ref, 80), by: u.name, byId: u.id, at: now() };
       if (type === "transfer") { e.from = str(x.from, 80); e.to = str(x.to, 80); must(e.from && e.to && e.from !== e.to, `Choose where the money goes from and to${at}.`); }
       else e.method = str(x.method, 80) || "Cash";
+      if (x.type === "give" || x.type === "back") { // a loan / payment from the Main account to a boss, a staff member or an agent, or a loan paid back
+        const g = giveTarget(x.to || x.who, at); must(x.type === "give" || g.kind === "boss" || g.kind === "staff", `An agent pays back as an agent payment${at}.`);
+        e.type = x.type === "give" ? "out" : "in"; e[x.type] = { ...g, ...(x.type === "give" ? { loan: x.loan !== false } : {}) };
+      }
       const people = [...new Set([e.method, e.from, e.to].map(personOf).filter(Boolean))];
       for (const p of people) must(lead(p), `Choose a Managing Director, Director or Chairman${at}.`);
       e.people = people; e.accepted = people.filter(p => p === mine); e.status = e.accepted.length === people.length ? "accepted" : "pending";
@@ -3415,7 +3445,7 @@ A["admin.office"] = async (d, u) => {
     db.office.entries.push(...made);
     for (const e of made) for (const k of e.people.filter(p => !e.accepted.includes(p)))
       notifyBoss(k, `${u.name} asks you to confirm BDT ${e.amount.toLocaleString("en-US")} ${e.type === "transfer" ? "moved" : e.type === "out" ? "paid out" : "received"} by you: ${e.desc.slice(0, 80)}. Open Money with me.`);
-    const wait = made.filter(e => e.status === "pending").length;
+    const wait = made.filter(e => e.status === "pending").length; syncGives();
     return { msg: `${made.length > 1 ? `${made.length} entries added.` : "Entry added."}${wait ? ` ${wait} waiting for the director's confirmation.` : ""}` };
   }
   if (d.op === "leaderId") {
@@ -3426,9 +3456,37 @@ A["admin.office"] = async (d, u) => {
     if (x) for (const e of db.office.entries.filter(e => e.status === "pending" && e.people?.includes(d.k) && !e.accepted?.includes(d.k))) notify(x.id, `${e.by} asks you to confirm BDT ${e.amount.toLocaleString("en-US")}: ${e.desc.slice(0, 80)}. Open Money with me.`);
     return { msg: x ? `Requests for ${L.name} now go to ${x.name}'s ID.` : "Removed." };
   }
-  if (d.op === "delete") { const e = db.office.entries.find(x => x.id === d.id); must(e, "Entry not found."); db.office.entries = db.office.entries.filter(x => x !== e); return { msg: "Entry deleted." }; }
+  if (d.op === "delete") { const e = db.office.entries.find(x => x.id === d.id); must(e, "Entry not found."); db.office.entries = db.office.entries.filter(x => x !== e); syncGives(); return { msg: "Entry deleted." }; }
   must(false, "Unknown request.");
 };
+/* loans / payments from the Main account to a person: who it is */
+function giveTarget(w, at = "") {
+  const kind = String(w?.kind || ""), wid = String(w?.id || "");
+  if (kind === "boss") { const L = leaders().find(x => x.k === wid); must(L, `Choose the boss${at}.`); return { kind, id: L.k, name: `${L.name} (${L.title})` }; }
+  if (kind === "staff") { const y = db.users.find(x => x.id === wid && isStaffRole(x)); must(y, `Choose the staff member${at}.`); return { kind, id: y.id, name: y.name }; }
+  if (kind === "agent") { const y = db.users.find(x => x.id === wid && x.role === "agent"); must(y, `Choose the agent${at}.`); return { kind, id: y.id, name: agentName(y) }; }
+  if (kind === "book") { const b = (db.agentBook || []).find(x => x.id === wid); must(b, `Choose the agent${at}.`); return { kind, id: b.id, name: b.name }; }
+  must(false, `Choose who gets the money${at}.`);
+}
+/* money the office gives an agent is added to the agent's account (the agent owes it); kept in step with the Main account entry */
+function syncGives() {
+  const want = new Map();
+  for (const e of db.office.entries) if (e.give && (e.give.kind === "agent" || e.give.kind === "book") && (e.status || "accepted") === "accepted") want.set(e.id, e);
+  const desc = e => `${e.give.loan ? "Loan" : "Payment"} from the office · ${e.desc}`;
+  db.ledger = db.ledger.filter(l => !l.office || (want.has(l.office) && want.get(l.office).give.kind === "agent" && want.get(l.office).give.id === l.agentId));
+  for (const b of db.agentBook || []) if (b.entries?.some(x => x.office)) b.entries = b.entries.filter(x => !x.office || (want.has(x.office) && want.get(x.office).give.kind === "book" && want.get(x.office).give.id === b.id));
+  for (const e of want.values()) {
+    if (e.give.kind === "agent") { const l = db.ledger.find(x => x.office === e.id);
+      const v = { agentId: e.give.id, type: "charge", desc: desc(e), amount: e.amount, rate: e.amount, qty: 1, date: e.date, method: "", ref: e.ref || "", status: "confirmed", office: e.id };
+      if (l) Object.assign(l, v); else db.ledger.push({ id: id("l"), at: e.at, ...v }); }
+    else { const b = db.agentBook.find(x => x.id === e.give.id); if (!b) continue; const x = (b.entries || []).find(y => y.office === e.id);
+      const v = { type: "charge", date: e.date, desc: desc(e), rate: e.amount, qty: 1, amount: e.amount, method: "", ref: e.ref || "", by: e.by, office: e.id };
+      if (x) Object.assign(x, v); else b.entries = [...(b.entries || []), { id: id("ae"), at: e.at, ...v }]; }
+  }
+}
+/* loans and payments the office gave a person (and loans paid back), for their own view */
+const loanRows = (kind, wid) => db.office.entries.filter(e => (e.status || "accepted") === "accepted" && ((e.give && e.give.kind === kind && e.give.id === wid) || (e.back && e.back.kind === kind && e.back.id === wid)))
+  .map(e => ({ id: e.id, date: e.date, at: e.at, desc: e.desc, amount: e.amount, ref: e.ref, method: e.method, kind: e.give ? (e.give.loan ? "loan" : "payment") : "back", by: e.by }));
 /* the Managing Director, a Director or the Chairman confirms (or refuses) money entered as being with them */
 /* the MD / a Director / the Chairman, from their own admin ID: give money to the office (it goes into the main account) */
 /* Payments & receipts › Other accounts: an account by name, kept only for the record (not in the main account, not in the bosses' accounts) */
@@ -3519,7 +3577,7 @@ A["office.accept"] = async (d, u) => {
   const behalf = B && !B.self ? ` on behalf of ${B.name}` : "";
   if (!B.self) e.onBehalf = { ...(e.onBehalf || {}), [k]: { by: u.name, uid: u.id, at: now(), ok: !!d.ok } };
   if (d.ok) {
-    e.accepted = [...new Set([...(e.accepted || []), k])]; if (e.accepted.length === e.people.length) e.status = "accepted";
+    e.accepted = [...new Set([...(e.accepted || []), k])]; if (e.accepted.length === e.people.length) e.status = "accepted"; syncGives();
     notifyAdmins(`${u.name} confirmed BDT ${e.amount.toLocaleString("en-US")}${behalf}: ${e.desc.slice(0, 80)}.`, "office");
     if (behalf) { const L = leaders().find(x => x.k === k); if (L?.uid) notify(L.uid, `${u.name} confirmed BDT ${e.amount.toLocaleString("en-US")} for you: ${e.desc.slice(0, 80)}.`); }
     return { msg: e.status === "accepted" ? "Confirmed." : "Confirmed. Waiting for the other person." };

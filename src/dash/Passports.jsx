@@ -29,6 +29,22 @@ export function CountrySelect({ value, onChange, placeholder = "— Choose —",
     {eu.length > 0 && <optgroup label="Europe">{eu.map(c => <option key={c}>{c}</option>)}</optgroup>}</select>;
 }
 export const ppMatch = q => { const s = q.trim().toLowerCase(), n = s.replace(/\s+/g, ""); return p => !s || p.passport.toLowerCase().includes(n) || p.name.toLowerCase().includes(s) || String(p.bmet?.regNo || "").toLowerCase().includes(n) || String(p.bmet?.nid || "").includes(n) || (p.ref || "").toLowerCase().includes(s) || p.country.toLowerCase().includes(s); };
+/* one passport entered in any list (BMET, KSA, Fiji), by its number */
+export const ppNo = v => String(v || "").replace(/\s+/g, "").toUpperCase();
+export const findPP = no => { const n = ppNo(no); return n.length >= 6 ? passports().find(p => p.passport === n) || null : null; };
+export const ppListNames = p => (p.lists || []).map(l => ({ bmet: "BMET Passport Entry", ksa: "KSA Visa entry", fiji: "Fiji Visa entry" }[l] || l)).join(", ");
+// dates: the BMET fields are written DD-MM-YYYY, the visa fields are calendar dates (YYYY-MM-DD)
+export const toDmy = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? `${m[3]}-${m[2]}-${m[1]}` : String(v || ""); };
+export const toIso = v => { const s = String(v || "").trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(s); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
+/* what a passport already entered elsewhere gives a BMET Passport Entry form (everything can still be changed) */
+export const fillBmetFrom = p => { const I = p.info || {}, B = p.bmet || {};
+  return { name: p.name || "", gender: p.gender || "", country: p.country || "", ref: p.ref || "", agentId: p.agentId || "", mobile: p.mobile || "",
+    bmet: { ...Object.fromEntries(Object.entries({ father: I.fatherName, mother: I.motherName, dob: toDmy(I.dob), address: I.address, issueDate: toDmy(I.issueDate), expiryDate: toDmy(I.expiryDate), profession: p.fiji?.profession, mobile: p.mobile }).filter(([, v]) => v)), ...B },
+    job: { ...(p.job || {}) } }; };
+/* … and a KSA visa entry form */
+export const fillKsaFrom = p => { const I = p.info || {}, B = p.bmet || {};
+  return { name: p.name || "", gender: p.gender || "", agentId: p.agentId || "", ref: p.ref || "", mobile: p.mobile || "",
+    info: { ...Object.fromEntries(Object.entries({ fatherName: B.father, motherName: B.mother, dob: toIso(B.dob), address: B.address, issueDate: toIso(B.issueDate), expiryDate: toIso(B.expiryDate) }).filter(([, v]) => v)), ...I } }; };
 /** text for an account line, like the office sheet: "1 FIJI PP (A0123456) · Name" */
 export const ppLine = p => `1 ${p.country.toUpperCase()} PP (${p.passport}) · ${p.name}`;
 const fdate = iso => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -72,7 +88,7 @@ export function PassportEntry({ title } = {}) {
 
 /* BMET details, laid out as RAIMS Pre EC Check shows them */
 export const BMET_FIELDS = [["regNo", "BMET Registration No"], ["finger", "BIO Finger"], ["available", "Availability"], ["nameBn", "Bangali Name"], ["nid", "NID Number"], ["dob", "Date of Birth"], ["father", "Father's Name"], ["mother", "Mother's Name"], ["mobile", "Mobile"], ["profession", "Profession"], ["address", "Permanent Address"], ["training", "Training"], ["pdo", "PDO Completed"], ["issueDate", "Passport Issue Date"], ["expiryDate", "Passport Expire Date"]];
-function Fields({ v, set, idx }) {
+function Fields({ v, set, idx, lookup }) {
   const ags = agentsList(), refAgent = v.agentId && ags.find(a => a.id === v.agentId);
   const [busy, setBusy] = React.useState(false);
   const B = v.bmet || {}, setB = x => set({ bmet: { ...B, ...x } });
@@ -87,7 +103,9 @@ function Fields({ v, set, idx }) {
   };
   return <>
     <Field label="Country"><CountrySelect value={v.country} onChange={c => set({ country: c })} /></Field>
-    <Field label="Passport number"><div className="preec-pp"><input type="text" value={v.passport} onChange={e => set({ passport: e.target.value.toUpperCase() })} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} />
+    <Field label="Passport number"><div className="preec-pp"><input type="text" value={v.passport} onChange={e => { const no = e.target.value.toUpperCase(), k = lookup && findPP(no);
+        if (k && k.id !== v.from) { const F = fillBmetFrom(k); set({ ...F, passport: no, country: F.country || v.country, from: k.id }); toast(`Filled from ${ppListNames(k) || "the passport list"}. Check and change anything you need.`); }
+        else set({ passport: no, ...(!k && v.from ? { from: "" } : {}) }); }} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} />
       {store.S.raimsReady && <button type="button" className="btn sm" disabled={busy} title="Fill from RAIMS Pre EC Check" onClick={fill}><LuShieldCheck /> {busy ? "…" : "Pre EC"}</button>}</div></Field>
     {!ready ? <p className="full muted small pp-wait">Choose the country and enter the passport number — the other fields for that country then show here.</p> : <>
     <Field label="Full name"><input type="text" value={v.name} onChange={e => set({ name: e.target.value })} maxLength={120} placeholder="As in the passport" aria-label={`Full name${idx ? ` ${idx}` : ""}`} /></Field>
@@ -201,14 +219,15 @@ function PassportForm() {
       if (!r.country) return toast(`Choose the country${at}.`);
       if (!r.gender) return toast(`Choose Male or Female${at}.`);
     }
-    setBusy(true); const res = await act("admin.passport", { op: "add", rows: rows.map(({ k, ...r }) => r) }); setBusy(false);
+    setBusy(true); const res = await act("admin.passport", { op: "add", rows: rows.map(({ k, from, ...r }) => r) }); setBusy(false);
     if (res) { const l = rows[rows.length - 1]; setRows([blank(undefined, l.country)]); }
   };
   return <form className="card ledger-add" onSubmit={add} noValidate>
     <h4>Add passport</h4>
     {rows.map((r, i) => <div key={r.k} className={`fgrid${rows.length > 1 ? " mr-line" : ""}`}>
       {rows.length > 1 && <div className="mr-line-head full"><b>{`Passport ${i + 1}`}</b><button type="button" className="btn sm link danger" onClick={() => setRows(rows.filter((_, j) => j !== i))}><LuX /> Remove</button></div>}
-      <Fields v={r} set={v => set(i, v)} idx={rows.length > 1 ? i + 1 : 0} />
+      <Fields v={r} set={v => set(i, v)} idx={rows.length > 1 ? i + 1 : 0} lookup />
+      {(() => { const k = findPP(r.passport); return k && (k.lists || []).includes("bmet") ? <p className="full notice small">{`Passport ${k.passport} is already in BMET Passport Entry (${k.name}). Use Edit in the list below to change it.`}</p> : null; })()}
     </div>)}
     <AgentDatalist id="pp-ref-agents" />
     <div className="row6 mt8"><button type="button" className="btn sm" onClick={() => { const l = rows[rows.length - 1]; setRows([...rows, blank(undefined, l.country)]); }}><LuPlus /> Add another passport</button></div>

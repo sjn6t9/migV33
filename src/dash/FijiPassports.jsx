@@ -2,7 +2,7 @@
 import React from "react";
 import { LuCheck, LuSearch, LuPencil, LuTrash2, LuX, LuFileSpreadsheet, LuReceipt } from "react-icons/lu";
 import { store } from "../store.js";
-import { act, confirmBox, openModal } from "../actions.js";
+import { act, confirmBox, openModal, toast } from "../actions.js";
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { passports, inList, CountrySelect } from "./Passports.jsx";
@@ -39,7 +39,9 @@ export function FijiPassportEntry() {
       <div className="fgrid">
         <Field label={<span>Full name<span className="req"> *</span></span>}><input type="text" value={f.name} onChange={e => set({ name: e.target.value })} maxLength={120} placeholder="As in the passport" /></Field>
         <Field label={<span>Passport number<span className="req"> *</span></span>} hint={known ? `Already in the passport list (${known.name}); the Fiji details are added to it.` : ""}>
-          <input type="text" value={f.passport} onChange={e => { const v = e.target.value.toUpperCase(); const k = !edit && passports().find(p => p.passport === v.replace(/\s+/g, "")); set({ passport: v, ...(k && !f.name ? { name: k.name, ref: k.ref || "", agentId: k.agentId || "" } : {}) }); }} maxLength={20} placeholder="A01234567" autoComplete="off" /></Field>
+          <input type="text" value={f.passport} onChange={e => { const v = e.target.value.toUpperCase(); const k = !edit && passports().find(p => p.passport === v.replace(/\s+/g, ""));
+            if (k && k.id !== f.from) { setF(o => ({ ...o, passport: v, from: k.id, name: k.name || o.name, ref: k.ref || "", agentId: k.agentId || "", mobile: k.mobile || o.mobile, fiji: { ...o.fiji, ...(k.fiji || {}), ...(!k.fiji?.profession && k.bmet?.profession ? { profession: k.bmet.profession } : {}), experience: String(k.fiji?.experience ?? o.fiji.experience ?? "") } })); toast("Filled from the passport list. Check and change anything you need."); }
+            else set({ passport: v, ...(!k && f.from ? { from: "" } : {}) }); }} maxLength={20} placeholder="A01234567" autoComplete="off" /></Field>
         <Field label={<span>Profession<span className="req"> *</span></span>}><input type="text" value={J.profession} onChange={e => setJ({ profession: e.target.value })} maxLength={80} placeholder="e.g. Carpenter, Mason, Driver" /></Field>
         <Field label="Work experience (years)"><input type="number" min="0" max="50" step="1" inputMode="numeric" value={J.experience} onChange={e => setJ({ experience: e.target.value })} placeholder="0" /></Field>
         <Field label="Worked abroad before?"><div className="seg2" role="radiogroup" aria-label="Worked abroad before">{[["yes", "Returnee"], ["no", "Not a returnee"]].map(([k, l]) =>
