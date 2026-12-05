@@ -2301,7 +2301,8 @@ const rbStore = {
       for (const p of payouts) { db.prepare('update users set coins=coins+? where name=?').run(p.amount, p.userId); addTx(p.userId, 'game', 'Royale Battle: win', p.amount); }
       db.prepare('delete from rb_pending where room=? and round=?').run(roomId, roundId);
     })();
-    pushCoins(...payouts.map(p => p.userId));
+    const w = payouts.map(p => p.userId);   // the balance on screen changes only after the cards have been shown (reveal ends ~6.5s), so it does not give the result away
+    if (w.length) setTimeout(() => { try { pushCoins(...w); } catch {} }, 6800);
   },
   async refundPending(roomId) {
     const rows = roomId === undefined ? db.prepare('select * from rb_pending').all() : db.prepare('select * from rb_pending where room=?').all(roomId);
