@@ -3345,7 +3345,7 @@ function personalPart(P, amount, at = "") {
 const personalRows = k => {
   const out = [];
   for (const r of db.mr.receipts) if (r.status === "approved" && !r.void && r.personal?.k === k)
-    out.push({ id: "r-" + r.id, auto: true, date: r.date, type: "in", amount: r.personal.amount, desc: `Money receipt ${r.no} · ${r.payer?.agent || r.payer?.name || ""}${r.purpose ? " · " + r.purpose : ""}`, method: [r.method, r.channel].filter(Boolean).join(" · "), of: r.amount, at: r.approved?.at || r.created });
+    out.push({ id: "r-" + r.id, auto: true, date: r.date, type: "in", amount: r.personal.amount, desc: `Money receipt ${r.no}${mrWho(r)}${r.purpose ? " · " + r.purpose : ""}`, method: [r.method, r.channel].filter(Boolean).join(" · "), of: r.amount, at: r.approved?.at || r.created });
   for (const l of db.ledger) if (l.type === "payment" && l.status === "confirmed" && !l.mr && l.personal?.k === k)
     out.push({ id: "l-" + l.id, auto: true, date: l.date, type: "in", amount: l.personal.amount, desc: `Agent payment · ${agentName(user(l.agentId)) || "Agent"}${l.desc ? " · " + l.desc : ""}`, method: l.method, of: Number(l.amount), at: l.confirmedAt || l.at });
   for (const b of db.agentBook || []) for (const e of b.entries || []) if (e.type === "payment" && e.personal?.k === k)
@@ -3409,11 +3409,18 @@ A["admin.attendance"] = async (d, u) => {
 const attView = (u, all) => ({ today: attDay(), since: ATT.since, holidays: ATT.holidays, officeIp: officeIp(), ...(all ? { officeNets: Object.keys(Object.assign({}, ...Object.values(ATT.ipLog || {}))).filter(isOffice), seen: Object.fromEntries(Object.entries(attSeen).filter(([, v]) => Date.now() - v.at < 30 * 60e3).map(([k, v]) => [k, { ip: v.ip, ago: Math.round((Date.now() - v.at) / 60e3), office: isOffice(v.ip) }])) } : {}), marks: all ? ATT.marks : { [u.id]: ATT.marks[u.id] || {} },
   ...(all ? { office: ATT.office, ipLog: Object.fromEntries(Object.entries(ATT.ipLog).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14)) } : {}) });
 const okDate = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : bdDay());
+/* who paid a money receipt, for statement lines: the agent's name first (for an agent's payment), then the payer if different */
+function mrWho(r) {
+  const l = r.ledgerId ? db.ledger.find(x => x.id === r.ledgerId) : db.ledger.find(x => x.mr === r.id);
+  const ag = l ? user(l.agentId) : null, agent = (ag && agentName(ag)) || r.payer?.agent || "";
+  const payer = r.payer?.name || r.payer?.passport || "";
+  return [agent ? `Agent: ${agent}` : "", payer && payer.toLowerCase() !== agent.toLowerCase() ? payer : ""].filter(Boolean).map(x => " · " + x).join("");
+}
 function officeAuto() {
   // after a reset, only what happened after it (by the time it was confirmed / paid; by date if no time is known)
   const out = [], from = db.office?.from || "", fromAt = db.office?.fromAt || "", keep = e => !from || (fromAt && e.at ? String(e.at) >= fromAt : String(e.date || "") >= from);
   for (const r of db.mr.receipts) if (r.status === "approved" && !r.void && r2(r.amount - (r.personal?.amount || 0)) > 0)
-    out.push({ id: "a-" + r.id, auto: "receipt", date: r.date, type: "in", desc: `Money receipt ${r.no}${r.payer.name ? " · " + r.payer.name : r.payer.passport ? " · " + r.payer.passport : ""}${r.purpose ? " · " + r.purpose : ""}${r.personal ? ` (of ${r.amount.toLocaleString("en-US")}; ${r.personal.amount.toLocaleString("en-US")} to a personal account)` : ""}`, amount: r2(r.amount - (r.personal?.amount || 0)), method: (r.paidTo ? `Person · ${r.paidTo} | ` : "") + [r.method, r.channel].filter(Boolean).join(" · "), ref: r.ref, at: r.approved?.at || r.created || null });
+    out.push({ id: "a-" + r.id, auto: "receipt", date: r.date, type: "in", desc: `Money receipt ${r.no}${mrWho(r)}${r.purpose ? " · " + r.purpose : ""}${r.personal ? ` (of ${r.amount.toLocaleString("en-US")}; ${r.personal.amount.toLocaleString("en-US")} to a personal account)` : ""}`, amount: r2(r.amount - (r.personal?.amount || 0)), method: (r.paidTo ? `Person · ${r.paidTo} | ` : "") + [r.method, r.channel].filter(Boolean).join(" · "), ref: r.ref, at: r.approved?.at || r.created || null });
   for (const l of db.ledger) if (l.type === "payment" && l.status === "confirmed" && !l.mr && !l.opening && r2(Number(l.amount) - (l.personal?.amount || 0)) > 0) { // opening balances (previous due / advance) stay out of the Main account
     const ag = user(l.agentId);
     out.push({ id: "a-" + l.id, auto: "agent", date: l.date, type: "in", desc: `Agent payment · ${agentName(ag) || "Agent"}${l.desc ? " · " + l.desc : ""}${l.personal ? ` (of ${Number(l.amount).toLocaleString("en-US")}; ${l.personal.amount.toLocaleString("en-US")} to a personal account)` : ""}`, amount: r2(Number(l.amount) - (l.personal?.amount || 0)), method: l.method, ref: l.ref, at: l.confirmedAt || l.at || null });
