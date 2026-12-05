@@ -21,7 +21,7 @@ const CONFIG = {
   PAYOUTS: { red: 1.9, blue: 1.9, jutt: 5, color: 10, run: 20, doublerun: 100, tirel: 200 },
   // How often the WINNING side should show each special hand.
   // Every window a random count in [min, max] is chosen and spread at random times.
-  CYCLE: { size: 500, counts: { jutt: 30, color: 15, run: 10, doublerun: 3, tirel: 2 } },   // per 500 boards, shuffled (counts get a small random jitter each cycle)
+  CYCLE: { size: 500, counts: { jutt: 100, color: 50, run: 25, doublerun: 5, tirel: 2 } },   // per 500 boards, shuffled (counts get a small random jitter each cycle)
   COIN_NAME: 'coins',
   AUTO_NEXT: false,           // false: after a round, wait for a player to type !start
   START_ADMIN_ONLY: false,    // anyone may type !start
