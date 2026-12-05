@@ -23,7 +23,21 @@ const stmt = location.pathname.match(/^\/st\/([a-f0-9]{24})\/?$/i); // statement
 if (stmt) history.replaceState(null, "", `/#statement-${stmt[1]}`);
 applyTheme();
 loadState();
-initLang().finally(() => createRoot(document.getElementById("root")).render(<App />));
+/* a page error shows a short message with Reload instead of a blank white page */
+class Guard extends React.Component {
+  constructor(p) { super(p); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  componentDidCatch(err) { try { console.error("Page error:", err); fetch("/api/clientError", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ msg: String(err?.message || err).slice(0, 500), stack: String(err?.stack || "").slice(0, 1500), url: location.href }) }).catch(() => {}); } catch {} }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return <div style={{ maxWidth: 520, margin: "80px auto", padding: 24, fontFamily: "system-ui, sans-serif", textAlign: "center" }}>
+      <h2>This page could not be shown</h2><p style={{ color: "#666" }}>Something went wrong while showing this page. Reload to try again.</p>
+      <p style={{ color: "#999", fontSize: 12 }}>{String(this.state.err?.message || this.state.err).slice(0, 200)}</p>
+      <button style={{ padding: "10px 18px", borderRadius: 8, border: 0, background: "#0b6b3a", color: "#fff", fontWeight: 600, cursor: "pointer" }} onClick={() => { try { sessionStorage.clear(); } catch {} location.hash = "#dashboard"; location.reload(); }}>Reload</button>
+    </div>;
+  }
+}
+initLang().finally(() => createRoot(document.getElementById("root")).render(<Guard><App /></Guard>));
 // keep the page up to date: refresh when the tab comes back and every minute while it is open (unless a form is busy)
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !store.ui.busy) loadState(); });
 // live updates: each second ask the server whether anything changed (a tiny request); if it did, reload the data.

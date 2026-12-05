@@ -2505,6 +2505,10 @@ async function handleApi(req, res, url) {
       "Accept-Ranges": f.mime.startsWith("audio/") ? "bytes" : "none", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${f.name.replace(/"/g, "")}"`, "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
     return fs.createReadStream(path.join(DATA_DIR, "files", f.id)).pipe(res);
   }
+  if (req.method === "POST" && url.pathname === "/api/clientError") { // a page error seen in someone's browser, kept for fixing
+    try { const b = JSON.parse(await readBody(req)); const L = db.clientErrors || (db.clientErrors = []); L.push({ at: now(), uid: u?.id || "", msg: String(b.msg || "").slice(0, 500), stack: String(b.stack || "").slice(0, 1500), url: String(b.url || "").slice(0, 300) }); if (L.length > 50) L.splice(0, L.length - 50); console.error("Client error:", b.msg); save(); } catch {}
+    return send(res, 200, { ok: true });
+  }
   if (req.method === "POST" && url.pathname === "/api/act") {
     const origin = req.headers.origin; if (origin && new URL(origin).host !== req.headers.host) return send(res, 403, { error: "Cross-site request refused." });
     if (!(req.headers["content-type"] || "").includes("application/json")) return send(res, 415, { error: "JSON expected." });

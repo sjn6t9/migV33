@@ -159,7 +159,7 @@ function freshCounts(role, keys) {
     return out;
   }
   const T = store.S.touch; if (!T) return {};
-  let seen = getSeen(uid); if (!seen) { seen = { _: new Date().toISOString() }; putSeen(uid, seen); } // first time on this device: start from now
+  let seen = getSeen(uid); if (!seen) { const last = Object.values(T).flat().reduce((m, x) => (x[0] > m ? x[0] : m), ""), n = new Date().toISOString(); seen = { _: last > n ? last : n }; putSeen(uid, seen); } // first time on this device: start from now
   const out = {};
   for (const k of keys) { const since = seen[k] || seen._ || ""; const n = (T[k] || []).filter(([at, by]) => by !== uid && at > since).length; if (n) out[k] = n; }
   return out;
@@ -168,13 +168,15 @@ const marking = new Set();
 function markSeen(role, k) {
   const uid = store.S.session; if (!uid) return;
   if (role === "agent") { for (const n of (store.S.notifications || []).filter(n => n.uid === uid && !n.read && !marking.has(n.id) && store.notifTab?.(n.text, role) === k)) { marking.add(n.id); act("notif.read", { id: n.id }, { quiet: true }); } return; }
-  const seen = getSeen(uid) || {}; seen[k] = new Date().toISOString(); putSeen(uid, seen);
+  // seen up to the newest change here, by the server's clock (a computer clock running slow must not keep it "new")
+  const last = (store.S.touch?.[k] || []).reduce((m, x) => (x[0] > m ? x[0] : m), ""), nowIso = new Date().toISOString();
+  const seen = getSeen(uid) || {}; seen[k] = last > nowIso ? last : nowIso; putSeen(uid, seen);
 }
 export function Rail({ role, items, foot = [], head = null }) {
   const cur = store.ui.tab[role]; const [open0, setOpen0] = React.useState(false);
   const fresh = freshCounts(role, items.map(x => x[0]));
   // the open section counts as seen while it is open
-  React.useEffect(() => { if (cur && fresh[cur]) { markSeen(role, cur); if (role !== "agent") touch(); } });
+  React.useEffect(() => { if (cur && fresh[cur]) { markSeen(role, cur); if (role !== "agent" && !freshCounts(role, [cur])[cur]) touch(); } });
   const inPanel = !!(SITE.admin || SITE.agent); // the panels open this drawer from the ☰ button in their header
   const open = inPanel ? !!store.ui.railOpen : open0;
   const setOpen = v => { if (inPanel) { store.ui.railOpen = v; touch(); } else setOpen0(v); };
