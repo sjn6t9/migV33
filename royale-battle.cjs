@@ -535,7 +535,8 @@ class RoyaleBattle {
       b.opts[opt] = (b.opts[opt] || 0) + amount;
       this.bets.set(String(userId), b);
       const tot = Object.values(b.opts).reduce((a, x) => a + x, 0), parts = Object.entries(b.opts).map(([k, v]) => `${OPTION_LABEL[k]}: ${fmt(v)}`).join(', ');
-      this.send(`✅ ${userName} bet ${fmt(amount)} on ${OPTION_LABEL[opt]} — total ${fmt(tot)} ${c.COIN_NAME} (${parts})`);
+      this.send(`✅ ${userName} bet ${fmt(amount)} on ${OPTION_LABEL[opt]}`);
+      this.send(`${userName} has ${fmt(tot)} ${c.COIN_NAME} on the table — ${parts}`);
       this.sendTo(userId, `Your balance: ${fmt(left)} ${c.COIN_NAME}`);
     })();
     this.inflight.add(job);
