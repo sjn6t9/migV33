@@ -166,17 +166,22 @@ function makeHand(type) {
  */
 // Picks the winning side so results mix up: after a side wins, the same side is less likely to win again,
 // and a run of 3 in a row is the longest allowed (e.g. R B R B B R B R R R B ...).
-function pickSide(recent) {
+function pickSide(recent, special = false) {
   const last = recent && recent[0];
   if (!last) return rnd(2) === 0 ? 'red' : 'blue';
   let run = 1; while (run < recent.length && recent[run] === last) run++;
   const other = last === 'red' ? 'blue' : 'red';
-  const pSame = run >= 3 ? 0 : run === 2 ? 0.28 : 0.42;
+  // Special-hand rounds ignore the recent Red/Blue pattern (a plain coin flip), so the pattern before a
+  // Jutt/Color/Run/Tirel tells nobody anything. Only a 5th straight win of one side is avoided.
+  if (special) return run >= 4 ? other : (rnd(2) === 0 ? last : other);
+  // Plain rounds: the odds of repeating are themselves random each round, and the longest streak is 3 or 4.
+  const u = Math.random();
+  const pSame = run >= 4 ? 0 : run === 3 ? 0.12 * u : run === 2 ? 0.2 + 0.3 * u : 0.25 + 0.3 * u;
   return Math.random() < pSame ? last : other;
 }
 function dealRound(target = null, recent = null) {
   const type = target || 'high';
-  const winner = pickSide(recent);
+  const winner = pickSide(recent, !!target);
   const loser = winner === 'red' ? 'blue' : 'red';
   for (let i = 0; i < 5000; i++) {
     const wCards = makeHand(type);

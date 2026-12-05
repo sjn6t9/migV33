@@ -2572,7 +2572,7 @@ function onSong(ws, m) {
     if (p.list.length < 2) { SONG.set(room, { playing: false, base: 0, at: 0 }); return castSong(room); }
     p.cur = (p.cur + 1) % p.list.length; plSave(room, p); SONG.set(room, { playing: true, base: 0, at: Date.now() }); return castSong(room);
   }
-  if (!canMod(room, ws.user)) return songErr(ws, room, 'Only staff, admins, the room admin or room moderators can use Play Song.');
+  if (!(isSA(ws.user) || ownerOf(room) === ws.user)) return songErr(ws, room, 'Only staff and the room admin can add, remove or control songs. You can mute or change the volume for yourself.');
   if (Date.now() - (songLast.get(ws.user) || 0) < 700) return;
   songLast.set(ws.user, Date.now());
   const p = plGet(room), cur = p.list[p.cur], st = SONG.get(room);

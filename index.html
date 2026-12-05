@@ -4469,9 +4469,9 @@ async function micStart(){if(REC)return;
 function micStop(send){if(!REC)return;REC.send=send;try{REC.mr.stop()}catch{}}
 const CKF=t=>{let m=t.match(/^(.+?) bats: (.+)$/);if(m){const L=m[2].trim(),l=L.toLowerCase();const k=/caught/.test(l)?'c':/run out|lbw|bowled|out/.test(l)?'w':/six/.test(l)?'s6':/four/.test(l)?'s4':/dot|no run/.test(l)?'d':/three/.test(l)?'n3':/two/.test(l)?'n2':'n1';const ic={c:'<u></u><s></s>',w:(/run out/.test(l)?'<u></u><u></u><u></u><s></s><em></em>':'<u></u><u></u><u></u><s></s>'),s6:'<b>6</b>',s4:'<b>4</b>',d:'<b></b>',n3:'<b>3</b>',n2:'<b>2</b>',n1:'<b>1</b>'}[k];const ro=/run out/.test(l)?' ro':'';return `${m[1]} bats: <span class="ckb ${k}${ro}"><i class="cki">${ic}</i>${L}</span>`}
 if(/^.+ \(\d+ runs?\)(\s*\n\s*.+ \(\d+ runs?\))*$/.test(t)&&!/^Tie/.test(t))return '<span class="ckl">'+t.split(/\s*\n\s*/).map((x,n)=>{const q=x.match(/^(.+) \((\d+) runs?\)$/);return q?`<span class="ckp"><i>${n+1}</i>${q[1]}<b>${q[2]}</b></span>`:x}).join('')+'</span>';return t};
-/* ---------- Play Song (room admin / moderators build a YouTube playlist; audio plays for everyone in the room) ---------- */
+/* ---------- Play Song (staff / room admin build a YouTube playlist; audio plays for everyone in the room) ---------- */
 let SONG={},ytP=null,ytReady=0,ytWant=null,songMuted=false,songBlocked=false;
-const canSong0=()=>room&&!room.startsWith('dm:')&&(['staff','admin'].includes(ST.role)||(RI&&(RI.owner===me||(RI.mods||[]).includes(me))));
+const canSong0=()=>room&&!room.startsWith('dm:')&&(['staff','admin'].includes(ST.role)||(RI&&RI.owner===me));
 const canSong=()=>cur==='chat'&&canSong0();
 const SONGIC='<svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg>';
 /* in the room bar (the strip under the drawer button) Play Song takes the place of Command List for admins/moderators */
@@ -4534,7 +4534,7 @@ setInterval(()=>{if(ytWant&&!OPEN.includes(ytWant.room)){ytWant=null;songStop();
   if(ytWant&&ytReady&&ytP){try{const st=ytP.getPlayerState();if(st===2||st===5||st===-1)ytP.playVideo()}catch{}}},2500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ytWant&&ytReady&&ytP)try{ytP.playVideo()}catch{}});
 function songSheet(keep){const S=SONG[room]||{},L=S.list||[];
-  if(!canSong()){if(!keep)toast('Only the room admin or moderators can use Play Song');return}
+  if(!canSong()){if(!keep)toast('Only staff and the room admin can add or remove songs');return}
   sheetOpen(`<div id="songsh"><h2>🎵 Play Song · ${esc(room)}</h2>
   <div id="syw"><button id="syp0" class="pr" style="width:100%">📋 Paste</button><input id="syu" placeholder="Long-press here and paste the YouTube link" maxlength="300" style="display:none;width:100%;box-sizing:border-box;margin-top:8px"></div>
   <div class="ssl">${L.map((x,i)=>`<div class="ssr${i===S.cur?' cur':''}"><button type="button" class="ssb${i===S.cur&&S.playing?' on':''}" data-p="${i}" aria-label="Play this song">${i===S.cur&&S.playing?SI.vol:SI.play}</button><div class="ssn"><i>${i+1}</i>${esc(sTitle(x))}</div><button type="button" class="ssb dl" data-d="${i}" aria-label="Remove song"><svg viewBox="0 0 24 24"><path class="w" d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.500 11v5M13.500 11v5"/></svg></button></div>`).join('')||'<div class="mu">No songs yet. Tap Paste to add a YouTube link. You can add many.</div>'}</div>
