@@ -24,7 +24,7 @@ import { VisitingCard, VerifyMember, VerifyBody } from "./VCard.jsx";
 import { currentTheme, toggleTheme } from "./theme.js";
 import { SITE } from "./site.js";
 import { LuPencil, LuUser, LuBuilding2, LuExternalLink, LuShieldCheck, LuUpload, LuTrash2, LuLock, LuEye, LuEyeOff, LuStamp, LuPlaneTakeoff, LuWallet, LuUsers, LuFileCheck2, LuBadgeCheck } from "react-icons/lu";
-import { AgentBookEdit, AgentAliasEdit } from "./dash/AgentBook.jsx";
+import { AgentBookEdit, AgentInfoModal, AgentAliasEdit } from "./dash/AgentBook.jsx";
 import { ContractMaker } from "./dash/ContractMaker.jsx";
 
 let navSeq = 0, dashSeq = -1, dashFromAddr = false; // navSeq counts address changes (link, Back/Forward); dashSeq is the last one applied to the dashboard
@@ -458,6 +458,7 @@ function ModalHost() {
       {m.type === "wafidHelp" && <WafidBookmarkHelp />}
       {m.type === "visaFile" && <VisaFileForm key={m.id || "new"} id={m.id} />}
       {m.type === "agentBook" && <AgentBookEdit id={m.id} />}
+      {m.type === "agentInfo" && <AgentInfoModal k={m.k} id={m.id} />}
       {m.type === "agentAlias" && <AgentAliasEdit id={m.id} />}
       {m.type === "contract" && <ContractMaker v={m.v} sig={m.sig} />}
       {m.type === "docView" && <DocView src={m.src} name={m.name} label={m.label} />}

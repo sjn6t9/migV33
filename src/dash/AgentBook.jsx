@@ -1,7 +1,7 @@
 // Agent list: agents written by name (not registered on the site). A new name typed as the agent anywhere
 // (passport entry, Fiji entry, clearance, money receipt) is saved here by the server; details can be added later.
 import React from "react";
-import { LuPencil, LuTrash2, LuSearch, LuPlus, LuWallet, LuCheck, LuX, LuArrowLeft, LuReceipt, LuBookUser } from "react-icons/lu";
+import { LuPencil, LuTrash2, LuSearch, LuPlus, LuWallet, LuCheck, LuX, LuArrowLeft, LuReceipt, LuBookUser, LuEye } from "react-icons/lu";
 import { store, commit, bdtFmt, fdate, balanceOf, LABEL } from "../store.js";
 import { Statement } from "./Statement.jsx";
 import { agentRows, tidyDesc, agentWay } from "../statement.js";
@@ -101,14 +101,13 @@ export function AgentsPage({ AddForm, canLedger, canMr }) {
     <div className="card">
       <div className="vf-tools"><select value={kind} onChange={e => setKind(e.target.value)} aria-label="Type"><option value="">All agents</option><option value="reg">Registered agents</option><option value="book">Written by name</option></select><span className="grow" />
         <label className="ec-search mr-search"><input type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, mobile, email, agency" aria-label="Search agents" /><LuSearch /></label></div>
-      {list.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Agent</th><th>Full name</th><th>Mobile</th><th>Email</th><th>Agency name</th><th>Address</th><th>Passports</th><th>Balance</th><th>Actions</th></tr></thead><tbody>
+      {list.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Agent name</th><th>Full name</th><th>Mobile</th><th>Passports</th><th>Actions</th></tr></thead><tbody>
         {list.map((a, i) => <tr key={a.k + a.id}>
           <td className="num">{i + 1}</td>
           <td><button type="button" className="ag-link" onClick={() => open(a.k, a.id)} data-notr>{a.name}</button>{a.k === "reg" && <div><span className="ec-badge s-approved">Registered</span></div>}</td>
-          <td data-notr>{a.fullName || "—"}</td><td className="num" data-notr>{a.mobile || "—"}</td><td data-notr>{a.email || "—"}</td>
-          <td data-notr>{a.agency || "—"}</td><td className="fj-note" data-notr>{a.address || "—"}</td><td className="num">{a.pps}</td>
-          <td className={`num nowrap ${a.due > 0 ? "bad" : ""}`}>{a.due > 0 ? `Due ${bdtFmt(a.due)}` : a.due < 0 ? `Advance ${bdtFmt(-a.due)}` : "—"}</td>
-          <td className="nowrap"><button className="btn sm" onClick={() => open(a.k, a.id)}><LuWallet /> Open</button>
+          <td data-notr>{a.fullName || "—"}</td><td className="num" data-notr>{a.mobile || "—"}</td><td className="num">{a.pps}</td>
+          <td className="nowrap"><button className="btn sm" onClick={() => openModal("agentInfo", { k: a.k, id: a.id })}><LuEye /> View</button>
+            <button className="btn sm" onClick={() => open(a.k, a.id)}><LuWallet /> Open</button>
             {a.k === "book" && <><button className="btn sm" onClick={() => openModal("agentBook", { id: a.id })}><LuPencil /> Update</button>
               <button className="btn sm link danger" aria-label={`Remove ${a.name}`} onClick={() => confirmBox(`Remove ${a.name} from the agents? Entries already made keep the name.`, () => act("admin.agentBook", { op: "delete", id: a.id }), "Remove")}><LuTrash2 /></button></>}</td>
         </tr>)}
@@ -117,6 +116,24 @@ export function AgentsPage({ AddForm, canLedger, canMr }) {
   </>;
 }
 
+/* Agents › View: everything about one agent (the list shows only the name, full name, mobile and passports) */
+export function AgentInfoModal({ k, id }) {
+  const S = store.S, reg = k === "reg" && (S.users || []).find(x => x.id === id), b = k === "book" && bookAgents().find(x => x.id === id);
+  if (!reg && !b) return <p className="muted">Agent not found.</p>;
+  const acc = b ? bookAccount(b) : null, due = reg ? balanceOf(reg.id) : acc.due, pps = reg ? agentPassports({ reg: { id: reg.id } }).length : acc.pps;
+  const rows = reg ? [["Agent name", reg.agent?.business || reg.name], ["Full name", reg.name], ["Mobile", reg.agent?.phone || reg.phone], ["Email", reg.email], ["Agency name", reg.agent?.ownName || reg.agent?.business], ["Address", reg.agent?.address], ["Account", "Registered agent (has an agent ID and signs in to the agent panel)"]]
+    : [["Agent name", b.name], ["Full name", b.fullName], ["Mobile", b.mobile], ["Email", b.email], ["Agency name", b.agency], ["Address", b.address], ["Account", "Written by name (no agent ID)"]];
+  const go = () => { closeModal(); store.ui.agentView = { k, id }; commit(); };
+  return <div>
+    <h3 data-notr>{rows[0][1]}</h3>
+    <dl className="ag-info">{rows.map(([l, v]) => <React.Fragment key={l}><dt>{l}</dt><dd data-notr={l !== "Account" ? "" : undefined}>{v || "—"}</dd></React.Fragment>)}
+      <dt>Passports</dt><dd>{pps}</dd>
+      <dt>Balance</dt><dd className={due > 0 ? "bad b" : ""}>{due > 0 ? `Due ${bdtFmt(due)}` : due < 0 ? `Advance ${bdtFmt(-due)}` : "Settled"}</dd></dl>
+    <div className="row tight mt14"><button className="btn pri" onClick={go}><LuWallet /> Open passports &amp; account</button>
+      {b && <button className="btn" onClick={() => openModal("agentBook", { id: b.id })}><LuPencil /> Update</button>}
+      <button className="btn" onClick={closeModal}>Close</button></div>
+  </div>;
+}
 function AgentDetail({ reg, book, AddForm, canLedger, canMr }) {
   const S = store.S, ui = store.ui;
   const name = reg ? reg.agent?.business || reg.name : book.name;
