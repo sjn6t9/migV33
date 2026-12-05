@@ -4473,6 +4473,7 @@ if(/^.+ \(\d+ runs?\)(\s*\n\s*.+ \(\d+ runs?\))*$/.test(t)&&!/^Tie/.test(t))retu
 let SONG={},ytP=null,ytReady=0,ytWant=null,songMuted=false,songBlocked=false;
 const canSong0=()=>room&&!room.startsWith('dm:')&&(['staff','admin'].includes(ST.role)||(RI&&RI.owner===me));
 const canSong=()=>cur==='chat'&&canSong0();
+const canSongCtl=()=>room&&!room.startsWith('dm:')&&(canSong0()||(RI&&(RI.mods||[]).includes(me)));
 const SONGIC='<svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg>';
 /* in the room bar (the strip under the drawer button) Play Song takes the place of Command List for admins/moderators */
 function rbSwap(){const bar=$('rbar');if(!bar)return;const b=bar.querySelector('[data-b=cmds],[data-b=song]');if(!b)return;const mod=!!canSong0();
@@ -4486,9 +4487,9 @@ function songBar(){const l=$('sbl'),r=$('sbr');if(!l||!r)return;const S=SONG[roo
   if(!S||!S.vid){l.innerHTML='';r.innerHTML='';const v=$('svol');if(v)v.remove();return}
   const c=(S.list||[])[S.cur]||{};
   const tt=songBlocked?'Tap to listen':sTitle(c);l.innerHTML=`<button type="button" class="sbt${S.playing?' on':''}" id="sbtx" title="${esc(tt)}"><span class="mq" style="--d:${Math.max(8,Math.round(tt.length*.28))}s">🎵 ${esc(tt)}</span></button>`;
-  const mod=!!canSong0();
+  const mod=!!canSongCtl();
   r.innerHTML=(mod?`<button type="button" data-k="prev" aria-label="Previous song">${SI.prev}</button><button type="button" data-k="pp" class="pp" aria-label="${S.playing?'Pause':'Play'}">${S.playing?SI.pause:SI.play}</button><button type="button" data-k="next" aria-label="Next song">${SI.next}</button>`:'')+`<button type="button" data-k="mute" class="${songAud()?'':'off'}" aria-label="Mute">${songAud()?SI.vol:SI.mute}</button><button type="button" data-k="vol" aria-label="Volume">${SI.mix}</button>`;
-  $('sbtx').onclick=()=>{if((songBlocked||!songAud())&&S.vid&&S.playing){songBlocked=false;songTake(room);songBar()}else if(mod)songSheet()};
+  $('sbtx').onclick=()=>{if((songBlocked||!songAud())&&S.vid&&S.playing){songBlocked=false;songTake(room);songBar()}else if(canSong0())songSheet()};
   r.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;e.stopPropagation();const k=b.dataset.k;
     if(k==='vol'){songVol(b);return}
     if(k==='mute'){if(songAud()){songMuted=true;try{ytP.mute()}catch{}}else songTake(room);songBar();return}
