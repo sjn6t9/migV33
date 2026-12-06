@@ -3149,7 +3149,7 @@ function ldCutList(t, col, np, skip, extra = 0) { // opposing coins [c, i] that 
   for (const o of t.seats) if (ldFoe(t, col, o)) {
     const team = t.mode === 'team' ? [o.c, ldMate(o.c)] : [o.c], key = Math.min(...team); if (seen.has(key)) continue; seen.add(key);
     const here = []; for (const c of team) t.tok[c].forEach((q, i) => { if (q >= 0 && q <= 50 && ldAbs(c, q) === a) here.push([c, i]); });
-    if (t.rules.barrier && here.length >= 2 && own < 2) continue;   // a pair is safe unless the lander also has a pair there
+    if (here.length >= 2 && own < 2) continue;   // a pair is safe (both modes) unless the lander also has a pair there
     out.push(...here);
   }
   return out;
@@ -3186,7 +3186,7 @@ function ldLegal(t) {
     if (np > 50 && p <= 50 && R.mustCutHome && !t.cut[col]) return;
     out.push(k);
   });
-  if (R.mustCut) { const c = out.filter(k => { const j = ldPair(t, col, k); return ldCapN(t, col, tk[k] === -1 ? 0 : tk[k] + (j >= 0 ? d / 2 : d), j >= 0 ? 1 : 0) > 0; }); if (c.length) out = c; }
+  if (R.mustCut) { const c = out.filter(k => ldPair(t, col, k) < 0 && ldCapN(t, col, tk[k] === -1 ? 0 : tk[k] + d) > 0); if (c.length) out = c; }
   if (R.mustOut && outRoll) { const o = out.filter(k => tk[k] === -1); if (o.length) out = o; }
   return out;
 }
@@ -3280,8 +3280,17 @@ function ldMove(t, k) {
   if (np <= 50) {
     for (const [c, i] of ldCutList(t, col, np, k, pj >= 0 ? 1 : 0)) { t.tok[c][i] = -1; cap = true; }
   }
+  // splitting a pair that has an opposing coin on top of it: the coin left behind is cut
+  let left = null;
+  if (pj < 0 && p >= 1 && p <= 50 && !ldSafeAt(t, ldAbs(col, p))) {
+    const a0 = ldAbs(col, p), mine = [];
+    for (const c of (t.mode === 'team' ? [col, ldMate(col)] : [col])) t.tok[c].forEach((q, i) => { if (q >= 1 && q <= 50 && ldAbs(c, q) === a0 && !(c === col && i === k)) mine.push([c, i]); });
+    const foe = t.seats.some(o => ldFoe(t, col, o) && t.tok[o.c].some(q => q >= 0 && q <= 50 && ldAbs(o.c, q) === a0));
+    if (mine.length === 1 && foe) left = mine[0];
+  }
+  if (left) t.tok[left[0]][left[1]] = -1;
   tk[k] = np; if (pj >= 0) tk[pj] = np; if (cap) t.cut[col] = true;
-  t.msg = cap ? `${s.user} captured a token!` : np === 56 ? `${s.user} brought a token home` : '';
+  t.msg = cap ? `${s.user} captured a token!` : left ? `${s.user} split a pair — the coin left behind was cut` : np === 56 ? `${s.user} brought a token home` : '';
   if (t.mode === 'team' ? (tk.every(x => x === 56) && t.tok[ldMate(col)].every(x => x === 56)) : tk.every(x => x === 56)) {
     if (t.fee === 0 && t.mode === 'classic') {   // free board: keep playing for 2nd, 3rd; the last one left is the loser
       s.done = true; (t.order = t.order || []).push(s.user);
