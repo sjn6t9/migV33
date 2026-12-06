@@ -1888,7 +1888,18 @@ async function clearanceCheck({ q, by }) {
   }
   must(false, "RAIMS signed out. Try again.");
 }
-A["raims.clearanceCheck"] = async (d, u) => { needPerm(u, "clearance"); limit(u.id, "cccheck", 200, 3600e3); return await clearanceCheck(d); };
+/* run a RAIMS task with the main ID, then with each added ID, until one gives a good result (a file belongs to one agency's ID) */
+async function eachRaims(fn, good = r => !!r) {
+  const accs = [...(db.raims?.pass || db.raims?.cookies ? [null] : []), ...(db.raimsAccounts || []).filter(a => a.pass || a.cookies)];
+  let first, firstErr;
+  for (const acc of accs) {
+    try { const r = acc ? await withRaims(acc, fn) : await fn(); if (good(r)) return r; if (first === undefined) first = r; }
+    catch (e) { if (!(e instanceof Fail)) throw e; if (!firstErr) firstErr = e; }
+  }
+  if (first !== undefined) return first; if (firstErr) throw firstErr;
+  must(false, "The admin has not signed in to RAIMS yet (BMET clearance › RAIMS).");
+}
+A["raims.clearanceCheck"] = async (d, u) => { needPerm(u, "clearance"); limit(u.id, "cccheck", 200, 3600e3); return await eachRaims(() => clearanceCheck(d), r => r?.ok); };
 A["raims.preEc"] = async (d, u, ctx) => { // uses the admin's RAIMS sign-in
   must(u && (u.role === "agent" ? u.status === "active" : can(u, "clearance")), "You do not have permission for this.", 403);
   limit(u.id, "preec", u.role === "agent" ? 40 : 200, 3600e3);
@@ -1920,6 +1931,22 @@ A["admin.raims"] = async (d, u) => {
     try { raimsRestore(); if (SS[sk()]) { const pg = await rq(SS[sk()].J, "/agency/dashboard"); const tok = (/name="csrf-token"[^>]*content="([^"]+)"/.exec(pg.text) || /name="_token"[^>]*value="([^"]+)"/.exec(pg.text) || [])[1] || "";
       const act = (/<form[^>]*action="([^"]*logout[^"]*)"/i.exec(pg.text) || [])[1] || "/agency/logout"; await rq(SS[sk()].J, act.replace(/&amp;/g, "&"), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ _token: tok }).toString() }); } } catch {}
     SS[sk()] = null; delete db.raims; return { msg: "Logged out of RAIMS." };
+  }
+  /* Add bulk with several RAIMS IDs: a file belongs to one agency's ID, so the main ID is asked first and then each added ID,
+     until one of them has the file */
+  if (d.op === "lookup" && !d._one) {
+    const accs = [...(db.raims?.pass || db.raims?.cookies ? [null] : []), ...(db.raimsAccounts || []).filter(a => a.pass || a.cookies)];
+    must(accs.length, "The admin has not signed in to RAIMS yet (BMET clearance › RAIMS).");
+    let first = null, firstErr = null;
+    for (const acc of accs) {
+      try {
+        const r = acc ? await withRaims(acc, () => A["admin.raims"]({ ...d, _one: true }, u)) : await A["admin.raims"]({ ...d, _one: true }, u);
+        if (r?.people?.length) return { ...r, account: acc ? acc.email : db.raims.email };
+        if (!first) first = r;
+      } catch (e) { if (!(e instanceof Fail)) throw e; if (!firstErr) firstErr = e; }
+    }
+    if (first) return accs.length > 1 && first.problem ? { ...first, problem: `${first.problem} (searched all ${accs.length} RAIMS IDs)` } : first;
+    throw firstErr;
   }
   /* Add bulk: an IC number or application ID → every worker under it (name, passport, country, IC number) */
   if (d.op === "lookup") {
@@ -2127,7 +2154,7 @@ async function raimsCardFile(no) {
   const file = { name: `${no}.${ext}`, data: `data:${type};base64,${buf.toString("base64")}` };
   return file;
 }
-A["raims.ecCard"] = async (d, u) => { needPerm(u, "clearance"); const no = str(d.no, 40).toUpperCase().replace(/\s+/g, ""); must(CC_ID.test(no), "Enter the Clearance ID, e.g. IT-I-2026-6009034."); return { file: await raimsCardFile(no) }; };
+A["raims.ecCard"] = async (d, u) => { needPerm(u, "clearance"); const no = str(d.no, 40).toUpperCase().replace(/\s+/g, ""); must(CC_ID.test(no), "Enter the Clearance ID, e.g. IT-I-2026-6009034."); return { file: await eachRaims(() => raimsCardFile(no)) }; };
 /* the clearance card from RAIMS (…/agency/employee/clearance-check/download/card/IT-I-2026-6009034):
    download it here, or send it to the agent's portal (as the file's clearance card) */
 A["admin.clRaimsCard"] = async (d, u) => {
@@ -2135,14 +2162,14 @@ A["admin.clRaimsCard"] = async (d, u) => {
   let no = str(d.no, 40).toUpperCase().replace(/\s+/g, "");
   if (d.op === "find" || !no) { // the Clearance ID from RAIMS Clearance Check, by the file's passport number
     const pp = worker(c.workerId)?.passport || user(c.candidateId)?.profile?.passportNo || c.passport; must(pp, "This file has no passport number.");
-    const r = await clearanceCheck({ q: pp }); must(r.ok && r.id, "RAIMS Clearance Check did not show a Clearance ID for this passport yet.");
+    const r = await eachRaims(() => clearanceCheck({ q: pp }), x => x?.ok && x.id); must(r.ok && r.id, "RAIMS Clearance Check did not show a Clearance ID for this passport yet.");
     c.cardNo = r.id; if (d.op === "find") return { msg: `Clearance ID from RAIMS: ${r.id}`, no: r.id }; no = r.id;
   }
   must(/^[A-Z]{1,4}(-[A-Z0-9]{1,12}){2,4}$/.test(no), "Enter the Clearance ID, e.g. IT-I-2026-6009034.");
   c.cardNo = no;
   if (d.op === "save") return { msg: `Card number saved: ${no}` };
   must(c.status === "approved", "The card can be taken after the file is Approved.");
-  const file = await raimsCardFile(no);
+  const file = await eachRaims(() => raimsCardFile(no));
   if (d.op === "send") { const r = await A["admin.card"]({ id: c.id, file, fee: d.fee, other: d.other }, u); return { ...r, msg: `${r.msg} (${no})` }; }
   return { file };
 };
