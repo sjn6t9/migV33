@@ -5317,6 +5317,7 @@ function ldAnim(g,c,k,from,to){g._anim=true;const ms=[260,190,140,95,60][(LD.spd
 const ldWn=(t,s)=>t.seats.some(x=>x.w>0)?` · ${s.w|0} ${s.w===1?'win':'wins'}`:'';
 function ldPlace(t,me){
   const my=t.turn===me&&t.st==='play',cnt={};
+  const sp=!!(LD.spin&&(Date.now()<LD.spin||(my&&t.d==null&&Date.now()<LD.spt)));if(!sp)LD.spin=0;else if(Date.now()<LD.spin){clearTimeout(LD.spto);LD.spto=setTimeout(()=>{if(LD.table&&$('lddie'))ldPlace(LD.table,me)},LD.spin-Date.now()+30)}
   for(let c=0;c<4;c++)for(let k=0;k<4;k++){const p=t.tok[c][k];if(p===undefined||p<0||p===56)continue;const[x,y]=ldXY(c,p,k),key=x+','+y;(cnt[key]=cnt[key]||[]).push(c+''+k)}
   for(let c=0;c<4;c++){const seat=t.seats.find(s=>s.c===c),on=seat&&!seat.out;const y=document.getElementById('ldy'+c);if(y){y.setAttribute('fill',on?LDC[c]:LDP[c]);y.style.setProperty('--tl',LDL[c]);y.style.setProperty('--td',LDD[c]);y.classList.toggle('ldyt',t.st==='play'&&t.ctl===c&&on)}
     const nm=document.getElementById('ldn'+c),pc=document.getElementById('ldp'+c);if(nm)nm.textContent=on?(seat.user.length>9?seat.user.slice(0,8)+'…':seat.user):'';
@@ -5327,10 +5328,10 @@ function ldPlace(t,me){
       let[x,yy]=ldXY(c,p,k);const arr=cnt[x+','+yy];if(arr&&arr.length>1){const i=arr.indexOf(c+''+k),a=i*2*Math.PI/arr.length;x+=Math.cos(a)*.2;yy+=Math.sin(a)*.17}
       const key=c+''+k,prev=LD.shown[key];LD.shown[key]=p;
       if(g._anim){}else if(prev!==undefined&&prev>=0&&p>prev&&p-prev<=6&&on){ldAnim(g,c,k,prev,p)}else{g.style.transform=`translate(${x}px,${yy}px)`;if(prev===-1&&p>=0&&on)fzBeep('move')}
-      g.style.display=on?'':'none';g.style.setProperty('--tc',LDC[c]);g.classList.toggle('lg',!!(my&&t.ctl===c&&t.legal.includes(k)));g.classList.toggle('tn',t.st==='play'&&t.ctl===c&&p!==56);g.classList.toggle('sm',p===56)}}
+      g.style.display=on?'':'none';g.style.setProperty('--tc',LDC[c]);g.classList.toggle('lg',!!(my&&!sp&&t.ctl===c&&t.legal.includes(k)));g.classList.toggle('tn',t.st==='play'&&t.ctl===c&&p!==56);g.classList.toggle('sm',p===56)}}
   const st=document.getElementById('ldstars');if(st)st.style.display=t.rules&&t.rules.safe===false?'none':'';
   const die=document.getElementById('lddie'),cur=t.st==='play'?t.seats.find(s=>s.user===t.turn):null;
-  if(die){die.style.display=cur?'':'none';if(cur){document.getElementById('lddr').setAttribute('fill',LDD[cur.c]);const sp=!!(LD.spin&&(Date.now()<LD.spin||(my&&t.d==null&&Date.now()<LD.spt)));if(!sp)LD.spin=0;else if(Date.now()<LD.spin){clearTimeout(LD.spto);LD.spto=setTimeout(()=>{if(LD.table&&cur==='funzone')ldPlace(LD.table,me)},LD.spin-Date.now()+30)}die.classList.toggle('me',!!(my&&t.d==null&&!sp));if(t.d&&LD.pd==null&&!die.classList.contains('rolling'))ldDieRoll();LD.pd=t.d==null?null:t.d;
+  if(die){die.style.display=cur?'':'none';if(cur){document.getElementById('lddr').setAttribute('fill',LDD[cur.c]);die.classList.toggle('me',!!(my&&t.d==null&&!sp));if(t.d&&LD.pd==null&&!die.classList.contains('rolling'))ldDieRoll();LD.pd=t.d==null?null:t.d;
     LD.dc=LDC[cur.c];if(t.d)LD.ld={d:t.d,col:LDC[cur.c]};const qq=document.getElementById('lddp');if(sp){if(!qq.dataset.sp){qq.dataset.sp=1;qq.innerHTML='<circle r=".5" fill="none" stroke="#fff" stroke-width=".17" stroke-linecap="round" stroke-dasharray="1.5 1.64" class="ldspn"/>'}}else{delete qq.dataset.sp;if(!LD.dri)qq.innerHTML=t.d?ldPips2(t.d,LDC[cur.c],0):(LD.ld?ldPips2(LD.ld.d,LD.ld.col,0):(my?`<text class="ldtp" transform="scale(.01)" text-anchor="middle" dominant-baseline="middle" style="fill:#fff">TAP</text>`:''))}}}}
 const ldPips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const ldDie=(d,cls='')=>`<div class="ldd ${cls}">${d?Array.from({length:9},(_,i)=>`<i${ldPips[d].includes(i)?' class="on"':''}></i>`).join(''):'<b>?</b>'}</div>`;
@@ -5484,7 +5485,7 @@ V.funzone=()=>{
     if(T.dataset.sp&&tb){setT({max:+T.dataset.sp});return}
     if(T.dataset.st&&tb){setT({turn:+T.dataset.st});return}
     if(T.dataset.cm){LD.mode=T.dataset.cm;if(LD.mode==='team')LD.max=4;ldPaint();return}
-    if(T.classList.contains('ldpn')){if(!LD.spin||Date.now()>LD.spt){LD.spin=Date.now()+1200;LD.spt=Date.now()+8000;tx({t:'ludo',a:'roll'});if(LD.table)ldPlace(LD.table,me)}return}
+    if(T.classList.contains('ldpn')){if(!LD.spin||Date.now()>LD.spt){LD.spin=Date.now()+700;LD.spt=Date.now()+8000;tx({t:'ludo',a:'roll'});if(LD.table)ldPlace(LD.table,me)}return}
     if(T.id==='fzru'){LD.rules=!LD.rules;ldPaint();return}
     if(T.id==='fzpv'){LD.priv=T.checked;ldPaint();return}
     if(T.dataset.tn){LD.turn=+T.dataset.tn;ldPaint();return}
