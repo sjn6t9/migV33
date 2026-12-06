@@ -102,10 +102,22 @@ const cells = it => [
   [it.cost || ""],
 ];
 
-/** the pages, as canvases. d: { country, countryBn, count, office, items, signatures }; img: { signature, seal } */
-export async function drawStamp(d, { signature = null, seal = null } = {}) {
+/** the pages, as canvases. d: { country, countryBn, count, office, items, signatures }; img: { signature, seal }.
+    The undertaking is always 3 pages: with many workers, the table and the text are drawn a little smaller (down to 60%)
+    so that everything still fits inside the stamp paper's margins on 3 pages. */
+export const STAMP_PAGES = 3;
+export async function drawStamp(d, img = {}) {
   try { await Promise.all([document.fonts.load(`30px "Noto Sans Bengali"`, "অঙ্গীকারনামা"), document.fonts.load(`bold 30px "Noto Sans Bengali"`, "অঙ্গীকারনামা")]); } catch { /* the system's Bangla font then */ }
-  const items = d.items || [], pages = [];
+  let last = null;
+  for (let s = 1; s >= 0.6 - 1e-9; s = Math.round((s - 0.03) * 100) / 100) {
+    const n = layout(d, img, s, true); // a dry run counts the pages only
+    if (n <= STAMP_PAGES) return layout(d, img, s, false);
+    last = s;
+  }
+  return layout(d, img, last || 0.6, false); // too many workers even at the smallest size: more pages
+}
+function layout(d, { signature = null, seal = null } = {}, s, dry) {
+  const items = d.items || [], pages = []; let count = 0;
   const foot = g => { // the office's signature and seal, at the foot of the page
     if (d.signatures === false) return;
     const cx = 1266, sealText = String(d.office?.seal || "").trim(), isDef = !!seal && sealText === STAMP_OFFICE.seal && !d.office?.sigCustom;
@@ -116,16 +128,20 @@ export async function drawStamp(d, { signature = null, seal = null } = {}) {
     sealText.split("\n").filter(Boolean).forEach((t, i, a) => { const small = i === 1 && a.length > 2; g.font = `${small ? 27 : 37}px ${SEAL}`; y += small ? 31 : 40; g.fillText(t, cx, y); });
     g.textAlign = "left"; g.fillStyle = "#111";
   };
-  const page = () => { const c = document.createElement("canvas"); c.width = PW; c.height = PH; const g = c.getContext("2d");
+  // a dry run measures on one small canvas and draws nothing
+  const probe = dry ? document.createElement("canvas").getContext("2d") : null;
+  if (probe) { for (const k of ["fillText", "fillRect", "strokeRect", "beginPath", "moveTo", "lineTo", "stroke", "drawImage"]) probe[k] = () => {}; }
+  const page = () => { count++; if (dry) return probe; const c = document.createElement("canvas"); c.width = PW; c.height = PH; const g = c.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, PW, PH); g.fillStyle = "#111"; g.textBaseline = "alphabetic"; foot(g); pages.push(c); return g; };
-  let g = page(), y = TOP + 20;
-  g.font = `bold 44px ${BN}`; g.textAlign = "center"; g.fillText("রিক্রুটিং এজেন্সির অঙ্গীকারনামা", PW / 2, y); g.textAlign = "left"; y += 58;
+  const S = v => v * s;
+  let g = page(), y = TOP + S(20);
+  g.font = `bold ${S(44)}px ${BN}`; g.textAlign = "center"; g.fillText("রিক্রুটিং এজেন্সির অঙ্গীকারনামা", PW / 2, y); g.textAlign = "left"; y += S(58);
 
   // the table of workers
-  const TF = 24, TLH = 30, HF = 22;
+  const TF = S(24), TLH = S(30), HF = S(22), MINF = Math.min(17, TF);
   const head = () => {
-    g.font = `bold ${HF}px ${BN}`; const hl = HEADS.map((t, i) => wrap(g, t, COLS[i + 1] - COLS[i] - 14)), hh = Math.max(...hl.map(x => x.length)) * 30 + 34;
-    hl.forEach((ls, i) => { g.textAlign = "center"; ls.forEach((t, k) => g.fillText(t, (COLS[i] + COLS[i + 1]) / 2, y + 30 + k * 30)); g.textAlign = "left"; });
+    g.font = `bold ${HF}px ${BN}`; const hl = HEADS.map((t, i) => wrap(g, t, COLS[i + 1] - COLS[i] - 14)), hh = Math.max(...hl.map(x => x.length)) * S(30) + S(34);
+    hl.forEach((ls, i) => { g.textAlign = "center"; ls.forEach((t, k) => g.fillText(t, (COLS[i] + COLS[i + 1]) / 2, y + S(30) + k * S(30))); g.textAlign = "left"; });
     g.strokeStyle = "#111"; g.lineWidth = 1.5; g.strokeRect(COLS[0], y, COLS[7] - COLS[0], hh);
     for (let i = 1; i < 7; i++) { g.beginPath(); g.moveTo(COLS[i], y); g.lineTo(COLS[i], y + hh); g.stroke(); }
     y += hh;
@@ -133,32 +149,32 @@ export async function drawStamp(d, { signature = null, seal = null } = {}) {
   head();
   // a cell's lines: a smaller size when a word (a long visa or passport number) is wider than its column, broken as a last resort
   const fit = (ps, w) => {
-    for (let z = TF; z >= 17; z--) { g.font = `${z}px ${EN}`; const ls = ps.flatMap(p => wrap(g, p, w)); if (ls.every(t => g.measureText(t).width <= w)) return { z, ls }; }
-    g.font = `17px ${EN}`; const ls = [];
+    for (let z = TF; z >= MINF; z -= 0.5) { g.font = `${z}px ${EN}`; const ls = ps.flatMap(p => wrap(g, p, w)); if (ls.every(t => g.measureText(t).width <= w)) return { z, ls }; }
+    g.font = `${MINF}px ${EN}`; const ls = [];
     for (const t of ps.flatMap(p => wrap(g, p, w))) { let cur = ""; for (const ch of t) { if (cur && g.measureText(cur + ch).width > w) { ls.push(cur); cur = ""; } cur += ch; } if (cur) ls.push(cur); }
-    return { z: 17, ls };
+    return { z: MINF, ls };
   };
   items.forEach((it, n) => {
     const cl = cells(it).map((ps, i) => fit(ps.filter(Boolean), COLS[i + 2] - COLS[i + 1] - 16));
-    const h = Math.max(1, ...cl.map(x => x.ls.length)) * TLH + 18;
+    const h = Math.max(1, ...cl.map(x => x.ls.length)) * TLH + S(18);
     if (y + h > BOTTOM) { g = page(); y = TOP; head(); }
-    g.font = `${TF}px ${BN}`; g.fillText(bnNum(String(n + 1).padStart(2, "0")), COLS[0] + 10, y + 30);
-    cl.forEach(({ z, ls }, i) => { g.font = `${z}px ${EN}`; ls.forEach((t, k) => g.fillText(t, COLS[i + 1] + 8, y + 30 + k * TLH)); });
+    g.font = `${TF}px ${BN}`; g.fillText(bnNum(String(n + 1).padStart(2, "0")), COLS[0] + 10, y + S(30));
+    cl.forEach(({ z, ls }, i) => { g.font = `${z}px ${EN}`; ls.forEach((t, k) => g.fillText(t, COLS[i + 1] + 8, y + S(30) + k * TLH)); });
     g.strokeStyle = "#111"; g.lineWidth = 1.5; g.strokeRect(COLS[0], y, COLS[7] - COLS[0], h);
     for (let i = 1; i < 7; i++) { g.beginPath(); g.moveTo(COLS[i], y); g.lineTo(COLS[i], y + h); g.stroke(); }
     y += h;
   });
 
   // the undertaking
-  const BF = 29, BLH = 46, W = R - L;
+  const BF = S(29), BLH = S(46), W = R - L;
   const para = (text, gapBefore = BLH * 0.7, keep = 0) => { // keep: lines of the next paragraph that must follow on the same page
     g.font = `${BF}px ${BN}`; const ls = lines(g, text, W); y += gapBefore; let i = 0;
     while (i < ls.length) {
       const room = Math.floor((BOTTOM - y) / BLH), left = ls.length - i;
       let take = room >= left ? left : left - room === 1 ? room - 1 : room; // two lines at least on the next page
-      if (take < Math.min(2, left) || (!i && keep && room < left + keep + 1)) { g = page(); y = TOP + 20; continue; }
+      if (take < Math.min(2, left) || (!i && keep && room < left + keep + 1)) { g = page(); y = TOP + S(20); continue; }
       g.font = `${BF}px ${BN}`; y = drawJust(g, ls.slice(i, i + take), L, y, W, BLH, i + take === ls.length);
-      i += take; if (i < ls.length) { g = page(); y = TOP + 20; }
+      i += take; if (i < ls.length) { g = page(); y = TOP + S(20); }
     }
   };
   para(intro({ ...d, items }), BLH * 1.2);
@@ -166,5 +182,5 @@ export async function drawStamp(d, { signature = null, seal = null } = {}) {
   CLAUSES.forEach((t, i) => para(`${bnNum(i + 1)}। ${t}`));
   para(DECLARE, BLH * 1.4);
   para(SIGNED);
-  return pages;
+  return dry ? count : pages;
 }
