@@ -1,9 +1,9 @@
 import { RaimsIds } from "./RaimsIds.jsx";
 import React from "react";
+import { NocMaker } from "./Noc.jsx";
 import {
   LuLayoutDashboard, LuSend, LuHistory, LuChevronLeft, LuChevronRight, LuUsers, LuBriefcase, LuFileText, LuStamp, LuWallet, LuPackage, LuNewspaper, LuSearch, LuSettings, LuMessageSquare,
-  LuCheck, LuX, LuTrash2, LuPencil, LuEye, LuEyeOff, LuBadgeCheck, LuRotateCcw, LuBan, LuTicket, LuUpload, LuImage, LuUserCog, LuImagePlus, LuQuote, LuGalleryHorizontal, LuArrowUp, LuArrowDown, LuTimer, LuPlus, LuDownload, LuMessagesSquare, LuInfo
-} from "react-icons/lu";
+  LuCheck, LuX, LuTrash2, LuPencil, LuEye, LuEyeOff, LuBadgeCheck, LuRotateCcw, LuBan, LuTicket, LuUpload, LuImage, LuUserCog, LuImagePlus, LuQuote, LuGalleryHorizontal, LuArrowUp, LuArrowDown, LuTimer, LuPlus, LuDownload, LuMessagesSquare, LuInfo, LuFileUser } from "react-icons/lu";
 import { FaWhatsapp, FaFacebookF, FaYoutube, FaLinkedinIn, FaTiktok } from "react-icons/fa6";
 import { me, clStage, STAFF_PERMS, TEAM_DEPTS, store, commit, user, job, worker, company, live, money, num, fdate, bdtFmt, balanceOf, candOf, clPerson, clOpen, cardPending, now, COUNTRIES, STAGES, CL_STAGES, CL_DOCS, PAY_METHODS, PAGES, LABEL } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, deleteUser, act, readUpload, compressImage } from "../actions.js";
@@ -284,12 +284,12 @@ export function Admin({ u }) {
   if (t === "clearance") body = <AdminClearanceList />;
   if (t === "agents") body = <AgentsPage AddForm={can("ledger") || can("receipts") ? LedgerAddForm : null} canLedger={can("ledger")} canMr={can("receipts")} />;
   if (t === "passports") { // BMET Passport Entry, and Visa applications entry (choose KSA or Fiji)
-    const subs = [can("clearance") && ["bmet", "BMET Passport Entry", LuStamp], ["visa", "Visa applications entry", LuPlaneTakeoff], can("clearance") && ["bhc", "Mail to BHC", LuMailBhc], can("clearance") && ["stamp", "Stamp", LuFileStamp]].filter(Boolean);
+    const subs = [can("clearance") && ["bmet", "BMET Passport Entry", LuStamp], ["visa", "Visa applications entry", LuPlaneTakeoff], can("clearance") && ["bhc", "Mail to BHC", LuMailBhc], can("clearance") && ["stamp", "Stamp", LuFileStamp], can("clearance") && ["noc", "NOC", LuFileUser]].filter(Boolean);
     const pp = subs.some(x => x[0] === ui.ppSub) ? ui.ppSub : subs[0][0];
     const vc = (ui.ppCountry === "ksa" && !can("visa")) ? "" : ui.ppCountry || "";
     body = <>
       {subs.length > 1 && <nav className="pay-tabs" aria-label="Passport Entry">{subs.map(([k, l, I]) => <button key={k} className={pp === k ? "on" : ""} aria-current={pp === k ? "page" : undefined} onClick={() => { ui.ppSub = k; commit(); }}><I /> {l}</button>)}</nav>}
-      {pp === "bmet" ? <PassportEntry title="BMET Passport Entry" /> : pp === "bhc" ? <MailBhc /> : pp === "stamp" ? <StampMaker /> : <>
+      {pp === "bmet" ? <PassportEntry title="BMET Passport Entry" /> : pp === "bhc" ? <MailBhc /> : pp === "stamp" ? <StampMaker /> : pp === "noc" ? <NocMaker /> : <>
         <div className="ec-head"><div><h2>Visa applications entry</h2><p className="muted small">Choose the country to open its passport entry.</p></div></div>
         <div className="pp-country" role="radiogroup" aria-label="Country">{[can("visa") && ["ksa", "KSA", "Saudi Arabia"], ["fiji", "Fiji", "Republic of Fiji"]].filter(Boolean).map(([k, l, sub]) =>
           <button key={k} type="button" role="radio" aria-checked={vc === k} className={vc === k ? "on" : ""} onClick={() => { ui.ppCountry = k; commit(); }}><b>{l}</b><span className="small muted">{sub}</span></button>)}</div>

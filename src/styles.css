@@ -1740,3 +1740,11 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .ag-info{display:grid;grid-template-columns:130px 1fr;gap:8px 14px;margin:12px 0 0}
 .ag-info dt{color:var(--muted);font-size:13px}
 .ag-info dd{margin:0;word-break:break-word}
+/* NOC */
+.noc-people{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.noc-person h4{display:flex;align-items:center;gap:6px;margin:0 0 4px}
+.noc-nids{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.noc-nid{display:flex;flex-direction:column;gap:6px;min-width:150px}
+.noc-nid-img{display:flex;align-items:flex-start;gap:4px}
+.noc-nid-img img{max-width:180px;max-height:120px;border:1px solid var(--line);border-radius:6px;object-fit:contain;background:#fff}
+@media (max-width:760px){.noc-people{grid-template-columns:1fr}}
