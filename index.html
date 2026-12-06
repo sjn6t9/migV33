@@ -2274,6 +2274,8 @@ html body #view#view#view#view .fz .ldcb button.ldsb{color:#000!important;backgr
 /* time to move a coin: the movable coins grow, shrink and shimmer. Own turn before the roll: only the coloured border fades light <-> dark */
 .ltk.lg>*{transform-box:fill-box;transform-origin:center;animation:ldfl .55s ease-in-out infinite alternate}
 .ldyt{animation:ldyb .9s ease-in-out infinite alternate}@keyframes ldyb{from{fill:var(--tl)}to{fill:var(--td)}}
+/* dice loading ring */
+.ldspn{transform-box:fill-box;transform-origin:center;animation:ldspin .75s linear infinite}@keyframes ldspin{to{transform:rotate(360deg)}}
 @keyframes ldfl{from{transform:scale(.86);opacity:.55}to{transform:scale(1.22);opacity:1}}
 .ldpn.me{animation:ldfl2 .6s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
 @keyframes ldfl2{from{opacity:.45}to{opacity:1;filter:drop-shadow(0 0 .25px #ffb52e)}}
@@ -5328,8 +5330,8 @@ function ldPlace(t,me){
       g.style.display=on?'':'none';g.style.setProperty('--tc',LDC[c]);g.classList.toggle('lg',!!(my&&t.ctl===c&&t.legal.includes(k)));g.classList.toggle('tn',t.st==='play'&&t.ctl===c&&p!==56);g.classList.toggle('sm',p===56)}}
   const st=document.getElementById('ldstars');if(st)st.style.display=t.rules&&t.rules.safe===false?'none':'';
   const die=document.getElementById('lddie'),cur=t.st==='play'?t.seats.find(s=>s.user===t.turn):null;
-  if(die){die.style.display=cur?'':'none';if(cur){document.getElementById('lddr').setAttribute('fill',LDD[cur.c]);die.classList.toggle('me',!!(my&&t.d==null));if(t.d&&LD.pd==null&&!die.classList.contains('rolling'))ldDieRoll();LD.pd=t.d==null?null:t.d;
-    LD.dc=LDC[cur.c];if(t.d)LD.ld={d:t.d,col:LDC[cur.c]};if(!LD.dri)document.getElementById('lddp').innerHTML=t.d?ldPips2(t.d,LDC[cur.c],0):(LD.ld?ldPips2(LD.ld.d,LD.ld.col,0):(my?`<text class="ldtp" transform="scale(.01)" text-anchor="middle" dominant-baseline="middle" style="fill:#fff">TAP</text>`:''))}}}
+  if(die){die.style.display=cur?'':'none';if(cur){document.getElementById('lddr').setAttribute('fill',LDD[cur.c]);const sp=!!(LD.spin&&(Date.now()<LD.spin||(my&&t.d==null&&Date.now()<LD.spt)));if(!sp)LD.spin=0;else if(Date.now()<LD.spin){clearTimeout(LD.spto);LD.spto=setTimeout(()=>{if(LD.table&&cur==='funzone')ldPlace(LD.table,me)},LD.spin-Date.now()+30)}die.classList.toggle('me',!!(my&&t.d==null&&!sp));if(t.d&&LD.pd==null&&!die.classList.contains('rolling'))ldDieRoll();LD.pd=t.d==null?null:t.d;
+    LD.dc=LDC[cur.c];if(t.d)LD.ld={d:t.d,col:LDC[cur.c]};const qq=document.getElementById('lddp');if(sp){if(!qq.dataset.sp){qq.dataset.sp=1;qq.innerHTML='<circle r=".5" fill="none" stroke="#fff" stroke-width=".17" stroke-linecap="round" stroke-dasharray="1.5 1.64" class="ldspn"/>'}}else{delete qq.dataset.sp;if(!LD.dri)qq.innerHTML=t.d?ldPips2(t.d,LDC[cur.c],0):(LD.ld?ldPips2(LD.ld.d,LD.ld.col,0):(my?`<text class="ldtp" transform="scale(.01)" text-anchor="middle" dominant-baseline="middle" style="fill:#fff">TAP</text>`:''))}}}}
 const ldPips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const ldDie=(d,cls='')=>`<div class="ldd ${cls}">${d?Array.from({length:9},(_,i)=>`<i${ldPips[d].includes(i)?' class="on"':''}></i>`).join(''):'<b>?</b>'}</div>`;
 async function ldVerify(l){if(!l||!window.crypto?.subtle)return'';try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(l.s+':'+l.d));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')===l.h?'ok':'bad'}catch{return''}}
@@ -5482,7 +5484,7 @@ V.funzone=()=>{
     if(T.dataset.sp&&tb){setT({max:+T.dataset.sp});return}
     if(T.dataset.st&&tb){setT({turn:+T.dataset.st});return}
     if(T.dataset.cm){LD.mode=T.dataset.cm;if(LD.mode==='team')LD.max=4;ldPaint();return}
-    if(T.classList.contains('ldpn')){ldDieRoll();tx({t:'ludo',a:'roll'});return}
+    if(T.classList.contains('ldpn')){if(!LD.spin||Date.now()>LD.spt){LD.spin=Date.now()+1200;LD.spt=Date.now()+8000;tx({t:'ludo',a:'roll'});if(LD.table)ldPlace(LD.table,me)}return}
     if(T.id==='fzru'){LD.rules=!LD.rules;ldPaint();return}
     if(T.id==='fzpv'){LD.priv=T.checked;ldPaint();return}
     if(T.dataset.tn){LD.turn=+T.dataset.tn;ldPaint();return}
