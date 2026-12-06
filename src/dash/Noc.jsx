@@ -158,6 +158,14 @@ function NidPick({ label, value, onChange, sig }) {
   </div>;
 }
 
+/* the NID number from the card's front, the address from its back (read on the server) */
+async function readNid(data, side, set) {
+  toast(side === "front" ? "Reading the NID number…" : "Reading the address…");
+  const r = await act("noc.readNid", { data, side }, { quiet: true });
+  if (!r || r.error) return;
+  if (side === "front") { if (r.nid) { set({ nid: r.nid }); toast(`NID number ${r.nid} read from the card. Check it.`); } else toast("The NID number could not be read from this photo. Enter it by hand."); }
+  else { if (r.address) { set({ address: r.address }); toast("Address read from the back of the card. Check it."); } else toast("The address could not be read from this photo. Enter it by hand."); }
+}
 function PersonFields({ title, p, set, hint }) {
   return <div className="card noc-person">
     <h4><LuUserRound /> {title}</h4>{hint && <p className="muted small">{hint}</p>}
@@ -168,14 +176,14 @@ function PersonFields({ title, p, set, hint }) {
       <Field label="Mobile number"><input type="tel" value={p.mobile} onChange={e => set({ mobile: e.target.value })} maxLength={20} placeholder="01XXXXXXXXX" /></Field>
       <Field label="Address" full><input type="text" value={p.address} onChange={e => set({ address: e.target.value })} maxLength={160} data-notr /></Field>
     </div>
-    <div className="noc-nids"><NidPick label="NID front" value={p.front} onChange={front => set({ front })} /><NidPick label="NID back" value={p.back} onChange={back => set({ back })} /><NidPick label="Signature" sig value={p.sig} onChange={sig => set({ sig })} /></div>
+    <div className="noc-nids"><NidPick label="NID front" value={p.front} onChange={front => { set({ front }); if (front) readNid(front, "front", set); }} /><NidPick label="NID back" value={p.back} onChange={back => { set({ back }); if (back) readNid(back, "back", set); }} /><NidPick label="Signature" sig value={p.sig} onChange={sig => set({ sig })} /></div>
   </div>;
 }
 
 export function NocMaker() {
   const [v, setV] = React.useState(blank), [prev, setPrev] = React.useState(null), [busy, setBusy] = React.useState("");
   const set = x => setV(o => ({ ...o, ...x })), setW = x => setV(o => ({ ...o, worker: { ...o.worker, ...x } }));
-  const setP = (k, x) => setV(o => { const n = { ...o, [k]: { ...o[k], ...x } }; if (k === "guardian" && o.sameAddr && "address" in x) n.witness = { ...n.witness, address: x.address }; return n; });
+  const setP = (k, x) => setV(o => { const n = { ...o, [k]: { ...o[k], ...x } }; if (k === "guardian" && o.sameAddr && "address" in x && !o.witness.back) n.witness = { ...n.witness, address: x.address }; return n; });
   const [src, setSrc] = React.useState(""), last = React.useRef("");
   // a passport number: RAIMS Pre EC first; what it does not give (or when it finds nothing) comes from the office's own records
   const lookup = async pp => {

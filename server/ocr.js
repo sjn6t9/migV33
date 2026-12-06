@@ -88,3 +88,78 @@ export async function readScanPages(pages) {
   }
   return out;
 }
+
+/* ---------- Bangladesh NID card: the NID number (front) and the address (back) ----------
+   The Bangla address needs Tesseract's Bangla data ("ben"). The server's packages have English and Arabic only, and the
+   app cannot install packages, so the Bangla data is fetched once into the app's own folder (with a copy of the English data:
+   Tesseract reads every language from one folder). */
+const BN_DIGITS = "০১২৩৪৫৬৭৮৯", toLatinDigits = s => String(s).replace(/[০-৯]/g, d => BN_DIGITS.indexOf(d));
+let tdDir = null, tdBusy = null;
+async function systemTessdata() {
+  const out = await new Promise(res => execFile("tesseract", ["--list-langs"], { timeout: 8000 }, (e, o, er) => res(String(o) + String(er))));
+  const m = /"([^"]+)"/.exec(out); return m ? m[1] : "";
+}
+export async function bnTessdata(dataDir) {
+  if (tdDir) return tdDir;
+  if (tdBusy) return tdBusy;
+  tdBusy = (async () => {
+    const sys = await systemTessdata();
+    if (sys && fs.existsSync(path.join(sys, "ben.traineddata"))) return (tdDir = sys); // installed with the system's packages
+    const dir = path.join(dataDir, "tessdata"); fs.mkdirSync(dir, { recursive: true });
+    for (const l of ["eng", "osd"]) { const to = path.join(dir, `${l}.traineddata`), from = sys && path.join(sys, `${l}.traineddata`); if (!fs.existsSync(to) && from && fs.existsSync(from)) fs.copyFileSync(from, to); }
+    const ben = path.join(dir, "ben.traineddata");
+    if (!fs.existsSync(ben) || fs.statSync(ben).size < 100000) {
+      const r = await fetch("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ben.traineddata");
+      if (!r.ok) throw new Error(`Bangla OCR data: HTTP ${r.status}`);
+      const b = Buffer.from(await r.arrayBuffer()); if (b.length < 100000) throw new Error("Bangla OCR data: the file is too small.");
+      fs.writeFileSync(ben + ".part", b); fs.renameSync(ben + ".part", ben);
+    }
+    return (tdDir = dir);
+  })().finally(() => { tdBusy = null; });
+  return tdBusy;
+}
+const runIn = (dir, args, ms = 60000) => run(dir ? ["--tessdata-dir", dir, ...args] : args, ms);
+async function prep(buf, extra = []) { // the photo upright, twice as large, grey and sharp
+  const f = tmp("img", buf), g = f.replace(/\.img$/, ".png");
+  await magick([f, "-auto-orient", "-resize", "2000x2000>", "-resize", "150%", "-colorspace", "Gray", "-normalize", ...extra, g]); fs.rmSync(f, { force: true }); return g;
+}
+/* the NID number on the front: "ID NO: 2358478291" (old card), "NID No. 123 456 7890" (smart card); 10, 13 or 17 digits */
+export async function readNidFront(buf, dataDir) {
+  const g = await prep(buf);
+  try {
+    let dir = null; try { dir = await bnTessdata(dataDir); } catch { /* English is enough for the number */ }
+    const txt = toLatinDigits(await runIn(dir, [g, "stdout", "-l", dir ? "eng+ben" : "eng", "--psm", "6"]));
+    const ok = d => [10, 13, 17].includes(d.length);
+    const lab = /(?:N\s*I\s*D|I\s*D)\s*(?:N\s*[O0o]|No|NO)?\s*[.:;,]?\s*([0-9][0-9 ]{8,22}[0-9])/i.exec(txt);
+    if (lab) { const d = lab[1].replace(/\s+/g, ""); if (ok(d)) return { nid: d }; }
+    const runs = (txt.match(/[0-9][0-9 ]{8,22}[0-9]/g) || []).map(x => x.replace(/\s+/g, "")).filter(ok);
+    // the date of birth and the like are not 10/13/17 digits; the longest left is the number
+    return { nid: runs.sort((a, b) => b.length - a.length)[0] || "", text: txt.slice(0, 600) };
+  } finally { fs.rmSync(g, { force: true }); }
+}
+/* the address on the back: the text after "ঠিকানা:" up to the blood group / place of birth line */
+export async function readNidBack(buf, dataDir) {
+  const dir = await bnTessdata(dataDir);
+  const g = await prep(buf);
+  try {
+    const raw = await runIn(dir, [g, "stdout", "-l", "ben+eng", "--psm", "6"]);
+    const txt = raw.replace(/\r/g, ""), L = txt.split("\n").map(x => x.trim()).filter(Boolean);
+    // the address line: "ঠিকানা:" (often read a little wrong: "ঠকানা", "ঠকালা", "কানা"), else the line(s) before the blood group
+    const isLab = l => /(ঠি?\s*ক[ািী]?\s*[নল]\s*া|^[^:]{0,6}কা\s*না)\s*[:ঃ;.]/.test(l), isEnd = l => /রক্ত|Blood|জন্মস্থান|জন্ম স্থান|মুদ্রণ|প্রদানের তারিখ|স্বাক্ষর/i.test(l);
+    let at = L.findIndex(isLab), lines = [];
+    const notice = l => /অনুরোধ|সম্পত্তি|সম্প[ঞত্তি]+|পোস্ট অফিস|পোষ্ট অফিস|কার্ডটি|গণপ্রজাতন্ত্রী/.test(l);
+    if (at < 0) { // no label read: the line with the most Bangla words and a comma, between the notice and the signature / blood group
+      const bn = l => (l.match(/[\u0980-\u09FF]+/g) || []).length;
+      const cand = L.map((l, k) => ({ l, k })).filter(({ l }) => !notice(l) && !isEnd(l) && /,/.test(l) && bn(l) >= 2).sort((x, y) => bn(y.l) - bn(x.l));
+      if (cand.length) at = cand[0].k; else { const e = L.findIndex(isEnd); if (e > 0) at = e - 1; }
+    }
+    if (at >= 0) for (let k = at; k < Math.min(L.length, at + 3) && !isEnd(L[k]) && !notice(L[k]) && (k === at || /,/.test(L[k])); k++) lines.push(k === at && isLab(L[k]) ? L[k].replace(/^.*?[:ঃ;]\s*/, "") : L[k]);
+    let a = lines.join(", ")
+      .split(/\s+/).filter(w => !/[A-Za-z]/.test(w) && !/^[|_—–=\\/'"`~^*]+$/.test(w)).join(" ")   // OCR noise: Latin letters and stray marks (the address is in Bangla)
+      .replace(/[\u0980-\u09FF/]+\s*[:ঃ;]\s*/g, "")                                                    // the labels: গ্রাম/রাস্তা:, ডাকঘর:, উপজেলা: …
+      .replace(/(^|[\s,])(ঠি?কা?[নল]া|কা[নল]া|ঠকা[নল]া|গ্রাম[^\s,]{0,4}?(?:রাস্তা|রান্তা|রাস্তো|স্তা|ন্তা)|গ্রাম\/?\s*রাস্তা|বাসা\/?\s*হোল্ডিং|[ডভ]াকঘ্?ব?র|উপজেলা|থানা|জেলা)(?=[\s,]|$)/g, "$1")   // … also when the colon was not read
+      .replace(/[^\s,()\-০-৯0-9\u0980-\u09FF]+/g, " ")
+      .replace(/\s*,\s*(,\s*)+/g, ", ").replace(/\s{2,}/g, " ").replace(/^[\s,:\-|]+|[\s,:\-|]+$/g, "").trim();
+    return { address: a.slice(0, 200), text: txt.slice(0, 800) };
+  } finally { fs.rmSync(g, { force: true }); }
+}

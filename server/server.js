@@ -9,7 +9,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { pdfLines, qatarVisa, pdfTextLines, maldivesVisa } from "./pdftext.js";
 import { profilePage } from "./profile.js";
-import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs } from "./ocr.js";
+import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs, readNidFront, readNidBack, bnTessdata } from "./ocr.js";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { COUNTRIES, HOURLY, STAGES, CL_STAGES, STAFF_PERMS, LABEL, INITIAL, TEAM_DEPTS, VISA_FIELDS, VISA_DATES, clCountryOk, CL_REGIONS } from "../src/constants.js";
@@ -4052,6 +4052,18 @@ const myPassports = u => { const M = last10(u.profile?.phone || u.phone), P = St
 // the visa copy (the Qatar MOI printed visa PDF): visa number, job title (English/Arabic), sponsor (company, Arabic), names
 // Kuwait: the scanned passport and e-visa pages in one PDF → the holder's signature (its place on the bio page),
 // passport number and name from the passport's MRZ, the occupation and the sponsor (company, Arabic) from the e-visa
+/* NOC: a Bangladesh NID card photo → the NID number (front) or the address (back) */
+setTimeout(() => { ocrReady().then(ok => ok && bnTessdata(DATA_DIR).then(dir => console.log("Bangla OCR ready:", dir)).catch(e => console.error("Bangla OCR data:", e.message))); }, 20000); // fetched once, ahead of the first NID
+A["noc.readNid"] = async (d, u) => {
+  must(can(u, "clearance"), "You do not have permission for this.", 403); limit(u.id, "nidocr", 200, 3600e3);
+  const m = /^data:image\/[a-z+]+;base64,(.+)$/i.exec(String(d.data || "")); must(m, "Choose a photo of the NID.");
+  const buf = Buffer.from(m[1], "base64"); must(buf.length > 2000 && buf.length < 15e6, "This photo could not be read.");
+  must(await ocrReady(), "The server cannot read photos yet: its reading tool (Tesseract) is not installed.");
+  try {
+    if (d.side === "back") { const r = await readNidBack(buf, DATA_DIR); return { address: r.address }; }
+    const r = await readNidFront(buf, DATA_DIR); return { nid: r.nid };
+  } catch (e) { console.error("NID reading:", e.message); must(false, d.side === "back" ? "The address could not be read from this photo. Enter it by hand." : "The NID number could not be read from this photo. Enter it by hand."); }
+};
 A["kw.readDocs"] = async (d, u) => {
   must(can(u, "clearance") || can(u, "visa"), "You do not have permission for this.", 403); limit(u.id, "kwocr", 60, 3600e3);
   const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || "")); must(m && /pdf/i.test(m[1]), "Choose the passport and visa PDF.");
