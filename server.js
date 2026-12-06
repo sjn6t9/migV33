@@ -3155,14 +3155,14 @@ function ldCutList(t, col, np, skip, extra = 0) { // opposing coins [c, i] that 
   return out;
 }
 function ldCapN(t, col, np, extra = 0) { return ldCutList(t, col, np, -1, extra).length; }
-function ldBlocked(t, col, p, np) { // a barrier = two tokens of one colour on the same cell (never on a safe cell / start cell)
+function ldBlocked(t, col, p, np) { // Hard mode: an opposing pair (never on a safe/start cell) cannot be passed. Landing on it is allowed (stacking / cutting it with your own pair).
   for (let r = p === -1 ? 0 : p + 1; r <= Math.min(np, 50); r++) {
     const a = ldAbs(col, r);
-    if (ldSafeAt(t, a)) continue;   // no barrier on a safe cell or on a start cell
+    if (ldSafeAt(t, a)) continue;
+    if (r === np) continue;   // landing on top of a pair is allowed (stack); only passing over it is blocked
     const seen = new Set();
     for (const o of t.seats) if (ldFoe(t, col, o)) {
       const team = t.mode === 'team' ? [o.c, ldMate(o.c)] : [o.c], key = Math.min(...team); if (seen.has(key)) continue; seen.add(key);
-      // Team Up: one coin from each teammate on the same cell also forms a barrier
       if (team.reduce((n, c) => n + t.tok[c].filter(q => q >= 0 && q <= 50 && ldAbs(c, q) === a).length, 0) >= 2) return true;
     }
   }
@@ -3184,6 +3184,7 @@ function ldLegal(t) {
     let np; const j = ldPair(t, col, k);
     if (p === -1) { if (!outRoll) return; np = 0; } else { if (p === 56) return; let st = d; if (j >= 0) { if (d % 2) return; st = d / 2; } np = p + st; if (np > 56) return; }
     if (np > 50 && p <= 50 && R.mustCutHome && !t.cut[col]) return;
+    if (R.barrier && ldBlocked(t, col, p, np)) return;
     out.push(k);
   });
   if (R.mustCut) { const c = out.filter(k => ldPair(t, col, k) < 0 && ldCapN(t, col, tk[k] === -1 ? 0 : tk[k] + d) > 0); if (c.length) out = c; }
@@ -3192,7 +3193,7 @@ function ldLegal(t) {
 }
 function ldView(t, me) {
   const s = t.st === 'play' ? ldCur(t) : null;
-  return { id: t.id, host: t.host, fee: t.fee, max: t.max, mode: t.mode, rules: t.rules, n: t.n, botLvl: t.botLvl, ctl: s ? ldCol(t) : null, priv: !!t.priv, turnS: t.turnMs / 1000, inv: t.seats.some(s => s.user === me) ? [...t.inv] : [], voice: [...t.voice], spec: !t.seats.some(s => s.user === me), watchers: t.spec ? t.spec.size : 0, ready: t.st === 'end' ? [...(t.ready || [])] : [], st: t.st, seats: t.seats.filter(x => !x.gone).map(x => ({ user: x.user, bot: !!x.bot, c: x.c, out: !!x.out, lives: x.bot ? LD_LIVES : Math.max(0, LD_LIVES - (x.miss || 0)) })), tok: t.st === 'lobby' ? [0, 1, 2, 3].map(() => Array(t.n).fill(-1)) : t.tok, turn: s ? s.user : null, d: t.d, left: Math.max(0, (t.deadline || 0) - Date.now()), commit: t.pre ? t.pre.h : null, last: t.last || null, legal: s && s.user === me ? ldLegal(t) : [], winner: t.winner || null, order: t.order || [], pot: t.fee * t.paid, msg: t.msg || '' };
+  return { id: t.id, host: t.host, fee: t.fee, max: t.max, mode: t.mode, rules: t.rules, n: t.n, botLvl: t.botLvl, ctl: s ? ldCol(t) : null, priv: !!t.priv, turnS: t.turnMs / 1000, inv: t.seats.some(s => s.user === me) ? [...t.inv] : [], voice: [...t.voice], spec: !t.seats.some(s => s.user === me), watchers: t.spec ? t.spec.size : 0, ready: t.st === 'end' ? [...(t.ready || [])] : [], st: t.st, seats: t.seats.filter(x => !x.gone).map(x => ({ user: x.user, bot: !!x.bot, c: x.c, out: !!x.out, w: x.wins || 0, lives: x.bot ? LD_LIVES : Math.max(0, LD_LIVES - (x.miss || 0)) })), tok: t.st === 'lobby' ? [0, 1, 2, 3].map(() => Array(t.n).fill(-1)) : t.tok, turn: s ? s.user : null, d: t.d, left: Math.max(0, (t.deadline || 0) - Date.now()), commit: t.pre ? t.pre.h : null, last: t.last || null, legal: s && s.user === me ? ldLegal(t) : [], winner: t.winner || null, order: t.order || [], pot: t.fee * t.paid, msg: t.msg || '' };
 }
 function ldSync(t) { for (const s of t.seats) if (!s.bot) for (const w of ldSocks(s.user)) send(w, { t: 'ludo', a: 'table', table: ldView(t, s.user) }); for (const u of t.spec || []) for (const w of ldSocks(u)) send(w, { t: 'ludo', a: 'table', table: ldView(t, u) }); }
 const ldWatching = u => [...LUDO.values()].find(t => t.spec && t.spec.has(u));
@@ -3305,7 +3306,7 @@ function ldMove(t, k) {
 }
 function ldWin(t, s) {
   clearTimeout(t.timer); t.st = 'end'; t.d = null; t.ready = new Set();
-  const wn = t.mode === 'team' ? t.seats.filter(x => x.c === s.c || x.c === ldMate(s.c)) : [s]; t.winner = wn.map(x => x.user).join(' & '); t.msg = `${t.winner} ${wn.length > 1 ? 'win' : 'wins'}!`;
+  const wn = t.mode === 'team' ? t.seats.filter(x => x.c === s.c || x.c === ldMate(s.c)) : [s]; t.winner = wn.map(x => x.user).join(' & '); for (const x of wn) x.wins = (x.wins || 0) + 1; t.msg = `${t.winner} ${wn.length > 1 ? 'win' : 'wins'}!`;
   if (t.order && t.order.length > 1 && t.fee === 0) t.msg = t.order.map((u, i) => (i === t.order.length - 1 ? 'Loser' : ['1st', '2nd', '3rd'][i]) + ': ' + u).join(' · ');
   if (t.fee > 0 && t.paid > 0) {
     const pot = t.fee * t.paid, names = ldHumans(t).map(x => x.user).concat(t.seats.filter(x => x.gone && x.paid).map(x => x.user));
