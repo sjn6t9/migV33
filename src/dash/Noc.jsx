@@ -78,15 +78,22 @@ export async function drawNoc(v) {
   ];
   items.forEach((r, i) => para([{ t: `${bn(i + 1)}। ` }, ...r], 4, { justify: true }));
   y += 40;
-  const block = (title, rows, sign) => {
+  const [sigG, sigX] = await Promise.all([G.sig, X.sig].map(f => (f ? loadImg(f) : null)));
+  const block = (title, rows, sign, sigImg) => {
     g.font = `bold ${F + 1}px ${FONT}`; g.fillText(title, L, y); const w = g.measureText(title).width; g.fillRect(L, y + 7, w, 2); y += LH + 8;
     for (const [l, val] of rows) { y = drawRuns(g, [{ t: `${l} : ` }, { t: val || "", b: 1 }], L, y, W, F, LH); }
-    if (sign) { g.font = `${F}px ${FONT}`; g.fillText(sign, L, y); y += LH; }
+    if (sign) {
+      // the signature beside the label, its paper's white left out (multiply), sitting on the line; room is made above it so it never covers the address
+      const sw = sigImg ? Math.min(380, sigImg.width * Math.min(100, sigImg.height) / sigImg.height) : 0, sh = sigImg ? sw * sigImg.height / sigImg.width : 0;
+      if (sigImg) y += Math.max(0, sh - 46);
+      g.font = `${F}px ${FONT}`; g.fillText(sign, L, y); const sx = L + g.measureText(sign).width + 20;
+      if (sigImg) { g.save(); g.globalCompositeOperation = "multiply"; g.drawImage(sigImg, sx, y + 12 - sh, sw, sh); g.restore(); }
+      y += LH; }
     y += 34;
   };
   block("কর্মীর তথ্য", [["নাম", up(K.name)], ["পাসপোর্ট নং", up(K.passport)], ["জাতীয় পরিচয়পত্র/জন্মনিবন্ধন নং", K.nid], ["স্থায়ী ঠিকানা", up(K.address)]]);
-  block("অভিভাবকের তথ্য", [["নাম", up(G.name)], ["সম্পর্ক", G.rel], ["জাতীয় পরিচয়পত্র নং", G.nid], ["মোবাইল নং", G.mobile], ["স্থায়ী ঠিকানা", up(G.address)]], "অভিভাবকের স্বাক্ষর :");
-  block("স্বাক্ষীর তথ্য", [["নাম", up(X.name)], ["সম্পর্ক", X.rel], ["জাতীয় পরিচয়পত্র নং", X.nid], ["মোবাইল নং", X.mobile], ["স্থায়ী ঠিকানা", up(X.address)]], "স্বাক্ষীর স্বাক্ষর :");
+  block("অভিভাবকের তথ্য", [["নাম", up(G.name)], ["সম্পর্ক", G.rel], ["জাতীয় পরিচয়পত্র নং", G.nid], ["মোবাইল নং", G.mobile], ["স্থায়ী ঠিকানা", up(G.address)]], "অভিভাবকের স্বাক্ষর :", sigG);
+  block("স্বাক্ষীর তথ্য", [["নাম", up(X.name)], ["সম্পর্ক", X.rel], ["জাতীয় পরিচয়পত্র নং", X.nid], ["মোবাইল নং", X.mobile], ["স্থায়ী ঠিকানা", up(X.address)]], "স্বাক্ষীর স্বাক্ষর :", sigX);
   const pages = [c1];
   // pages 2 and 3: an NID, front and back, and the mobile number under it
   for (const P of [G, X]) {
@@ -101,7 +108,7 @@ export async function drawNoc(v) {
 }
 
 /* ---------- the form ---------- */
-const person = rel => ({ name: "", rel, nid: "", mobile: "", address: "", front: "", back: "" });
+const person = rel => ({ name: "", rel, nid: "", mobile: "", address: "", front: "", back: "", sig: "" });
 const blank = () => ({ worker: { name: "", passport: "", nid: "", address: "", female: false }, country: "", countryBn: "", employer: "", job: "", guardian: person("বাবা"), witness: person("মা"), sameAddr: true });
 
 // what the office already knows about a passport: the passport entries (BMET / visa) and the stamps made before
@@ -121,12 +128,29 @@ function known(pp) {
   };
 }
 
-function NidPick({ label, value, onChange }) {
+/* a signature photo: whitened and cropped to the ink, so it sits on the signature line */
+async function trimSig(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const sc = Math.min(1, 1000 / Math.max(img.width, img.height)), w = Math.round(img.width * sc), h = Math.round(img.height * sc);
+    const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h), px = d.data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, lum = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
+      if (lum > 185) { px[i] = px[i + 1] = px[i + 2] = 255; } else { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+    g.putImageData(d, 0, 0);
+    if (x1 < 0) return c.toDataURL("image/jpeg", 0.9);
+    const m = 6, cx = Math.max(0, x0 - m), cy = Math.max(0, y0 - m), cw = Math.min(w, x1 + m) - cx, ch = Math.min(h, y1 + m) - cy;
+    const o = document.createElement("canvas"); o.width = cw; o.height = ch; o.getContext("2d").drawImage(c, cx, cy, cw, ch, 0, 0, cw, ch);
+    return o.toDataURL("image/png");
+  } finally { URL.revokeObjectURL(url); }
+}
+function NidPick({ label, value, onChange, sig }) {
   const ref = React.useRef(null);
   const pickFile = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
-    if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name)) return toast("Choose a photo (JPG or PNG) of the NID.");
-    try { onChange(await compressImage(f, 1600, 0.85)); } catch { toast("This photo could not be read."); } };
-  return <div className="noc-nid">
+    if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name)) return toast(sig ? "Choose a photo (JPG or PNG) of the signature." : "Choose a photo (JPG or PNG) of the NID.");
+    try { onChange(sig ? await trimSig(f) : await compressImage(f, 1600, 0.85)); } catch { toast("This photo could not be read."); } };
+  return <div className={`noc-nid${sig ? " sig" : ""}`}>
     <span className="small muted">{label}</span>
     {value ? <div className="noc-nid-img"><img src={value} alt={label} /><button type="button" className="btn sm link danger" onClick={() => onChange("")} aria-label={`Remove ${label}`}><LuTrash2 /></button></div>
       : <button type="button" className="btn sm" onClick={() => ref.current?.click()}><LuUpload /> Upload</button>}
@@ -144,7 +168,7 @@ function PersonFields({ title, p, set, hint }) {
       <Field label="Mobile number"><input type="tel" value={p.mobile} onChange={e => set({ mobile: e.target.value })} maxLength={20} placeholder="01XXXXXXXXX" /></Field>
       <Field label="Address" full><input type="text" value={p.address} onChange={e => set({ address: e.target.value })} maxLength={160} data-notr /></Field>
     </div>
-    <div className="noc-nids"><NidPick label="NID front" value={p.front} onChange={front => set({ front })} /><NidPick label="NID back" value={p.back} onChange={back => set({ back })} /></div>
+    <div className="noc-nids"><NidPick label="NID front" value={p.front} onChange={front => set({ front })} /><NidPick label="NID back" value={p.back} onChange={back => set({ back })} /><NidPick label="Signature" sig value={p.sig} onChange={sig => set({ sig })} /></div>
   </div>;
 }
 
