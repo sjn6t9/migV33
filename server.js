@@ -3136,11 +3136,25 @@ const ldMate = c => (c + 2) % 4;
 function ldCol(t) { const s = ldCur(t); if (t.mode === 'team' && t.tok[s.c].every(p => p === 56) && t.seats.some(x => x.c === ldMate(s.c) && !x.out)) return ldMate(s.c); return s.c; }
 const ldFoe = (t, col, o) => o.c !== col && !o.out && !(t.mode === 'team' && o.c === ldMate(col));
 const ldSafeAt = (t, a) => LD_START.includes(a) || (t.rules.safe && LD_SAFE.has(a));
-function ldCapN(t, col, np) { // how many opposing tokens would be cut by landing on relative cell np
-  if (np > 50) return 0; const a = ldAbs(col, np); if (ldSafeAt(t, a)) return 0; let n = 0;
-  for (const o of t.seats) if (ldFoe(t, col, o)) for (const q of t.tok[o.c]) if (q >= 0 && q <= 50 && ldAbs(o.c, q) === a) n++;
+// Barrier rule (Hard mode): two coins of one colour (in Team Up: of one team) on the same track cell are a pair. A pair cannot be cut and
+// opponents may land on top of it. When the landing player then has two coins of their own on that cell, every opposing coin there is cut.
+function ldTeamN(t, col, a, skip) { // how many coins of col's team stand on absolute cell a (not counting coin `skip` of col)
+  let n = 0; const cs = t.mode === 'team' ? [col, ldMate(col)] : [col];
+  for (const c of cs) t.tok[c].forEach((q, i) => { if (q >= 0 && q <= 50 && ldAbs(c, q) === a && !(c === col && i === skip)) n++; });
   return n;
 }
+function ldCutList(t, col, np, skip) { // opposing coins [c, i] that landing on relative cell np would cut
+  if (np > 50) return []; const a = ldAbs(col, np); if (ldSafeAt(t, a)) return [];
+  const own = ldTeamN(t, col, a, skip) + 1, out = [], seen = new Set();
+  for (const o of t.seats) if (ldFoe(t, col, o)) {
+    const team = t.mode === 'team' ? [o.c, ldMate(o.c)] : [o.c], key = Math.min(...team); if (seen.has(key)) continue; seen.add(key);
+    const here = []; for (const c of team) t.tok[c].forEach((q, i) => { if (q >= 0 && q <= 50 && ldAbs(c, q) === a) here.push([c, i]); });
+    if (t.rules.barrier && here.length >= 2 && own < 2) continue;   // a pair is safe unless the lander also has a pair there
+    out.push(...here);
+  }
+  return out;
+}
+function ldCapN(t, col, np) { return ldCutList(t, col, np, -1).length; }
 function ldBlocked(t, col, p, np) { // a barrier = two tokens of one colour on the same cell (never on a safe cell / start cell)
   for (let r = p === -1 ? 0 : p + 1; r <= Math.min(np, 50); r++) {
     const a = ldAbs(col, r);
@@ -3157,6 +3171,7 @@ function ldBlocked(t, col, p, np) { // a barrier = two tokens of one colour on t
 // Barrier rule: two coins of one colour on the same track cell (not a safe / start cell, not in the home lane) move only together,
 // and only with an even roll: both coins move half the roll (2 -> 1 step each, 4 -> 2, 6 -> 3).
 function ldPair(t, col, k) {
+  return -1;   // a pair no longer has to move together
   if (!t.rules.barrier) return -1; const tk = t.tok[col], p = tk[k];
   if (p < 1 || p > 50 || ldSafeAt(t, ldAbs(col, p))) return -1;
   return tk.findIndex((q, i) => i !== k && q === p);
@@ -3169,7 +3184,6 @@ function ldLegal(t) {
     let np; const j = ldPair(t, col, k);
     if (p === -1) { if (!outRoll) return; np = 0; } else { if (p === 56) return; let st = d; if (j >= 0) { if (d % 2) return; st = d / 2; } np = p + st; if (np > 56) return; }
     if (np > 50 && p <= 50 && R.mustCutHome && !t.cut[col]) return;
-    if (R.barrier && ldBlocked(t, col, p, np)) return;
     out.push(k);
   });
   if (R.mustCut) { const c = out.filter(k => ldCapN(t, col, tk[k] === -1 ? 0 : tk[k] + d) > 0); if (c.length) out = c; }
@@ -3239,7 +3253,7 @@ function ldRoll(t) {
   t.sixes = d === 6 ? (t.sixes || 0) + 1 : 0; t.ones = d === 1 ? (t.ones || 0) + 1 : 0;
   const col = ldCol(t);
   if (t.sixes >= 3) {
-    if (R.sixOut3) { const k = t.tok[col].indexOf(-1); if (k >= 0) t.tok[col][k] = 0; t.msg = `${s.user} rolled three 6s — a coin comes out`; return ldHold(t); }
+    if (R.sixOut3 && t.tok[col].includes(-1)) { const k = t.tok[col].indexOf(-1); t.tok[col][k] = 0; t.msg = `${s.user} rolled three 6s — a coin comes out`; return ldHold(t); }
     if (R.sixSkip) { t.msg = `${s.user} rolled three 6s in a row — turn lost`; return ldHold(t); }
   }
   if (t.ones >= 3) {
@@ -3264,8 +3278,7 @@ function ldMove(t, k) {
   const s = ldCur(t), lg = ldLegal(t); if (t.d == null || !lg.includes(k)) return;
   const R = t.rules, col = ldCol(t), tk = t.tok[col], d = t.d, p = tk[k], pj = ldPair(t, col, k), np = p === -1 ? 0 : p + (pj >= 0 ? d / 2 : d); let cap = false;
   if (np <= 50) {
-    const a = ldAbs(col, np);
-    if (!ldSafeAt(t, a)) for (const o of t.seats) if (ldFoe(t, col, o)) t.tok[o.c].forEach((q, i) => { if (q >= 0 && q <= 50 && ldAbs(o.c, q) === a) { t.tok[o.c][i] = -1; cap = true; } });
+    for (const [c, i] of ldCutList(t, col, np, k)) { t.tok[c][i] = -1; cap = true; }
   }
   tk[k] = np; if (pj >= 0) tk[pj] = np; if (cap) t.cut[col] = true;
   t.msg = cap ? `${s.user} captured a token!` : np === 56 ? `${s.user} brought a token home` : '';
