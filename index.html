@@ -5314,10 +5314,15 @@ function ldBoard(){
   return s+'</svg>'}
 function ldAnim(g,c,k,from,to){g._anim=true;const ms=[260,190,140,95,60][(LD.spd||3)-1];g.style.transitionDuration=ms+'ms';g.style.transitionTimingFunction='linear';let p=from;
   const step=()=>{p++;const[x,y]=ldXY(c,p,k);g.style.transform=`translate(${x}px,${y}px)`;fzBeep('step');if(p<to)setTimeout(step,ms);else setTimeout(()=>{g._anim=false;g.style.transitionDuration='';g.style.transitionTimingFunction='';if(LD.table&&cur==='funzone')ldPlace(LD.table,me)},ms+30)};setTimeout(step,10)}
+function ldVictim(g,c,k,prev,yx,yy,a){g._anim=true;const[vx,vy]=ldXY(c,prev,k),ms=[260,190,140,95,60][(LD.spd||3)-1];g.style.transform=`translate(${vx}px,${vy}px)`;
+  setTimeout(()=>{g.style.transitionDuration='150ms';g.style.transitionTimingFunction='ease-out';g.style.transform=`translate(${vx+a.dx*.5}px,${vy+a.dy*.5}px)`;
+    setTimeout(()=>{g.style.transitionDuration='';g.style.transitionTimingFunction='';g.style.transform=`translate(${yx}px,${yy}px)`;g._anim=false;if(LD.table&&$('lddie'))ldPlace(LD.table,me)},180)},a.st*ms+40)}
 const ldWn=(t,s)=>t.seats.some(x=>x.w>0)?` · ${s.w|0} ${s.w===1?'win':'wins'}`:'';
 function ldPlace(t,me){
   const my=t.turn===me&&t.st==='play',cnt={};
-  const sp=!!(LD.spin&&(Date.now()<LD.spin||(my&&t.d==null&&Date.now()<LD.spt)));if(!sp)LD.spin=0;else if(Date.now()<LD.spin){clearTimeout(LD.spto);LD.spto=setTimeout(()=>{if(LD.table&&$('lddie'))ldPlace(LD.table,me)},LD.spin-Date.now()+30)}
+  const sp=!!(LD.spin&&(Date.now()<LD.spin||(my&&t.d==null&&Date.now()<LD.spt)));clearTimeout(LD.spto);if(!sp)LD.spin=0;else LD.spto=setTimeout(()=>{if(LD.table&&$('lddie'))ldPlace(LD.table,me)},(Date.now()<LD.spin?LD.spin:LD.spt)-Date.now()+30)
+  let atk=null;   // a coin that moves 1-6 cells in this update: used to nudge a coin it cuts
+  for(let c=0;c<4;c++)for(let k=0;k<4;k++){const p=t.tok[c][k],pv=LD.shown[c+''+k];if(p!==undefined&&pv!==undefined&&pv>=0&&p>pv&&p-pv<=6){const[x1,y1]=ldXY(c,p-1,k),[x2,y2]=ldXY(c,p,k),n=Math.hypot(x2-x1,y2-y1)||1;atk={st:p-pv,dx:(x2-x1)/n,dy:(y2-y1)/n}}}
   for(let c=0;c<4;c++)for(let k=0;k<4;k++){const p=t.tok[c][k];if(p===undefined||p<0||p===56)continue;const[x,y]=ldXY(c,p,k),key=x+','+y;(cnt[key]=cnt[key]||[]).push(c+''+k)}
   for(let c=0;c<4;c++){const seat=t.seats.find(s=>s.c===c),on=seat&&!seat.out;const y=document.getElementById('ldy'+c);if(y){y.setAttribute('fill',on?LDC[c]:LDP[c]);y.classList.remove('ldyt')}
     const nm=document.getElementById('ldn'+c),pc=document.getElementById('ldp'+c);if(nm)nm.textContent=on?(seat.user.length>9?seat.user.slice(0,8)+'…':seat.user):'';
@@ -5327,7 +5332,7 @@ function ldPlace(t,me){
     for(let k=0;k<4;k++){const g=document.getElementById('lt'+c+k);if(!g)continue;const p=t.tok[c][k];if(p===undefined){g.style.display='none';continue}
       let[x,yy]=ldXY(c,p,k);const arr=cnt[x+','+yy];if(arr&&arr.length>1){const i=arr.indexOf(c+''+k),a=i*2*Math.PI/arr.length;x+=Math.cos(a)*.2;yy+=Math.sin(a)*.17}
       const key=c+''+k,prev=LD.shown[key];LD.shown[key]=p;
-      if(g._anim){}else if(prev!==undefined&&prev>=0&&p>prev&&p-prev<=6&&on){ldAnim(g,c,k,prev,p)}else{g.style.transform=`translate(${x}px,${yy}px)`;if(prev===-1&&p>=0&&on)fzBeep('move')}
+      if(g._anim){}else if(atk&&on&&prev!==undefined&&prev>=0&&prev<=50&&p===-1){ldVictim(g,c,k,prev,x,yy,atk)}else if(prev!==undefined&&prev>=0&&p>prev&&p-prev<=6&&on){ldAnim(g,c,k,prev,p)}else{g.style.transform=`translate(${x}px,${yy}px)`;if(prev===-1&&p>=0&&on)fzBeep('move')}
       g.style.display=on?'':'none';g.style.setProperty('--tc',LDC[c]);g.classList.toggle('lg',!!(my&&!sp&&t.ctl===c&&t.legal.includes(k)));g.classList.toggle('tn',t.st==='play'&&t.ctl===c&&p!==56);g.classList.toggle('sm',p===56)}}
   const st=document.getElementById('ldstars');if(st)st.style.display=t.rules&&t.rules.safe===false?'none':'';
   const die=document.getElementById('lddie'),cur=t.st==='play'?t.seats.find(s=>s.user===t.turn):null;
@@ -5427,7 +5432,7 @@ function ludoOn(m){
   if(m.a==='lobby'){LD.got=true;LD.list=m.list||[];LD.live=m.live|0;if(cur==='funzone'&&!LD.table&&!(document.activeElement&&document.activeElement.id==='ldefi'))ldPaint();return}
   if(m.a==='ok'){toast(m.msg||'Done');return}
   if(m.a==='invite'){ldPop(m);return}
-  if(m.a==='err'){toast(m.error||'Could not do that',true);return}
+  if(m.a==='err'){LD.spin=0;if(LD.table&&$('lddie'))ldPlace(LD.table,me);toast(m.error||'Could not do that',true);return}
   if(m.a==='vstop'){vcStop(false);toast(m.reason||'Live voice stopped',true);if(cur==='funzone')ldPaint();return}
   if(m.a==='chatlog'){LD.chat=m.items||[];if(cur==='funzone')ldPaint();return}
   if(m.a==='chat'){LD.chat.push(m);if(m.vm&&m.from!==me&&m.audio)ldPlay(m.audio);if(LD.chat.length>50)LD.chat.shift();const l=$('ldcl');if(l){l.insertAdjacentHTML('beforeend',ldMsg(m));l.scrollTop=l.scrollHeight}if(m.from!==me){fzBeep('chat');if(!LD.chOpen)LD.unread=(LD.unread||0)+1}const pv=$('ldcpb');if(pv){pv.innerHTML=ldPrev();ldFit()}const ub=$('ldub');if(ub){ub.textContent=LD.unread||'';ub.hidden=!LD.unread}return}
@@ -5485,7 +5490,7 @@ V.funzone=()=>{
     if(T.dataset.sp&&tb){setT({max:+T.dataset.sp});return}
     if(T.dataset.st&&tb){setT({turn:+T.dataset.st});return}
     if(T.dataset.cm){LD.mode=T.dataset.cm;if(LD.mode==='team')LD.max=4;ldPaint();return}
-    if(T.classList.contains('ldpn')){if(!LD.spin||Date.now()>LD.spt){LD.spin=Date.now()+700;LD.spt=Date.now()+8000;tx({t:'ludo',a:'roll'});if(LD.table)ldPlace(LD.table,me)}return}
+    if(T.classList.contains('ldpn')){if(!LD.spin||Date.now()>LD.spt){LD.spin=Date.now()+700;LD.spt=Date.now()+2500;tx({t:'ludo',a:'roll'});if(LD.table)ldPlace(LD.table,me)}return}
     if(T.id==='fzru'){LD.rules=!LD.rules;ldPaint();return}
     if(T.id==='fzpv'){LD.priv=T.checked;ldPaint();return}
     if(T.dataset.tn){LD.turn=+T.dataset.tn;ldPaint();return}
