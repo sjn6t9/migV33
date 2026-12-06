@@ -4175,8 +4175,8 @@ const GP=(function(){
     if(st==='betting')h+=bar(30);
     const RV=window._rv||(window._rv={k:'',t0:0,tm:[]});let stp=9,rvDone=true,eMs=1e9;const TLN=[500,1100,2000,2700,3500,4100,5000,5700,6500];
     if(L&&st!=='betting'){const key=JSON.stringify(L.hands);
-      if(RV.k!==key){RV.k=key;RV.tm.forEach(clearTimeout);RV.tm=[];const late=st==='between'&&v.since&&(Date.now()+skew-v.since)>2500;RV.t0=late?0:Date.now();
-        if(!late)for(let k=1;k<=9;k++)RV.tm.push(setTimeout(()=>{try{if(k<=3||(k>=5&&k<=7))GS.thud(k===3||k===7);if(k===9&&v&&v.last)(v.last.won>0?GS.win(true):(v.last.bet>0&&GS.lose()));draw()}catch{}},TLN[k-1]))}
+      if(RV.k!==key){RV.k=key;RV.tm.forEach(clearTimeout);RV.tm=[];let e0=L.at?Math.max(0,Date.now()+skew-L.at):0;if(e0<1800)e0=0;const late=e0>6800||(!L.at&&st==='between'&&v.since&&(Date.now()+skew-v.since)>2500);RV.t0=late?0:Date.now()-e0;
+        if(!late)for(let k=1;k<=9;k++)if(TLN[k-1]>=e0)RV.tm.push(setTimeout(()=>{try{if(k<=3||(k>=5&&k<=7))GS.thud(k===3||k===7);if(k===9&&v&&v.last)(v.last.won>0?GS.win(true):(v.last.bet>0&&GS.lose()));draw()}catch{}},TLN[k-1]-e0))}
       if(RV.t0){const e=Date.now()-RV.t0;eMs=e;stp=TLN.filter(t=>e>=t).length;rvDone=stp>=9}}
     const hand=side=>{if(!L)return '';const base=side==='blue'?4:0,cnt=Math.max(0,Math.min(3,stp-base)),lab=stp>=base+4;return `<div class="mh">${L.hands[side].map((c,i)=>{if(i>=cnt)return `<span>${card('?','bk')}</span>`;const age=eMs-TLN[base+i],dur=i===2?1000:600;return age<dur?`<span class="fcw"><span class="fci${i===2?' slow':''}" style="animation-delay:-${Math.max(0,age)}ms"><span class="ff">${card(c)}</span><span class="fb">${card('?','bk')}</span></span></span>`:`<span>${card(c)}</span>`}).join('')}</div><span class="tl">${lab?E(L.handLabel[side]):'&nbsp;'}</span>`};
     const tl=s=>v.tot[s]?`${K(v.tot[s])} bet`+(v.mine[s]?` · you ${K(v.mine[s])}`:''):'';

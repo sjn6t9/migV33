@@ -27,6 +27,9 @@ const CONFIG = {
   START_ADMIN_ONLY: false,    // anyone may type !start
   QUEUE_STOP: false,          // false: /bot stop is refused while a round runs (admin must retry after the round).
                               // true : /bot stop during a round is queued and executes when the round ends.
+  // Bonus rule: on a plain round, if nobody bet on some special option (Jutt/Color/Run/Double Run/Tirel), that option may come up.
+  // The chance is itself random each round (between these two values), so it never looks like a pattern. Costs the house nothing (no bets on it).
+  UNBET_BONUS: [0.06, 0.18],
   NOTIFY_REFUNDS: true,       // announce in the room when bets were refunded after a crash/restart
 };
 
@@ -416,7 +419,17 @@ class RoyaleBattle {
       }
       if (lines.length) this.send(lines.join('\n'));
 
-      const target = this.planner.next();
+      let target = this.planner.next();
+      if (!target && this.bets.size && Array.isArray(c.UNBET_BONUS)) {
+        const betOn = new Set(); for (const b of this.bets.values()) for (const k of Object.keys(b.opts)) betOn.add(k);
+        const free = Object.keys(c.CYCLE.counts).filter((k) => !betOn.has(k));
+        const p = c.UNBET_BONUS[0] + Math.random() * (c.UNBET_BONUS[1] - c.UNBET_BONUS[0]);
+        if (free.length && Math.random() < p) {   // rarer hands stay rarer: pick by the cycle weights
+          let x = Math.random() * free.reduce((a2, k) => a2 + c.CYCLE.counts[k], 0);
+          for (const k of free) { x -= c.CYCLE.counts[k]; if (x <= 0) { target = k; break; } }
+          if (!target) target = free[0];
+        }
+      }
       const r = dealRound(target, this.recentSides || (this.recentSides = []));
       this.recentSides.unshift(r.winner); if (this.recentSides.length > 8) this.recentSides.length = 8;
       const show = (side) => `${r.hands[side].map(cardStr).join(' ')} — ${HAND_LABEL[r.evals[side].type]}`;
@@ -455,7 +468,7 @@ class RoyaleBattle {
         } catch (e) { console.error('[RoyaleBattle] onRound hook failed', e); }
       }
 
-      this.last = { roundId: this.roundId, winner: r.winner, type: r.winningType, label: catLabel,
+      this.last = { at: Date.now(), roundId: this.roundId, winner: r.winner, type: r.winningType, label: catLabel,
         hands: { red: r.hands.red.map(cardStr), blue: r.hands.blue.map(cardStr) },
         handLabel: { red: HAND_LABEL[r.evals.red.type], blue: HAND_LABEL[r.evals.blue.type] },
         payouts: payouts.map((p) => ({ userId: p.userId, amount: p.amount })),
