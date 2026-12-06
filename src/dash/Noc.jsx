@@ -3,8 +3,8 @@
    the mobile number, page 3 the witness's NID with the mobile number. A4 at 200 dpi, like the office's Word file. */
 import React from "react";
 import { LuFileDown, LuEye, LuX, LuUpload, LuTrash2, LuUserRound, LuRotateCcw } from "react-icons/lu";
-import { store } from "../store.js";
-import { toast, compressImage } from "../actions.js";
+import { store, clPerson } from "../store.js";
+import { act, toast, compressImage } from "../actions.js";
 import { canvasPdf } from "../contract.js";
 import { loadImg } from "../bhcLetter.js";
 import { countryBn } from "../stampDoc.js";
@@ -107,13 +107,15 @@ const blank = () => ({ worker: { name: "", passport: "", nid: "", address: "", f
 // what the office already knows about a passport: the passport entries (BMET / visa) and the stamps made before
 function known(pp) {
   const k = ppKey(pp); if (!k) return null;
-  const L = passports().filter(p => ppKey(p.passport) === k); if (!L.length) return null;
+  const L = passports().filter(p => ppKey(p.passport) === k);
+  const cl = (store.S.clearances || []).find(c => ppKey(clPerson(c)?.passport) === k), cp = cl ? clPerson(cl) : null;
+  if (!L.length && !cl) return null;
   const pick = f => { for (const p of L) { const v = f(p); if (v) return v; } return ""; };
   const st = (store.S.stamps?.list || []).find(t => (t.items || []).some(x => ppKey(x.passport) === k)), si = st?.items.find(x => ppKey(x.passport) === k);
   const J = p => p.job || {};
   return {
-    worker: { name: pick(p => p.name), passport: k, nid: pick(p => p.bmet?.nid), address: pick(p => p.bmet?.address || p.info?.address), female: /^f/i.test(pick(p => p.gender)) },
-    country: st?.country || pick(p => p.country), employer: si?.employer || pick(p => J(p).eu?.company || J(p).kw?.company || J(p).company),
+    worker: { name: pick(p => p.name) || cp?.name || "", passport: k, nid: pick(p => p.bmet?.nid), address: pick(p => p.bmet?.address || p.info?.address), female: /^f/i.test(pick(p => p.gender)) },
+    country: st?.country || cl?.country || pick(p => p.country), employer: si?.employer || cl?.employer || pick(p => J(p).eu?.company || J(p).kw?.company || J(p).company),
     job: si?.job || pick(p => J(p).eu?.job || J(p).kw?.job || J(p).jobTitle || p.bmet?.profession || p.fiji?.profession),
     father: pick(p => p.bmet?.father || p.info?.fatherName), mother: pick(p => p.bmet?.mother || p.info?.motherName),
   };
@@ -150,7 +152,30 @@ export function NocMaker() {
   const [v, setV] = React.useState(blank), [prev, setPrev] = React.useState(null), [busy, setBusy] = React.useState("");
   const set = x => setV(o => ({ ...o, ...x })), setW = x => setV(o => ({ ...o, worker: { ...o.worker, ...x } }));
   const setP = (k, x) => setV(o => { const n = { ...o, [k]: { ...o[k], ...x } }; if (k === "guardian" && o.sameAddr && "address" in x) n.witness = { ...n.witness, address: x.address }; return n; });
-  const fill = pp => { const K = known(pp); if (!K) return false;
+  const [src, setSrc] = React.useState(""), last = React.useRef("");
+  // a passport number: RAIMS Pre EC first; what it does not give (or when it finds nothing) comes from the office's own records
+  const lookup = async pp => {
+    const k = ppKey(pp); if (k.length < 8 || last.current === k) return; last.current = k;
+    let got = false;
+    if (store.S.raimsReady) {
+      setSrc("…");
+      const r = await act("raims.preEc", { passport: k, returnee: "no" }, { quiet: true });
+      if (last.current !== k) return;
+      if (r?.ok && r.entry?.name) { const e = r.entry, b = e.bmet || {};
+        setV(o => ({ ...o, worker: { ...o.worker, passport: k, name: up(e.name), ...(b.nid ? { nid: String(b.nid).replace(/\D/g, "") } : {}), ...(b.address ? { address: up(b.address) } : {}), ...(e.gender ? { female: /^f/i.test(e.gender) } : {}) },
+          guardian: { ...o.guardian, ...(b.father ? { name: up(b.father) } : {}), ...(b.address && !o.guardian.address ? { address: up(b.address) } : {}) },
+          witness: { ...o.witness, ...(b.mother ? { name: up(b.mother) } : {}), ...(b.address && !o.witness.address ? { address: up(b.address) } : {}) } }));
+        got = true; }
+    }
+    const fromRec = fill(k, got);
+    setSrc(got ? (fromRec ? "raims+rec" : "raims") : fromRec ? "rec" : "none");
+    toast(got ? "Filled from RAIMS Pre EC. Check and change anything you need." : fromRec ? (store.S.raimsReady ? "RAIMS Pre EC had nothing for this passport: filled from the office's records." : "Filled from the office's records.") : "No details found for this passport. Enter them by hand.");
+  };
+  const fill = (pp, keepFilled) => { const K = known(pp); if (!K) return false;
+    if (keepFilled) { // Pre EC filled the worker and the parents: the records only fill what is still empty
+      setV(o => ({ ...o, worker: { ...o.worker, ...Object.fromEntries(Object.entries(K.worker).filter(([f, x]) => x !== "" && !o.worker[f])) }, country: o.country || K.country, employer: o.employer || K.employer, job: o.job || K.job,
+        guardian: { ...o.guardian, name: o.guardian.name || K.father }, witness: { ...o.witness, name: o.witness.name || K.mother } }));
+      return true; }
     setV(o => ({ ...o, worker: { ...o.worker, ...Object.fromEntries(Object.entries(K.worker).filter(([, x]) => x !== "")) }, country: K.country || o.country, employer: K.employer || o.employer, job: K.job || o.job,
       guardian: { ...o.guardian, name: o.guardian.name || K.father, address: o.guardian.address || K.worker.address }, witness: { ...o.witness, name: o.witness.name || K.mother, address: o.witness.address || K.worker.address } }));
     return true; };
@@ -166,13 +191,14 @@ export function NocMaker() {
   const download = async () => { if (!check()) return; setBusy("d"); try { saveBlob(await canvasPdf(await drawNoc(v), "a4"), name()); } finally { setBusy(""); } };
   return <>
     <div className="ec-head"><div><h2>NOC</h2><p className="muted small">The guardian's no-objection and consent letter (অভিভাবকের অনাপত্তিপত্র ও সম্মতিপত্র). The PDF has 3 pages: the letter, the guardian's NID copy and the witness's NID copy (front and back, with the mobile number). The guardian and the witness sign page 1 by hand.</p></div>
-      <button className="btn" onClick={() => { setV(blank()); setPrev(null); }}><LuRotateCcw /> New NOC</button></div>
+      <button className="btn" onClick={() => { setV(blank()); setPrev(null); setSrc(""); last.current = ""; }}><LuRotateCcw /> New NOC</button></div>
     <datalist id="noc-rels">{RELS.map(r => <option key={r} value={r} />)}</datalist>
     <div className="card">
       <h4>Worker</h4>
+      {src && <p className="small muted">{src === "…" ? "Looking up RAIMS Pre EC…" : src === "raims" ? "From RAIMS Pre EC." : src === "raims+rec" ? "From RAIMS Pre EC; the country, employer and job from the office's records." : src === "rec" ? "From the office's records (passport entries, clearances and stamps)." : "Nothing found for this passport: enter the details by hand."}</p>}
       <div className="fgrid">
-        <Field label={<span className="field-head">Passport number<PassportPick onPick={p => { fill(p.passport); }} /></span>}>
-          <input type="text" value={v.worker.passport} onChange={e => { const no = e.target.value.toUpperCase(); setW({ passport: no }); if (ppKey(no).length >= 8 && fill(no)) toast("Filled from the passport list. Check and change anything you need."); }} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} /></Field>
+        <Field label={<span className="field-head">Passport number<PassportPick onPick={p => { setW({ passport: ppKey(p.passport) }); lookup(p.passport); }} /></span>}>
+          <input type="text" value={v.worker.passport} onChange={e => { const no = e.target.value.toUpperCase(); setW({ passport: no }); if (ppKey(no).length >= 9) lookup(no); }} onBlur={e => lookup(e.target.value)} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} /></Field>
         <Field label="Name"><input type="text" value={v.worker.name} onChange={e => setW({ name: e.target.value })} maxLength={80} data-notr /></Field>
         <Field label="NID / birth registration number"><input type="text" inputMode="numeric" value={v.worker.nid} onChange={e => setW({ nid: e.target.value.replace(/[^\d]/g, "") })} maxLength={17} /></Field>
         <Field label="Gender"><select value={v.worker.female ? "f" : "m"} onChange={e => setW({ female: e.target.value === "f" })}><option value="m">Male (পুত্র/স্বামী)</option><option value="f">Female (কন্যা/স্ত্রী)</option></select></Field>
