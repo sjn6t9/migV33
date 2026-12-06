@@ -2273,7 +2273,7 @@ html body #view#view#view#view .fz .ldcb button.ldsb{color:#000!important;backgr
 /* movable coins + roll die flash */
 /* time to move a coin: the movable coins grow, shrink and shimmer. Own turn before the roll: only the coloured border fades light <-> dark */
 .ltk.lg>*{transform-box:fill-box;transform-origin:center;animation:ldfl .55s ease-in-out infinite alternate}
-.ldyt{stroke:var(--td);stroke-width:.5;stroke-linejoin:round;paint-order:stroke;animation:ldyb .8s ease-in-out infinite alternate}@keyframes ldyb{from{stroke:var(--tl)}to{stroke:var(--td)}}
+.ldyt{animation:ldyb .9s ease-in-out infinite alternate}@keyframes ldyb{from{fill:var(--tl)}to{fill:var(--td)}}
 @keyframes ldfl{from{transform:scale(.86);opacity:.55}to{transform:scale(1.22);opacity:1}}
 .ldpn.me{animation:ldfl2 .6s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
 @keyframes ldfl2{from{opacity:.45}to{opacity:1;filter:drop-shadow(0 0 .25px #ffb52e)}}
@@ -5316,7 +5316,7 @@ const ldWn=(t,s)=>t.seats.some(x=>x.w>0)?` · ${s.w|0} ${s.w===1?'win':'wins'}`:
 function ldPlace(t,me){
   const my=t.turn===me&&t.st==='play',cnt={};
   for(let c=0;c<4;c++)for(let k=0;k<4;k++){const p=t.tok[c][k];if(p===undefined||p<0||p===56)continue;const[x,y]=ldXY(c,p,k),key=x+','+y;(cnt[key]=cnt[key]||[]).push(c+''+k)}
-  for(let c=0;c<4;c++){const seat=t.seats.find(s=>s.c===c),on=seat&&!seat.out;const y=document.getElementById('ldy'+c);if(y){y.setAttribute('fill',on?LDC[c]:LDP[c]);y.style.setProperty('--tl',LDP[c]);y.style.setProperty('--td',LDD[c]);y.classList.toggle('ldyt',t.st==='play'&&t.ctl===c&&on)}
+  for(let c=0;c<4;c++){const seat=t.seats.find(s=>s.c===c),on=seat&&!seat.out;const y=document.getElementById('ldy'+c);if(y){y.setAttribute('fill',on?LDC[c]:LDP[c]);y.style.setProperty('--tl',LDL[c]);y.style.setProperty('--td',LDD[c]);y.classList.toggle('ldyt',t.st==='play'&&t.ctl===c&&on)}
     const nm=document.getElementById('ldn'+c),pc=document.getElementById('ldp'+c);if(nm)nm.textContent=on?(seat.user.length>9?seat.user.slice(0,8)+'…':seat.user):'';
     for(let i=0;i<6;i++){const d=document.getElementById('ldl'+c+i);if(!d)continue;const show=on&&t.st==='play'&&seat&&!seat.bot&&seat.lives!=null;d.style.display=show?'':'none';if(show)d.setAttribute('fill',i<seat.lives?'#2fbf5b':'#e5484d')}
     if(nm&&on){const cx=+nm.dataset.x,cy=+nm.dataset.y,show=t.st==='play'&&!seat.bot&&seat.lives!=null;let w=0;const tx=nm.textContent;if(nm._bt===tx)w=nm._bw;else{try{w=nm.getBBox().width*.01}catch(_){}if(!w)w=tx.length*.33;nm._bt=tx;nm._bw=w}const dw=show?2.1:0,tot=w+(show?.3:0)+dw,x0=cx-tot/2;nm.setAttribute('text-anchor','start');nm.setAttribute('transform','translate('+x0+' '+cy+') scale(.01)');for(let i=0;i<6;i++){const d=document.getElementById('ldl'+c+i);if(d){d.setAttribute('cx',x0+w+.3+.13+i*.4);d.setAttribute('cy',cy)}}}
