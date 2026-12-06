@@ -3,7 +3,7 @@
    undertaking in Bangla with the country, the number of workers and the office that signs, and the office's signature
    and seal at the foot of every page. US Letter at 200 dpi, like the office's Word file. */
 export const PW = 1700, PH = 2200;
-const L = 200, R = 1500, TOP = 270, BOTTOM = 1630;
+const L = 200, R = 1500, TOP = 270; // the bottom of the writing depends on the signature and seal (see layout)
 const BN = '"Noto Sans Bengali", "Nirmala UI", Vrinda, sans-serif', EN = 'Calibri, Carlito, "Segoe UI", Arial, sans-serif', SEAL = 'Arial, "Liberation Sans", Helvetica, sans-serif';
 const COLS = [113, 184, 468, 636, 808, 1032, 1447, 1587]; // ক্রম | কর্মী | পাসপোর্ট | ভিসা | পেশা ও বেতন | নিয়োগকর্তা | ব্যয়
 const HEADS = ["ক্রম", "কর্মীর নাম ঠিকানা ও মোবাইল নম্বর", "পাসপোর্ট নম্বর", "ভিসার নম্বর", "পেশার নাম ও বেতন ।", "নিয়োগকর্তার নাম, ঠিকানা ও টেলিফোন নম্বর", "অভিবাসন ব্যয়"];
@@ -108,24 +108,28 @@ const cells = it => [
 export const STAMP_PAGES = 3;
 export async function drawStamp(d, img = {}) {
   try { await Promise.all([document.fonts.load(`30px "Noto Sans Bengali"`, "অঙ্গীকারনামা"), document.fonts.load(`bold 30px "Noto Sans Bengali"`, "অঙ্গীকারনামা")]); } catch { /* the system's Bangla font then */ }
-  let last = null;
-  for (let s = 1; s >= 0.6 - 1e-9; s = Math.round((s - 0.03) * 100) / 100) {
-    const n = layout(d, img, s, true); // a dry run counts the pages only
-    if (n <= STAMP_PAGES) return layout(d, img, s, false);
-    last = s;
-  }
-  return layout(d, img, last || 0.6, false); // too many workers even at the smallest size: more pages
+  const steps = []; for (let x = 100; x >= 60; x -= 3) steps.push(x / 100);
+  // first keep the table at full size and make only the text a little smaller; then both together
+  for (const b of steps) if (layout(d, img, 1, b, true) <= STAMP_PAGES) return layout(d, img, 1, b, false);
+  for (const x of steps) if (layout(d, img, x, x, true) <= STAMP_PAGES) return layout(d, img, x, x, false);
+  return layout(d, img, 0.6, 0.6, false); // too many workers even at the smallest size: more pages
 }
-function layout(d, { signature = null, seal = null } = {}, s, dry) {
+function layout(d, { signature = null, seal = null } = {}, s, bs, dry) {
   const items = d.items || [], pages = []; let count = 0;
-  const foot = g => { // the office's signature and seal, at the foot of the page
+  // the office's signature and seal sit low on the page (just above the paper's bottom margin); the table and the text end above them
+  const sealText = String(d.office?.seal || "").trim(), isDef = !!seal && sealText === STAMP_OFFICE.seal && !d.office?.sigCustom;
+  const sealLines = sealText.split("\n").filter(Boolean), FOOT_END = PH - 120;
+  const footH = isDef ? 364 * seal.height / seal.width : 140 + sealLines.reduce((t, _, i, a) => t + (i === 1 && a.length > 2 ? 31 : 40), 0) + 12;
+  const FOOT_TOP = FOOT_END - footH, BOTTOM = Math.min(FOOT_TOP - 30, PH - 330);
+  const foot = g => {
     if (d.signatures === false) return;
-    const cx = 1266, sealText = String(d.office?.seal || "").trim(), isDef = !!seal && sealText === STAMP_OFFICE.seal && !d.office?.sigCustom;
-    if (isDef) { const w = 364, h = w * seal.height / seal.width; g.drawImage(seal, cx - w / 2, 1665, w, h); return; }
-    let y = 1665;
-    if (signature) { const h = 120, w = Math.min(320, h * signature.width / signature.height); g.drawImage(signature, cx - w / 2 + 20, y, w, w * signature.height / signature.width); y += 140; } else y += 140;
+    const cx = 1266;
+    if (isDef) { const w = 364, h = w * seal.height / seal.width; g.drawImage(seal, cx - w / 2, FOOT_TOP, w, h); return; }
+    let y = FOOT_TOP;
+    if (signature) { const h = 120, w = Math.min(320, h * signature.width / signature.height); g.drawImage(signature, cx - w / 2 + 20, y, w, w * signature.height / signature.width); }
+    y += 140;
     g.fillStyle = "#23238e"; g.textAlign = "center";
-    sealText.split("\n").filter(Boolean).forEach((t, i, a) => { const small = i === 1 && a.length > 2; g.font = `${small ? 27 : 37}px ${SEAL}`; y += small ? 31 : 40; g.fillText(t, cx, y); });
+    sealLines.forEach((t, i, a) => { const small = i === 1 && a.length > 2; g.font = `${small ? 27 : 37}px ${SEAL}`; y += small ? 31 : 40; g.fillText(t, cx, y); });
     g.textAlign = "left"; g.fillStyle = "#111";
   };
   // a dry run measures on one small canvas and draws nothing
@@ -165,16 +169,18 @@ function layout(d, { signature = null, seal = null } = {}, s, dry) {
     y += h;
   });
 
-  // the undertaking
-  const BF = S(29), BLH = S(46), W = R - L;
+  // the undertaking: a short list keeps the first page to itself (the text on pages 2 and 3); a long list's text follows it on page 2
+  const B = v => v * bs;
+  if (count === 1) { g = page(); y = TOP + B(20) - B(46) * 1.2; }
+  const BF = B(29), BLH = B(46), W = R - L;
   const para = (text, gapBefore = BLH * 0.7, keep = 0) => { // keep: lines of the next paragraph that must follow on the same page
     g.font = `${BF}px ${BN}`; const ls = lines(g, text, W); y += gapBefore; let i = 0;
     while (i < ls.length) {
       const room = Math.floor((BOTTOM - y) / BLH), left = ls.length - i;
       let take = room >= left ? left : left - room === 1 ? room - 1 : room; // two lines at least on the next page
-      if (take < Math.min(2, left) || (!i && keep && room < left + keep + 1)) { g = page(); y = TOP + S(20); continue; }
+      if (take < Math.min(2, left) || (!i && keep && room < left + keep + 1)) { g = page(); y = TOP + B(20); continue; }
       g.font = `${BF}px ${BN}`; y = drawJust(g, ls.slice(i, i + take), L, y, W, BLH, i + take === ls.length);
-      i += take; if (i < ls.length) { g = page(); y = TOP + S(20); }
+      i += take; if (i < ls.length) { g = page(); y = TOP + B(20); }
     }
   };
   para(intro({ ...d, items }), BLH * 1.2);
