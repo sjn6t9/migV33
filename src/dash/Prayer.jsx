@@ -43,7 +43,10 @@ export function PrayerTimes() {
   const j0 = J(), [f, setF] = React.useState(() => ({ fajr: j0.fajr || "", dhuhr: j0.dhuhr || "", asr: j0.asr || "", maghrib: j0.maghrib || "", isha: j0.isha || "", jumuah: j0.jumuah || "", mosque: j0.mosque || "", city: j0.city || "dhaka", sound: j0.sound !== false }));
   const [busy, setBusy] = React.useState(false), [, tick] = React.useState(0);
   React.useEffect(() => { const t = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(t); }, []);
-  const T = prayerTimes(new Date(), f.city), n = bdNow();
+  // today's times from muslimbangla.com (read by the server once a day); worked out here when that site cannot be reached
+  const [web, setWeb] = React.useState(null);
+  React.useEffect(() => { let on = true; setWeb(null); act("prayer.times", { city: f.city }, { quiet: true }).then(r => { if (on && r?.times) setWeb(r); }); return () => { on = false; }; }, [f.city, bdNow().day]);
+  const calc = prayerTimes(new Date(), f.city), T = web ? { ...calc, ...Object.fromEntries(Object.entries(web.times).filter(([, v]) => v != null)) } : calc, n = bdNow();
   const rows = PRAYERS.map(([k, name]) => [k, name, T[k]]);
   const next = rows.find(([, , t]) => t > n.min) || rows[0];
   const save = async () => { setBusy(true); await act("me.jamaat", f); setBusy(false); };
@@ -68,7 +71,7 @@ export function PrayerTimes() {
       </div>
       <div className="row tight mt14"><button className="btn pri" onClick={save} disabled={busy}><LuSave /> <span data-notr>জামাতের সময় সেভ করুন</span></button>
         <button className="btn" onClick={() => tone("salah")} data-notr><LuVolume2 /> সাউন্ড শুনুন</button></div>
-      <p className="muted small mt8" data-notr>সময় হিসাব: ইসলামিক ফাউন্ডেশন বাংলাদেশের পদ্ধতি (ফজর ও এশা ১৮°, আসর হানাফি)। স্থানীয় ক্যালেন্ডারের সাথে ১-২ মিনিট পার্থক্য হতে পারে। সাউন্ডের জন্য প্যানেলটা খোলা রাখুন এবং একবার পেজে ক্লিক করুন।</p>
+      <p className="muted small mt8" data-notr>{web ? <>সময়ের সূত্র: <a href={web.source} target="_blank" rel="noopener noreferrer">muslimbangla.com</a> (আজকের সময়সূচি)।</> : "muslimbangla.com থেকে এখন সময় আনা যায়নি, তাই সময় এখানে হিসাব করা হয়েছে: ইসলামিক ফাউন্ডেশন বাংলাদেশের পদ্ধতি (ফজর ও এশা ১৮°, আসর হানাফি), ১-২ মিনিট পার্থক্য হতে পারে।"} সাউন্ডের জন্য প্যানেলটা খোলা রাখুন এবং একবার পেজে ক্লিক করুন।</p>
     </div>
   </div>;
 }

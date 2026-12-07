@@ -4090,6 +4090,31 @@ const myPassports = u => { const M = last10(u.profile?.phone || u.phone), P = St
 // passport number and name from the passport's MRZ, the occupation and the sponsor (company, Arabic) from the e-visa
 /* NOC: a Bangladesh NID card photo → the NID number (front) or the address (back) */
 setTimeout(() => { ocrReady().then(ok => ok && bnTessdata(DATA_DIR).then(dir => console.log("Bangla OCR ready:", dir)).catch(e => console.error("Bangla OCR data:", e.message))); }, 20000); // fetched once, ahead of the first NID
+/* today's prayer times from muslimbangla.com (the office's choice), read once a day per city; the panel works them out itself
+   when the site cannot be reached */
+const MB_CITY = { dhaka: "Dhaka", chattogram: "Chittagong", sylhet: "Sylhet", rajshahi: "Rajshahi", khulna: "Khulna", barishal: "Barisal", rangpur: "Rangpur", mymensingh: "Mymensingh", cumilla: "Comilla", narayanganj: "Narayanganj" };
+const prayerCache = new Map();
+async function mbTimes(city) {
+  const day = bdDay(), key = `${city}|${day}`, hit = prayerCache.get(key); if (hit && (hit.t || Date.now() - hit.at < 20 * 60e3)) return hit;
+  const slug = MB_CITY[city] || "Dhaka", out = { day, at: Date.now(), t: null, url: `https://muslimbangla.com/world/BD/prayer-times-${slug}` };
+  try {
+    const r = await fetch(out.url, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", "Accept-Language": "bn,en" }, signal: AbortSignal.timeout(15000) });
+    if (r.ok) {
+      const txt = (await r.text()).replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, "\n").replace(/&nbsp;/g, " ").replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d));
+      const find = re => { const m = new RegExp(`(?:${re})[\\s\\S]{0,240}?(\\d{1,2}):(\\d{2})\\s*[-–]\\s*(\\d{1,2}):(\\d{2})`).exec(txt); return m ? [Number(m[1]), Number(m[2])] : null; };
+      const pm = (hm, low) => hm && (hm[0] < 12 && hm[0] < low ? (hm[0] + 12) * 60 + hm[1] : hm[0] * 60 + hm[1]); // the page has no AM / PM
+      const f = find("ফজর|Fajr"), z = find("যুহর|যোহর|জোহর|Dhuhr|Zuhr"), a = find("আসর|Asr"), m = find("মাগরিব|Maghrib"), i = find("ইশা|এশা|Isha"), sr = find("সূর্যোদয়|সুর্যোদয়|Sunrise");
+      if (f && z && a && m && i) out.t = { fajr: f[0] * 60 + f[1], sunrise: sr ? sr[0] * 60 + sr[1] : null, dhuhr: pm(z, 10), asr: pm(a, 12), maghrib: pm(m, 12), isha: pm(i, 12) };
+    }
+  } catch (e) { console.error("Prayer times (muslimbangla.com):", e.message); }
+  prayerCache.set(key, out); for (const k of prayerCache.keys()) if (!k.endsWith(day)) prayerCache.delete(k);
+  return out;
+}
+A["prayer.times"] = async (d, u) => {
+  must(u && (isStaffRole(u) || u.role === "agent"), "You do not have permission for this.", 403);
+  const city = MB_CITY[d.city] ? d.city : "dhaka", r = await mbTimes(city);
+  return r.t ? { times: r.t, day: r.day, source: r.url } : { times: null };
+};
 /* prayer times: each admin / staff member / agent keeps the jamaat times of their own mosque, and the city for the times */
 A["me.jamaat"] = async (d, u) => {
   must(u && (isStaffRole(u) || u.role === "agent"), "You do not have permission for this.", 403);
