@@ -1716,20 +1716,28 @@ const ST_AREA = [[/^auth\./, "Sign-in"], [/clearance|^admin\.cl|^raims\.|clStatu
    New mark on that section (for everyone who did not make the change) until they open it */
 const TOUCH = { pay: /^(admin\.(mr|office|dueReceipt|khata|salary|statement|agentReceive|clPayment)|office\.(give|accept)|staff\.salary|agent\.(payment|clPayment))$/,
   agents: /^(admin\.(ledger\w*|agentReceive|agentBook|agentAlias)|agent\.(payment|workerSave|workerDelete|profile))$/,
-  clearance: /^(agent\.clearance|admin\.(clearanceBulk|clearance|clDoc|clDelete|clEntry|clStatus|raimsIds|raims|clAgent|clRef|card|clRaimsCard|cardFeePaid|clPayment)|raims\.(clearanceCheck|ecCard)|agent\.clPayment|cand\.clearance)$/,
+  clearance: /^(agent\.clearance|admin\.(clearanceBulk|clearance|clDoc|clDelete|clEntry|clStatus|clAgent|clRef|card|cardFeePaid|clPayment)|agent\.clPayment|cand\.clearance)$/,
   passports: /^(admin\.passport|bhc|stamp)$/, visa: /^(admin\.visa|kw\.readDocs)$/,
   tickets: /^(agent\.(ticket|ticketCancel)|cand\.(ticket|ticketCancel)|admin\.(ticketBook|ticketCancel|wftt))$/,
   jobs: /^(emp\.(jobSave|jobState)|admin\.(jobSave|job|jobTemplate))$/, apps: /^(cand\.apply|app\.(withdraw|status)|agent\.applyJob)$/,
   users: /^(auth\.register|admin\.(userState|markVerified|verifyCompany|deleteUser|staff|setLevel)|staff\.rank|emp\.requestVerify)$/,
   mail: /^mail\.(send|delete)$/, attendance: /^admin\.(attendance|manualWork)$/, messages: /^(contact\.send|admin\.msg)$/,
   myaccounts: /^admin\.personal$/, web: /^admin\.(content|post|seo|settings|scenery|headlines|about|fabs|paidPosting|packages|smtp|captcha)$/ };
-const TOUCH_SKIP = new Set(["fetch", "check", "preview", "list", "search", "find", "read", "lookup", "log", "raimsFill"]);
-if (!db.touch) db.touch = {};
+const TOUCH_SKIP = new Set(["fetch", "check", "preview", "list", "search", "find", "read", "lookup", "log", "raimsFill", "rawPage", "rawApp", "api", "view", "download", "pdf", "test"]);
+if (!db.touch || !db.touchV2) { db.touch = {}; db.touchV2 = 1; } // v2: per tab, without RAIMS checks
+/* the tab inside a section where the change shows (Payments & receipts › Money receipts, Passport Entry › Stamp, …) */
+function touchSub(k, type, d) {
+  if (k === "pay") return /^admin\.(mr|dueReceipt|clPayment)$|^agent\.(payment|clPayment)$|^admin\.agentReceive$/.test(type) ? "receipts" : /^admin\.office$|^office\./.test(type) ? "office" : /khata/.test(type) ? "khata" : /salary/.test(type) ? "salary" : /statement/.test(type) ? "statements" : "";
+  if (k === "passports") return type === "bhc" ? "bhc" : type === "stamp" ? "stamp" : (d?.list && d.list !== "bmet") || d?.op === "fiji" ? "visa" : "bmet";
+  if (k === "myaccounts") return "personal";
+  if (k === "web") return ({ "admin.content": "content", "admin.post": "blog", "admin.seo": "seo", "admin.settings": "settings", "admin.scenery": "slides", "admin.headlines": "headlines", "admin.about": "about", "admin.smtp": "settings", "admin.captcha": "settings", "admin.fabs": "content", "admin.packages": "settings", "admin.paidPosting": "settings" })[type] || "";
+  return "";
+}
 function touchArea(type, d, out, who) {
   try {
     if (!who || out?.error || TOUCH_SKIP.has(String(d?.op || ""))) return;
     const at = now();
-    for (const [k, re] of Object.entries(TOUCH)) if (re.test(type)) { const L = db.touch[k] || (db.touch[k] = []); L.push([at, who.id]); if (L.length > 60) L.splice(0, L.length - 60); }
+    for (const [k, re] of Object.entries(TOUCH)) if (re.test(type)) { const L = db.touch[k] || (db.touch[k] = []), sub = touchSub(k, type, d); L.push(sub ? [at, who.id, sub] : [at, who.id]); if (L.length > 60) L.splice(0, L.length - 60); }
   } catch {}
 }
 function staffTrail(type, d, out, who, ip, ua) {

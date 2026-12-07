@@ -8,7 +8,7 @@ import { FaWhatsapp, FaFacebookF, FaYoutube, FaLinkedinIn, FaTiktok } from "reac
 import { me, clStage, STAFF_PERMS, TEAM_DEPTS, store, commit, user, job, worker, company, live, money, num, fdate, bdtFmt, balanceOf, candOf, clPerson, clOpen, cardPending, now, COUNTRIES, STAGES, CL_STAGES, CL_DOCS, PAY_METHODS, PAGES, LABEL } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, deleteUser, act, readUpload, compressImage } from "../actions.js";
 import { downloadFile as dlFile } from "../actions.js";
-import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges } from "../ui.jsx";
+import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges, FreshNum, SeenTab } from "../ui.jsx";
 import { StatusSelect, Field, Options, JobFields, blankJob } from "./shared.jsx";
 import { setClStatus, signOut } from "../actions.js";
 import { ReceiptsAdmin, SignatureBox, DueList, mailReceipt } from "./Receipts.jsx";
@@ -288,7 +288,7 @@ export function Admin({ u }) {
     const pp = subs.some(x => x[0] === ui.ppSub) ? ui.ppSub : subs[0][0];
     const vc = (ui.ppCountry === "ksa" && !can("visa")) ? "" : ui.ppCountry || "";
     body = <>
-      {subs.length > 1 && <nav className="pay-tabs" aria-label="Passport Entry">{subs.map(([k, l, I]) => <button key={k} className={pp === k ? "on" : ""} aria-current={pp === k ? "page" : undefined} onClick={() => { ui.ppSub = k; commit(); }}><I /> {l}</button>)}</nav>}
+      {subs.length > 1 && <nav className="pay-tabs" aria-label="Passport Entry">{subs.map(([k, l, I]) => <button key={k} className={pp === k ? "on" : ""} aria-current={pp === k ? "page" : undefined} onClick={() => { ui.ppSub = k; commit(); }}><I /> {l}<FreshNum k="passports" sub={k} on={pp === k} /></button>)}</nav>}<SeenTab k="passports" sub={pp} />
       {pp === "bmet" ? <PassportEntry title="BMET Passport Entry" /> : pp === "bhc" ? <MailBhc /> : pp === "stamp" ? <StampMaker /> : pp === "noc" ? <NocMaker /> : <>
         <div className="ec-head"><div><h2>Visa applications entry</h2><p className="muted small">Choose the country to open its passport entry.</p></div></div>
         <div className="pp-country" role="radiogroup" aria-label="Country">{[can("visa") && ["ksa", "KSA", "Saudi Arabia"], ["fiji", "Fiji", "Republic of Fiji"]].filter(Boolean).map(([k, l, sub]) =>
@@ -441,7 +441,7 @@ export function Admin({ u }) {
     const sub = subs.some(x => x[0] === ui.myAcc) ? ui.myAcc : subs[0][0];
     body = <>
       <h2>My Accounts</h2>
-      <div className="mr-seg mb14" role="tablist">{subs.map(([k, l]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => { ui.myAcc = k; commit(); }}>{l}</button>)}</div>
+      <div className="mr-seg mb14" role="tablist">{subs.map(([k, l]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => { ui.myAcc = k; commit(); }}>{l}<FreshNum k="myaccounts" sub={k} on={sub === k} /></button>)}</div><SeenTab k="myaccounts" sub={sub} />
       {sub === "personal" && <PersonalAccounts />}{sub === "mysalary" && <MySalary />}{sub === "loans" && <MyLoans />}{sub === "mymoney" && <MoneyWithMe />}{sub === "own" && <OtherAccounts own title="Other accounts" />}
     </>;
   }
@@ -468,9 +468,9 @@ export function Admin({ u }) {
       <Rail role={R} items={TABS.filter(([k]) => can(k)).map(([k, l, I]) => [k, l, I, { users: pendU, jobs: pendJ, apps: pendA, clearance: pendC, tickets: pendT, mail: mailUnread(true), approvals: (S.bossApprovals || []).reduce((t, b) => t + b.pending.length, 0), mysalary: (S.mySalary?.pays || []).filter(p => !p.void && p.status === "pending").length, mymoney: (S.myMoney?.entries || []).filter(e => e.status === "pending" && !e.accepted?.includes(S.myMoney.me?.k)).length, attendance: S.attendance && !S.attendance.marks?.[u.id]?.[S.attendance.today] && new Date(S.attendance.today + "T00:00:00Z").getUTCDay() !== 5 && !(S.attendance.holidays || []).some(h => h.date === S.attendance.today) ? 1 : 0, pay: (can("ledger") ? pendP : 0) + (can("packages") ? pendO : 0) + (can("receipts") ? pendR : 0), messages: newMsg, chat: chatUnread }[k]])}
         foot={[["mysettings", "Settings", LuSettings2], ["logout", "Log out", LuLogOut, 0, signOut]]} head={<MeCard />} />
       <div className="panel">{top === "pay" && <nav className="pay-tabs" aria-label="Payments & receipts">
-        {paySubs.map(([k, l, I]) => { const n = { ledger: pendP, packages: pendO, receipts: pendR }[k]; return <button key={k} className={t === k ? "on" : ""} aria-current={t === k ? "page" : undefined} onClick={() => { ui.paySub = k; commit(); }}><I /> {l}{n > 0 && <span className="count">{n}</span>}</button>; })}
+        {paySubs.map(([k, l, I]) => { const n = { ledger: pendP, packages: pendO, receipts: pendR }[k]; return <button key={k} className={t === k ? "on" : ""} aria-current={t === k ? "page" : undefined} onClick={() => { ui.paySub = k; commit(); }}><I /> {l}{n > 0 && <span className="count">{n}</span>}<FreshNum k="pay" sub={k} on={t === k} /></button>; })}<SeenTab k="pay" sub={t} />
       </nav>}{top === "web" && <nav className="pay-tabs" aria-label="Website">
-        {webSubs.map(([k, l, I]) => <button key={k} className={t === k ? "on" : ""} aria-current={t === k ? "page" : undefined} onClick={() => { ui.webSub = k; commit(); }}><I /> {l}</button>)}
+        {webSubs.map(([k, l, I]) => <button key={k} className={t === k ? "on" : ""} aria-current={t === k ? "page" : undefined} onClick={() => { ui.webSub = k; commit(); }}><I /> {l}<FreshNum k="web" sub={k} on={t === k} /></button>)}<SeenTab k="web" sub={t} />
       </nav>}{body}</div>
     </div>
   );

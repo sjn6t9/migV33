@@ -151,6 +151,9 @@ export function Drawer({ open, onClose, title, children, label = "Menu" }) {
 const seenKey = uid => `mam.seen.${uid}`;
 const getSeen = uid => { try { return JSON.parse(localStorage.getItem(seenKey(uid)) || "null"); } catch { return null; } };
 const putSeen = (uid, v) => { try { localStorage.setItem(seenKey(uid), JSON.stringify(v)); } catch {} };
+// a change seen key: "pay" for the section itself, "pay/receipts" for one of its tabs
+const ensureSeen = (uid, T) => { let seen = getSeen(uid); if (!seen) { const last = Object.values(T).flat().reduce((m, x) => (x[0] > m ? x[0] : m), ""), n = new Date().toISOString(); seen = { _: last > n ? last : n }; putSeen(uid, seen); } return seen; }; // first time on this device: start from now
+const unseen = (uid, T, seen, k, sub) => (T[k] || []).filter(([at, by, s]) => by !== uid && (sub === undefined || (s || "") === sub) && at > (seen[s ? `${k}/${s}` : k] || seen._ || "")).length;
 function freshCounts(role, keys) {
   const uid = store.S.session; if (!uid) return {};
   if (role === "agent") {
@@ -159,32 +162,43 @@ function freshCounts(role, keys) {
     return out;
   }
   const T = store.S.touch; if (!T) return {};
-  let seen = getSeen(uid); if (!seen) { const last = Object.values(T).flat().reduce((m, x) => (x[0] > m ? x[0] : m), ""), n = new Date().toISOString(); seen = { _: last > n ? last : n }; putSeen(uid, seen); } // first time on this device: start from now
-  const out = {};
-  for (const k of keys) { const since = seen[k] || seen._ || ""; const n = (T[k] || []).filter(([at, by]) => by !== uid && at > since).length; if (n) out[k] = n; }
+  const seen = ensureSeen(uid, T), out = {};
+  for (const k of keys) { const n = unseen(uid, T, seen, k); if (n) out[k] = n; }
   return out;
 }
+/** new changes in one tab of a section (admin / staff), for its tab button */
+export function freshSub(k, sub) { const uid = store.S.session, T = store.S.touch; if (!uid || !T) return 0; return unseen(uid, T, ensureSeen(uid, T), k, sub); }
 const marking = new Set();
-function markSeen(role, k) {
+function markSeen(role, k, sub) {
   const uid = store.S.session; if (!uid) return;
   if (role === "agent") { for (const n of (store.S.notifications || []).filter(n => n.uid === uid && !n.read && !marking.has(n.id) && store.notifTab?.(n.text, role) === k)) { marking.add(n.id); act("notif.read", { id: n.id }, { quiet: true }); } return; }
-  // seen up to the newest change here, by the server's clock (a computer clock running slow must not keep it "new")
-  const last = (store.S.touch?.[k] || []).reduce((m, x) => (x[0] > m ? x[0] : m), ""), nowIso = new Date().toISOString();
-  const seen = getSeen(uid) || {}; seen[k] = last > nowIso ? last : nowIso; putSeen(uid, seen);
+  // seen up to the newest change there, by the server's clock (a computer clock running slow must not keep it new)
+  const key = sub ? `${k}/${sub}` : k;
+  const last = (store.S.touch?.[k] || []).filter(x => (x[2] || "") === (sub || "")).reduce((m, x) => (x[0] > m ? x[0] : m), ""), nowIso = new Date().toISOString();
+  const seen = getSeen(uid) || {}; seen[key] = last > nowIso ? last : nowIso; putSeen(uid, seen);
 }
+/** inside a section: the open tab counts as seen while it is open */
+export function SeenTab({ k, sub }) {
+  React.useEffect(() => { if (sub && freshSub(k, sub)) { markSeen("staff", k, sub); touch(); } });
+  return null;
+}
+/** the number of new changes on a tab button */
+export const FreshNum = ({ k, sub, on }) => { const n = on ? 0 : freshSub(k, sub); return n > 0 ? <span className="count fresh" title={`${n} new update${n > 1 ? "s" : ""}`}>{n}</span> : null; };
 export function Rail({ role, items, foot = [], head = null }) {
   const cur = store.ui.tab[role]; const [open0, setOpen0] = React.useState(false);
   const fresh = freshCounts(role, items.map(x => x[0]));
   // the open section counts as seen while it is open
-  React.useEffect(() => { if (cur && fresh[cur]) { markSeen(role, cur); if (role !== "agent" && !freshCounts(role, [cur])[cur]) touch(); } });
+  // the open section counts as seen (its own changes; a section with tabs marks each tab as it is opened)
+  React.useEffect(() => { if (!cur) return; if (role === "agent") { if (fresh[cur]) markSeen(role, cur); return; }
+    const T = store.S.touch?.[cur] || []; if (T.some(x => !x[2]) && unseen(store.S.session, store.S.touch, getSeen(store.S.session) || {}, cur, "")) { markSeen(role, cur); touch(); } });
   const inPanel = !!(SITE.admin || SITE.agent); // the panels open this drawer from the ☰ button in their header
   const open = inPanel ? !!store.ui.railOpen : open0;
   const setOpen = v => { if (inPanel) { store.ui.railOpen = v; touch(); } else setOpen0(v); };
-  const pick = k => { if (fresh[k]) markSeen(role, k); store.ui.tab[role] = k; if (k !== "post") store.ui.editJob = null; setOpen(false); go("dashboard"); touch(); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const now = [...items, ...foot].find(x => x[0] === cur) || items[0]; const total = items.reduce((s, x) => s + (Number(x[3]) || 0) + (x[0] !== cur && fresh[x[0]] ? 1 : 0), 0);
+  const pick = k => { if (fresh[k] && role === "agent") markSeen(role, k); store.ui.tab[role] = k; if (k !== "post") store.ui.editJob = null; setOpen(false); go("dashboard"); touch(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const now = [...items, ...foot].find(x => x[0] === cur) || items[0]; const total = items.reduce((s, x) => s + (Number(x[3]) || 0) + (fresh[x[0]] || 0), 0);
   const btn = ([k, label, Icon, c, onClick], foot) => (
     <button key={k} className={`${cur === k && !onClick ? "on" : ""}${foot === true ? " rail-foot-item" : ""}`.trim() || undefined} aria-current={cur === k && !onClick ? "page" : undefined} onClick={() => (onClick ? (setOpen(false), onClick()) : pick(k))}>
-      <span className="rail-l">{Icon && <Icon />}{label}</span>{fresh[k] > 0 && cur !== k && <span className="rail-new" title={`${fresh[k]} new update${fresh[k] > 1 ? "s" : ""}`}>New</span>}<Count n={c} />
+      <span className="rail-l">{Icon && <Icon />}{label}</span><Count n={(Number(c) || 0) + (fresh[k] || 0)} />
     </button>);
   // foot: Settings and Log out sit at the bottom of the menu
   const list = cls => <nav className={cls} aria-label="Dashboard sections">{head}{items.map(btn)}{foot.length > 0 && <><hr className="rail-sep rail-foot-item" />{foot.map(x => btn(x, true))}</>}</nav>;

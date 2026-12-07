@@ -1748,3 +1748,4 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .noc-nid-img{display:flex;align-items:flex-start;gap:4px}
 .noc-nid-img img{max-width:180px;max-height:120px;border:1px solid var(--line);border-radius:6px;object-fit:contain;background:#fff}
 @media (max-width:760px){.noc-people{grid-template-columns:1fr}}
+.pay-tabs .count.fresh,.mr-seg .count.fresh{margin-inline-start:6px}
