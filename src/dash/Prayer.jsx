@@ -2,7 +2,7 @@
    person's city, beside the jamaat time of their own mosque (which they set themselves). From 5 minutes before a jamaat a
    sound plays every 30 seconds until they press "আমি নামাজ পড়বো". */
 import React from "react";
-import { LuSave, LuVolume2, LuVolumeX, LuMoonStar } from "react-icons/lu";
+import { LuSave, LuVolume2, LuVolumeX, LuMoonStar, LuSun, LuMoon } from "react-icons/lu";
 import { store } from "../store.js";
 import { act } from "../actions.js";
 import { tone } from "../sound.js";
@@ -107,10 +107,21 @@ export function PrayerBar() {
   const period = k === "fajr" ? "dawn" : !k || k === "dhuhr" ? "day" : k === "asr" ? "noon" : k === "maghrib" ? "dusk" : "night";
   const city = (CITIES.find(c => c[0] === (j.city || "dhaka")) || CITIES[0])[1];
   const lh = left >= 60 ? `${bnN(Math.floor(left / 60))} ঘ ${bnN(left % 60)} মি` : `${bnN(left)} মি`;
-  return <button type="button" className={`pbar ${period}`} onClick={() => { location.hash = "#dashboard/prayer"; }} title="নামাজের সময়সূচি" data-notr>
-    <span className="pbar-now"><small>{city} · {bnN(n.day.split("-").reverse().join("/"))}</small>
-      <b>{k ? label(k) : "সূর্যোদয়ের পর"}</b><span className="pbar-t">{k ? hm(a) : hm(T.sunrise)}{jam != null && <em>জামাত {hm(jam)}</em>}</span></span>
-    <span className="pbar-side"><span className="pbar-track"><i style={{ width: `${pct}%` }} /></span><small>{k ? `বাকি ${lh}` : `যোহর আসতে ${lh}`}</small>
-      <span className="pbar-next">পরের: <b>{label(nextK)}</b> {hm(T[nextK])}{nextJam != null && <> · জামাত {hm(nextJam)}</>}</span></span>
-  </button>;
+  const go = () => { location.hash = "#dashboard/prayer"; };
+  const toJam = jam != null ? Math.round(jam - m) : null;
+  return <div className="pbar" data-notr>
+    <button type="button" className={`pcard ${period}`} onClick={go} title="নামাজের সময়সূচি">
+      <span className="pcard-ico">{period === "night" || period === "dusk" ? <LuMoon /> : <LuSun />}</span>
+      <span className="pcard-main"><small>{city} · {bnN(n.day.split("-").reverse().join("/"))}</small>
+        <span className="pcard-row"><b>{k ? label(k) : "সূর্যোদয়ের পর"}</b><span className="pcard-time">{k ? hm(a) : hm(T.sunrise)}</span></span>
+        <span className="pcard-track"><i style={{ width: `${pct}%` }} /></span>
+        <small>{k ? `বাকি ${lh}` : `যোহর আসতে ${lh}`} · পরের: <b>{label(nextK)}</b> {hm(T[nextK])}</small></span>
+    </button>
+    <button type="button" className="pcard jam" onClick={go} title="মসজিদের জামাতের সময়">
+      <span className="pcard-main"><small><LuMoonStar /> {k ? `${label(k)}ের জামাত` : `${label(nextK)}ের জামাত`}</small>
+        {(k ? jam : nextJam) != null
+          ? <><span className="pcard-big">{hm(k ? jam : nextJam)}</span><small>{k && toJam != null ? (toJam > 0 ? `জামাত আসতে ${toJam >= 60 ? `${bnN(Math.floor(toJam / 60))} ঘ ` : ""}${bnN(toJam % 60)} মি` : "জামাত হয়ে গেছে") : "মসজিদের সময়"}</small></>
+          : <><span className="pcard-big none">—</span><small>সময় দিন</small></>}</span>
+    </button>
+  </div>;
 }
