@@ -60,7 +60,14 @@ export function PrayerTimes() {
   const { T, web } = useToday(f.city), n = bdNow();
   const rows = PRAYERS.map(([k, name]) => [k, name, T[k]]);
   const next = rows.find(([, , t]) => t > n.min) || rows[0];
-  const save = async () => { setBusy(true); await act("me.jamaat", f); setBusy(false); };
+  const save = async () => { setBusy(true); await act("me.jamaat", f); setBusy(false); setSaved("ok"); };
+  // a change is saved by itself a moment later (no need to press the button)
+  const [saved, setSaved] = React.useState(""), first = React.useRef(true);
+  React.useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setSaved("…"); const t = setTimeout(async () => { const r = await act("me.jamaat", f, { quiet: true }); setSaved(r && !r.error ? "ok" : "err"); }, 700);
+    return () => clearTimeout(t);
+  }, [JSON.stringify(f)]);
   const city = CITIES.find(c => c[0] === f.city) || CITIES[0];
   return <div className="salah">
     <div className="ec-head"><div><h2 data-notr>নামাজের সময়সূচি</h2><p className="muted small" data-notr>আজকের নামাজের সময় ({city[1]}) এবং আপনার মসজিদের জামাতের সময়। জামাতের ৫ মিনিট আগে থেকে ৩০ সেকেন্ড পর পর সাউন্ড হবে, "আমি নামাজ পড়বো" চাপলে বন্ধ হবে।</p></div></div>
@@ -84,7 +91,8 @@ export function PrayerTimes() {
         <label className="row6 small" style={{ alignSelf: "end" }}><input type="checkbox" checked={f.sound} onChange={e => setF({ ...f, sound: e.target.checked })} /> {f.sound ? <LuVolume2 /> : <LuVolumeX />} <span data-notr>জামাতের আগে সাউন্ড</span></label>
       </div>
       <div className="row tight mt14"><button className="btn pri" onClick={save} disabled={busy}><LuSave /> <span data-notr>জামাতের সময় সেভ করুন</span></button>
-        <button className="btn" onClick={() => tone("salah")} data-notr><LuVolume2 /> সাউন্ড শুনুন</button></div>
+        <button className="btn" onClick={() => tone("salah")} data-notr><LuVolume2 /> সাউন্ড শুনুন</button>
+        {saved && <span className={`small ${saved === "err" ? "bad" : "muted"}`} data-notr>{saved === "…" ? "সেভ হচ্ছে…" : saved === "ok" ? "✓ সেভ হয়েছে" : "সেভ হয়নি, আবার চেষ্টা করুন"}</span>}</div>
       <p className="muted small mt8" data-notr>{web ? <>সময়ের সূত্র: <a href={web.source} target="_blank" rel="noopener noreferrer">muslimbangla.com</a> (আজকের সময়সূচি)।</> : "muslimbangla.com থেকে এখন সময় আনা যায়নি, তাই সময় এখানে হিসাব করা হয়েছে: ইসলামিক ফাউন্ডেশন বাংলাদেশের পদ্ধতি (ফজর ও এশা ১৮°, আসর হানাফি), ১-২ মিনিট পার্থক্য হতে পারে।"} সাউন্ডের জন্য প্যানেলটা খোলা রাখুন এবং একবার পেজে ক্লিক করুন।</p>
     </div>
   </div>;
