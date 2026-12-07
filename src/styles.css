@@ -1749,3 +1749,14 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .noc-nid-img img{max-width:180px;max-height:120px;border:1px solid var(--line);border-radius:6px;object-fit:contain;background:#fff}
 @media (max-width:760px){.noc-people{grid-template-columns:1fr}}
 .pay-tabs .count.fresh,.mr-seg .count.fresh{margin-inline-start:6px}
+/* prayer times */
+.salah-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.salah-top select{margin-inline-start:6px}
+.salah-tbl td,.salah-tbl th{vertical-align:middle}
+.salah-tbl tr.next td{background:color-mix(in srgb,var(--brand) 8%,transparent)}
+.salah-tbl input[type=time]{max-width:150px}
+.salah-next{margin-inline-start:8px;font-size:11px;padding:1px 8px;border-radius:20px;background:var(--brand);color:#fff;font-weight:600}
+.salah-alarm{position:fixed;z-index:90;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:14px;background:#0b5d3a;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.28);max-width:calc(100vw - 24px)}
+.salah-alarm>svg{width:30px;height:30px;flex:none}
+.salah-alarm div{display:flex;flex-direction:column;gap:2px}
+.salah-alarm .btn.pri{background:#fff;color:#0b5d3a;border-color:#fff;font-weight:700;white-space:nowrap}

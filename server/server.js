@@ -239,6 +239,7 @@ function viewFor(u) {
   pub.notifications = db.notifications.filter(n => n.uid === u.id).slice(0, 200);
   const addUsers = (list, full = true) => { for (const x of list) if (x && !pub.users.some(y => y.id === x.id)) pub.users.push(cleanUser(x, full)); };
   pub.users = pub.users.filter(x => x.id !== u.id); addUsers([u]);
+  if (isStaffRole(u) || u.role === "agent") pub.myJamaat = u.jamaat || null; // prayer times: this person's mosque
   if (u.role === "candidate") {
     pub.applications = db.applications.filter(a => a.candidateId === u.id);
     pub.jobs = db.jobs.filter(j => j.status === "active" || pub.applications.some(a => a.jobId === j.id));
@@ -4089,6 +4090,13 @@ const myPassports = u => { const M = last10(u.profile?.phone || u.phone), P = St
 // passport number and name from the passport's MRZ, the occupation and the sponsor (company, Arabic) from the e-visa
 /* NOC: a Bangladesh NID card photo → the NID number (front) or the address (back) */
 setTimeout(() => { ocrReady().then(ok => ok && bnTessdata(DATA_DIR).then(dir => console.log("Bangla OCR ready:", dir)).catch(e => console.error("Bangla OCR data:", e.message))); }, 20000); // fetched once, ahead of the first NID
+/* prayer times: each admin / staff member / agent keeps the jamaat times of their own mosque, and the city for the times */
+A["me.jamaat"] = async (d, u) => {
+  must(u && (isStaffRole(u) || u.role === "agent"), "You do not have permission for this.", 403);
+  const t = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || "")) ? String(v) : "");
+  u.jamaat = { fajr: t(d.fajr), dhuhr: t(d.dhuhr), asr: t(d.asr), maghrib: t(d.maghrib), isha: t(d.isha), jumuah: t(d.jumuah), mosque: str(d.mosque, 80), city: str(d.city, 20) || "dhaka", sound: d.sound !== false };
+  return { msg: "Jamaat times saved." };
+};
 A["noc.readNid"] = async (d, u) => {
   must(can(u, "clearance"), "You do not have permission for this.", 403); limit(u.id, "nidocr", 200, 3600e3);
   const m = /^data:image\/[a-z+]+;base64,(.+)$/i.exec(String(d.data || "")); must(m, "Choose a photo of the NID.");
