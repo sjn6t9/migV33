@@ -4119,7 +4119,7 @@ A["prayer.times"] = async (d, u) => {
 A["me.jamaat"] = async (d, u) => {
   must(u && (isStaffRole(u) || u.role === "agent"), "You do not have permission for this.", 403);
   const t = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || "")) ? String(v) : "");
-  u.jamaat = { fajr: t(d.fajr), dhuhr: t(d.dhuhr), asr: t(d.asr), maghrib: t(d.maghrib), isha: t(d.isha), jumuah: t(d.jumuah), mosque: str(d.mosque, 80), city: str(d.city, 20) || "dhaka", sound: d.sound !== false };
+  u.jamaat = { fajr: t(d.fajr), dhuhr: t(d.dhuhr), asr: t(d.asr), maghrib: t(d.maghrib), isha: t(d.isha), jumuah: t(d.jumuah), mosque: str(d.mosque, 80), city: str(d.city, 20) || "dhaka", sound: d.sound !== false, maghribAuto: d.maghribAuto !== false };
   return { msg: "Jamaat times saved." };
 };
 A["noc.readNid"] = async (d, u) => {

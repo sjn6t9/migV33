@@ -6,19 +6,32 @@ import { LuSave, LuVolume2, LuVolumeX, LuMoonStar } from "react-icons/lu";
 import { store } from "../store.js";
 import { act } from "../actions.js";
 import { tone } from "../sound.js";
-import { CITIES, PRAYERS, prayerTimes, hm, toMin, bdNow } from "../prayer.js";
+import { CITIES, PRAYERS, prayerTimes, hm, toMin, toHHMM, bdNow } from "../prayer.js";
 
 const J = () => store.S.myJamaat || {};
+/* today's times, shared by the header, the page and the reminder: muslimbangla.com (through the server), else worked out here */
+let today = { key: "", web: null, asking: "" };
+const listeners = new Set();
+export function todayTimes(city) {
+  city = city || J().city || "dhaka"; const key = `${city}|${bdNow().day}`;
+  if (today.key !== key && today.asking !== key) { today.asking = key;
+    act("prayer.times", { city }, { quiet: true }).then(r => { today = { key, web: r?.times ? r : null, asking: "" }; listeners.forEach(f => f()); }); }
+  const calc = prayerTimes(new Date(), city), web = today.key === key ? today.web : null;
+  return { T: web ? { ...calc, ...Object.fromEntries(Object.entries(web.times).filter(([, v]) => v != null)) } : calc, web };
+}
+const useToday = city => { const [, t] = React.useState(0); React.useEffect(() => { const f = () => t(x => x + 1); listeners.add(f); return () => listeners.delete(f); }, []); return todayTimes(city); };
+/** a prayer's jamaat time (minutes): Maghrib follows the start of its time unless the person set their own */
+export const jamaatOf = (k, T, j = J()) => (k === "maghrib" && (j.maghribAuto !== false || !j.maghrib) ? T.maghrib : toMin(j[k]));
 const ackKey = (uid, day, p) => `mam.salah.${uid}.${day}.${p}`;
 const acked = (uid, day, p) => { try { return !!localStorage.getItem(ackKey(uid, day, p)); } catch { return false; } };
 const doAck = (uid, day, p) => { try { localStorage.setItem(ackKey(uid, day, p), "1"); } catch {} };
 
 /** the jamaat that is due now (from 5 minutes before it to 10 minutes after), if not yet answered */
 function dueJamaat(uid) {
-  const j = J(); if (!uid || j.sound === false) return null;
-  const n = bdNow();
+  const j = J(); if (!uid || j.sound === false || !store.S.myJamaat) return null;
+  const n = bdNow(), { T } = todayTimes(j.city);
   for (const [k, name] of PRAYERS) {
-    const key = k === "dhuhr" && n.friday && j.jumuah ? "jumuah" : k, at = toMin(j[key]); if (at == null) continue;
+    const key = k === "dhuhr" && n.friday && j.jumuah ? "jumuah" : k, at = key === "jumuah" ? toMin(j.jumuah) : jamaatOf(k, T, j); if (at == null) continue;
     if (n.min >= at - 5 && n.min <= at + 10 && !acked(uid, n.day, key)) return { key, name: key === "jumuah" ? "জুমার" : name, at, left: Math.ceil(at - n.min), day: n.day };
   }
   return null;
@@ -40,13 +53,11 @@ export function PrayerAlarm() {
 
 /** the menu page: today's times and the jamaat times */
 export function PrayerTimes() {
-  const j0 = J(), [f, setF] = React.useState(() => ({ fajr: j0.fajr || "", dhuhr: j0.dhuhr || "", asr: j0.asr || "", maghrib: j0.maghrib || "", isha: j0.isha || "", jumuah: j0.jumuah || "", mosque: j0.mosque || "", city: j0.city || "dhaka", sound: j0.sound !== false }));
+  const j0 = J(), [f, setF] = React.useState(() => ({ fajr: j0.fajr || "", dhuhr: j0.dhuhr || "", asr: j0.asr || "", maghrib: j0.maghrib || "", isha: j0.isha || "", jumuah: j0.jumuah || "", mosque: j0.mosque || "", city: j0.city || "dhaka", sound: j0.sound !== false, maghribAuto: j0.maghribAuto !== false || !j0.maghrib }));
   const [busy, setBusy] = React.useState(false), [, tick] = React.useState(0);
   React.useEffect(() => { const t = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(t); }, []);
   // today's times from muslimbangla.com (read by the server once a day); worked out here when that site cannot be reached
-  const [web, setWeb] = React.useState(null);
-  React.useEffect(() => { let on = true; setWeb(null); act("prayer.times", { city: f.city }, { quiet: true }).then(r => { if (on && r?.times) setWeb(r); }); return () => { on = false; }; }, [f.city, bdNow().day]);
-  const calc = prayerTimes(new Date(), f.city), T = web ? { ...calc, ...Object.fromEntries(Object.entries(web.times).filter(([, v]) => v != null)) } : calc, n = bdNow();
+  const { T, web } = useToday(f.city), n = bdNow();
   const rows = PRAYERS.map(([k, name]) => [k, name, T[k]]);
   const next = rows.find(([, , t]) => t > n.min) || rows[0];
   const save = async () => { setBusy(true); await act("me.jamaat", f); setBusy(false); };
@@ -60,7 +71,10 @@ export function PrayerTimes() {
         {rows.map(([k, name, t]) => <tr key={k} className={next[0] === k ? "next" : ""}>
           <td data-notr><b>{name}</b>{next[0] === k && <span className="salah-next">পরের ওয়াক্ত</span>}</td>
           <td className="num" data-notr>{hm(t)}</td>
-          <td><input type="time" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} aria-label={`${name} জামাত`} />{f[k] && <span className="muted small" data-notr> {hm(toMin(f[k]))}</span>}</td>
+          <td>{k === "maghrib" && f.maghribAuto
+            ? <><b className="num" data-notr>{hm(T.maghrib)}</b> <span className="muted small" data-notr>ওয়াক্ত শুরুর সাথে (অটো)</span> <button type="button" className="btn sm link" onClick={() => setF({ ...f, maghribAuto: false, maghrib: f.maghrib || toHHMM(T.maghrib) })} data-notr>নিজে দিন</button></>
+            : <><input type="time" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} aria-label={`${name} জামাত`} />{f[k] && <span className="muted small" data-notr> {hm(toMin(f[k]))}</span>}
+              {k === "maghrib" && <button type="button" className="btn sm link" onClick={() => setF({ ...f, maghribAuto: true })} data-notr>অটো করুন</button>}</>}</td>
         </tr>)}
         <tr><td data-notr><b>জুমা</b> <span className="muted small">(শুক্রবার, যোহরের বদলে)</span></td><td className="num" data-notr>{hm(T.dhuhr)}</td>
           <td><input type="time" value={f.jumuah} onChange={e => setF({ ...f, jumuah: e.target.value })} aria-label="জুমার জামাত" />{f.jumuah && <span className="muted small" data-notr> {hm(toMin(f.jumuah))}</span>}</td></tr>
@@ -74,4 +88,29 @@ export function PrayerTimes() {
       <p className="muted small mt8" data-notr>{web ? <>সময়ের সূত্র: <a href={web.source} target="_blank" rel="noopener noreferrer">muslimbangla.com</a> (আজকের সময়সূচি)।</> : "muslimbangla.com থেকে এখন সময় আনা যায়নি, তাই সময় এখানে হিসাব করা হয়েছে: ইসলামিক ফাউন্ডেশন বাংলাদেশের পদ্ধতি (ফজর ও এশা ১৮°, আসর হানাফি), ১-২ মিনিট পার্থক্য হতে পারে।"} সাউন্ডের জন্য প্যানেলটা খোলা রাখুন এবং একবার পেজে ক্লিক করুন।</p>
     </div>
   </div>;
+}
+
+/* the panel header, between the name and the profile: the prayer time now, its jamaat, the time left and the next prayer */
+const NAMES = { fajr: "ফজর", dhuhr: "যোহর", asr: "আসর", maghrib: "মাগরিব", isha: "এশা" };
+const bnN = x => String(x).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+export function PrayerBar() {
+  const j = J(), { T } = useToday(j.city), [, t] = React.useState(0);
+  React.useEffect(() => { const i = setInterval(() => t(x => x + 1), 30000); return () => clearInterval(i); }, []);
+  const n = bdNow(), m = n.min;
+  // the parts of the day: each prayer until the next one starts (Fajr until sunrise; then a gap until Dhuhr)
+  const parts = [["fajr", T.fajr, T.sunrise], [null, T.sunrise, T.dhuhr], ["dhuhr", T.dhuhr, T.asr], ["asr", T.asr, T.maghrib], ["maghrib", T.maghrib, T.isha], ["isha", T.isha, T.fajr + 1440]];
+  let cur = parts.find(([, a, b]) => m >= a && m < b) || (m < T.fajr ? ["isha", T.isha - 1440, T.fajr] : parts[5]);
+  const [k, a, b] = cur, left = Math.max(0, Math.round(b - m)), pct = Math.min(100, Math.max(0, ((m - a) / (b - a)) * 100));
+  const order = ["fajr", "dhuhr", "asr", "maghrib", "isha"], nextK = k ? order[(order.indexOf(k) + 1) % 5] : "dhuhr";
+  const friday = n.friday && j.jumuah, label = x => (x === "dhuhr" && friday ? "জুমা" : NAMES[x]);
+  const jam = k ? (k === "dhuhr" && friday ? toMin(j.jumuah) : jamaatOf(k, T, j)) : null, nextJam = nextK === "dhuhr" && friday ? toMin(j.jumuah) : jamaatOf(nextK, T, j);
+  const period = k === "fajr" ? "dawn" : !k || k === "dhuhr" ? "day" : k === "asr" ? "noon" : k === "maghrib" ? "dusk" : "night";
+  const city = (CITIES.find(c => c[0] === (j.city || "dhaka")) || CITIES[0])[1];
+  const lh = left >= 60 ? `${bnN(Math.floor(left / 60))} ঘ ${bnN(left % 60)} মি` : `${bnN(left)} মি`;
+  return <button type="button" className={`pbar ${period}`} onClick={() => { location.hash = "#dashboard/prayer"; }} title="নামাজের সময়সূচি" data-notr>
+    <span className="pbar-now"><small>{city} · {bnN(n.day.split("-").reverse().join("/"))}</small>
+      <b>{k ? label(k) : "সূর্যোদয়ের পর"}</b><span className="pbar-t">{k ? hm(a) : hm(T.sunrise)}{jam != null && <em>জামাত {hm(jam)}</em>}</span></span>
+    <span className="pbar-side"><span className="pbar-track"><i style={{ width: `${pct}%` }} /></span><small>{k ? `বাকি ${lh}` : `যোহর আসতে ${lh}`}</small>
+      <span className="pbar-next">পরের: <b>{label(nextK)}</b> {hm(T[nextK])}{nextJam != null && <> · জামাত {hm(nextJam)}</>}</span></span>
+  </button>;
 }

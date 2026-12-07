@@ -1760,3 +1760,22 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .salah-alarm>svg{width:30px;height:30px;flex:none}
 .salah-alarm div{display:flex;flex-direction:column;gap:2px}
 .salah-alarm .btn.pri{background:#fff;color:#0b5d3a;border-color:#fff;font-weight:700;white-space:nowrap}
+/* header: the prayer time now */
+.pbar{margin:0 auto;display:flex;align-items:stretch;gap:0;border:0;padding:0;border-radius:14px;overflow:hidden;cursor:pointer;color:#fff;font:inherit;text-align:start;min-width:0;max-width:560px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.pbar.dawn{background:linear-gradient(120deg,#1e3a8a,#7c5cbf 60%,#f0a37a)}
+.pbar.day{background:linear-gradient(120deg,#0ea5e9,#2563eb)}
+.pbar.noon{background:linear-gradient(120deg,#f59e0b,#d97706 55%,#b45309)}
+.pbar.dusk{background:linear-gradient(120deg,#7c2d12,#c2410c 45%,#4c1d95)}
+.pbar.night{background:linear-gradient(120deg,#0f172a,#1e3a8a)}
+.pbar-now{display:flex;flex-direction:column;justify-content:center;padding:6px 14px;min-width:0}
+.pbar-now small{font-size:10.5px;opacity:.85;letter-spacing:.02em;white-space:nowrap}
+.pbar-now b{font-size:19px;line-height:1.15}
+.pbar-t{font-size:13px;white-space:nowrap;display:flex;gap:8px;align-items:baseline}
+.pbar-t em{font-style:normal;font-size:11.5px;padding:1px 7px;border-radius:20px;background:rgba(255,255,255,.22)}
+.pbar-side{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:6px 14px;background:rgba(0,0,0,.28);min-width:170px}
+.pbar-track{display:block;height:6px;border-radius:6px;background:linear-gradient(90deg,#0f3d3e,#d4a24c 60%,#c0392b);position:relative;overflow:hidden}
+.pbar-track i{position:absolute;inset:0 auto 0 0;background:rgba(255,255,255,.45);border-right:2px solid #fff}
+.pbar-side small{font-size:11px;opacity:.9;white-space:nowrap}
+.pbar-next{font-size:11.5px;white-space:nowrap;opacity:.95}
+@media (max-width:1100px){.pbar-side{display:none}}
+@media (max-width:760px){.pbar{max-width:none;order:3;width:100%;margin:6px 0 0;border-radius:10px}.pbar-side{display:flex;min-width:0}.topbar{flex-wrap:wrap}}
