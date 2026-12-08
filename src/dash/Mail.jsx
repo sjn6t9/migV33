@@ -110,7 +110,7 @@ export function MailBox({ office }) {
   return <>
     <div className="row mb12"><h2 className="grow"><LuMail /> Mail</h2><button className="btn pri" onClick={() => { ui.mailCompose = true; commit(); }}><LuPlus /> New mail</button></div>
     <p className="muted">{office ? "Mail with the agents. Attach PDF, JPG and other documents; the agent gets it in their panel and by email." : "Write to the office and send documents (PDF, JPG and more). The office's mail comes here too."}</p>
-    <div className="row mb12 wrap"><div className="mr-seg" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}<span>{n}</span></button>)}</div>
+    <div className="row mb12 wrap mail-bar"><div className="mr-seg" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}<span>{n}</span></button>)}</div>
       <span className="grow" /><div className="search-in"><LuSearch /><input type="search" placeholder="Search mail" value={q} onChange={e => setQ(e.target.value)} /></div></div>
     {shown.length ? <ul className="mail-list">{shown.map(t => <li key={t.id} className={t.unread ? "unread" : ""}><button type="button" onClick={() => setOpen(t.id)}>
       <span className="mail-who" data-notr>{office ? agentLabel(user(t.agentId)) : t.last.dir === "out" ? "Mam & Mam Overseas Ltd." : "You"}{t.n > 1 && <small className="muted"> ({t.n})</small>}</span>

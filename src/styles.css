@@ -1720,7 +1720,7 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .mail-chips .chip button{border:0;background:none;color:var(--muted);cursor:pointer;display:inline-flex;padding:2px;border-radius:50%}
 .mail-chips .chip button:hover{background:var(--line);color:var(--ink)}
 .mail-msg>header,.mail-msg>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
-@media (max-width:640px){.mr-seg{max-width:100%;overflow-x:auto}.mr-seg button{white-space:nowrap}}
+@media (max-width:640px){.mr-seg{max-width:100%;min-width:0;overflow-x:auto}.mail-bar{width:100%;min-width:0}.mail-bar .search-in{flex:1 1 100%;display:flex}.mail-bar .grow{display:none}.mr-seg button{white-space:nowrap}}
 .mail-to-fixed{background:var(--soft);color:var(--ink);font-weight:600;cursor:default}
 /* agent picker: registered agents and the agent list */
 .ag-in{position:relative;display:block;min-width:0}
