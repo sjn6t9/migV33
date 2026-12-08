@@ -87,7 +87,14 @@ function officeRows(list, key, pendingToo) {
       out.push({ id: e.id, date: e.date, details: `${e.desc} — moved ${m.amount > 0 ? `from ${methodText(e.from)}` : `to ${methodText(e.to)}`}`, ref: e.ref, at: e.at, rate: m.h.via ? m.h.via.toUpperCase() : "TRANSFER", debit: m.amount > 0 ? e.amount : 0, credit: m.amount < 0 ? e.amount : 0, manual: !e.auto, pending: pend || e.status === "rejected", sub, e });
       continue;
     }
-    const h = holderOf(e.method); if (key ? h.key !== key : h.kind === "person") continue; // money with the MD / Directors / Chairman is theirs until they give it to the office
+    const h = holderOf(e.method); if (key && h.key !== key) continue;
+    if (!key && h.kind === "person") { // money a boss took (or paid) himself: the Main account shows it and, on the next line, that it stayed with the boss — it does not count here
+      const who = personName(h.k), desc = e.give ? `${e.give.loan ? "Loan" : "Payment"} to ${e.give.name} · ${e.desc}` : e.back ? `Loan paid back by ${e.back.name} · ${e.desc}` : e.desc, inn = e.type === "in";
+      const base = { date: e.date, at: e.at, ref: e.ref, rate: h.via ? h.via.toUpperCase() : "", manual: false, auto: e.auto, pending: pend || e.status === "rejected", e };
+      out.push({ ...base, id: e.id, manual: !e.auto, details: desc, debit: inn ? e.amount : 0, credit: inn ? 0 : e.amount, sub: [inn ? `Received by ${who}` : `Paid by ${who}`, sub].filter(Boolean).join(" · ") });
+      out.push({ ...base, id: e.id + "~b", details: inn ? `Kept by ${who} — in the boss's account, not in the Main account` : `Paid by ${who} from the boss's account — not from the Main account`, debit: inn ? 0 : e.amount, credit: inn ? e.amount : 0, sub: "Boss's account", boss: true });
+      continue;
+    }
     out.push({ id: e.id, date: e.date, at: e.at, details: e.give ? `${e.give.loan ? "Loan" : "Payment"} to ${e.give.name} · ${e.desc}` : e.back ? `Loan paid back by ${e.back.name} · ${e.desc}` : e.desc, ref: e.ref, rate: h.kind === "person" ? h.via.toUpperCase() : way(e.method), debit: e.type === "in" ? e.amount : 0, credit: e.type === "out" ? e.amount : 0, manual: !e.auto, auto: e.auto, pending: pend || e.status === "rejected",
       sub: [h.kind === "person" && !key && `With ${personName(h.k)}`, sub].filter(Boolean).join(" · "), e });
   }
