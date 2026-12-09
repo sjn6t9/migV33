@@ -493,3 +493,21 @@ button.sr-who{border-radius:10px;margin:-3px;padding:3px}button.sr-who:hover{bac
 @media (max-width:520px){.xpd-list li{grid-template-columns:26px 1fr auto}.xpd-t{grid-column:2;grid-row:2;font-size:11px}.xpd-w{grid-column:2}.xpd-x{grid-row:1/3;grid-column:3}.xpd-ic{grid-row:1/3}}
 .rail .me-card-w button.me-xp,.me-card-w button.me-xp{display:block;width:100%;text-align:center;font-size:12.5px;font-weight:600;color:var(--brand);padding:5px 8px;border-radius:10px;white-space:normal}
 :root[data-theme="dark"] .idn-gold .idn-name{background-image:linear-gradient(100deg,#d4a017 0%,#f5c542 30%,#fff1a8 50%,#f5c542 70%,#d4a017 100%)}
+
+/* agents' IDs: the colour of their level */
+.idn-agent{--idc:#8a5a2b}
+.idn-agent.tier-silver{--idc:#6b7a8c}.idn-agent.tier-gold{--idc:#b8860b}.idn-agent.tier-emerald{--idc:#0f9d6b}.idn-agent.tier-violet{--idc:#7b4fd6}.idn-agent.tier-ruby{--idc:#c2185b}
+:root[data-theme="dark"] .idn-agent{--idc:#d9a46b}:root[data-theme="dark"] .idn-agent.tier-silver{--idc:#b7c3d1}:root[data-theme="dark"] .idn-agent.tier-gold{--idc:#f0bd3a}:root[data-theme="dark"] .idn-agent.tier-emerald{--idc:#3ad19a}:root[data-theme="dark"] .idn-agent.tier-violet{--idc:#ad8cff}:root[data-theme="dark"] .idn-agent.tier-ruby{--idc:#ff6f9f}
+.idn-agent .idn-lv{border-color:var(--idc);color:var(--idc)}
+.xpbar.idn-agent .xpbar-b i{background:var(--idc)}
+
+/* who prayed */
+.wp-tbl th{text-align:center;white-space:nowrap}.wp-tbl th:first-child{text-align:start}
+.wp-tbl th small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+.wp-tbl td.wp-c{text-align:center}
+.wp-who{display:flex;align-items:center;gap:8px;min-width:0}
+.wp-yes{display:inline-flex;flex-direction:column;align-items:center;gap:1px;color:#b8860b;font-weight:700}
+.wp-yes svg{width:22px;height:22px;padding:3px;border-radius:50%;background:linear-gradient(135deg,#ffe27a,#d4a017);color:#3a2800}
+.wp-yes small{font-size:10.5px;color:var(--muted);font-weight:500}
+.wp-no svg{width:22px;height:22px;padding:4px;border-radius:50%;background:color-mix(in srgb,#d93025 14%,transparent);color:#d93025}
+.wp-now{font-size:11.5px;color:var(--brand);font-weight:600}

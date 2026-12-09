@@ -9,7 +9,7 @@ import { LuMail, LuLayoutDashboard, LuUser, LuUsers, LuStamp, LuBriefcase, LuWal
 import { store, commit, worker, job, live, money, fdate, bdtFmt, balanceOf, unread, now, COUNTRIES, CL_DOCS, PAY_METHODS, loadState } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, withdraw, readUpload, act, DOC_TYPES, downloadFile, cardFileName } from "../actions.js";
 import { LuShieldCheck, LuDownload, LuMaximize2, LuMinimize2, LuRefreshCw, LuSearch, LuFileText, LuBanknote, LuCirclePlus, LuX } from "react-icons/lu";
-import { FilePick, Rail, Tiles, Pill, Pipe, ClPipe, Empty, CardDownload, Avatar } from "../ui.jsx";
+import { FilePick, Rail, Tiles, Pill, Pipe, ClPipe, Empty, CardDownload, Avatar, MeCard } from "../ui.jsx";
 import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
 import { PreEcCheck } from "./PreEc.jsx";
 import { JobSlides } from "./JobSlides.jsx";
@@ -224,7 +224,7 @@ export function Agent({ u }) {
   return (
     <div className="wrap dash">
       <PrayerAlarm />
-      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, myWorkers], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["mail", "Mail", LuMail, mailUnread(false)], ["account", "Account", LuWallet], ["prayer", "Prayer times", LuMoonStar]]} />
+      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, myWorkers], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["mail", "Mail", LuMail, mailUnread(false)], ["account", "Account", LuWallet], ["prayer", "Prayer times", LuMoonStar]]} head={<MeCard />} />
       <div className="panel">{body}</div>
     </div>
   );

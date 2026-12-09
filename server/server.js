@@ -221,6 +221,7 @@ const cleanUser = (u, full) => {
   if (x.agent?.docs) x.agent = { ...x.agent, docs: Object.fromEntries(Object.entries(x.agent.docs).map(([k, v]) => [k, fileRef(v)])) };
   if (!full) { delete x.email; if (x.profile) delete x.profile.passportFile; if (x.agent) x.agent = { business: x.agent.business, phone: x.agent.phone }; delete x.perms; }
   if (isStaffRole(u)) x.idc = idCard(u); // badge, level, username, title
+  else if (u.role === "agent") x.idc = agentCard(u); // agents: level and XP
   return x;
 };
 const cleanCl = c => ({ ...c, files: c.files ? { passport: fileRef(c.files.passport), visa: fileRef(c.files.visa), contract: fileRef(c.files.contract), others: (c.files.others || []).map(fileRef) } : c.files, card: c.card ? { ...c.card, data: `/api/files/${c.card.id}` } : null, payment: c.payment ? { ...c.payment, file: fileRef(c.payment.file) } : null });
@@ -239,6 +240,7 @@ function viewFor(u) {
   pub.notifications = db.notifications.filter(n => n.uid === u.id).slice(0, 200);
   const addUsers = (list, full = true) => { for (const x of list) if (x && !pub.users.some(y => y.id === x.id)) pub.users.push(cleanUser(x, full)); };
   pub.users = pub.users.filter(x => x.id !== u.id); addUsers([u]);
+  if (u.role === "agent") { const dd = bdDay(); if (!(u.xpDays ||= []).includes(dd)) { u.xpDays.push(dd); if (u.xpDays.length > 3000) u.xpDays.splice(0, u.xpDays.length - 3000); agXpMemo.key = ""; save(); } } // a day in the panel: +50 XP
   if (isStaffRole(u) || u.role === "agent") { pub.myJamaat = u.jamaat || null; // prayer times: this person's mosque
     const dd = bdDay(); pub.mySalah = (db.salah || []).filter(e => e.uid === u.id && e.day === dd).map(e => e.slot); } // prayers already answered today (any device)
   if (u.role === "candidate") {
@@ -3176,6 +3178,27 @@ function xpAll() {
     map[uid] = { xp, ...levelOf(xp), parts: { login: w.days.size * 10, work: w.work * 50, replies: w.replies.size * 10, office: w.office, salah: sal } }; }
   xpMemo = { key, map }; return map;
 }
+/* ---- agent XP and levels (same level steps as staff) ----
+   each day in the panel 50 · each BMET clearance file the agent sends 100 · "আমি নামাজ পড়বো" 500 */
+const AG_XP = { day: 50, cl: 100 };
+let agXpMemo = { key: "", map: null };
+function agXpAll() {
+  const key = `${REV}|${bdDay()}`; if (agXpMemo.key === key) return agXpMemo.map;
+  const map = {}, ids = new Set(db.users.filter(x => x.role === "agent").map(x => x.id));
+  const W = uid => (map[uid] ||= { days: new Set(user(uid)?.xpDays || []), cl: 0, salah: 0 });
+  for (const uid of ids) W(uid);
+  for (const e of db.agentLog) if (ids.has(e.agentId)) W(e.agentId).days.add(bdDate(e.at));
+  for (const c of db.clearances) if (c.via === "agent" && ids.has(c.agentId)) W(c.agentId).cl++;
+  for (const e of db.salah || []) if (ids.has(e.uid)) W(e.uid).salah++;
+  for (const [uid, w] of Object.entries(map)) { const p = { login: w.days.size * AG_XP.day, clearance: w.cl * AG_XP.cl, salah: w.salah * SALAH_XP }, xp = p.login + p.clearance + p.salah;
+    map[uid] = { xp, ...levelOf(xp), parts: p }; }
+  agXpMemo = { key, map }; return map;
+}
+function agentCard(x) {
+  if (!x || x.role !== "agent") return null;
+  const l = agXpAll()[x.id] || { xp: 0, ...levelOf(0) };
+  return { kind: "agent", username: "", title: "Agent", photo: x.photo?.id ? `/api/files/${x.photo.id}` : "", level: l.level, xp: l.xp, into: l.into, need: l.need, parts: l.parts, goldUntil: x.goldUntil && x.goldUntil > now() ? x.goldUntil : "" };
+}
 /* what is shown with a staff / admin name: badge kind, level (and XP for staff), username, job title */
 const nameKey = n => String(n || "").toLowerCase().replace(/^(md\.?|mohammad|mohammed|muhammad)\s+/, "").replace(/[^a-z]/g, "");
 /* an admin / staff ID not linked to an Expert Team profile is linked by itself when exactly one unlinked profile has the same name */
@@ -3187,6 +3210,7 @@ function teamOf(x) {
   return null;
 }
 function idCard(x) {
+  if (x?.role === "agent") return agentCard(x);
   if (!x || !isStaffRole(x)) return null;
   const m = teamOf(x);
   // name, photo and designation come from the Expert Team profile the ID is linked to
@@ -4141,16 +4165,35 @@ A["prayer.go"] = async (d, u) => {
   const until = new Date(Date.parse(day + "T00:00:00Z") - 6 * 3600e3 + um * 60e3).toISOString();
   db.salah.push({ id: id("sl"), uid: u.id, day, p, slot, at: now(), until });
   if (db.salah.length > 60000) db.salah.splice(0, db.salah.length - 60000);
-  u.goldUntil = until; xpMemo.key = "";
-  return { msg: isStaffRole(u) ? `+${SALAH_XP} XP · may Allah accept your ${SALAH[p]} prayer.` : `May Allah accept your ${SALAH[p]} prayer.`, xp: isStaffRole(u) ? SALAH_XP : 0, goldUntil: until };
+  u.goldUntil = until; xpMemo.key = ""; agXpMemo.key = "";
+  return { msg: `+${SALAH_XP} XP · may Allah accept your ${SALAH[p]} prayer.`, xp: SALAH_XP, goldUntil: until };
+};
+/* who prayed today (pressed "আমি নামাজ পড়বো") and who did not: staff and admins see the office and the agents */
+A["prayer.who"] = async (d, u) => {
+  must(isStaffRole(u), "Not allowed.", 403);
+  const day = okDate(d.day) || bdDay(), at = iso => new Date(Date.parse(iso) + 6 * 3600e3).toISOString().slice(11, 16);
+  const done = {}; for (const e of db.salah) if (e.day === day) (done[e.uid] ||= {})[e.slot] = { p: e.p, t: at(e.at) };
+  const row = x => ({ id: x.id, name: x.role === "agent" ? x.agent?.business || x.name : x.name, full: x.role === "agent" ? x.name : "", role: x.role, idc: idCard(x), photo: idCard(x)?.photo || (x.photo?.id ? `/api/files/${x.photo.id}` : ""), done: done[x.id] || {} });
+  const office = db.users.filter(x => isStaffRole(x) && x.status !== "suspended").map(row);
+  const agents = db.users.filter(x => x.role === "agent" && x.status === "active").map(row);
+  return { day, today: bdDay(), office, agents };
 };
 /* the XP an admin / staff ID earned on one day, item by item (admins see anyone's; staff their own) */
 A["xp.day"] = async (d, u) => {
-  must(isStaffRole(u), "Not allowed.", 403);
-  const x = user(d.id || u.id); must(x && isStaffRole(x), "Not found.");
+  must(u && (isStaffRole(u) || u.role === "agent"), "Not allowed.", 403);
+  const x = user(d.id || u.id); must(x && (isStaffRole(x) || x.role === "agent"), "Not found.");
   must(x.id === u.id || u.role === "admin", "Only an admin can see another person's XP.", 403);
   const day = okDate(d.day) || bdDay(), bdT = iso => new Date(Date.parse(iso) + 6 * 3600e3).toISOString(), at = iso => bdT(iso).slice(11, 16);
   const items = [];
+  if (x.role === "agent") {
+    const first = db.agentLog.find(e => e.agentId === x.id && bdDate(e.at) === day);
+    if ((x.xpDays || []).includes(day) || first) items.push({ t: first ? at(first.at) : "", kind: "login", what: "Opened the agent panel today", xp: AG_XP.day });
+    for (const c of db.clearances) if (c.via === "agent" && c.agentId === x.id && bdDate(c.created) === day) { const w = worker(c.workerId);
+      items.push({ t: at(c.created), kind: "work", area: "BMET clearance", what: [w?.name, w?.passport, c.country].filter(Boolean).join(" · ") || "Clearance file sent", xp: AG_XP.cl }); }
+    for (const e of db.salah) if (e.uid === x.id && e.day === day) items.push({ t: at(e.at), kind: "salah", what: `${SALAH[e.p]} prayer · "আমি নামাজ পড়বো"`, xp: SALAH_XP });
+    items.sort((a, b) => (a.t || "00:00").localeCompare(b.t || "00:00"));
+    return { id: x.id, name: x.agent?.business || x.name, idc: agentCard(x), day, items, total: items.reduce((s, i) => s + i.xp, 0) };
+  }
   const signedIn = db.staffLog.some(e => e.uid === x.id && bdDate(e.at) === day) || !!(ATT.marks?.[x.id]?.[day]);
   if (signedIn) items.push({ t: "", kind: "login", what: "Signed in / at work today", xp: 10 });
   for (const e of db.staffLog) if (e.uid === x.id && bdDate(e.at) === day && xpWork(e)) items.push({ t: at(e.at), kind: "work", area: e.area, what: e.detail, xp: 50 });

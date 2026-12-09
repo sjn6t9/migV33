@@ -2,7 +2,9 @@
    person's city, beside the jamaat time of their own mosque (which they set themselves). From 5 minutes before a jamaat a
    sound plays every 30 seconds until they press "আমি নামাজ পড়বো". */
 import React from "react";
-import { LuSave, LuVolume2, LuVolumeX, LuMoonStar, LuSun, LuMoon } from "react-icons/lu";
+import { LuSave, LuVolume2, LuVolumeX, LuMoonStar, LuSun, LuMoon, LuCheck, LuX, LuChevronLeft, LuChevronRight, LuUsers } from "react-icons/lu";
+import { Avatar, IdName } from "../ui.jsx";
+import { openModal } from "../actions.js";
 import { store } from "../store.js";
 import { act } from "../actions.js";
 import { tone } from "../sound.js";
@@ -98,6 +100,7 @@ export function PrayerTimes() {
         {saved && <span className={`small ${saved === "err" ? "bad" : "muted"}`} data-notr>{saved === "…" ? "সেভ হচ্ছে…" : saved === "ok" ? "✓ সেভ হয়েছে" : "সেভ হয়নি, আবার চেষ্টা করুন"}</span>}</div>
       <p className="muted small mt8" data-notr>{web ? <>সময়ের সূত্র: <a href={web.source} target="_blank" rel="noopener noreferrer">muslimbangla.com</a> (আজকের সময়সূচি)।</> : "muslimbangla.com থেকে এখন সময় আনা যায়নি, তাই সময় এখানে হিসাব করা হয়েছে: ইসলামিক ফাউন্ডেশন বাংলাদেশের পদ্ধতি (ফজর ও এশা ১৮°, আসর হানাফি), ১-২ মিনিট পার্থক্য হতে পারে।"} সাউন্ডের জন্য প্যানেলটা খোলা রাখুন এবং একবার পেজে ক্লিক করুন।</p>
     </div>
+    {["admin", "staff"].includes((store.S.users || []).find(x => x.id === store.S.session)?.role) && <WhoPrayed T={T} />}
   </div>;
 }
 
@@ -134,5 +137,39 @@ export function PrayerBar() {
           ? <><span className="pcard-big">{hm(k ? jam : nextJam)}</span><small>{k && toJam != null ? (toJam > 0 ? `জামাত আসতে ${toJam >= 60 ? `${bnN(Math.floor(toJam / 60))} ঘ ` : ""}${bnN(toJam % 60)} মি` : "জামাত হয়ে গেছে") : "মসজিদের সময়"}</small></>
           : <><span className="pcard-big none">—</span><small>সময় দিন</small></>}</span>
     </button>
+  </div>;
+}
+
+/* who prayed (pressed "আমি নামাজ পড়বো") and who did not, prayer by prayer: for admins and staff, the office and the agents */
+const SLOTS = [["fajr", "ফজর"], ["dhuhr", "যোহর"], ["asr", "আসর"], ["maghrib", "মাগরিব"], ["isha", "এশা"]];
+const t12 = x => { const [h, m] = x.split(":").map(Number); return bnN(`${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}`); };
+function WhoPrayed({ T }) {
+  const [day, setDay] = React.useState(""), [d, setD] = React.useState(null), [who, setWho] = React.useState("office"), [, tick] = React.useState(0);
+  const load = React.useCallback(() => act("prayer.who", { day }, { quiet: true }).then(r => r && !r.error && setD(r)), [day]);
+  React.useEffect(() => { setD(null); load(); const i = setInterval(load, 60000); return () => clearInterval(i); }, [load]);
+  React.useEffect(() => { const i = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(i); }, []);
+  const today = d?.today, cur = d?.day, isToday = cur && cur === today, n = bdNow();
+  const shift = k => setDay(new Date(Date.parse((cur || today) + "T00:00:00Z") + k * 864e5).toISOString().slice(0, 10));
+  // a prayer counts as missed once its time is over (today: when the next prayer time has started)
+  const ends = { fajr: T.sunrise, dhuhr: T.asr, asr: T.maghrib, maghrib: T.isha, isha: 1440 };
+  const state = (r, k) => r.done[k] ? "yes" : !isToday ? "no" : n.min >= ends[k] ? "no" : n.min >= T[k] ? "now" : "later";
+  const list = d ? d[who] : [], admin = (store.S.users || []).find(x => x.id === store.S.session)?.role === "admin";
+  const count = k => list.filter(r => r.done[k]).length;
+  const label = cur ? new Date(cur + "T00:00:00Z").toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }) : "…";
+  const fri = cur && new Date(cur + "T00:00:00Z").getUTCDay() === 5;
+  return <div className="card mt16 wp">
+    <div className="row between wrap"><h3 className="row6" data-notr><LuUsers /> কে নামাজ পড়েছে</h3>
+      <div className="mr-seg" role="tablist">{[["office", "অফিস"], ["agents", "এজেন্ট"]].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={who === k} className={who === k ? "on" : ""} onClick={() => setWho(k)} data-notr>{l}<span>{d ? d[k].length : 0}</span></button>)}</div></div>
+    <div className="sr-nav mt8"><button type="button" className="btn sm" onClick={() => shift(-1)} disabled={!d}><LuChevronLeft /> Previous day</button>
+      <b className="sr-when" data-notr>{isToday ? "আজ · " : ""}{label}</b>
+      <button type="button" className="btn sm" onClick={() => shift(1)} disabled={!d || isToday}>Next day <LuChevronRight /></button></div>
+    <p className="muted small mt8" data-notr>যারা জামাতের সময় "আমি নামাজ পড়বো" চেপেছে তাদের পাশে ✓ আর চাপার সময়; ওয়াক্ত শেষ হয়ে গেলে যারা চাপেনি তাদের পাশে ✗। {admin ? "নামে ক্লিক করলে সেদিন কোন কাজে কত XP পেয়েছে তা দেখা যাবে।" : "নিজের নামে ক্লিক করলে সেদিনের XP দেখা যাবে।"}</p>
+    {!d ? <p className="muted mt12">Loading…</p> : !list.length ? <p className="muted mt12" data-notr>কেউ নেই।</p> :
+    <div className="tbl mt8"><table className="wp-tbl"><thead><tr><th data-notr>নাম</th>{SLOTS.map(([k, l]) => <th key={k} data-notr>{k === "dhuhr" && fri ? "জুমা" : l}<small className="num">{bnN(count(k))}/{bnN(list.length)}</small></th>)}</tr></thead>
+      <tbody>{list.map(r => <tr key={r.id}>
+        <td>{(() => { const inner = <><Avatar name={r.name} src={r.photo} size={30} gold={r.idc?.goldUntil} />{r.idc ? <IdName name={r.name} idc={r.idc} compact title={false} /> : <b data-notr>{r.name}</b>}</>;
+          return admin || r.id === store.S.session ? <button type="button" className="xp-link wp-who" onClick={() => openModal("xpDay", { id: r.id })}>{inner}</button> : <span className="wp-who">{inner}</span>; })()}</td>
+        {SLOTS.map(([k]) => { const s = state(r, k); return <td key={k} className={`wp-c ${s}`}>{s === "yes" ? <span className="wp-yes"><LuCheck /><small className="num">{t12(r.done[k].t)}</small></span> : s === "no" ? <span className="wp-no" title="পড়েনি"><LuX /></span> : s === "now" ? <span className="wp-now" data-notr>চলছে</span> : <span className="muted">—</span>}</td>; })}
+      </tr>)}</tbody></table></div>}
   </div>;
 }

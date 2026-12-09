@@ -284,10 +284,11 @@ export const levelTier = lv => (lv >= 11 ? "ruby" : lv >= 9 ? "violet" : lv >= 7
 export function IdName({ name, idc, compact = false, title = true, as: Tag = "span" }) {
   if (!idc) return <Tag className="idn" data-notr>{name}</Tag>;
   // admin: the blue of the Verified badge; staff: the green of the S badge
-  return <Tag className={`idn idn-${idc.kind === "admin" ? "admin" : "staff"}${compact ? " compact" : ""}${goldOn(idc.goldUntil) ? " idn-gold" : ""}`}>
+  const kind = idc.kind === "admin" ? "admin" : idc.kind === "agent" ? `agent tier-${levelTier(idc.level)}` : "staff";
+  return <Tag className={`idn idn-${kind}${compact ? " compact" : ""}${goldOn(idc.goldUntil) ? " idn-gold" : ""}`}>
     <span className="idn-top"><b className="idn-name" data-notr>{name}</b>
       <RoleBadges role={idc.kind} size={compact ? 15 : 17} />
-      <span className="idn-lv" title={idc.kind === "staff" ? `${idc.xp} XP` : undefined}>Lv {idc.level}</span></span>
+      <span className="idn-lv" title={idc.kind !== "admin" ? `${idc.xp} XP` : undefined}>Lv {idc.level}</span></span>
     {idc.username && <span className="idn-user" data-notr>@{idc.username}</span>}
     {title && idc.title && <span className="idn-title">{idc.title}</span>}
   </Tag>;
@@ -298,7 +299,7 @@ const xpShort = n => { n = Number(n) || 0; return n >= 1e6 ? `${+(n / 1e6).toFix
 export function XpBar({ idc }) {
   if (!idc || idc.need == null) return null;
   const pct = idc.need ? Math.min(100, Math.round((idc.into / idc.need) * 100)) : 100;
-  return <div className={`xpbar idn-${idc.kind === "admin" ? "admin" : "staff"}`} title={`${idc.xp} XP in all`}>
+  return <div className={`xpbar idn-${idc.kind === "admin" ? "admin" : idc.kind === "agent" ? `agent tier-${levelTier(idc.level)}` : "staff"}`} title={`${idc.xp} XP in all`}>
     <div className="xpbar-t"><span>Lv {idc.level}</span><span className="num xpbar-n">{xpShort(idc.into)} / {xpShort(idc.need)} XP</span><span>{idc.max ? "Max" : `Lv ${idc.level + 1}`}</span></div>
     <div className="xpbar-b"><i style={{ width: `${pct}%` }} /></div>
   </div>;
@@ -309,8 +310,8 @@ export function MeCard() {
   const u = me(); if (!u?.idc) return null;
   const photo = u.idc.photo || (store.S.team || []).find(m => m.id === u.memberId)?.photo?.data;
   // a click on one's own name opens one's own Settings
-  const open = () => { store.ui.tab[u.role] = "mysettings"; store.ui.railOpen = false; go("dashboard"); touch(); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  return <div className="me-card-w"><button type="button" className="me-card me-card-link" onClick={open} title="My settings" aria-label={`${u.name}: open my settings`}><Avatar name={u.name} src={photo} size={44} gold={u.idc.goldUntil} /><span className="me-card-x"><IdName name={u.name} idc={u.idc} /></span><XpBar idc={u.idc} /></button>
+  const open = () => { store.ui.tab[u.role] = u.role === "agent" ? "profile" : "mysettings"; store.ui.railOpen = false; go("dashboard"); touch(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  return <div className="me-card-w"><button type="button" className="me-card me-card-link" onClick={open} title={u.role === "agent" ? "Agent profile" : "My settings"} aria-label={`${u.name}: open ${u.role === "agent" ? "my profile" : "my settings"}`}><Avatar name={u.name} src={photo} size={44} gold={u.idc.goldUntil} /><span className="me-card-x"><IdName name={u.role === "agent" ? u.agent?.business || u.name : u.name} idc={u.idc} /></span><XpBar idc={u.idc} /></button>
     <XpDayBtn id={u.id} className="me-xp">আজ কী কাজে কত XP পেলাম</XpDayBtn></div>;
 }
 /** a button that opens the XP someone earned today, item by item */
