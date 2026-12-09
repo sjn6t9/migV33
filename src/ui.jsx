@@ -6,7 +6,7 @@ import {
   LuHeartPulse, LuShield, LuSparkles, LuWheat, LuShoppingBag, LuMonitor, LuStar, LuDownload, LuBadgeCheck, LuMenu, LuChevronDown
 } from "react-icons/lu";
 import { store, touch, me, company, money, num, bdtMin, isHourly, fdate, bdtFmt, LABEL, STAGES, CL_STAGES } from "./store.js";
-import { toggleSave, downloadFile, cardFileName, go, act } from "./actions.js";
+import { toggleSave, downloadFile, cardFileName, go, act, openModal } from "./actions.js";
 import { ShareButton } from "./Share.jsx";
 import { SITE } from "./site.js";
 
@@ -220,7 +220,10 @@ export function Stars({ n }) {
   return <span className="stars" aria-label={`${n} out of 5`}>{[1, 2, 3, 4, 5].map(i => <LuStar key={i} className={i <= n ? "on" : ""} />)}</span>;
 }
 /* Initials avatar drawn with CSS; no photo or icon file needed */
-export function Avatar({ name, size = 56, src }) {
+/** the golden ring after "আমি নামাজ পড়বো": until the next prayer time */
+export const goldOn = until => !!until && Date.parse(until) > Date.now();
+export function Avatar({ name, size = 56, src, gold }) {
+  if (goldOn(gold)) return <span className="av-gold" style={{ width: size, height: size }} title="নামাজের পর · গোল্ডেন" data-notr><Avatar name={name} size={size} src={src} /></span>;
   if (src) return <img className="avatar photo" src={src} alt="" width={size} height={size} style={{ width: size, height: size }} />;
   const ini = String(name || "?").replace(/\(.*?\)/g, "").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
   return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden="true">{ini}</span>;
@@ -281,7 +284,7 @@ export const levelTier = lv => (lv >= 11 ? "ruby" : lv >= 9 ? "violet" : lv >= 7
 export function IdName({ name, idc, compact = false, title = true, as: Tag = "span" }) {
   if (!idc) return <Tag className="idn" data-notr>{name}</Tag>;
   // admin: the blue of the Verified badge; staff: the green of the S badge
-  return <Tag className={`idn idn-${idc.kind === "admin" ? "admin" : "staff"}${compact ? " compact" : ""}`}>
+  return <Tag className={`idn idn-${idc.kind === "admin" ? "admin" : "staff"}${compact ? " compact" : ""}${goldOn(idc.goldUntil) ? " idn-gold" : ""}`}>
     <span className="idn-top"><b className="idn-name" data-notr>{name}</b>
       <RoleBadges role={idc.kind} size={compact ? 15 : 17} />
       <span className="idn-lv" title={idc.kind === "staff" ? `${idc.xp} XP` : undefined}>Lv {idc.level}</span></span>
@@ -307,7 +310,12 @@ export function MeCard() {
   const photo = u.idc.photo || (store.S.team || []).find(m => m.id === u.memberId)?.photo?.data;
   // a click on one's own name opens one's own Settings
   const open = () => { store.ui.tab[u.role] = "mysettings"; store.ui.railOpen = false; go("dashboard"); touch(); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  return <button type="button" className="me-card me-card-link" onClick={open} title="My settings" aria-label={`${u.name}: open my settings`}><Avatar name={u.name} src={photo} size={44} /><span className="me-card-x"><IdName name={u.name} idc={u.idc} /></span><XpBar idc={u.idc} /></button>;
+  return <div className="me-card-w"><button type="button" className="me-card me-card-link" onClick={open} title="My settings" aria-label={`${u.name}: open my settings`}><Avatar name={u.name} src={photo} size={44} gold={u.idc.goldUntil} /><span className="me-card-x"><IdName name={u.name} idc={u.idc} /></span><XpBar idc={u.idc} /></button>
+    <XpDayBtn id={u.id} className="me-xp">আজ কী কাজে কত XP পেলাম</XpDayBtn></div>;
+}
+/** a button that opens the XP someone earned today, item by item */
+export function XpDayBtn({ id, children, className = "" }) {
+  return <button type="button" className={`xp-link ${className}`.trim()} onClick={e => { e.stopPropagation(); openModal("xpDay", { id }); }} title="আজ কী কী কাজে কত XP">{children}</button>;
 }
 
 /* admin IDs: the level is set by hand (1–1000) */

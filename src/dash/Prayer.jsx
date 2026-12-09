@@ -32,7 +32,10 @@ function dueJamaat(uid) {
   const n = bdNow(), { T } = todayTimes(j.city);
   for (const [k, name] of PRAYERS) {
     const key = k === "dhuhr" && n.friday && j.jumuah ? "jumuah" : k, at = key === "jumuah" ? toMin(j.jumuah) : jamaatOf(k, T, j); if (at == null) continue;
-    if (n.min >= at - 5 && n.min <= at + 10 && !acked(uid, n.day, key)) return { key, name: key === "jumuah" ? "জুমার" : name, at, left: Math.ceil(at - n.min), day: n.day };
+    // the golden ring lasts until the next prayer time starts (Isha: until Fajr tomorrow)
+    const until = { fajr: T.dhuhr, dhuhr: T.asr, asr: T.maghrib, maghrib: T.isha, isha: T.fajr + 1440 }[k];
+    if ((store.S.mySalah || []).includes(k)) continue; // answered already (on any device)
+    if (n.min >= at - 5 && n.min <= at + 10 && !acked(uid, n.day, key)) return { key, name: key === "jumuah" ? "জুমার" : name, at, left: Math.ceil(at - n.min), day: n.day, until };
   }
   return null;
 }
@@ -47,7 +50,7 @@ export function PrayerAlarm() {
   return <div className="salah-alarm" role="alert">
     <LuMoonStar />
     <div><b data-notr>{due.name} নামাজের জামাত {hm(due.at)}</b><span className="small" data-notr>{due.left > 0 ? `আর ${String(due.left).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d])} মিনিট বাকি` : "জামাত শুরু হয়েছে"}</span></div>
-    <button className="btn pri" onClick={() => { doAck(uid, due.day, due.key); last.current = 0; tick(x => x + 1); }} data-notr>আমি নামাজ পড়বো</button>
+    <button className="btn pri" onClick={() => { doAck(uid, due.day, due.key); last.current = 0; tick(x => x + 1); act("prayer.go", { p: due.key, until: Math.round(due.until) }); }} data-notr>আমি নামাজ পড়বো{store.S.users?.find(x => x.id === uid)?.idc ? " · +500 XP" : ""}</button>
   </div>;
 }
 

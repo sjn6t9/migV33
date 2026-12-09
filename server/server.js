@@ -239,7 +239,8 @@ function viewFor(u) {
   pub.notifications = db.notifications.filter(n => n.uid === u.id).slice(0, 200);
   const addUsers = (list, full = true) => { for (const x of list) if (x && !pub.users.some(y => y.id === x.id)) pub.users.push(cleanUser(x, full)); };
   pub.users = pub.users.filter(x => x.id !== u.id); addUsers([u]);
-  if (isStaffRole(u) || u.role === "agent") pub.myJamaat = u.jamaat || null; // prayer times: this person's mosque
+  if (isStaffRole(u) || u.role === "agent") { pub.myJamaat = u.jamaat || null; // prayer times: this person's mosque
+    const dd = bdDay(); pub.mySalah = (db.salah || []).filter(e => e.uid === u.id && e.day === dd).map(e => e.slot); } // prayers already answered today (any device)
   if (u.role === "candidate") {
     pub.applications = db.applications.filter(a => a.candidateId === u.id);
     pub.jobs = db.jobs.filter(j => j.status === "active" || pub.applications.some(a => a.jobId === j.id));
@@ -1709,7 +1710,7 @@ async function ipPlace(ip) { // the place an address belongs to (city, region, c
 }
 /* staff (and admin) work history for the admin: every change they make, when, from where */
 if (!db.staffLog) db.staffLog = [];
-const ST_SKIP = /^(chat\.|notif|inbox\.|me\.read|admin\.(agentLog|staffLog)$|flight\.(search|rules|airports)$|pub\.)/;
+const ST_SKIP = /^(chat\.|notif|inbox\.|me\.read|prayer\.|me\.jamaat$|xp\.|admin\.(agentLog|staffLog)$|flight\.(search|rules|airports)$|pub\.)/;
 const ST_AREA = [[/^auth\./, "Sign-in"], [/clearance|^admin\.cl|^raims\.|clStatus|clRef|clAgent|bulk/i, "BMET clearance"], [/passport|agentBook/i, "Passport Entry / Agents"], [/ledger|^admin\.agent/i, "Agent accounts"],
   [/receipt|^mr\./i, "Money receipts"], [/office/i, "Main account"], [/salary/i, "Salary"], [/ticket|wftt|flight/i, "Air tickets"], [/visa|mofa|hr/i, "Visa applications"], [/job/i, "Jobs"],
   [/attendance/i, "Attendance"], [/user|staff|perm/i, "Accounts / staff"], [/content|blog|seo|slide|headline|about|setting/i, "Website"]];
@@ -3156,6 +3157,8 @@ function levelOf(xp, from = 1) { let lv = Math.max(1, Math.min(LEVEL_MAX, Math.f
 const XP_FREE_FROM = "2026-11-29T03:25:00.000Z";
 const xpWork = e => e.area !== "Sign-in" && !((e.type === "raims.preEc" || e.type === "admin.passport") && e.at >= XP_FREE_FROM);
 let xpMemo = { key: "", map: null };
+const SALAH_XP = 500; // "আমি নামাজ পড়বো" at a jamaat
+if (!db.salah) db.salah = [];
 function xpAll() {
   const key = `${REV}|${bdDay()}`; if (xpMemo.key === key) return xpMemo.map;
   const map = {}, staff = db.users.filter(x => isStaffRole(x)), ids = new Set(staff.map(x => x.id)), onlyStaff = new Set(staff.filter(x => x.role === "staff").map(x => x.id));
@@ -3168,8 +3171,9 @@ function xpAll() {
   for (const [uid, days] of Object.entries(ATT.marks || {})) { if (!ids.has(uid)) continue;
     for (const [d, m] of Object.entries(days)) { if (!m) continue; W(uid).days.add(d); if (onlyStaff.has(uid) && m.at && (m.by === "auto" || m.by === "self")) (byDay[d] ||= []).push([m.at, uid]); } }
   for (const list of Object.values(byDay)) list.sort((a, b) => a[0].localeCompare(b[0])).slice(0, 3).forEach(([, uid], i) => { W(uid).office += [100, 50, 20][i]; });
-  for (const [uid, w] of Object.entries(map)) { const xp = w.days.size * 10 + w.work * 50 + w.replies.size * 10 + w.office;
-    map[uid] = { xp, ...levelOf(xp), parts: { login: w.days.size * 10, work: w.work * 50, replies: w.replies.size * 10, office: w.office } }; }
+  for (const e of db.salah || []) if (ids.has(e.uid)) W(e.uid).salah = (W(e.uid).salah || 0) + 1;
+  for (const [uid, w] of Object.entries(map)) { const sal = (w.salah || 0) * SALAH_XP, xp = w.days.size * 10 + w.work * 50 + w.replies.size * 10 + w.office + sal;
+    map[uid] = { xp, ...levelOf(xp), parts: { login: w.days.size * 10, work: w.work * 50, replies: w.replies.size * 10, office: w.office, salah: sal } }; }
   xpMemo = { key, map }; return map;
 }
 /* what is shown with a staff / admin name: badge kind, level (and XP for staff), username, job title */
@@ -3186,7 +3190,7 @@ function idCard(x) {
   if (!x || !isStaffRole(x)) return null;
   const m = teamOf(x);
   // name, photo and designation come from the Expert Team profile the ID is linked to
-  const base = { username: x.username || "", title: m?.title || x.title || (x.role === "admin" ? "Admin" : "Staff"), photo: m?.photo ? `/api/files/${m.photo.id}` : "", member: m?.id || "" };
+  const base = { username: x.username || "", title: m?.title || x.title || (x.role === "admin" ? "Admin" : "Staff"), photo: m?.photo ? `/api/files/${m.photo.id}` : "", member: m?.id || "", goldUntil: x.goldUntil && x.goldUntil > now() ? x.goldUntil : "" };
   // admin: the level set by hand; the XP bar shows the XP earned the same way as staff, toward the next level
   // admin: starts from the level set by hand and climbs with the XP earned after it was set
   if (x.role === "admin") { const xp = xpAll()[x.id]?.xp || 0;
@@ -4121,6 +4125,43 @@ A["me.jamaat"] = async (d, u) => {
   const t = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || "")) ? String(v) : "");
   u.jamaat = { fajr: t(d.fajr), dhuhr: t(d.dhuhr), asr: t(d.asr), maghrib: t(d.maghrib), isha: t(d.isha), jumuah: t(d.jumuah), mosque: str(d.mosque, 80), city: str(d.city, 20) || "dhaka", sound: d.sound !== false, maghribAuto: d.maghribAuto !== false };
   return { msg: "Jamaat times saved." };
+};
+/* "আমি নামাজ পড়বো" at a jamaat: 500 XP (admin / staff) and a golden ring on the picture and the ID until the next prayer time.
+   Once per prayer a day (Jumu'ah takes Dhuhr's place); only from 5 minutes before the jamaat to 15 after, when the person set its time. */
+const SALAH = { fajr: "Fajr", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha", jumuah: "Jumu'ah" };
+A["prayer.go"] = async (d, u) => {
+  must(u && (isStaffRole(u) || u.role === "agent"), "You do not have permission for this.", 403);
+  const p = SALAH[d.p] ? d.p : null; must(p, "Unknown prayer.");
+  const slot = p === "jumuah" ? "dhuhr" : p, day = bdDay(), bd = new Date(Date.now() + 6 * 3600e3), nowMin = bd.getUTCHours() * 60 + bd.getUTCMinutes();
+  const j = u.jamaat || {}, hhmm = /^(\d\d):(\d\d)$/.exec(p === "maghrib" && j.maghribAuto !== false ? "" : j[p] || "");
+  if (hhmm) { const at = +hhmm[1] * 60 + +hhmm[2]; must(nowMin >= at - 6 && nowMin <= at + 16, `This button counts only around the ${SALAH[p]} jamaat.`); }
+  if (db.salah.some(e => e.uid === u.id && e.day === day && e.slot === slot)) return { already: true, goldUntil: u.goldUntil || "" };
+  // the golden ring lasts until the next prayer time starts (sent by the panel, which knows today's times); at most 20 hours
+  let um = Math.floor(+d.until); if (!(um > nowMin)) um = nowMin + 180; um = Math.min(um, nowMin + 20 * 60);
+  const until = new Date(Date.parse(day + "T00:00:00Z") - 6 * 3600e3 + um * 60e3).toISOString();
+  db.salah.push({ id: id("sl"), uid: u.id, day, p, slot, at: now(), until });
+  if (db.salah.length > 60000) db.salah.splice(0, db.salah.length - 60000);
+  u.goldUntil = until; xpMemo.key = "";
+  return { msg: isStaffRole(u) ? `+${SALAH_XP} XP · may Allah accept your ${SALAH[p]} prayer.` : `May Allah accept your ${SALAH[p]} prayer.`, xp: isStaffRole(u) ? SALAH_XP : 0, goldUntil: until };
+};
+/* the XP an admin / staff ID earned on one day, item by item (admins see anyone's; staff their own) */
+A["xp.day"] = async (d, u) => {
+  must(isStaffRole(u), "Not allowed.", 403);
+  const x = user(d.id || u.id); must(x && isStaffRole(x), "Not found.");
+  must(x.id === u.id || u.role === "admin", "Only an admin can see another person's XP.", 403);
+  const day = okDate(d.day) || bdDay(), bdT = iso => new Date(Date.parse(iso) + 6 * 3600e3).toISOString(), at = iso => bdT(iso).slice(11, 16);
+  const items = [];
+  const signedIn = db.staffLog.some(e => e.uid === x.id && bdDate(e.at) === day) || !!(ATT.marks?.[x.id]?.[day]);
+  if (signedIn) items.push({ t: "", kind: "login", what: "Signed in / at work today", xp: 10 });
+  for (const e of db.staffLog) if (e.uid === x.id && bdDate(e.at) === day && xpWork(e)) items.push({ t: at(e.at), kind: "work", area: e.area, what: e.detail, xp: 50 });
+  for (const e of db.manualWork || []) if (e.uid === x.id && e.date === day) items.push({ t: "", kind: "manual", area: e.area, what: `${e.note} (×${e.count}, added by hand)`, xp: 50 * e.count });
+  const seen = new Set();
+  for (const c of db.chats || []) for (const m of c.msgs || []) if (m.from === "agency" && m.by === x.id && bdDate(m.at) === day && !seen.has(c.id)) { seen.add(c.id); items.push({ t: at(m.at), kind: "chat", what: `Replied in live chat${c.name ? ` to ${c.name}` : ""}`, xp: 10 }); }
+  if (x.role === "staff") { const list = Object.entries(ATT.marks || {}).map(([uid, ds]) => [uid, ds?.[day]]).filter(([uid, m]) => m?.at && (m.by === "auto" || m.by === "self") && user(uid)?.role === "staff").sort((a, b) => a[1].at.localeCompare(b[1].at));
+    const i = list.findIndex(([uid]) => uid === x.id); if (i >= 0 && i < 3) items.push({ t: at(list[i][1].at), kind: "office", what: `${["First", "Second", "Third"][i]} to the office`, xp: [100, 50, 20][i] }); }
+  for (const e of db.salah) if (e.uid === x.id && e.day === day) items.push({ t: at(e.at), kind: "salah", what: `${SALAH[e.p]} prayer · "আমি নামাজ পড়বো"`, xp: SALAH_XP });
+  items.sort((a, b) => (a.t || "00:00").localeCompare(b.t || "00:00"));
+  return { id: x.id, name: x.name, idc: idCard(x), day, items, total: items.reduce((s, i) => s + i.xp, 0) };
 };
 A["noc.readNid"] = async (d, u) => {
   must(can(u, "clearance"), "You do not have permission for this.", 403); limit(u.id, "nidocr", 200, 3600e3);

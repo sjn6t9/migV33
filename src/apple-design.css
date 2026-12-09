@@ -451,3 +451,45 @@ img.badge-ic{display:inline-block;vertical-align:-0.15em;object-fit:contain}
 .captcha-box{grid-column:1/-1;flex-basis:100%;min-height:78px;display:flex;justify-content:flex-start}
 .signin-form .captcha-box{justify-content:center}
 @media (max-width:360px){.captcha-box>div{transform:scale(.88);transform-origin:0 0}}
+
+/* ---- after "আমি নামাজ পড়বো": a golden ring round the picture and a golden ID, until the next prayer time ---- */
+@property --gold-a{syntax:"<angle>";inherits:false;initial-value:0deg}
+.av-gold{position:relative;display:inline-grid;place-items:center;flex:none;border-radius:50%;isolation:isolate}
+.av-gold::before{content:"";position:absolute;inset:-3px;border-radius:50%;z-index:-1;
+  background:conic-gradient(from var(--gold-a),#fff3b0,#f5c542,#b8860b,#ffe27a,#d4a017,#fff3b0);
+  animation:gold-spin 3.2s linear infinite;box-shadow:0 0 10px 2px rgba(245,197,66,.55),0 0 22px 4px rgba(245,197,66,.25)}
+.av-gold::after{content:"";position:absolute;inset:-1px;border-radius:50%;z-index:-1;background:var(--surface)}
+.av-gold>.avatar{position:relative;z-index:1;width:100%!important;height:100%!important;box-shadow:none}
+@keyframes gold-spin{to{--gold-a:360deg}}
+.idn-gold{--idc:#c9930a}
+:root[data-theme="dark"] .idn-gold{--idc:#ffd24a}
+.idn-gold .idn-name{background:linear-gradient(100deg,#9a6a06 0%,#c9930a 30%,#e8b923 50%,#c9930a 70%,#9a6a06 100%);background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:gold-shine 3s linear infinite;text-shadow:0 0 12px rgba(245,197,66,.25)}
+.idn-gold .idn-lv{background:linear-gradient(135deg,#f5c542,#b8860b);color:#2a1d00}
+@keyframes gold-shine{to{background-position:-220% 0}}
+.tc-av.gold{box-shadow:0 0 0 2px #f5c542,0 0 10px 2px rgba(245,197,66,.55)}
+@media (prefers-reduced-motion:reduce){.av-gold::before,.idn-gold .idn-name{animation:none}}
+
+/* the day's XP, item by item */
+.xp-link{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.xp-link.small{color:var(--brand);text-decoration:underline;text-underline-offset:2px;display:block;margin-top:2px}
+button.sr-who{border-radius:10px;margin:-3px;padding:3px}button.sr-who:hover{background:var(--surface-2)}
+.me-card-w{margin-bottom:10px}.me-card-w .me-card{margin-bottom:4px}
+.me-xp{display:block;width:100%;text-align:center;font-size:12.5px;font-weight:600;color:var(--brand);padding:6px;border-radius:10px}
+.me-xp:hover{background:var(--surface-2)}
+.xpd-head{display:flex;align-items:center;gap:12px;padding-inline-end:36px}
+.xpd-head>div:nth-child(2){flex:1;min-width:0}
+.xpd-total{text-align:end;line-height:1.1}.xpd-total b{display:block;font-size:24px;color:#c9930a}.xpd-total span{font-size:12px;color:var(--muted)}
+.xpd-sum{display:flex;flex-wrap:wrap;gap:6px}
+.xpd-chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;padding:4px 10px;border-radius:20px;background:var(--surface-2)}
+.xpd-chip.k-salah{background:linear-gradient(135deg,rgba(245,197,66,.25),rgba(184,134,11,.18))}
+.xpd-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:55vh;overflow:auto}
+.xpd-list li{display:grid;grid-template-columns:28px 66px 1fr auto;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);font-size:13.5px}
+.xpd-ic{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--surface-2);color:var(--brand)}
+.xpd-list li.k-salah .xpd-ic{background:linear-gradient(135deg,#ffe27a,#d4a017);color:#3a2800}
+.xpd-t{color:var(--muted);font-size:12px}
+.xpd-w{min-width:0;display:flex;flex-direction:column}.xpd-w em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.xpd-x{color:#3f9f2b;white-space:nowrap}.xpd-list li.k-salah .xpd-x{color:#c9930a}
+@media (max-width:520px){.xpd-list li{grid-template-columns:26px 1fr auto}.xpd-t{grid-column:2;grid-row:2;font-size:11px}.xpd-w{grid-column:2}.xpd-x{grid-row:1/3;grid-column:3}.xpd-ic{grid-row:1/3}}
+.rail .me-card-w button.me-xp,.me-card-w button.me-xp{display:block;width:100%;text-align:center;font-size:12.5px;font-weight:600;color:var(--brand);padding:5px 8px;border-radius:10px;white-space:normal}
+:root[data-theme="dark"] .idn-gold .idn-name{background-image:linear-gradient(100deg,#d4a017 0%,#f5c542 30%,#fff1a8 50%,#f5c542 70%,#d4a017 100%)}

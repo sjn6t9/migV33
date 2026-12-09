@@ -26,6 +26,7 @@ import { currentTheme, toggleTheme } from "./theme.js";
 import { SITE } from "./site.js";
 import { LuPencil, LuUser, LuBuilding2, LuExternalLink, LuShieldCheck, LuUpload, LuTrash2, LuLock, LuEye, LuEyeOff, LuStamp, LuPlaneTakeoff, LuWallet, LuUsers, LuFileCheck2, LuBadgeCheck } from "react-icons/lu";
 import { AgentBookEdit, AgentInfoModal, AgentAliasEdit } from "./dash/AgentBook.jsx";
+import { XpDayModal } from "./dash/XpDay.jsx";
 import { ContractMaker } from "./dash/ContractMaker.jsx";
 
 let navSeq = 0, dashSeq = -1, dashFromAddr = false; // navSeq counts address changes (link, Back/Forward); dashSeq is the last one applied to the dashboard
@@ -296,9 +297,9 @@ function ProfileMenu({ u, kind }) {
   const sub = kind === "agent" ? u.agent?.business || "Agent" : u.role === "admin" ? "Admin" : u.title || "Staff";
   const out = kind === "agent" ? (SITE.main ? agentSignOut : signOut) : signOut;
   return <div className="prof" ref={ref}>
-    <button className="prof-btn" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Profile" title="Profile"><Avatar name={u.name} src={src} size={36} /></button>
+    <button className="prof-btn" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Profile" title="Profile"><Avatar name={u.name} src={src} size={36} gold={u.goldUntil} /></button>
     {open && <div className="prof-pop" role="menu">
-      <div className="prof-head"><Avatar name={u.name} src={src} size={72} /><div><b data-notr>{u.name}</b><span className="muted small" data-notr>{sub}</span></div></div>
+      <div className="prof-head"><Avatar name={u.name} src={src} size={72} gold={u.goldUntil} /><div><b data-notr>{u.name}</b><span className="muted small" data-notr>{sub}</span></div></div>
       <label className={`btn sm prof-item${busy ? " disabled" : ""}`}><LuCamera /> {busy ? "Saving…" : "Change Profile Picture"}<input type="file" accept="image/*" hidden onChange={pick} disabled={busy} /></label>
       {src && <button className="btn sm link danger prof-item" onClick={() => act("me.photo", { remove: true })}><LuTrash2 /> Remove picture</button>}
       <div className="prof-desk">
@@ -461,6 +462,7 @@ function ModalHost() {
       {m.type === "visaFile" && <VisaFileForm key={m.id || "new"} id={m.id} />}
       {m.type === "agentBook" && <AgentBookEdit id={m.id} />}
       {m.type === "agentInfo" && <AgentInfoModal k={m.k} id={m.id} />}
+      {m.type === "xpDay" && <XpDayModal id={m.id} />}
       {m.type === "agentAlias" && <AgentAliasEdit id={m.id} />}
       {m.type === "contract" && <ContractMaker v={m.v} sig={m.sig} />}
       {m.type === "docView" && <DocView src={m.src} name={m.name} label={m.label} />}

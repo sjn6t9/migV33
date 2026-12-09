@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { LuX, LuArrowLeft, LuUsers, LuPlus, LuSearch, LuReply, LuTrash2, LuSettings2, LuLogOut, LuMessagesSquare, LuCheckCheck, LuCheck, LuMessageCircle, LuMaximize2, LuMinimize2 } from "react-icons/lu";
 import { Composer, Thread as LiveThread, chatGet, chatPost } from "./LiveChat.jsx";
-import { RoleBadges, IdName } from "./ui.jsx";
+import { RoleBadges, IdName, goldOn } from "./ui.jsx";
 import { toast, confirmBox } from "./actions.js";
 import { store } from "./store.js";
 import { t } from "./i18n.js";
@@ -19,7 +19,7 @@ const ago = iso => {
 const hhmm = iso => new Date(iso).toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 const initials = n => String(n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 function Av({ p, size = 38, group }) {
-  return <span className="tc-av" style={{ width: size, height: size }}>
+  return <span className={`tc-av${!group && goldOn(p?.idc?.goldUntil) ? " gold" : ""}`} style={{ width: size, height: size }}>
     {group ? <LuUsers /> : p?.photo ? <img src={p.photo} alt="" /> : <b>{initials(p?.name)}</b>}
     {!group && <i className={`tc-dot${p?.online ? " on" : ""}`} aria-label={p?.online ? "Online" : "Offline"} />}
   </span>;
