@@ -5,7 +5,7 @@ import { LuRotateCcw, LuPlus, LuSearch, LuEye, LuDownload, LuFileSpreadsheet, Lu
 import { store, user, balanceOf, clPerson } from "../store.js";
 import { act, openModal, closeModal, toast, confirmBox, setTab } from "../actions.js";
 import { Field } from "./shared.jsx";
-import { Tiles, Empty } from "../ui.jsx";
+import { Tiles, Empty, useDayView } from "../ui.jsx";
 import { Statement } from "./Statement.jsx";
 import { passports, ppMatch, PassportPick, ppLine } from "./Passports.jsx";
 import { agentRows, accountRows } from "../statement.js";
@@ -168,7 +168,8 @@ export function ReceiptsAdmin() {
   const [q, setQ] = React.useState(""); const [view, setView] = React.useState("receipts"); const [n, setN] = React.useState(25);
   const m = mrMatch(q);
   const Rall = receipts.filter(m), pend = Rall.filter(r => r.status === "pending" && !r.void);
-  const R = view === "pending" ? pend : Rall, Acc = accounts.filter(a => m(a) || (q && accReceipts(a.id).some(m)));
+  const R0 = view === "pending" ? pend : Rall, Acc = accounts.filter(a => m(a) || (q && accReceipts(a.id).some(m)));
+  const dv = useDayView(R0, r => r.date, { min: 30, off: !!q || view === "pending", label: "receipts" }), R = dv.list; // day by day; a search looks through every day
   const d = today(), mo = d.slice(0, 7), live = receipts.filter(ok); const u = me();
   const waiting = receipts.filter(r => r.status === "pending" && !r.void).length;
   // agents' clearance payment receipts sent online, waiting for the office to check them
@@ -187,8 +188,9 @@ export function ReceiptsAdmin() {
       <div className="mr-seg" role="tablist">{[["receipts", "Receipts", Rall.length], ["pending", "Waiting for approval", pend.length + clp.length], ["paycheck", "Payment to check", clp.length], ["accounts", "Accounts", Acc.length]].map(([k, l, c]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l} <span>{c}</span></button>)}</div>
       <span className="grow" />
       <label className="ec-search mr-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setN(25); }} placeholder="Search name, mobile, passport, email, agent or receipt no." /><LuSearch /></label>
-      {!["accounts", "paycheck"].includes(view) && <button className="btn" disabled={!R.length} onClick={() => receiptsXlsx(R, q ? `Search: ${q}` : "All receipts")}><LuFileSpreadsheet /> Excel</button>}
+      {!["accounts", "paycheck"].includes(view) && <button className="btn" disabled={!R0.length} onClick={() => receiptsXlsx(R0, q ? `Search: ${q}` : "All receipts")}><LuFileSpreadsheet /> Excel</button>}
     </div>
+    {!["accounts", "paycheck"].includes(view) && <div className="mt8">{dv.bar}</div>}
     {view === "paycheck" ? (clp.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>For</th><th>Worker / passport</th><th>EC Ref No</th><th>Agent</th><th className="r">Amount (BDT)</th><th>Paid by</th><th>Sent</th><th>Check</th></tr></thead><tbody>
       {clp.map((x, i) => { const ag = user(x.agentId); return <tr key={x.k}>
         <td>{i + 1}</td><td>{x.what}</td><td data-notr>{x.name ? <b>{x.name}</b> : "—"}{x.passport ? <div className="muted num">{x.passport}</div> : null}</td><td className="ec-ref" data-notr>{x.ref || "—"}</td><td data-notr>{ag ? ag.agent?.business || ag.name : "—"}</td>
@@ -210,7 +212,7 @@ export function ReceiptsAdmin() {
         <td><div className="ec-sub"><span className="small" data-notr>{r.received?.name || "—"}</span>{r.approved ? <span className="small mr-ok" data-notr><LuCheck /> {r.approved.name}</span> : null}</div></td>
         <td><div className="row6"><button className="ec-ico view" title="View receipt" aria-label="View receipt" onClick={() => openModal("mrView", { rid: r.id })}><LuEye /></button>
           {ok(r) || r.void ? <DlMenu r={r} /> : canApprove(r) ? <button className="btn sm pri" onClick={() => approve(r)}><LuCheck /> Approve</button> : null}</div></td>
-      </tr>)}</tbody></table></div> : <Empty>{q ? "No receipt matches your search." : view === "pending" ? "Nothing is waiting for approval." : "No payments yet. Use New payment entry to add the first one."}</Empty>)
+      </tr>)}</tbody></table></div> : <Empty>{q ? "No receipt matches your search." : dv.on ? "No receipts on this day." : view === "pending" ? "Nothing is waiting for approval." : "No payments yet. Use New payment entry to add the first one."}</Empty>)
       : (Acc.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Name</th><th>Mobile</th><th>Passport No.</th><th>Email</th><th>Agent</th><th className="r">Receipts</th><th className="r">Total paid (BDT)</th><th className="r">Due / advance</th><th>Actions</th></tr></thead><tbody>
         {Acc.slice(0, n).map((a, i) => { const l = accReceipts(a.id); return <tr key={a.id}>
           <td>{i + 1}</td><td data-notr><b>{a.name || "—"}</b></td><td className="num" data-notr>{a.mobile || "—"}</td><td className="num" data-notr>{a.passport || "—"}</td><td data-notr>{a.email || "—"}</td><td data-notr>{a.agent || "—"}</td>

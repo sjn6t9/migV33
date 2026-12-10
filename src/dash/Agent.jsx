@@ -9,7 +9,7 @@ import { LuMail, LuLayoutDashboard, LuUser, LuUsers, LuStamp, LuBriefcase, LuWal
 import { store, commit, worker, job, live, money, fdate, bdtFmt, balanceOf, unread, now, COUNTRIES, CL_DOCS, PAY_METHODS, loadState } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, withdraw, readUpload, act, DOC_TYPES, downloadFile, cardFileName } from "../actions.js";
 import { LuShieldCheck, LuDownload, LuMaximize2, LuMinimize2, LuRefreshCw, LuSearch, LuFileText, LuBanknote, LuCirclePlus, LuX } from "react-icons/lu";
-import { FilePick, Rail, Tiles, Pill, Pipe, ClPipe, Empty, CardDownload, Avatar, MeCard } from "../ui.jsx";
+import { FilePick, Rail, Tiles, Pill, Pipe, ClPipe, Empty, CardDownload, Avatar, MeCard, useDayView } from "../ui.jsx";
 import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
 import { PreEcCheck } from "./PreEc.jsx";
 import { JobSlides } from "./JobSlides.jsx";
@@ -144,7 +144,8 @@ export function Agent({ u }) {
   if (t === "account") {
     const pay = async e => {
       const [d, fd] = formData(e); const form = e.currentTarget; const f = fd.get("proof");
-      try { const proof = f && f.size ? await readUpload(f, { imageMax: 1800 }) : null; const r = await act("agent.payment", { ...d, proof }); if (r) { form.reset(); ui.agAcc = "deposits"; commit(); } } catch (err) { toast(err.message); }
+      if (!f || !f.size) return toast("Upload the payment proof (screenshot or photo of the receipt) first.");
+      try { const proof = await readUpload(f, { imageMax: 1800 }); const r = await act("agent.payment", { ...d, proof }); if (r) { form.reset(); ui.agAcc = "deposits"; commit(); } } catch (err) { toast(err.message); }
     };
     const sub = ui.agAcc || "history";
     // Deposit List: every payment the agent sent (reported payments and clearance fee receipts), with the office's answer
@@ -167,7 +168,7 @@ export function Agent({ u }) {
         <Field label="Transaction / reference no."><input type="text" name="ref" /></Field>
         <Field label="Payment date"><input type="date" name="date" defaultValue={now().slice(0, 10)} required /></Field>
         <Field label="Note" full><input type="text" name="desc" placeholder="e.g. Payment for Jamal Hossain clearance" /></Field>
-        <Field label="Payment proof (optional)" hint="Screenshot of the bKash / bank transfer or a photo of the receipt. JPG, PNG or PDF." full><FilePick name="proof" accept="image/*,.pdf" /></Field>
+        <Field label="Payment proof (required)" hint="Screenshot of the bKash / bank transfer or a photo of the receipt. JPG, PNG or PDF. The payment cannot be sent without it." full><FilePick name="proof" accept="image/*,.pdf" required /></Field>
         <div className="full row"><button className="btn pri" type="submit"><LuWallet /> Submit payment</button><span className="muted small">The balance updates after the agency confirms receipt. You get the money receipt in Invoice Lists and by email.</span></div>
       </form>}
       {sub === "deposits" && (dep.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Date</th><th>Details</th><th>Method</th><th>Transaction / ref</th><th className="r">Amount (BDT)</th><th>Status</th><th>Proof / receipt</th></tr></thead><tbody>
@@ -233,7 +234,7 @@ export function Agent({ u }) {
 
 /* ---------- BMET clearance: list of EC applications (one row per worker) ---------- */
 const EC_STATUS = {
-  pending: "Pending Agency Review", received: "Received by Agency", sent_bmet: "Sent to BMET", section: "Pending Section Approval", ad: "Pending AD Approval",
+  pending: "Pending Agency Review", received: "Received by Agency", returned: "Back to you · fix needed", sent_bmet: "Sent to BMET", section: "Pending Section Approval", ad: "Pending AD Approval",
   dd: "Pending DD Approval", director: "Pending Director Approval", adg: "Pending ADG Approval", final: "Pending Final Approval", approved: "Final Approved", rejected: "Rejected"
 };
 // "Approved" only once the agency has uploaded the clearance card; before that a finally approved file shows "Final Approved"
@@ -257,16 +258,17 @@ function ClearanceList({ C, W, active }) {
   const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase();
   const clPP = new Set(C.map(c => nP(c.passport || worker(c.workerId)?.passport)));
   const bhc = Object.entries(store.S.bhcSent || {}).filter(([pp]) => !clPP.has(nP(pp))).map(([pp, x]) => ({ bhc: x, w: { name: x.name, passport: pp }, at: x.date }));
-  const rows = [...bhc, ...C.map(c => ({ c, w: worker(c.workerId) || { name: "Removed worker", passport: "" }, at: c.created }))].sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")))
+  const rows0 = [...bhc, ...C.map(c => ({ c, w: worker(c.workerId) || { name: "Removed worker", passport: "" }, at: c.created }))].sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")))
     .filter(({ c }) => type === "all" || (type === "bhc" ? !c : !c ? false : type === "open" ? open(c) : type === "card" ? !!c.card : c.status === type))
     .filter(({ c, w }) => { const k = q.trim().toLowerCase(); return !k || [c.ref, w.name, w.passport].some(v => String(v || "").toLowerCase().includes(k)); });
+  const dv = useDayView(rows0, r => r.at, { min: 30, off: type !== "all" || !!q.trim(), label: "files" }), rows = dv.list; // "All": day by day; a status tab or search looks through every day
   const pages = Math.max(1, Math.ceil(rows.length / per)); const pg = Math.min(page, pages);
   const shown = rows.slice((pg - 1) * per, pg * per);
   const refresh = async () => { setSpin(true); await loadState(); setSpin(false); toast("List refreshed."); };
   const exportCsv = () => {
     const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [["SL", "Worker name", "Passport No", "EC Ref No", "Country", "Status", "Submission Date", "Payment Status"].map(esc).join(",")]
-      .concat(rows.map(({ c, w, bhc: x }, i) => (c ? [i + 1, w.name, w.passport, c.ref, c.country, ecStatus(c)[0], ecDate(c.created), PAY_LABEL[ecPay(c)]] : [i + 1, w.name, w.passport, "", x.country, "Mail sent to BHC", ecDate(x.date), ""]).map(esc).join(",")));
+      .concat(rows0.map(({ c, w, bhc: x }, i) => (c ? [i + 1, w.name, w.passport, c.ref, c.country, ecStatus(c)[0], ecDate(c.created), PAY_LABEL[ecPay(c)]] : [i + 1, w.name, w.passport, "", x.country, "Mail sent to BHC", ecDate(x.date), ""]).map(esc).join(",")));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
     a.download = `EC-Applications-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -288,6 +290,7 @@ function ClearanceList({ C, W, active }) {
         <select className="ec-type" value={type} onChange={e => { setType(e.target.value); setPage(1); }} aria-label="Type">{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <label className="ec-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} placeholder="EC Ref No, name or passport" /><LuSearch /></label>
       </div>
+      {dv.bar}
       <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>EC Ref No</th><th>Country</th><th>Status</th><th>Submission Date</th><th>Payment Status</th><th>Option</th></tr></thead><tbody>
         {shown.length ? shown.map(({ c, w, bhc: x }, i) => { if (!c) return (
           <tr key={"bhc" + w.passport}>
@@ -300,7 +303,9 @@ function ClearanceList({ C, W, active }) {
             <td className="num" data-notr>{w.passport || "—"}</td>
             <td><a href="#" className="ec-ref" data-notr onClick={e => { e.preventDefault(); openModal("clearance", { cid: c.id }); }}>{c.ref || c.id}</a></td>
             <td>{c.country}</td>
-            <td><span className={`ec-badge ${ecStatus(c)[1]}`}>{ecStatus(c)[0]}</span></td>
+            <td><span className={`ec-badge ${ecStatus(c)[1]}`}>{ecStatus(c)[0]}</span>
+              {c.status === "returned" && c.returned && <div className="cl-back mt4"><b>Agency note:</b> <span data-notr>{c.returned.note}</span>
+                <button className="btn sm pri mt4" onClick={() => openModal("clFix", { cid: c.id })}><LuSend /> Fix &amp; send again</button></div>}</td>
             <td className="num">{ecDate(c.created)}</td>
             <td><span className={`ec-badge pay-${pay}`}>{PAY_LABEL[pay]}</span>{pay === "unpaid" && c.payment?.status === "rejected" && <div className="small bad mt4">{c.payment.note ? `Receipt not accepted: ${c.payment.note}` : "Receipt not accepted"}</div>}</td>
             <td><div className="ec-opts">
@@ -442,4 +447,37 @@ export function ClPayForm({ cid }) {
       <div className="row"><button className="btn pri" type="submit" disabled={busy}><LuSend /> {busy ? "Uploading…" : "Submit"}</button><button className="btn" type="button" onClick={closeModal}>Cancel</button></div>
     </form>
   );
+}
+
+/* "Back to you": the agency sent the application back with a note; the agent uploads the right document(s) and sends it again */
+export function ClFixForm({ cid }) {
+  const c = store.S.clearances.find(x => x.id === cid), [busy, setBusy] = React.useState(false);
+  if (!c) return <p className="muted">File not found.</p>;
+  const w = worker(c.workerId) || {};
+  const submit = async e => {
+    e.preventDefault(); const fd = new FormData(e.currentTarget), one = async k => { const f = fd.get(k); return f && f.size ? readUpload(f, { imageMax: 2000 }) : null; };
+    setBusy(true);
+    try {
+      const others = []; for (const f of fd.getAll("others")) if (f && f.size) others.push(await readUpload(f, { imageMax: 2000 }));
+      const files = { passport: await one("passport"), visa: await one("visa"), contract: await one("contract"), others };
+      if (!files.passport && !files.visa && !files.contract && !others.length && !String(fd.get("reply") || "").trim()) { toast("Upload the corrected document, or write what you changed."); return; }
+      const r = await act("agent.clFix", { id: c.id, files, employer: fd.get("employer"), visaNo: fd.get("visaNo"), reply: fd.get("reply") }); if (r) closeModal();
+    } catch (err) { toast(err.message); } finally { setBusy(false); }
+  };
+  return <form className="stack12" onSubmit={submit} noValidate>
+    <h3>Fix &amp; send again</h3>
+    <p className="muted small"><b data-notr>{w.name}</b> · <span data-notr>{w.passport} · {c.country}</span></p>
+    <div className="cl-back big"><b>What the agency says is wrong</b><p data-notr>{c.returned?.note}</p><span className="muted small" data-notr>{c.returned?.by} · {fdate(c.returned?.at)}</span></div>
+    <p className="small muted">Upload only the document(s) that need to change. The others stay as they are.</p>
+    <div className="fgrid">
+      <Field label="Passport copy"><FilePick name="passport" accept={DOC_TYPES} /></Field>
+      <Field label="Visa copy"><FilePick name="visa" accept={DOC_TYPES} /></Field>
+      <Field label="Employment contract"><FilePick name="contract" accept={DOC_TYPES} /></Field>
+      <Field label="Other documents"><FilePick name="others" accept={DOC_TYPES} multiple /></Field>
+      <Field label="Employer / sponsor"><input type="text" name="employer" defaultValue={c.employer || ""} maxLength={150} /></Field>
+      <Field label="Visa no."><input type="text" name="visaNo" defaultValue={c.visaNo || ""} maxLength={40} /></Field>
+      <Field label="What did you change? (for the office)" full><textarea name="reply" rows={3} maxLength={1000} placeholder="e.g. Uploaded the clear visa copy" /></Field>
+    </div>
+    <div className="row"><button className="btn pri" type="submit" disabled={busy}><LuSend /> {busy ? "Uploading…" : "Send again to the agency"}</button><button className="btn" type="button" onClick={closeModal}>Cancel</button></div>
+  </form>;
 }

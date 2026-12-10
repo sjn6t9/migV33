@@ -15,11 +15,11 @@ import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer } f
 import { CardAdmin, AgentDocsView, DocView, RaimsCard } from "./dash/shared.jsx";
 import { Home, Jobs, JobDetail, Services, About, Blog, Post, Contact, Track, Setup, Team, waLink } from "./pages/Public.jsx";
 import { Dashboard } from "./dash/Dashboard.jsx";
-import { ClPayForm } from "./dash/Agent.jsx";
+import { ClPayForm, ClFixForm } from "./dash/Agent.jsx";
 import { MrEntry, MrView, MrAccount, VerifyReceipt, DueReceipt, DueView } from "./dash/Receipts.jsx";
 import { SalaryPay, SalaryView, VerifySalary, MrRefund } from "./dash/Accounts.jsx";
 import { VerifyStatement } from "./dash/Statements.jsx";
-import { StatusCell, ClPayCell, ClPayModal, AgentReceiveModal } from "./dash/Admin.jsx";
+import { StatusCell, ClPayCell, ClPayModal, AgentReceiveModal, ClReturnForm } from "./dash/Admin.jsx";
 import { LANGS, getLang, setLang, t, onLang } from "./i18n.js";
 import { VisitingCard, VerifyMember, VerifyBody } from "./VCard.jsx";
 import { currentTheme, toggleTheme } from "./theme.js";
@@ -231,9 +231,9 @@ function MailBtn({ u }) {
 function NotifBell({ u }) {
   const [pos, setPos] = useState(null); const ref = React.useRef(null);
   const N = store.S.notifications.filter(n => n.uid === u.id).slice(0, 40); const n = N.filter(x => !x.read).length;
-  const staff = u.role === "admin" || u.role === "staff", newest = N.find(x => !x.read && !/^New mail from/i.test(x.text))?.at || "";
+  const staff = u.role === "admin" || u.role === "staff", newest = N.find(x => !x.read && !/^New mail from/i.test(x.text) && (staff || x.ring))?.at || ""; // agents: only notices that ring (e.g. an application back to them)
   const [ack, setAckS] = useState(() => { const a = getAck(u.id); if (a == null) { setAck(u.id, newest); return newest; } return a; });
-  const ringing = staff && newest && newest > (ack || "");
+  const ringing = !!newest && newest > (ack || "");
   useEffect(() => { if (!ringing) return; chime(); const t = setInterval(chime, 5000); return () => clearInterval(t); }, [ringing, newest]);
   const stopRing = () => { const at = N[0]?.at || newest; setAck(u.id, at); setAckS(at); };
   useEffect(() => {
@@ -458,6 +458,8 @@ function ModalHost() {
       {m.type === "agentReceive" && <AgentReceiveModal agentId={m.agentId} book={m.book} />}
       {m.type === "clPayCheck" && <ClPayModal cid={m.cid} lid={m.lid} />}
       {m.type === "clPay" && <ClPayForm cid={m.cid} />}
+      {m.type === "clFix" && <ClFixForm cid={m.cid} />}
+      {m.type === "clReturn" && <ClReturnForm cid={m.cid} />}
       {m.type === "wafidHelp" && <WafidBookmarkHelp />}
       {m.type === "visaFile" && <VisaFileForm key={m.id || "new"} id={m.id} />}
       {m.type === "agentBook" && <AgentBookEdit id={m.id} />}

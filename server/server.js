@@ -138,7 +138,7 @@ const job = jid => db.jobs.find(j => j.id === jid);
 const worker = wid => db.workers.find(w => w.id === wid);
 const webUrl = v => { const x = str(v, 200); if (!x) return ""; const u = /^https?:\/\//i.test(x) ? x : `https://${x}`; try { const p = new URL(u); return ["http:", "https:"].includes(p.protocol) && p.hostname.includes(".") ? p.href.replace(/\/$/, "") : ""; } catch { return ""; } };
 const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
-function notify(uid, text) { if (uid) db.notifications.unshift({ id: id("n"), uid, text, at: now(), read: false }); if (db.notifications.length > 5000) db.notifications.length = 5000; }
+function notify(uid, text, ring) { if (uid) db.notifications.unshift({ id: id("n"), uid, text, at: now(), read: false, ...(ring ? { ring: true } : {}) }); if (db.notifications.length > 5000) db.notifications.length = 5000; }
 const notifyAdmins = (text, perm) => db.users.filter(x => x.role === "admin" || (perm && x.role === "staff" && x.perms?.includes(perm))).forEach(a => notify(a.id, text));
 const can = (u, perm) => u && (u.role === "admin" || (u.role === "staff" && u.status === "active" && u.perms?.includes(perm)));
 const needPerm = (u, perm) => must(can(u, perm), "You don't have permission for this.", 403);
@@ -997,10 +997,11 @@ A["admin.wftt"] = async (d, u) => {
 A["agent.ticketCancel"] = async ({ id: tid }, u) => { const t = db.tickets.find(x => x.id === tid); must(u?.role === "agent" && t && t.agentId === u.id && t.status === "requested", "Not allowed.", 403); t.status = "cancelled"; return { msg: "Request cancelled." }; };
 A["agent.payment"] = async (d, u) => {
   must(u?.role === "agent", "Not allowed.", 403); const amount = numv(d.amount, 0, 1e8); must(amount >= 1, "Enter the amount.");
+  must(d.proof?.data, "Upload the payment proof (screenshot or photo of the receipt) first.");
   // paid to the Managing Director / a Director / the Chairman: the payment is counted with that person ("Person · md | bKash")
   const lead = d.paidTo ? leaders().find(x => x.k === d.paidTo) : null, m0 = str(d.method, 60);
   const method = lead ? `Person · ${lead.k}${m0 && !/^cash/i.test(m0) ? ` | ${m0}` : ""}` : m0;
-  db.ledger.push({ id: id("l"), at: now(), agentId: u.id, type: "payment", desc: str(d.desc, 200) || (lead ? `Payment given to ${lead.name} · ${lead.title}` : "Payment sent by agent"), amount, date: str(d.date, 10) || now().slice(0, 10), method, ref: str(d.ref, 80), status: "pending", ...(d.proof?.data ? { proof: storeFile(d.proof, u.id) } : {}) });
+  db.ledger.push({ id: id("l"), at: now(), agentId: u.id, type: "payment", desc: str(d.desc, 200) || (lead ? `Payment given to ${lead.name} · ${lead.title}` : "Payment sent by agent"), amount, date: str(d.date, 10) || now().slice(0, 10), method, ref: str(d.ref, 80), status: "pending", proof: storeFile(d.proof, u.id) });
   notifyAdmins(`Payment reported by ${agentName(u)}: ${bdt(amount)} ${lead ? `given to ${lead.name} (${lead.title})` : `via ${m0}`}.`, "ledger");
   if (lead?.uid) notify(lead.uid, `${agentName(u)} says they gave you ${bdt(amount)}. It counts as money with you once the agency confirms it.`);
   return { msg: "Payment submitted. It appears in your balance after confirmation." };
@@ -1135,6 +1136,36 @@ A["admin.clStatus"] = async (d, u) => {
     if (n && r?.msg) r.msg += ` ${n} more file(s) with ${ic} changed too.`;
   }
   return r;
+};
+/* "Back to agent": an agent's application has a mistake (wrong or unclear documents). The office writes what is wrong;
+   the agent is told (with a sound), sees the note on the file, fixes it and sends it again (it comes back as New / Pending). */
+A["admin.clReturn"] = async (d, u) => {
+  needPerm(u, "clearance"); const c = db.clearances.find(x => x.id === d.id); must(c, "File not found.");
+  must(c.via === "agent" && c.agentId, "Only an agent's application can go back to the agent.");
+  must(["pending", "received"].includes(c.status), "Only a new or received application can go back to the agent.");
+  const note = str(d.note, 1000); must(note.length >= 3, "Write what is wrong, so the agent can fix it.");
+  const w = worker(c.workerId);
+  c.status = "returned"; c.returned = { note, at: now(), by: u.name }; c.history.push({ s: "returned", t: note, at: now(), by: u.name });
+  notify(c.agentId, `↩ Back to you: BMET clearance application of ${w?.name || "worker"} (${w?.passport || c.ref}). ${note} Open BMET clearance, fix it and send it again.`, true);
+  return { msg: "Sent back to the agent with your note. The agent was notified." };
+};
+A["agent.clFix"] = async (d, u) => {
+  needRole(u, "agent"); const c = db.clearances.find(x => x.id === d.id); must(c && c.agentId === u.id, "File not found.");
+  must(c.status === "returned", "This application is not waiting for a fix.");
+  const f = d.files || {}, w = worker(c.workerId);
+  const put = (k, label) => { if (!f[k]) return; if (c.files?.[k]) dropFile(c.files[k]); c.files[k] = storeFile(f[k], u.id); if (!c.docs.includes(label)) c.docs.push(label); };
+  c.files ||= { others: [] };
+  put("passport", "Passport copy"); put("visa", "Visa copy"); put("contract", "Employment contract");
+  if (Array.isArray(f.others) && f.others.filter(Boolean).length) { for (const x of c.files.others || []) dropFile(x); c.files.others = f.others.filter(Boolean).slice(0, 3).map(x => storeFile(x, u.id)); if (!c.docs.includes("Other documents")) c.docs.push("Other documents"); }
+  if (d.employer != null && str(d.employer)) c.employer = str(d.employer, 150);
+  if (d.visaNo != null && str(d.visaNo)) c.visaNo = str(d.visaNo, 40);
+  if (d.country && clCountryOk(d.country)) c.country = d.country;
+  const reply = str(d.reply, 1000), changed = Object.keys(f).filter(k => f[k] && (k !== "others" || f.others.filter(Boolean).length));
+  must(changed.length || reply, "Upload the corrected document, or write what you changed.");
+  c.returned = { ...c.returned, fixed: now(), reply }; c.status = "pending";
+  c.history.push({ s: "pending", t: `Fixed by the agent and sent again${reply ? `: ${reply}` : ""}`, at: now() });
+  notifyAdmins(`Fixed and sent again by ${agentName(u)}: BMET clearance application of ${w?.name || "worker"} (${w?.passport || c.ref})${reply ? ` · ${reply}` : ""}.`, "clearance");
+  return { msg: "Sent again to the agency. The office will check it." };
 };
 /* a file is Approved: tell the agent (or job seeker) and the admin / clearance staff, with name, passport, country and IC number */
 function clApprovedNotice(c, extra = "") {

@@ -9,7 +9,7 @@ import { isEurope } from "../euContract.js";
 // a contract form exists: Qatar's own form, or the Europe offer letter and contract
 const hasContract = c => !!contractFor(c) || isEurope(c) || c === "Kuwait" || c === "Maldives";
 import { Field } from "./shared.jsx";
-import { Empty } from "../ui.jsx";
+import { Empty, useDayView } from "../ui.jsx";
 import { COUNTRIES, MIDDLE_EAST, ASIA, EUROPE } from "../constants.js";
 import { xlsx } from "../receipt.js";
 import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
@@ -55,10 +55,11 @@ const fdate = iso => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit",
 
 export function PassportEntry({ title } = {}) {
   const [q, setQ] = React.useState(""); const [edit, setEdit] = React.useState(null); const [n, setN] = React.useState(50);
-  const mine = passports().filter(inList("bmet")), list = mine.filter(ppMatch(q));
+  const mine = passports().filter(inList("bmet")), list0 = mine.filter(ppMatch(q));
+  const dv = useDayView(list0, p => p.at, { min: 30, off: !!q, label: "passports" }), list = dv.list; // day by day; a search looks through every day
   const miss = mine.filter(p => !p.bmet?.regNo).length; const [filling, setFilling] = React.useState(false);
   const fill = async () => { setFilling(true); await act("admin.passport", { op: "raimsFill" }); setTimeout(() => setFilling(false), 4000); };
-  const exportXlsx = () => xlsx("Passports", [["Full name", "Bangali Name", "Passport No.", "BMET Reg. No", "BIO Finger", "Availability", "NID", "Date of Birth", "Father's Name", "Mother's Name", "Mobile", "Country", "Gender", "Ref.", "Added"].map(v => ({ v, s: 1 })), ...list.map(p => [p.name, p.bmet?.nameBn || "", p.passport, p.bmet?.regNo || "", p.bmet?.finger || "", p.bmet?.available || "", p.bmet?.nid || "", p.bmet?.dob || "", p.bmet?.father || "", p.bmet?.mother || "", p.bmet?.mobile || "", p.country, p.gender, p.ref, p.at.slice(0, 10)])], [28, 22, 15, 18, 12, 14, 15, 12, 22, 22, 15, 16, 10, 26, 12], `passports-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  const exportXlsx = () => xlsx("Passports", [["Full name", "Bangali Name", "Passport No.", "BMET Reg. No", "BIO Finger", "Availability", "NID", "Date of Birth", "Father's Name", "Mother's Name", "Mobile", "Country", "Gender", "Ref.", "Added"].map(v => ({ v, s: 1 })), ...list0.map(p => [p.name, p.bmet?.nameBn || "", p.passport, p.bmet?.regNo || "", p.bmet?.finger || "", p.bmet?.available || "", p.bmet?.nid || "", p.bmet?.dob || "", p.bmet?.father || "", p.bmet?.mother || "", p.bmet?.mobile || "", p.country, p.gender, p.ref, p.at.slice(0, 10)])], [28, 22, 15, 18, 12, 14, 15, 12, 22, 22, 15, 16, 10, 26, 12], `passports-${new Date().toISOString().slice(0, 10)}.xlsx`);
   return <>
     <div className="ec-head"><div><h2>{title || "Passport entry"}</h2><p className="muted small">Enter passports once; use them in BMET clearance applications, money receipts and account entries. A Ref. that is one of our agents lets that agent use the passport too.</p></div></div>
     <PassportForm />
@@ -68,6 +69,7 @@ export function PassportEntry({ title } = {}) {
       {miss > 0 && store.S.raims?.saved && <button className="btn soft" disabled={filling} onClick={fill} title="Reads BMET Reg. No, BIO Finger, Availability, NID and Date of Birth from RAIMS Pre EC Check"><LuRefreshCw /> {`Fill from RAIMS (${miss})`}</button>}
       <button className="btn" disabled={!list.length} onClick={exportXlsx}><LuFileSpreadsheet /> Excel</button>
     </div>
+    <div className="mt8">{dv.bar}</div>
     {list.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Full name</th><th>Passport No.</th><th>BMET Reg. No</th><th>BIO Finger</th><th>Availability</th><th>NID</th><th>Date of Birth</th><th>Country</th><th>Male/Female</th><th>Ref.</th><th>Added</th><th>Actions</th></tr></thead><tbody>
       {list.slice(0, n).map((p, i) => edit === p.id ? <EditRow key={p.id} p={p} onDone={() => setEdit(null)} /> : <tr key={p.id}>
         <td>{i + 1}</td><td className="b" data-notr>{p.name}{p.bmet?.nameBn && p.bmet.nameBn !== p.name && <div className="muted small">{p.bmet.nameBn}</div>}</td><td className="num ec-ref" data-notr>{p.passport}</td>

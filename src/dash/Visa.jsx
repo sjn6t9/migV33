@@ -6,7 +6,7 @@ import { occEn, cityOf, mofaLabel, STAY_AR, parseWafid } from "../ksaDict.js";
 import { store, commit } from "../store.js";
 import { act, openModal, closeModal, confirmBox, toast } from "../actions.js";
 import { Field } from "./shared.jsx";
-import { Empty } from "../ui.jsx";
+import { Empty, useDayView } from "../ui.jsx";
 import { PassportPick, passports, inList, findPP, findOther, fillKsaFrom, ppListNames, ppNo } from "./Passports.jsx";
 import { xlsx } from "../receipt.js";
 import { AgentDatalist, VStatusCell, vsRow, AgentInput } from "./AgentBook.jsx";
@@ -97,7 +97,8 @@ export function VisaPassportEntry() {
     </form>
     <div className="card mt14">
       <div className="vf-tools"><label className="ec-search mr-search"><input type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, passport, father's name, MOFA ID" aria-label="Search passports" /><LuSearch /></label></div>
-      {list.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Name</th><th>Passport</th><th>Father's name</th><th>Date of birth</th><th>Sex</th><th>Expiry date</th><th>MOFA ID</th><th>Agent</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+      {dv.bar}
+      {shown.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Name</th><th>Passport</th><th>Father's name</th><th>Date of birth</th><th>Sex</th><th>Expiry date</th><th>MOFA ID</th><th>Agent</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         {list.map((p, i) => <tr key={p.id} {...vsRow(p, "ksa")}><td className="num">{list.length - i}</td><td className="b">{p.name}</td><td className="num">{p.passport}</td><td>{p.info?.fatherName || "—"}</td><td className="nowrap">{day(p.info?.dob)}</td><td>{p.gender}</td><td className="nowrap">{day(p.info?.expiryDate)}</td><td className="num">{p.info?.mofaId || "—"}</td><td>{p.ref || (p.mobile ? <span>{"Passenger · "}<span data-notr>{p.mobile}</span></span> : <span className="muted">Office</span>)}</td><td><VStatusCell p={p} list="ksa" /></td>
           <td className="nowrap"><button className="btn sm" title="Money receipt for this worker" onClick={() => openModal("mrEntry", { pp: p.id })}><LuReceipt /> Receipt</button><button className="btn sm" onClick={() => start(p)}><LuPencil /> Edit</button><button className="btn sm link danger" aria-label={`Delete ${p.passport}`} onClick={() => confirmBox(`Delete passport ${p.passport}?`, () => act("admin.passport", { op: "delete", id: p.id, list: "ksa" }), "Delete")}><LuTrash2 /></button></td></tr>)}
       </tbody></table></div> : <Empty>{q ? "No passports match." : "No passports yet."}</Empty>}
@@ -118,6 +119,7 @@ function HrFiles() {
   const excel = () => xlsx("HR Files", [HEAD.filter(h => h !== "Actions").map(v => ({ v, s: 1 })), ...list.map(f => [f.sl, f.agent, f.name, f.mofaId, f.passport, f.visaNo, f.sponsorId, f.mofaStatus, f.visaStatus, f.created.slice(0, 10), f.medicalSlipDate, f.sponsorName, profMatch(f) == null ? "" : profMatch(f) ? "Match" : "Not match"])],
     [6, 24, 26, 14, 13, 14, 14, 12, 12, 12, 14, 28, 14], `ksa-hr-files-${new Date().toISOString().slice(0, 10)}.xlsx`);
   const filtered = q || mofa || visa || ag;
+  const dv = useDayView(list, f => f.created, { min: 30, off: !!filtered, label: "files" }), shown = dv.list; // day by day; a search or filter looks through every day
   return <>
     <div className="ec-head"><div><h2>KSA Visa · HR Files</h2><p className="muted small">Client files for Saudi visas: MOFA, visa, sponsor and medical, with the agent who sent each client.</p></div>
       <button className="btn pri" onClick={() => openModal("visaFile", {})}><LuFilePlus2 /> Create Client File</button></div>
@@ -135,7 +137,7 @@ function HrFiles() {
         <span className="grow" /><button className="btn" disabled={!list.length} onClick={excel}><LuFileSpreadsheet /> Excel</button>
       </div>
       {list.length ? <div className="tbl vf-tbl"><table><thead><tr>{HEAD.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>
-        {list.slice(0, n).map(f => { const pm = profMatch(f); return <tr key={f.id}>
+        {shown.slice(0, n).map(f => { const pm = profMatch(f); return <tr key={f.id}>
           <td className="num">{f.sl}</td><td>{f.agent || <span className="muted">Office</span>}</td><td className="b">{f.name}</td><td className="num">{f.mofaId || "—"}</td><td className="num">{f.passport}</td>
           <td className="num">{f.visaNo || "—"}</td><td className="num">{f.sponsorId || "—"}</td><td><Pill s={f.mofaStatus} /></td><td><Pill s={f.visaStatus} /></td>
           <td className="nowrap"><button className="btn sm" onClick={() => openModal("visaFile", { id: f.id })}><LuPencil /> Edit</button>
@@ -143,8 +145,8 @@ function HrFiles() {
             <button className="btn sm link danger" aria-label={`Delete ${f.name}`} onClick={() => confirmBox(`Delete the client file of ${f.name}?`, () => act("admin.visa", { op: "delete", id: f.id }), "Delete")}><LuTrash2 /></button></td>
           <td className="nowrap">{day(f.created)}</td><td className="nowrap">{day(f.medicalSlipDate)}</td><td>{f.sponsorName || "—"}</td>
           <td>{pm == null ? <span className="muted">—</span> : <span className={`vf-pill ${pm ? "ok" : "bad"}`} title={`${f.mofaProfession || f.profession || ""} / ${f.enjazProfessionEn || f.visaProfession || ""}`}>{pm ? "Match" : "Not match"}</span>}</td>
-        </tr>; })}</tbody></table></div> : <Empty>{filtered ? "No client files match." : "No client files yet. Use Create Client File to add the first one."}</Empty>}
-      {list.length > n && <div className="mt8"><button className="btn sm" onClick={() => setN(n + 100)}>{`Show more (${list.length - n})`}</button></div>}
+        </tr>; })}</tbody></table></div> : <Empty>{filtered ? "No client files match." : dv.on ? "No client files on this day." : "No client files yet. Use Create Client File to add the first one."}</Empty>}
+      {shown.length > n && <div className="mt8"><button className="btn sm" onClick={() => setN(n + 100)}>{`Show more (${shown.length - n})`}</button></div>}
     </div>
   </>;
 }

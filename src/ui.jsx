@@ -1,6 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { LuUpload, LuFileText, LuRefreshCw } from "react-icons/lu";
+import { LuUpload, LuFileText, LuRefreshCw, LuChevronLeft, LuChevronRight, LuCalendarDays, LuList } from "react-icons/lu";
 import {
   LuBookmark, LuBookmarkCheck, LuMapPin, LuClock, LuBriefcase, LuX, LuHardHat, LuHotel, LuTruck, LuFactory,
   LuHeartPulse, LuShield, LuSparkles, LuWheat, LuShoppingBag, LuMonitor, LuStar, LuDownload, LuBadgeCheck, LuMenu, LuChevronDown
@@ -326,4 +326,28 @@ export function LevelSet({ id, level }) {
   const save = async e => { e?.preventDefault?.(); if (ok) await act("admin.setLevel", { id, level: n }); };
   return <form className="lv-set small" onSubmit={save}>Level <input type="number" min={1} max={1000} value={v} inputMode="numeric" onFocus={e => e.target.select()} onChange={e => setV(e.target.value)} aria-label="Level (1 to 1000)" />
     <button className="btn sm" type="submit" disabled={!ok}>Set</button></form>;
+}
+
+/* ---- Day by day: long lists show one day at a time (Previous / Next jump to the days that have entries), with "All dates" to see everything ----
+   dateOf(item) → "YYYY-MM-DD" or an ISO time (read as a Bangladesh day). Lists shorter than min stay whole; off (e.g. while searching) shows all. */
+export const bdDayOf = v => { const s = String(v || ""); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const t = Date.parse(s); return isNaN(t) ? "" : new Date(t + 6 * 3600e3).toISOString().slice(0, 10); };
+const todayBd = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
+export function useDayView(items, dateOf, { min = 30, off = false, label = "entries" } = {}) {
+  const [mode, setMode] = React.useState(null), [day, setDay] = React.useState("");
+  const days = React.useMemo(() => [...new Set(items.map(x => bdDayOf(dateOf(x))).filter(Boolean))].sort(), [items]);
+  const on = !off && (mode ?? (items.length > min ? "day" : "all")) === "day" && days.length > 0;
+  const cur = on ? (day && (days.includes(day) || day <= todayBd()) ? day : days[days.length - 1]) : "";
+  const list = on ? items.filter(x => bdDayOf(dateOf(x)) === cur) : items;
+  const prev = on ? [...days].reverse().find(d => d < cur) : null, next = on ? days.find(d => d > cur) : null;
+  const fmt = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const bar = off || items.length <= min && mode !== "day" ? null : <div className="day-bar">
+    {on ? <>
+      <button type="button" className="btn sm" disabled={!prev} onClick={() => setDay(prev)} title={prev ? fmt(prev) : ""}><LuChevronLeft /> Previous day</button>
+      <span className="day-now"><b data-notr>{fmt(cur)}</b>{cur === todayBd() && <span className="ec-badge">Today</span>}<span className="muted small num">{`${list.length} ${label}`}</span></span>
+      <button type="button" className="btn sm" disabled={!next} onClick={() => setDay(next)} title={next ? fmt(next) : ""}>Next day <LuChevronRight /></button>
+      <input type="date" value={cur} max={todayBd()} onChange={e => e.target.value && setDay(e.target.value)} aria-label="Day" style={{ width: "auto" }} />
+      <span className="grow" /><button type="button" className="btn sm" onClick={() => setMode("all")}><LuList /> All dates</button></>
+    : <><b>All dates</b><span className="muted small num">{`${items.length} ${label}`}</span><span className="grow" /><button type="button" className="btn sm pri" onClick={() => setMode("day")}><LuCalendarDays /> Day by day</button></>}
+  </div>;
+  return { list, bar, on, day: cur };
 }

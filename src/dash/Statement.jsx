@@ -3,7 +3,7 @@ import React from "react";
 import { LuFileText, LuFileSpreadsheet, LuX, LuPencil, LuCheck } from "react-icons/lu";
 import { withBalance, statementPdf, statementXlsx, sdate, amt, balWord } from "../statement.js";
 import { toast } from "../actions.js";
-import { Empty } from "../ui.jsx";
+import { Empty, useDayView } from "../ui.jsx";
 
 /* RATE cell: staff can change rate × quantity of a charge (old entries were saved as amount × 1) */
 function RateCell({ r, onSave }) {
@@ -24,7 +24,9 @@ function RateCell({ r, onSave }) {
 const stime = iso => { try { return new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" }); } catch { return ""; } };
 export function Statement({ title, sub, kind = "PAYMENT HISTORY", rows, actions, onRate, cash, heads, balText, tools, times, day, rateHead, plain, noOpen, empty = "No entries yet." }) {
   const [from0, setFrom] = React.useState(""); const [to0, setTo] = React.useState("");
-  const from = day || from0, to = day || to0; // day: one day only (the main account's daily view)
+  // a long statement opens day by day (the balance column still carries the days before); "All dates" shows everything
+  const dv = useDayView(rows, r => r.date, { min: 40, off: !!day || !!from0 || !!to0, label: "entries" });
+  const from = day || dv.day || from0, to = day || dv.day || to0; // day: one day only (the main account's daily view)
   const calc = withBalance(rows, from, to, noOpen); const st = { title, sub, kind, from, to, calc, cash, times, heads, rateHead, balText, plain };
   const run = f => Promise.resolve(f(st)).catch(e => toast(e.message || "The file could not be made."));
   const b = calc.balance;
@@ -36,8 +38,9 @@ export function Statement({ title, sub, kind = "PAYMENT HISTORY", rows, actions,
       {plain ? <div><span>Balance</span><b className="num">{amt(b)}</b></div>
         : <div className={(cash && !balText ? b < 0 : b > 0) ? "due" : "ok"}><span>{balText ? balText(b) : balWord(b, cash)}</span><b className="num">{amt(cash && !balText ? b : Math.abs(b))}</b></div>}
     </div>
+    {dv.bar}
     <div className="st-tools">
-      {!day && <><label className="st-date">From <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
+      {!day && !dv.on && <><label className="st-date">From <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
       <label className="st-date">To <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label></>}
       {!day && (from || to) && <button className="btn sm link" onClick={() => { setFrom(""); setTo(""); }}><LuX /> All dates</button>}
       <span className="grow" />
@@ -56,6 +59,6 @@ export function Statement({ title, sub, kind = "PAYMENT HISTORY", rows, actions,
         {hasActs && <td className="st-act">{acts[i]}</td>}
       </tr>)}
       <tr className="st-total"><td /><td>Total</td><td /><td className="num r">{amt(calc.debit)}</td><td className="num r">{amt(calc.credit)}</td><td className={`num r ${plain ? "" : (cash && !balText ? b < 0 : b > 0) ? "st-due" : "st-ok"}`}>{cash || plain ? amt(b) : `${amt(Math.abs(b))} ${b > 0 ? "Due" : b < 0 ? "Adv." : ""}`}</td>{hasActs && <td />}</tr>
-    </tbody></table></div> : <Empty>{day ? "No entries on this day." : from || to ? "No entries in these dates." : empty}</Empty>}
+    </tbody></table></div> : <Empty>{day || dv.on ? "No entries on this day." : from || to ? "No entries in these dates." : empty}</Empty>}
   </div>;
 }

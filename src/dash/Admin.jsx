@@ -4,12 +4,12 @@ import { NocMaker } from "./Noc.jsx";
 import { PrayerTimes, PrayerAlarm } from "./Prayer.jsx";
 import {
   LuLayoutDashboard, LuSend, LuHistory, LuChevronLeft, LuChevronRight, LuUsers, LuBriefcase, LuFileText, LuStamp, LuWallet, LuPackage, LuNewspaper, LuSearch, LuSettings, LuMessageSquare,
-  LuCheck, LuX, LuTrash2, LuPencil, LuEye, LuEyeOff, LuBadgeCheck, LuRotateCcw, LuBan, LuTicket, LuUpload, LuImage, LuUserCog, LuImagePlus, LuQuote, LuGalleryHorizontal, LuArrowUp, LuArrowDown, LuTimer, LuPlus, LuDownload, LuMessagesSquare, LuInfo, LuFileUser, LuMoonStar } from "react-icons/lu";
+  LuCheck, LuX, LuTrash2, LuPencil, LuEye, LuEyeOff, LuBadgeCheck, LuRotateCcw, LuBan, LuTicket, LuUpload, LuImage, LuUserCog, LuImagePlus, LuQuote, LuGalleryHorizontal, LuArrowUp, LuArrowDown, LuTimer, LuPlus, LuDownload, LuMessagesSquare, LuInfo, LuFileUser, LuMoonStar, LuUndo2 } from "react-icons/lu";
 import { FaWhatsapp, FaFacebookF, FaYoutube, FaLinkedinIn, FaTiktok } from "react-icons/fa6";
 import { me, clStage, STAFF_PERMS, TEAM_DEPTS, store, commit, user, job, worker, company, live, money, num, fdate, bdtFmt, balanceOf, candOf, clPerson, clOpen, cardPending, now, COUNTRIES, STAGES, CL_STAGES, CL_DOCS, PAY_METHODS, PAGES, LABEL } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, deleteUser, act, readUpload, compressImage } from "../actions.js";
 import { downloadFile as dlFile } from "../actions.js";
-import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges, FreshNum, SeenTab, XpDayBtn } from "../ui.jsx";
+import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges, FreshNum, SeenTab, XpDayBtn, useDayView } from "../ui.jsx";
 import { StatusSelect, Field, Options, JobFields, blankJob } from "./shared.jsx";
 import { setClStatus, signOut } from "../actions.js";
 import { ReceiptsAdmin, SignatureBox, DueList, mailReceipt } from "./Receipts.jsx";
@@ -785,7 +785,7 @@ function RaimsPanel() {
     </div>}
   </div>;
 }
-const clInApps = c => c.via === "agent" && ["pending", "received"].includes(c.status);
+const clInApps = c => c.via === "agent" && ["pending", "received", "returned"].includes(c.status);
 /* Applications › Clearance applications: files agents submitted (e.g. from Pre EC Check). Received tells the agent the file arrived;
    Send to BMET moves it to BMET clearance, where RAIMS sync takes over its status. */
 function ClearanceApps() { return <AdminClearanceList apps />; }
@@ -809,9 +809,10 @@ function AdminClearanceList({ apps }) {
   const ALL = S.clearances.filter(c => apps ? clInApps(c) : !clInApps(c));
   const cnt = k => ALL.filter(c => match(k, c)).length;
   // in All, files whose card has been sent go to the end (newest first within each part)
-  const rows = ALL.filter(c => match(f, c)).sort((a, b) => (f === "all" && !apps ? (a.card ? 1 : 0) - (b.card ? 1 : 0) : 0) || b.created.localeCompare(a.created))
+  const rows0 = ALL.filter(c => match(f, c)).sort((a, b) => (f === "all" && !apps ? (a.card ? 1 : 0) - (b.card ? 1 : 0) : 0) || b.created.localeCompare(a.created))
     .map(c => ({ c, p: clPerson(c) }))
     .filter(({ c, p }) => { const k = q.trim().toLowerCase(); return !k || [c.ref, p.name, p.passport, c.country].some(v => String(v || "").toLowerCase().includes(k)); });
+  const dv = useDayView(rows0, r => r.c.created, { min: 30, off: f !== "all" || !!q.trim(), label: "files" }), rows = dv.list; // "All": day by day; a status tab or search looks through every day
   const pages = Math.max(1, Math.ceil(rows.length / per)); const pg = Math.min(page, pages);
   const shown = rows.slice((pg - 1) * per, pg * per);
   const [form, setForm] = React.useState("");
@@ -831,21 +832,25 @@ function AdminClearanceList({ apps }) {
     {form === "cc" && <ClearanceCheck onClose={() => setForm("")} />}
     {form === "one" && <GroupEcForm admin onDone={() => setForm("")} />}
     {form === "bulk" && <BulkEcForm onDone={() => setForm("")} />}
-    <FilterButtons cur={f} onPick={k => { ui[fk] = k; setPage(1); commit(); }} items={apps ? [["all", "All"], ["pending", "New (Pending)"], ["received", "Received"]].map(([k, l]) => [k, l, cnt(k)]) : [["all", "All"], ["pending", "New (Pending)"], ["open", "In progress"], ["card", "Card to upload"], ["pay", "Payments to check"], ["sent", "Card sent"], ["rejected", "Rejected"]].map(([k, l]) => [k, l, cnt(k)])} />
+    <FilterButtons cur={f} onPick={k => { ui[fk] = k; setPage(1); commit(); }} items={apps ? [["all", "All"], ["pending", "New (Pending)"], ["received", "Received"], ["returned", "Back to agent"]].map(([k, l]) => [k, l, cnt(k)]) : [["all", "All"], ["pending", "New (Pending)"], ["open", "In progress"], ["card", "Card to upload"], ["pay", "Payments to check"], ["sent", "Card sent"], ["rejected", "Rejected"]].map(([k, l]) => [k, l, cnt(k)])} />
     <div className="ec-tools mt8">
       <label className="ec-show">Show <select value={per} onChange={e => { setPer(Number(e.target.value)); setPage(1); }}>{[10, 25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
       <span className="grow" />
       <label className="ec-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} placeholder="EC Ref No, name or passport" /><LuSearch /></label>
     </div>
+    {dv.bar}
     <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>{apps ? "IC number · Send to BMET" : "EC Ref No"}</th><th>Country</th><th>Status</th><th>Submission</th><th>Download Documents</th></tr></thead><tbody>
       {shown.length ? shown.map(({ c, p }, i) => (
         <tr key={c.id}>
           <td>{(pg - 1) * per + i + 1}</td>
           <td><b>{p.name}</b>{apps && c.preEc && <div className="muted small">From Pre EC Check</div>}</td>
           <td className="num" data-notr>{p.passport || "—"}</td>
-          <td>{apps ? <AppIcCell c={c} /> : <RefCell c={c} />}</td>
+          <td>{apps ? (c.status === "returned" ? <span className="muted small">Waiting for the agent to fix</span> : <AppIcCell c={c} />) : <RefCell c={c} />}</td>
           <td>{c.country}</td>
-          <td><StatusCell c={c} only={apps ? ["pending", "received", "rejected"] : null} /></td>
+          <td>{c.status === "returned" ? <div className="stack6"><span className="ec-badge s-returned">↩ Back to agent</span><div className="cl-back small"><span data-notr>{c.returned?.note}</span><div className="muted" data-notr>{c.returned?.by} · {fdate(c.returned?.at)}</div></div></div>
+            : <><StatusCell c={c} only={apps ? ["pending", "received", "rejected"] : null} />
+              {apps && c.via === "agent" && ["pending", "received"].includes(c.status) && <button className="btn sm mt4 cl-back-btn" onClick={() => openModal("clReturn", { cid: c.id })} title="Wrong or unclear documents: send the application back to the agent with a note"><LuUndo2 /> Back to agent</button>}
+              {c.returned?.fixed && c.status !== "returned" && <div className="small cl-fixed mt4" data-notr>✓ Fixed by agent{c.returned.reply ? `: ${c.returned.reply}` : ""}</div>}</>}</td>
           <td><div className="ec-sub">{c.candidateId ? <b>{p.via}</b> : <AgentCell c={c} via={p.via} />}<span className="num">{ecDay(c.created)}</span></div></td>
           <td>{pastSent(c)
             ? <div className="stack6"><button className="btn sm" onClick={() => openModal("clearance", { cid: c.id, admin: true })}><LuEye /> Details</button>
@@ -1198,5 +1203,20 @@ function CaptchaSettings() {
       <button type="button" className="btn pri" onClick={() => saveKeys(true)}><LuShieldCheck /> Save and switch on</button>
       {C.on ? <button type="button" className="btn" onClick={() => saveKeys(false)}>Switch off</button> : <button type="button" className="btn" onClick={() => saveKeys(false)}>Save (off)</button>}
     </div>
+  </div>;
+}
+
+/* send an agent's application back with a note (wrong / unclear documents); the agent is told with a sound and fixes it */
+export function ClReturnForm({ cid }) {
+  const c = store.S.clearances.find(x => x.id === cid), [busy, setBusy] = React.useState(false), [note, setNote] = React.useState("");
+  if (!c) return <p className="muted">File not found.</p>;
+  const p = clPerson(c), quick = ["The passport copy is not clear. Upload a clear colour scan.", "The visa copy is wrong or not readable. Upload the correct visa copy.", "The name does not match the passport.", "The employment contract is missing."];
+  const send = async () => { if (note.trim().length < 3) return toast("Write what is wrong, so the agent can fix it."); setBusy(true); const r = await act("admin.clReturn", { id: c.id, note }); setBusy(false); if (r) closeModal(); };
+  return <div className="stack12">
+    <h3>Back to agent</h3>
+    <p className="muted small"><b data-notr>{p.name}</b> · <span data-notr>{p.passport} · {c.country} · {p.via}</span></p>
+    <Field label="What is wrong? (the agent sees this note)"><textarea rows={4} value={note} maxLength={1000} onChange={e => setNote(e.target.value)} placeholder="e.g. The visa copy is not clear. Upload a clear colour scan." autoFocus /></Field>
+    <div className="cl-quick">{quick.map(t => <button key={t} type="button" className="btn sm soft" onClick={() => setNote(note ? `${note.trim()} ${t}` : t)}>{t}</button>)}</div>
+    <div className="row"><button className="btn pri" disabled={busy} onClick={send}><LuUndo2 /> {busy ? "Sending…" : "Send back to the agent"}</button><button className="btn" type="button" onClick={closeModal}>Cancel</button></div>
   </div>;
 }

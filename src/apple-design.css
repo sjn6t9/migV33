@@ -511,3 +511,13 @@ button.sr-who{border-radius:10px;margin:-3px;padding:3px}button.sr-who:hover{bac
 .wp-yes small{font-size:10.5px;color:var(--muted);font-weight:500}
 .wp-no svg{width:22px;height:22px;padding:4px;border-radius:50%;background:color-mix(in srgb,#d93025 14%,transparent);color:#d93025}
 .wp-now{font-size:11.5px;color:var(--brand);font-weight:600}
+
+/* an application sent back to the agent with a note */
+.cl-back{border-left:3px solid #e0882a;background:color-mix(in srgb,#e0882a 10%,transparent);padding:6px 9px;border-radius:8px;font-size:12.5px;max-width:320px;white-space:normal}
+.cl-back.big{max-width:none;font-size:14px;padding:10px 12px}.cl-back.big p{margin:4px 0}
+.cl-back .btn{display:flex}
+.ec-badge.s-returned{background:color-mix(in srgb,#e0882a 18%,transparent);color:#a85a10}
+:root[data-theme="dark"] .ec-badge.s-returned{color:#ffb466}
+.cl-back-btn{color:#a85a10;border-color:color-mix(in srgb,#e0882a 50%,transparent)}
+.cl-fixed{color:#2e8b4a}
+.cl-quick{display:flex;flex-wrap:wrap;gap:6px}.cl-quick .btn{white-space:normal;text-align:start;height:auto;padding:5px 9px}
