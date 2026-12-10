@@ -1,3 +1,4 @@
+import { RUNNER } from "./runnerSprite.js";
 import React from "react";
 import { createPortal } from "react-dom";
 import { LuUpload, LuFileText, LuRefreshCw, LuChevronLeft, LuChevronRight, LuCalendarDays, LuList } from "react-icons/lu";
@@ -355,7 +356,10 @@ export function useDayView(items, dateOf, { min = 30, off = false, label = "entr
 /* ---- the loading animation: a 3D runner with the Bangladesh flag runs along a classic loading bar ----
    It goes from 0% to 100% once. While the server is working it keeps moving but slows down (it never reaches 100% on its own);
    when the data has arrived it runs quickly to 100% and the page appears. */
-const RUN = { src: "/brand/runner.webp", w: 120, h: 197, frames: 16, footX: 75 }; // one frame of the sprite strip and where its feet touch the bar
+const RUN = { ...RUNNER, footX: RUNNER.w * 75 / 120 }; // one frame of the sprite strip, and where the runner stands on the bar
+// decode the runner once, as soon as the page code runs: the first loader then shows him from the very first moment
+let runReady = false; const runImg = typeof Image !== "undefined" ? new Image() : null;
+if (runImg) { runImg.onload = () => { runReady = true; }; runImg.src = RUN.src; runImg.decode?.().then(() => { runReady = true; }).catch(() => {}); }
 const waitP = ms => 99 * (1 - 1 / Math.pow(1 + ms / 1100, 1.6));   // ~64% after 1 s, ~88% after 3 s, ~97% after 10 s
 export function useFinish(ready) {
   const [phase, setPhase] = React.useState(ready ? "done" : "wait");
@@ -372,6 +376,8 @@ export function Loader({ size = 300, className = "", finish = false }) {
   React.useEffect(() => {
     let raf; const s = st.current;
     const tick = now => {
+      if (!runReady && !finish && now - s.t0 < 1500) { s.t0 = now; raf = requestAnimationFrame(tick); return; } // start counting when the runner is on screen
+      if (man.current && man.current.style.visibility) man.current.style.visibility = "";
       let p;
       if (finish) { if (!s.f0) { s.f0 = now; s.fp = s.p; } p = Math.min(100, s.fp + (100 - s.fp) * Math.min(1, (now - s.f0) / 380)); }
       else p = Math.max(s.p, waitP(now - s.t0));
@@ -385,7 +391,7 @@ export function Loader({ size = 300, className = "", finish = false }) {
   }, [finish]);
   return <div className={`loader ${className}`.trim()} role="status" aria-live="polite" style={{ "--lw": `${barW}px` }} data-notr>
     <div className="ld-track" style={{ paddingTop: runH - 4 }}>
-      <span className="ld-man" ref={man} style={{ width: runW, height: runH, marginLeft: -Math.round(runW * RUN.footX / RUN.w), "--fw": `${runW}px`,
+      <span className="ld-man" ref={man} style={{ visibility: runReady ? undefined : "hidden", width: runW, height: runH, marginLeft: -Math.round(runW * RUN.footX / RUN.w), "--fw": `${runW}px`,
         backgroundImage: `url(${RUN.src})`, backgroundSize: `${runW * RUN.frames}px ${runH}px` }} />
       <div className="ld-bar"><i ref={fill} /></div>
     </div>
