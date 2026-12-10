@@ -11,7 +11,7 @@ import { store, subscribe, getVersion, touch, me, user, job, unread, PAGES, fdat
 import { mailUnread } from "./dash/Mail.jsx";
 import { PrayerBar } from "./dash/Prayer.jsx";
 import { openModal, closeModal, signOut, toast, formData, setClStatus, downloadFile, fileExt, act, afterLogin, readUpload, DOC_TYPES, confirmBox, dashHash, setTab } from "./actions.js";
-import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer } from "./ui.jsx";
+import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer, Loader } from "./ui.jsx";
 import { CardAdmin, AgentDocsView, DocView, RaimsCard } from "./dash/shared.jsx";
 import { Home, Jobs, JobDetail, Services, About, Blog, Post, Contact, Track, Setup, Team, waLink } from "./pages/Public.jsx";
 import { Dashboard } from "./dash/Dashboard.jsx";
@@ -94,7 +94,7 @@ export default function App() {
   if (page === "salary") return <><VerifySalary token={arg} /><Toast /></>;
   if (page === "statement") return <><VerifyStatement token={arg} /><Toast /></>;
   // until the server has answered, we do not know who is signed in: show a short loading screen, not the sign-in form
-  if (!store.loaded && !store.offline && page !== "handoff") return <div className="boot-splash" role="status" aria-live="polite"><Logo size={72} /><span className="boot-dots"><i /><i /><i /></span><span className="sr-only">Loading…</span></div>;
+  if (!store.loaded && !store.offline && page !== "handoff") return <div className="boot-splash"><Logo size={72} /><Loader size={360} /></div>;
   if (panelSite) return (
     <>
       <PanelHeader kind={panelSite} dash={!!me() && !["handoff", "setup", "job", "post"].includes(page)} />

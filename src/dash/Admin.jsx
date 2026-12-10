@@ -9,7 +9,7 @@ import { FaWhatsapp, FaFacebookF, FaYoutube, FaLinkedinIn, FaTiktok } from "reac
 import { me, clStage, STAFF_PERMS, TEAM_DEPTS, store, commit, user, job, worker, company, live, money, num, fdate, bdtFmt, balanceOf, candOf, clPerson, clOpen, cardPending, now, COUNTRIES, STAGES, CL_STAGES, CL_DOCS, PAY_METHODS, PAGES, LABEL } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, deleteUser, act, readUpload, compressImage } from "../actions.js";
 import { downloadFile as dlFile } from "../actions.js";
-import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges, FreshNum, SeenTab, XpDayBtn, useDayView } from "../ui.jsx";
+import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges, FreshNum, SeenTab, XpDayBtn, useDayView, Loader } from "../ui.jsx";
 import { StatusSelect, Field, Options, JobFields, blankJob } from "./shared.jsx";
 import { setClStatus, signOut } from "../actions.js";
 import { ReceiptsAdmin, SignatureBox, DueList, mailReceipt } from "./Receipts.jsx";
@@ -726,7 +726,7 @@ function StaffHistory() {
     <div className="tbl mt8"><table><thead><tr><th>Time</th><th>Staff</th><th>Section</th><th>What they did</th><th>From</th></tr></thead><tbody>
       {res?.log.length ? res.log.map(x => <tr key={x.id}><td className="nowrap num">{f.day ? tm(x.at) : `${dt(x.at)} · ${tm(x.at)}`}</td><td data-notr><b>{x.name}</b></td><td>{x.area}</td><td className="small" data-notr>{x.detail}</td>
         <td className="small nowrap" data-notr>{x.office ? <span className="vf-pill ok">Office</span> : <span className="vf-pill">Outside</span>}<div className="muted">{x.ip}{x.device ? ` · ${x.device}` : ""}</div></td></tr>)
-        : <tr><td colSpan={5}><Empty>{busy ? "Loading…" : "Nothing found."}</Empty></td></tr>}
+        : <tr><td colSpan={5}>{busy ? <Loader /> : <Empty>Nothing found.</Empty>}</td></tr>}
     </tbody></table></div>
   </>;
 }

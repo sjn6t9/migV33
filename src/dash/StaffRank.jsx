@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { LuTrophy, LuClock, LuActivity, LuChevronLeft, LuChevronRight, LuPlus, LuTrash2, LuX, LuHand } from "react-icons/lu";
 import { store, me as meUser } from "../store.js";
-import { Avatar, IdName } from "../ui.jsx";
+import { Avatar, IdName, Loader } from "../ui.jsx";
 import { act, confirmBox, formData, openModal } from "../actions.js";
 import { t } from "../i18n.js";
 
@@ -45,7 +45,7 @@ export function StaffRank() {
         <b className="sr-when">{label}</b>
         <button type="button" className="btn sm" disabled={back === 0} onClick={() => setBack(b => Math.max(0, b - 1))}>{NEXT} <LuChevronRight /></button>
       </div>
-      {err ? <div className="notice mt12">{err}</div> : !rows ? <p className="muted mt12">Loading…</p> : !rows.length ? <p className="muted mt12">No staff IDs yet.</p> :
+      {err ? <div className="notice mt12">{err}</div> : !rows ? <Loader className="mt12" /> : !rows.length ? <p className="muted mt12">No staff IDs yet.</p> :
       <div className="sr-grid">
         <div className="sr-col">
           <h4><LuActivity /> Work done</h4>

@@ -1783,3 +1783,8 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .pcard-big.none{opacity:.7}
 @media (max-width:1100px){.pcard-track,.pcard-main small:last-child{display:none}.pcard.jam .pcard-main small:last-child{display:flex}}
 @media (max-width:760px){.admin-top .topbar>.acct{order:2;margin-inline-start:auto}.admin-top .topbar>.logo{min-width:0;flex:1 1 0}.pbar{order:3;width:100%;margin:6px 0 0}.pcard{flex:1}.topbar{flex-wrap:wrap}.pcard-track{display:block;width:100%}}
+
+.loader{display:flex;justify-content:center;align-items:center;padding:8px 0;max-width:100%}
+.loader img{max-width:100%;height:auto;display:block;user-select:none}
+.boot-splash .loader img{animation:none}
+.chat-b.center .loader,.tc-none.loader{width:100%}

@@ -351,3 +351,10 @@ export function useDayView(items, dateOf, { min = 30, off = false, label = "entr
   </div>;
   return { list, bar, on, day: cur };
 }
+
+/* the loading animation: a runner with the Bangladesh flag on a filling loading bar (/brand/loader.webp, 600×250 drawn at 360×150) */
+export function Loader({ size = 300, className = "" }) {
+  return <div className={`loader ${className}`.trim()} role="status" aria-live="polite">
+    <img src="/brand/loader.webp" width={size} height={Math.round(size * 250 / 600)} alt="" draggable={false} decoding="async" />
+    <span className="sr-only">Loading…</span></div>;
+}

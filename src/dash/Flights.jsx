@@ -3,6 +3,7 @@ import React from "react";
 import { LuPlaneTakeoff, LuPlaneLanding, LuSearch, LuArrowLeftRight, LuLuggage, LuClock, LuSend, LuX, LuRefreshCw, LuChevronDown, LuChevronUp, LuUser, LuIdCard, LuGlobe, LuUpload } from "react-icons/lu";
 import { store, fdate, bdtFmt } from "../store.js";
 import { act, toast, readUpload } from "../actions.js";
+import { Loader } from "../ui.jsx";
 import { Field } from "./shared.jsx";
 
 const hm = m => m ? `${Math.floor(m / 60)}h ${m % 60}m` : "";
@@ -113,6 +114,7 @@ export function FlightSearch({ staff, onPick, pickedId }) {
       </div>
       <button className="btn pri" disabled={busy}>{busy ? <><LuRefreshCw className="spin" /> Searching airlines…</> : <><LuSearch /> Search</>}</button>
     </form>
+    {busy && <Loader className="mt14" />}
     {res && <div className="fl-res">
       <div className="row between wrap mt14"><b>{list.length} flight{list.length === 1 ? "" : "s"} · {res.q.from} → {res.q.to} · {fdate(res.q.date)}{res.q.returnDate ? ` – ${fdate(res.q.returnDate)}` : ""}</b>
         <div className="row tight wrap"><select className="auto slim" value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort"><option value="price">Cheapest</option><option value="time">Fastest</option><option value="stops">Fewest stops</option></select>

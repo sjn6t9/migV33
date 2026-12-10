@@ -2,7 +2,7 @@
 import React from "react";
 import { LuHistory, LuRefreshCw, LuSearch } from "react-icons/lu";
 import { act } from "../actions.js";
-import { Empty } from "../ui.jsx";
+import { Empty, Loader } from "../ui.jsx";
 
 const when = s => { try { return new Date(s).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return s; } };
 const KINDS = [["", "All"], ["pay", "Payments"], ["preec", "Pre EC Check"], ["auth", "Sign-ins"], ["work", "Files & workers"]];
@@ -28,7 +28,7 @@ export function AgentHistory({ agentId }) {
     <p className="muted small">Payments, Pre EC checks, sign-ins and files, with the IP address, its place and the device.</p>
     <div className="pay-tabs mt8">{KINDS.map(([v, l]) => <button key={v} className={`btn sm ${k === v ? "dark" : "soft"}`} onClick={() => setK(v)}>{l}</button>)}</div>
     <label className="ec-search mr-search mt8"><input type="text" value={q} placeholder="Search passport, IP or place" onChange={e => setQ(e.target.value)} /><LuSearch /></label>
-    {!log ? <p className="muted small mt8">Loading…</p> : rows.length ? <div className="tbl vf-tbl mt8"><table><thead><tr><th>SL</th><th>Date &amp; time</th><th>Activity</th><th>Details</th><th>IP / place / device</th></tr></thead><tbody>
+    {!log ? <Loader className="mt8" /> : rows.length ? <div className="tbl vf-tbl mt8"><table><thead><tr><th>SL</th><th>Date &amp; time</th><th>Activity</th><th>Details</th><th>IP / place / device</th></tr></thead><tbody>
       {rows.map((x, i) => <tr key={x.id}><td className="num">{i + 1}</td><td className="nowrap small">{when(x.at)}</td><td className="b">{x.what}</td>
         <td className="small" data-notr>{x.passport && <b className="num">{x.passport} </b>}{x.detail}</td><Where x={x} /></tr>)}
     </tbody></table></div> : <Empty>No history yet.</Empty>}
@@ -44,7 +44,7 @@ export function AgentPreEcLog() {
     <summary><LuHistory /> Agents' Pre EC checks {log && <span className="bulk-count">{log.length}</span>}</summary>
     <div className="row between mt8"><label className="ec-search mr-search"><input type="text" value={q} placeholder="Agent, passport, IP" onChange={e => setQ(e.target.value)} /><LuSearch /></label>
       <button className="btn sm soft" disabled={busy} onClick={load}><LuRefreshCw /> Refresh</button></div>
-    {!log ? <p className="muted small">Loading…</p> : rows.length ? <div className="tbl vf-tbl mt8"><table><thead><tr><th>SL</th><th>Date &amp; time</th><th>Agent</th><th>Passport</th><th>Result</th><th>IP / place / device</th></tr></thead><tbody>
+    {!log ? <Loader /> : rows.length ? <div className="tbl vf-tbl mt8"><table><thead><tr><th>SL</th><th>Date &amp; time</th><th>Agent</th><th>Passport</th><th>Result</th><th>IP / place / device</th></tr></thead><tbody>
       {rows.map((x, i) => <tr key={x.id}><td className="num">{i + 1}</td><td className="nowrap small">{when(x.at)}</td><td className="b" data-notr>{x.agent}</td><td className="num" data-notr>{x.passport}</td><td className="small" data-notr>{x.detail}</td><Where x={x} /></tr>)}
     </tbody></table></div> : <Empty>No agent has used Pre EC Check yet.</Empty>}
   </details>;
