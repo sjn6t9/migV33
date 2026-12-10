@@ -662,6 +662,7 @@ export function ClPayModal({ cid, lid }) {
 /* clearance payment (agent files): the agent's receipt after Final Approval, approved or rejected here */
 export function ClPayCell({ c, onDone }) {
   const p = c.payment;
+  if (c.settled && p?.status !== "submitted" && p?.status !== "paid" && !c.card?.feePaid) return <span className="ec-badge pay-paid" title="The agent's account had no due after this application was sent">Paid</span>;
   if (!c.agentId || !["final", "approved"].includes(clStage(c))) return <span className="muted small">N/A</span>;
   if (p?.status === "paid" || c.card?.feePaid) return <div className="stack6 small"><span className="ec-badge pay-paid">Paid</span>{p?.status === "paid" && p.to && <span className="muted">{`${bdtFmt(p.amount)} received in ${whereWords(p.to)}`}</span>}</div>;
   if (p?.status === "submitted") return (

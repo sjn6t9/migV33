@@ -224,7 +224,24 @@ const cleanUser = (u, full) => {
   else if (u.role === "agent") x.idc = agentCard(u); // agents: level and XP
   return x;
 };
-const cleanCl = c => ({ ...c, files: c.files ? { passport: fileRef(c.files.passport), visa: fileRef(c.files.visa), contract: fileRef(c.files.contract), others: (c.files.others || []).map(fileRef) } : c.files, card: c.card ? { ...c.card, data: `/api/files/${c.card.id}` } : null, payment: c.payment ? { ...c.payment, file: fileRef(c.payment.file) } : null });
+/* when an agent's account last came to zero (no due) by a confirmed entry: every application sent up to then counts as Paid, and stays Paid
+   even if a due builds up again later; only applications sent after that time can be due */
+let settleMemo = { key: "", map: {} };
+function settledMap() {
+  if (settleMemo.key === String(REV)) return settleMemo.map;
+  const by = {};
+  for (const l of db.ledger) if (l.status === "confirmed" && l.agentId) (by[l.agentId] ||= []).push(l);
+  const map = {};
+  for (const [aid, L] of Object.entries(by)) {
+    L.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.at || "").localeCompare(String(b.at || "")));
+    let bal = 0, seen = "", last = "";
+    for (const l of L) { bal += (l.type === "charge" ? 1 : -1) * Number(l.amount || 0); const t = l.confirmedAt || l.at || `${l.date}T23:59:59.999Z`; if (t > seen) seen = t; if (bal <= 0.5) last = seen; }
+    if (last) map[aid] = last;
+  }
+  settleMemo = { key: String(REV), map }; return map;
+}
+const clSettled = c => !!(c.agentId && c.created && settledMap()[c.agentId] && c.created <= settledMap()[c.agentId]);
+const cleanCl = c => ({ ...c, ...(clSettled(c) ? { settled: true } : {}), files: c.files ? { passport: fileRef(c.files.passport), visa: fileRef(c.files.visa), contract: fileRef(c.files.contract), others: (c.files.others || []).map(fileRef) } : c.files, card: c.card ? { ...c.card, data: `/api/files/${c.card.id}` } : null, payment: c.payment ? { ...c.payment, file: fileRef(c.payment.file) } : null });
 
 function viewFor(u) {
   const live = db.jobs.filter(j => j.status === "active");
@@ -2222,6 +2239,7 @@ A["agent.clPayment"] = async (d, u) => {
   needRole(u, "agent"); const c = db.clearances.find(x => x.id === d.id); must(c && c.agentId === u.id, "File not found.");
   must(CL_PAYABLE.includes(c.status === "custom" ? c.baseStage : c.status), "Payment opens after the Final Approval.");
   must(!(c.payment && ["submitted", "paid"].includes(c.payment.status)) && !c.card?.feePaid, "A payment for this file is already sent.");
+  must(!clSettled(c), "This application is already paid: your account had no due after it was sent.");
   const amount = numv(d.amount, 1, 10000000); must(amount > 0, "Enter the amount you paid.");
   must(d.file, "Attach the payment receipt.");
   if (c.payment?.file) dropFile(c.payment.file);

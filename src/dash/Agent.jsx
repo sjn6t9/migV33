@@ -241,8 +241,9 @@ const EC_STATUS = {
 // after the file is sent to BMET the status is the one RAIMS shows (it can go back, e.g. Director → Section, and up again until Approved)
 const ecStatus = c => c.status === "custom" ? [c.statusText || "Custom", "s-custom"] : c.status === "approved" ? ["Approved", "s-approved"] : [(c.raims?.stage === c.status && c.raims.status) || EC_STATUS[c.status] || c.status, `s-${c.status}`];
 const ecPay = c => {
-  if (!["final", "approved"].includes(c.status === "custom" ? c.baseStage : c.status)) return "na";
   if (c.payment?.status === "paid" || c.card?.feePaid) return "paid";
+  if (c.settled && c.payment?.status !== "submitted") return "paid"; // the account had no due after this application was sent
+  if (!["final", "approved"].includes(c.status === "custom" ? c.baseStage : c.status)) return "na";
   return c.payment?.status === "submitted" ? "pending" : "unpaid";
 };
 const ecDate = iso => { const d = new Date(iso); return isNaN(d) ? "N/A" : `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`; };
