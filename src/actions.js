@@ -3,7 +3,7 @@ import { store, touch, setState, me, clPerson } from "./store.js";
 const ui = store.ui;
 
 let toastTimer;
-export function toast(msg) { if (!msg) return; ui.toast = msg; touch(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast = ""; touch(); }, 3600); }
+export function toast(msg) { if (!msg) return; pressDone(); ui.toast = msg; touch(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast = ""; touch(); }, 3600); }
 export function openModal(type, props = {}) { ui.modal = { type, ...props }; touch(); }
 export function closeModal() { ui.modal = null; touch(); }
 export function confirmBox(msg, onYes, yes = "Confirm") { openModal("confirm", { msg, onYes, yes }); }
@@ -13,10 +13,61 @@ export const go = hash => { if (hash === "dashboard") hash = dashHash(); if (loc
 export function setTab(role, tab) { ui.tab[role] = tab; if (tab !== "post") ui.editJob = null; go("dashboard"); }
 
 /* Every change goes to the server. Returns the server's reply (or null on failure) and shows its message. */
-export async function act(type, payload = {}, { quiet = false } = {}) {
+/* ---- a press shows at once and cannot be repeated by mistake ----
+   The button pressed (or the form sent) shows a spinner and ignores more presses until its work on the server has finished.
+   The same action with the same data is never sent twice at the same time. A thin bar at the top shows the panel is working. */
+let pressed = null, pressedAt = 0, pressTimer = 0, running = 0;
+const inflight = new Map();
+const busyOn = el => { if (!el || !el.isConnected) return; el.setAttribute("data-busy", ""); el.setAttribute("aria-busy", "true"); };
+const busyOff = el => { if (!el) return; el.removeAttribute("data-busy"); el.removeAttribute("aria-busy"); };
+function pressDone() { if (pressed && !pressed._acts) { busyOff(pressed); busyOff(pressed.form || pressed.closest?.("form")); pressed = null; } }
+function press(el) {
+  if (pressed && pressed !== el) pressDone();
+  pressed = el; pressedAt = Date.now(); el._acts = 0; if (el._form) busyOn(el); // a plain button shows the spinner only when it starts server work
+  clearTimeout(pressTimer);
+  // a press that starts no server work (a menu, a tab, a check that failed) goes back at once; reading an uploaded file before the call keeps it busy
+  pressTimer = setTimeout(() => { if (pressed === el && !el._acts) pressDone(); }, el._form ? 1500 : 400);
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("submit", e => {
+    const f = e.target; if (!(f instanceof HTMLFormElement)) return;
+    if (f.hasAttribute("data-busy")) { e.preventDefault(); e.stopImmediatePropagation(); return; } // already sending
+    const b = e.submitter || f.querySelector('button[type="submit"], button:not([type])');
+    if (b) { b._form = true; press(b); } busyOn(f);
+  }, true);
+  document.addEventListener("click", e => {
+    const b = e.target?.closest?.("button, .btn, [role=button]"); if (!b) return;
+    if (b.hasAttribute("data-busy")) { e.preventDefault(); e.stopImmediatePropagation(); return; } // still working: a second press does nothing
+    if (b.type === "submit" && b.form) return; // the form's submit handles it
+    if (b.closest(".bell-pop, nav[aria-label='Dashboard sections']") || b.getAttribute("role") === "tab") return;
+    b._form = false; press(b);
+  }, true);
+}
+/* slow work before the call (reading / shrinking an uploaded file) keeps the pressed button busy */
+export function hold() { const el = pressed && Date.now() - pressedAt < 20000 ? pressed : null; if (!el) return () => {}; el._acts = (el._acts || 0) + 1; pressedAt = Date.now(); busyOn(el);
+  let done = false; return () => { if (done) return; done = true; el._acts--; settle(el); }; }
+/* the work for a press ended: wait a moment (the next call may follow straight after), then show the button as free */
+function settle(el) { setTimeout(() => { if (el._acts > 0) return; busyOff(el); busyOff(el.form || el.closest?.("form")); if (pressed === el) pressed = null; }, 80); }
+const topBar = on => { const el = document.getElementById("busy-bar") || Object.assign(document.body.appendChild(document.createElement("div")), { id: "busy-bar" }); el.className = on ? "on" : ""; };
+
+export async function act(type, payload = {}, opts = {}) {
+  let body; try { body = JSON.stringify({ type, payload }); } catch { body = null; }
+  if (body && inflight.has(body)) return inflight.get(body); // the same thing is already being sent: wait for that answer instead of sending it again
+  const el = !opts.quiet && pressed && Date.now() - pressedAt < 20000 ? pressed : null;
+  if (el) { el._acts = (el._acts || 0) + 1; busyOn(el); }
+  running++; if (!opts.quiet) topBar(true);
+  const p = actRun(type, payload, opts, body).finally(() => {
+    if (body) inflight.delete(body);
+    running--; if (!running) topBar(false);
+    if (el) { el._acts--; pressedAt = Date.now(); settle(el); }
+  });
+  if (body) inflight.set(body, p);
+  return p;
+}
+async function actRun(type, payload, { quiet = false } = {}, body) {
   ui.busy = true; touch();
   try {
-    const r = await fetch("/api/act", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, payload }) });
+    const r = await fetch("/api/act", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: body || JSON.stringify({ type, payload }) });
     let out = {}; try { out = await r.json(); } catch { out = { error: r.status === 413 ? "Upload is too large." : "The server did not answer correctly. Try again." }; }
     if (out.state) setState(out.state);
     if (out.error) { toast(out.error); return null; }
@@ -25,7 +76,7 @@ export async function act(type, payload = {}, { quiet = false } = {}) {
     return out;
   } catch {
     toast("No connection to the server. Check your internet and try again."); return null;
-  } finally { ui.busy = false; touch(); }
+  } finally { ui.busy = running > 1; touch(); }
 }
 
 /* ---- account ---- */
@@ -80,7 +131,8 @@ export async function compressImage(file, max = 1400, q = 0.8) {
 }
 export const DOC_TYPES = ".pdf,.jpg,.jpeg,.png,.webp";
 /* Returns { name, data } ready to send, or throws an Error with a message for the user */
-export async function readUpload(file, { imageMax = 1600, pdfMaxMB = 5, photo = false, word = false } = {}) {
+export async function readUpload(file, opts) { const done = hold(); try { return await readUploadRaw(file, opts); } finally { done(); } }
+async function readUploadRaw(file, { imageMax = 1600, pdfMaxMB = 5, photo = false, word = false } = {}) {
   if (!file || !file.size) throw new Error("Choose a file first.");
   const isImg = /^image\//.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
   const isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";

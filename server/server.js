@@ -2600,8 +2600,20 @@ async function handleApi(req, res, url) {
   if (req.method === "POST" && url.pathname === "/api/act") {
     const origin = req.headers.origin; if (origin && new URL(origin).host !== req.headers.host) return send(res, 403, { error: "Cross-site request refused." });
     if (!(req.headers["content-type"] || "").includes("application/json")) return send(res, 415, { error: "JSON expected." });
-    let body; try { body = JSON.parse(await readBody(req)); } catch (e) { return send(res, e.code || 400, { error: e.code ? e.message : "Bad request." }); }
+    let body, raw; try { raw = await readBody(req); body = JSON.parse(raw); } catch (e) { return send(res, e.code || 400, { error: e.code ? e.message : "Bad request." }); }
     const fn = A[body?.type]; if (!fn) return send(res, 404, { error: "Unknown action." });
+    /* the same request twice from one sign-in (a double press, a slow connection that sent it again): it is done once.
+       While the first is still running the second waits for it; for a few seconds after, the second gets the first's answer. */
+    const dkey = DEDUPE_SKIP.test(body.type) ? "" : `${token || clientIp(req)}|${crypto.createHash("sha1").update(raw).digest("hex")}`;
+    if (dkey) {
+      const prev = actOnce.get(dkey);
+      if (prev && (prev.running || Date.now() - prev.at < 4000)) {
+        const out = prev.running ? await prev.running : prev.out;
+        return send(res, out.error ? 400 : 200, { ...out, again: true, state: { ...viewFor(user(u?.id) || null), rev: REV } });
+      }
+    }
+    let doneOnce = () => {};
+    if (dkey) { let fin; const running = new Promise(r => { fin = r; }); actOnce.set(dkey, { running }); doneOnce = out => { fin(out); if (out.error) { actOnce.delete(dkey); return; } actOnce.set(dkey, { out, at: Date.now() }); setTimeout(() => { if (actOnce.get(dkey)?.out === out) actOnce.delete(dkey); }, 5000); }; }
     const setCookie = [];
     const ctx = {
       ip: clientIp(req), token, zone,
@@ -2621,11 +2633,13 @@ async function handleApi(req, res, url) {
       for (const [t, s] of Object.entries(db.sessions)) if (Date.parse(s.exp) < Date.now()) delete db.sessions[t];
       save();
       if (ctx.redirect) out.redirect = ctx.redirect;
+      doneOnce(Object.fromEntries(Object.entries(out).filter(([k]) => k !== "state" && k !== "redirect")));
       return send(res, out.error ? 400 : 200, { ...out, state: { ...viewFor(ctx.user), rev: REV } }, setCookie.length ? { "Set-Cookie": setCookie } : {});
     } catch (e) {
       if (!(e instanceof Fail)) console.error(body.type, e);
       if (body.type === "raims.preEc" && e instanceof Fail) { agentTrail(body.type, body.payload || {}, { problem: e.message }, u, ctx.ip, req.headers["user-agent"]); staffTrail(body.type, body.payload || {}, { problem: e.message }, u, ctx.ip, req.headers["user-agent"]); }
       try { save(); } catch { /* ignore */ }
+      doneOnce({ error: e instanceof Fail ? e.message : "Something went wrong. Please try again." });
       return send(res, e.code || 500, { error: e instanceof Fail ? e.message : "Something went wrong. Please try again.", state: { ...viewFor(ctx.user), rev: REV } }, setCookie.length ? { "Set-Cookie": setCookie } : {});
     }
   }
@@ -2635,6 +2649,9 @@ async function handleApi(req, res, url) {
   return send(res, 404, { error: "Not found." });
 }
 
+/* actions that may be repeated on purpose with the same data (reading, checking, signing in, chat, toggles) are not de-duplicated */
+const DEDUPE_SKIP = /^(auth\.|chat\.|notif|inbox\.|me\.read|team\.)|fetch|lookup|check|preview|search|toggle|ocr|readNid|prayer\.who|xp\.day|\.times$|seen|ping/i;
+const actOnce = new Map();
 /* /job/<id>: the address people share. Crawlers (Facebook, WhatsApp) read the Open Graph tags; browsers open the job in the app. */
 const escHtml = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const siteOrigin = req => `${req.headers["x-forwarded-proto"] || "http"}://${req.headers["x-forwarded-host"] || req.headers.host}`;

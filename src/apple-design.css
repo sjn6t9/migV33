@@ -521,3 +521,17 @@ button.sr-who{border-radius:10px;margin:-3px;padding:3px}button.sr-who:hover{bac
 .cl-back-btn{color:#a85a10;border-color:color-mix(in srgb,#e0882a 50%,transparent)}
 .cl-fixed{color:#2e8b4a}
 .cl-quick{display:flex;flex-wrap:wrap;gap:6px}.cl-quick .btn{white-space:normal;text-align:start;height:auto;padding:5px 9px}
+
+/* a pressed button shows it is working, and cannot be pressed again until the work is done */
+[data-busy].btn,button[data-busy]{position:relative;pointer-events:none;cursor:progress;opacity:.85}
+.btn[data-busy]>svg:first-child{display:none}
+.btn[data-busy]::before,button[data-busy]::before{content:"";display:inline-block;flex:none;width:14px;height:14px;margin-inline-end:6px;vertical-align:-2px;border-radius:50%;
+  border:2px solid currentColor;border-right-color:transparent;animation:busy-spin .7s linear infinite}
+
+form[data-busy] button[type=submit]:not([data-busy]),form[data-busy] button:not([type]):not([data-busy]){pointer-events:none;opacity:.6}
+@keyframes busy-spin{to{transform:rotate(360deg)}}
+#busy-bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:99999;pointer-events:none;opacity:0;transition:opacity .2s;
+  background:linear-gradient(90deg,transparent 0,var(--brand,#1f6b45) 30%,#f5c542 50%,var(--brand,#1f6b45) 70%,transparent 100%);background-size:200% 100%}
+#busy-bar.on{opacity:1;animation:busy-run 1s linear infinite}
+@keyframes busy-run{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){#busy-bar.on,.btn[data-busy]::after{animation-duration:2.5s}}
