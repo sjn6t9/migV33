@@ -3,7 +3,7 @@
 // The agency always appears as "Mam & Mam Overseas Ltd." with the M&M logo.
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { LuX, LuSendHorizontal, LuImage, LuMic, LuSquare, LuReply, LuTrash2, LuCornerUpLeft, LuLoader, LuSearch, LuArrowLeft } from "react-icons/lu";
-import { Logo, RoleBadges, Loader } from "./ui.jsx";
+import { Logo, RoleBadges, Loader, Wait } from "./ui.jsx";
 import { store, me } from "./store.js";
 import { toast, readUpload, confirmBox } from "./actions.js";
 import { t } from "./i18n.js";
@@ -215,13 +215,13 @@ export function ChatInbox() {
     <div className={`inbox card${sel ? " has-sel" : ""}`}>
       <div className="inbox-list">
         <label className="ec-search"><input type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or mobile" /><LuSearch /></label>
-        {list === null ? <Loader size={220} /> : L.length ? L.map(c => (
+        {<Wait ready={!(list === null)} size={220}>{() => (L.length ? L.map(c => (
           <button key={c.id} className={`inbox-row${sel === c.id ? " on" : ""}`} onClick={() => setSel(c.id)}>
             <span className={`inbox-av r-${c.role || "guest"}`}>{(c.name || "?").trim().charAt(0).toUpperCase()}</span>
             <span className="inbox-main"><b>{c.name}</b><span className="small muted">{c.sub}</span>
               {c.last && <span className="small inbox-last">{c.last.from === "agency" ? `${t("You")}: ` : ""}{c.last.text}</span>}</span>
             <span className="inbox-side"><span className="small muted">{c.at ? hhmm(c.at) : ""}</span>{c.unread > 0 && <span className="count">{c.unread}</span>}</span>
-          </button>)) : <p className="muted small pad">No chats yet.</p>}
+          </button>)) : <p className="muted small pad">No chats yet.</p>)}</Wait>}
       </div>
       <div className="inbox-thread">
         {chat ? <>

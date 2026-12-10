@@ -11,7 +11,7 @@ import { store, subscribe, getVersion, touch, me, user, job, unread, PAGES, fdat
 import { mailUnread } from "./dash/Mail.jsx";
 import { PrayerBar } from "./dash/Prayer.jsx";
 import { openModal, closeModal, signOut, toast, formData, setClStatus, downloadFile, fileExt, act, afterLogin, readUpload, DOC_TYPES, confirmBox, dashHash, setTab } from "./actions.js";
-import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer, Loader } from "./ui.jsx";
+import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer, Loader, useFinish } from "./ui.jsx";
 import { CardAdmin, AgentDocsView, DocView, RaimsCard } from "./dash/shared.jsx";
 import { Home, Jobs, JobDetail, Services, About, Blog, Post, Contact, Track, Setup, Team, waLink } from "./pages/Public.jsx";
 import { Dashboard } from "./dash/Dashboard.jsx";
@@ -89,12 +89,13 @@ export default function App() {
     document.querySelector('meta[name="description"]')?.setAttribute("content", seo.desc);
   });
 
+  const boot = useFinish(!!(store.loaded || store.offline)); // the start-up loader runs to 100% before the site appears
   if (page === "verify") return <><VerifyMember id={arg} /><Toast /></>;
   if (page === "receipt") return <><VerifyReceipt token={arg} /><Toast /></>;
   if (page === "salary") return <><VerifySalary token={arg} /><Toast /></>;
   if (page === "statement") return <><VerifyStatement token={arg} /><Toast /></>;
   // until the server has answered, we do not know who is signed in: show a short loading screen, not the sign-in form
-  if (!store.loaded && !store.offline && page !== "handoff") return <div className="boot-splash"><Logo size={72} /><Loader size={360} /></div>;
+  if (boot !== "done" && page !== "handoff") return <div className="boot-splash"><Logo size={72} /><Loader size={Math.min(380, window.innerWidth - 60)} finish={boot === "finish"} /></div>;
   if (panelSite) return (
     <>
       <PanelHeader kind={panelSite} dash={!!me() && !["handoff", "setup", "job", "post"].includes(page)} />

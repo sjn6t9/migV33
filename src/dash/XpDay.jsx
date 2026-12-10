@@ -4,7 +4,7 @@ import React from "react";
 import { LuChevronLeft, LuChevronRight, LuLogIn, LuBriefcase, LuHand, LuMessagesSquare, LuDoorOpen, LuMoonStar } from "react-icons/lu";
 import { store } from "../store.js";
 import { act } from "../actions.js";
-import { Avatar, IdName, Loader } from "../ui.jsx";
+import { Avatar, IdName, Loader, Wait } from "../ui.jsx";
 
 const ICON = { login: LuLogIn, work: LuBriefcase, manual: LuHand, chat: LuMessagesSquare, office: LuDoorOpen, salah: LuMoonStar };
 const bdToday = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
@@ -29,7 +29,7 @@ export function XpDayModal({ id }) {
       <b className="sr-when">{day === today ? "Today · " : day === shift(today, -1) ? "Yesterday · " : ""}{label}</b>
       <button type="button" className="btn sm" disabled={day >= today} onClick={() => setDay(shift(day, 1))}>Next day <LuChevronRight /></button>
     </div>
-    {err ? <div className="notice mt12">{err}</div> : !d ? <Loader className="mt12" /> : <>
+    {err ? <div className="notice mt12">{err}</div> : <Wait ready={!(!d)} className="mt12">{() => (<>
       {d.items.length > 0 && <div className="xpd-sum mt12">{[["work", "Work"], ["manual", "Manual work"], ["salah", "Prayers"], ["office", "Office"], ["chat", "Live chat"], ["login", "Sign-in"]].filter(([k]) => by[k]).map(([k, l]) =>
         <span key={k} className={`xpd-chip k-${k}`}>{React.createElement(ICON[k])} {l} <b className="num">+{by[k].toLocaleString("en")}</b></span>)}</div>}
       {d.items.length ? <ol className="xpd-list mt12">{d.items.map((i, n) => <li key={n} className={`k-${i.kind}`}>
@@ -38,6 +38,6 @@ export function XpDayModal({ id }) {
         <span className="xpd-w">{i.area && <em>{i.area}</em>}<span data-notr>{i.what}</span></span>
         <b className="xpd-x num">+{i.xp}</b></li>)}</ol>
         : <p className="muted mt12">No XP on this day.</p>}
-    </>}
+    </>)}</Wait>}
   </div>;
 }

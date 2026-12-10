@@ -1788,3 +1788,16 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .loader img{max-width:100%;height:auto;display:block;user-select:none}
 .boot-splash .loader img{animation:none}
 .chat-b.center .loader,.tc-none.loader{width:100%}
+/* the loader: a runner on a classic segmented loading bar */
+.loader{flex-direction:column;gap:4px}
+.ld-track{position:relative;width:var(--lw);max-width:100%}
+.ld-man{position:absolute;bottom:22px;left:0;background-repeat:no-repeat;animation:ld-run .8s steps(16) infinite;will-change:background-position;pointer-events:none}
+@keyframes ld-run{from{background-position:0 0}to{background-position:calc(var(--fw) * -16) 0}}
+.ld-bar{height:22px;border:2px solid #76869a;border-radius:6px;background:#fff;padding:2px;box-sizing:border-box;overflow:hidden;margin-inline:4px}
+.ld-bar i{display:block;height:100%;width:0;border-radius:2px;
+  background:linear-gradient(90deg,transparent 0 2px,transparent 2px) ,linear-gradient(#bff5aa,#6ed75a 35%,#128a1c);
+  -webkit-mask:repeating-linear-gradient(90deg,#000 0 11px,transparent 11px 14px);mask:repeating-linear-gradient(90deg,#000 0 11px,transparent 11px 14px)}
+.ld-txt{font-weight:700;font-size:13.5px;color:#14462a;text-shadow:0 0 3px #fff,0 0 2px #fff;font-variant-numeric:tabular-nums}
+:root[data-theme="dark"] .ld-txt{color:#cfeedd;text-shadow:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ld-txt{color:#cfeedd;text-shadow:none}}
+@media (prefers-reduced-motion:reduce){.ld-man{animation-duration:2.4s}}

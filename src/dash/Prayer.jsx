@@ -3,7 +3,7 @@
    sound plays every 30 seconds until they press "আমি নামাজ পড়বো". */
 import React from "react";
 import { LuSave, LuVolume2, LuVolumeX, LuMoonStar, LuSun, LuMoon, LuCheck, LuX, LuChevronLeft, LuChevronRight, LuUsers } from "react-icons/lu";
-import { Avatar, IdName, Loader } from "../ui.jsx";
+import { Avatar, IdName, Loader, Wait } from "../ui.jsx";
 import { openModal } from "../actions.js";
 import { store } from "../store.js";
 import { act } from "../actions.js";
@@ -164,12 +164,12 @@ function WhoPrayed({ T }) {
       <b className="sr-when" data-notr>{isToday ? "আজ · " : ""}{label}</b>
       <button type="button" className="btn sm" onClick={() => shift(1)} disabled={!d || isToday}>Next day <LuChevronRight /></button></div>
     <p className="muted small mt8" data-notr>যারা জামাতের সময় "আমি নামাজ পড়বো" চেপেছে তাদের পাশে ✓ আর চাপার সময়; ওয়াক্ত শেষ হয়ে গেলে যারা চাপেনি তাদের পাশে ✗। {admin ? "নামে ক্লিক করলে সেদিন কোন কাজে কত XP পেয়েছে তা দেখা যাবে।" : "নিজের নামে ক্লিক করলে সেদিনের XP দেখা যাবে।"}</p>
-    {!d ? <Loader className="mt12" /> : !list.length ? <p className="muted mt12" data-notr>কেউ নেই।</p> :
+    {<Wait ready={!(!d)} className="mt12">{() => (!list.length ? <p className="muted mt12" data-notr>কেউ নেই।</p> :
     <div className="tbl mt8"><table className="wp-tbl"><thead><tr><th data-notr>নাম</th>{SLOTS.map(([k, l]) => <th key={k} data-notr>{k === "dhuhr" && fri ? "জুমা" : l}<small className="num">{bnN(count(k))}/{bnN(list.length)}</small></th>)}</tr></thead>
       <tbody>{list.map(r => <tr key={r.id}>
         <td>{(() => { const inner = <><Avatar name={r.name} src={r.photo} size={30} gold={r.idc?.goldUntil} />{r.idc ? <IdName name={r.name} idc={r.idc} compact title={false} /> : <b data-notr>{r.name}</b>}</>;
           return admin || r.id === store.S.session ? <button type="button" className="xp-link wp-who" onClick={() => openModal("xpDay", { id: r.id })}>{inner}</button> : <span className="wp-who">{inner}</span>; })()}</td>
         {SLOTS.map(([k]) => { const s = state(r, k); return <td key={k} className={`wp-c ${s}`}>{s === "yes" ? <span className="wp-yes"><LuCheck /><small className="num">{t12(r.done[k].t)}</small></span> : s === "no" ? <span className="wp-no" title="পড়েনি"><LuX /></span> : s === "now" ? <span className="wp-now" data-notr>চলছে</span> : <span className="muted">—</span>}</td>; })}
-      </tr>)}</tbody></table></div>}
+      </tr>)}</tbody></table></div>)}</Wait>}
   </div>;
 }

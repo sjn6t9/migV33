@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { LuX, LuArrowLeft, LuUsers, LuPlus, LuSearch, LuReply, LuTrash2, LuSettings2, LuLogOut, LuMessagesSquare, LuCheckCheck, LuCheck, LuMessageCircle, LuMaximize2, LuMinimize2 } from "react-icons/lu";
 import { Composer, Thread as LiveThread, chatGet, chatPost } from "./LiveChat.jsx";
-import { RoleBadges, IdName, goldOn, Loader } from "./ui.jsx";
+import { RoleBadges, IdName, goldOn, Loader, Wait, useFinish } from "./ui.jsx";
 import { toast, confirmBox } from "./actions.js";
 import { store } from "./store.js";
 import { t } from "./i18n.js";
@@ -65,10 +65,10 @@ export function TeamChatWidget({ me }) {
     {!people.length && <p className="muted small tc-none">No other admin or staff IDs yet. Create them in Staff &amp; permissions.</p>}
   </div>;
   const custList = <div className="chat-b tc-list">
-    {cust === null ? <Loader size={220} /> : cust.filter(c => match(c.name) || match(c.sub) || match(c.contact)).map(c => <button key={c.id} className={`tc-row${csel === c.id ? " on" : ""}`} onClick={() => setCsel(c.id)}>
+    {<Wait ready={!(cust === null)} size={220}>{() => (cust.filter(c => match(c.name) || match(c.sub) || match(c.contact)).map(c => <button key={c.id} className={`tc-row${csel === c.id ? " on" : ""}`} onClick={() => setCsel(c.id)}>
       <span className={`inbox-av r-${c.role || "guest"}`}>{(c.name || "?").trim().charAt(0).toUpperCase()}</span>
       <span className="tc-main"><b>{c.name}</b><small>{c.last ? `${c.last.from === "agency" ? "You: " : ""}${c.last.text}` : c.sub}</small></span>
-      {c.unread > 0 && <span className="count">{c.unread}</span>}</button>)}
+      {c.unread > 0 && <span className="count">{c.unread}</span>}</button>))}</Wait>}
     {cust && !cust.length && <p className="muted small tc-none">No chats yet. Agents, job seekers, employers and visitors write from the website.</p>}
   </div>;
   const teamRight = view === "chat" && cur ? <Thread key={cur} id={cur} me={me} person={person} members={d.members} full={two} onBack={() => { setView("list"); load(); }} onGone={() => { setView("list"); setCur(null); load(); }} />
@@ -106,7 +106,8 @@ function CustomerThread({ id, full, onBack, onGone }) {
   const [c, setC] = useState(null);
   const load = useCallback(() => chatGet(`/api/chat/thread?id=${encodeURIComponent(id)}`).then(j => setC(j.chat)).catch(e => { toast(e.message); onGone(); }), [id]);
   useEffect(() => { load(); const iv = setInterval(load, 4000); return () => clearInterval(iv); }, [load]);
-  if (!c) return <div className="chat-b center"><Loader size={260} /></div>;
+  const ph = useFinish(!!c); // the loader reaches 100% before the conversation shows
+  if (!c || ph !== "done") return <div className="chat-b center"><Loader size={260} finish={ph === "finish"} /></div>;
   const send = async body => { const j = await chatPost({ op: "send", chatId: id, ...body }); setC(j.chat); };
   const del = mid => confirmBox("Delete this message for everyone?", async () => { try { const j = await chatPost({ op: "delete", chatId: id, mid }); setC(j.chat); } catch (e) { toast(e.message); } }, "Delete");
   return <>
@@ -125,7 +126,8 @@ function Thread({ id, me, person, members, full, onBack, onGone }) {
   const load = useCallback(() => api(`/api/team/thread?id=${encodeURIComponent(id)}`).then(r => setC(r.chat)).catch(e => { toast(e.message); onGone(); }), [id]);
   useEffect(() => { load(); const iv = setInterval(load, 3000); return () => clearInterval(iv); }, [load]);
   useEffect(() => { const b = box.current; if (!b || !c) return; const near = b.scrollHeight - b.scrollTop - b.clientHeight < 140; if (c.msgs.length !== count.current && (near || !count.current)) end.current?.scrollIntoView({ block: "end" }); count.current = c.msgs.length; }, [c?.msgs.length]);
-  if (!c) return <div className="chat-b center"><Loader size={260} /></div>;
+  const ph = useFinish(!!c); // the loader reaches 100% before the conversation shows
+  if (!c || ph !== "done") return <div className="chat-b center"><Loader size={260} finish={ph === "finish"} /></div>;
   const other = c.kind === "dm" ? person(c.other) : null;
   const send = async b => { const r = await api("/api/team", { op: "send", chatId: c.id, ...b, replyTo: reply?.id }); setC(r.chat); setReply(null); end.current?.scrollIntoView({ block: "end" }); };
   const del = mid => confirmBox("Delete this message?", async () => { try { const r = await api("/api/team", { op: "delete", chatId: c.id, mid }); setC(r.chat); } catch (e) { toast(e.message); } }, "Delete");

@@ -4,7 +4,7 @@ import React from "react";
 import { LuSearch, LuX, LuBadgeCheck, LuDownload, LuSend } from "react-icons/lu";
 import { store } from "../store.js";
 import { act, toast, downloadFile } from "../actions.js";
-import { Loader } from "../ui.jsx";
+import { Loader, Wait } from "../ui.jsx";
 import { Field } from "./shared.jsx";
 
 const ppOf = c => (store.S.workers || []).find(w => w.id === c.workerId)?.passport || (store.S.users || []).find(u => u.id === c.candidateId)?.profile?.passportNo || c.passport || "";
@@ -30,7 +30,7 @@ export function ClearanceCheck({ onClose }) {
       <Field label="Type Clearance ID or Passport Number *"><div className="preec-pp"><input type="text" value={q} maxLength={30} placeholder={by === "id" ? "IT-I-2026-6009034" : "A08621040"} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={e => setQ(e.target.value.toUpperCase())} />
         <button className="btn pri" disabled={!!busy}><LuSearch /> {busy === "search" ? "Checking…" : "Search"}</button></div></Field>
     </form>}
-    {busy === "search" && <Loader className="mt12" />}
+    <Wait ready={!(busy === "search")} className="mt12">{null}</Wait>
     {res && (res.ok ? <div className="cc-res">
       <h4 className="mt14 mb6">Clearance Information</h4>
       <div className="cc-head">{res.photo && <img className="cc-photo" src={res.photo} alt="" width="110" height="128" />}

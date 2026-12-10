@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { LuTrophy, LuClock, LuActivity, LuChevronLeft, LuChevronRight, LuPlus, LuTrash2, LuX, LuHand } from "react-icons/lu";
 import { store, me as meUser } from "../store.js";
-import { Avatar, IdName, Loader } from "../ui.jsx";
+import { Avatar, IdName, Loader, Wait } from "../ui.jsx";
 import { act, confirmBox, formData, openModal } from "../actions.js";
 import { t } from "../i18n.js";
 
@@ -45,7 +45,7 @@ export function StaffRank() {
         <b className="sr-when">{label}</b>
         <button type="button" className="btn sm" disabled={back === 0} onClick={() => setBack(b => Math.max(0, b - 1))}>{NEXT} <LuChevronRight /></button>
       </div>
-      {err ? <div className="notice mt12">{err}</div> : !rows ? <Loader className="mt12" /> : !rows.length ? <p className="muted mt12">No staff IDs yet.</p> :
+      {err ? <div className="notice mt12">{err}</div> : <Wait ready={!(!rows)} className="mt12">{() => (!rows.length ? <p className="muted mt12">No staff IDs yet.</p> :
       <div className="sr-grid">
         <div className="sr-col">
           <h4><LuActivity /> Work done</h4>
@@ -67,7 +67,7 @@ export function StaffRank() {
           </li>)}</ol> : <p className="muted mt8">{isToday ? "Nobody has reached the office yet today." : "No office arrivals in this period."}</p>}
           {away.length > 0 && <p className="muted small mt8">{t("Not at the office")}{isToday ? ` ${t("today")}` : ""}: <span data-notr>{away.map(r => r.name).join(", ")}</span></p>}
         </div>
-      </div>}
+      </div>)}</Wait>}
       {rows && (admin || d.manual?.length > 0) && <div className="sr-manual">
         <div className="row between"><h4><LuHand /> Manual work</h4>{admin && !adding && <button type="button" className="btn sm" onClick={() => setAdding(true)}><LuPlus /> Add manual work</button>}</div>
         <p className="muted small">Work done by hand, outside the panel (e.g. bank or embassy visits, phone follow-ups). An admin adds it here and it counts in Work done.</p>

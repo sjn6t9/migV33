@@ -352,9 +352,49 @@ export function useDayView(items, dateOf, { min = 30, off = false, label = "entr
   return { list, bar, on, day: cur };
 }
 
-/* the loading animation: a runner with the Bangladesh flag on a filling loading bar (/brand/loader.webp, 600×250 drawn at 360×150) */
-export function Loader({ size = 300, className = "" }) {
-  return <div className={`loader ${className}`.trim()} role="status" aria-live="polite">
-    <img src="/brand/loader.webp" width={size} height={Math.round(size * 250 / 600)} alt="" draggable={false} decoding="async" />
-    <span className="sr-only">Loading…</span></div>;
+/* ---- the loading animation: a 3D runner with the Bangladesh flag runs along a classic loading bar ----
+   It goes from 0% to 100% once. While the server is working it keeps moving but slows down (it never reaches 100% on its own);
+   when the data has arrived it runs quickly to 100% and the page appears. */
+const RUN = { src: "/brand/runner.webp", w: 120, h: 197, frames: 16, footX: 75 }; // one frame of the sprite strip and where its feet touch the bar
+const waitP = ms => 99 * (1 - 1 / Math.pow(1 + ms / 1100, 1.6));   // ~64% after 1 s, ~88% after 3 s, ~97% after 10 s
+export function useFinish(ready) {
+  const [phase, setPhase] = React.useState(ready ? "done" : "wait");
+  React.useEffect(() => {
+    if (!ready) { setPhase("wait"); return; }
+    if (phase === "done") return;
+    setPhase("finish"); const t = setTimeout(() => setPhase("done"), 480); return () => clearTimeout(t);
+  }, [ready]); // eslint-disable-line
+  return ready && phase === "done" ? "done" : phase === "finish" || ready ? "finish" : "wait";
+}
+export function Loader({ size = 300, className = "", finish = false }) {
+  const fill = React.useRef(null), man = React.useRef(null), txt = React.useRef(null), st = React.useRef({ t0: performance.now(), p: 0, f0: 0, fp: 0 });
+  const barW = size, runH = Math.round(size * 0.37), runW = Math.round(runH * RUN.w / RUN.h);
+  React.useEffect(() => {
+    let raf; const s = st.current;
+    const tick = now => {
+      let p;
+      if (finish) { if (!s.f0) { s.f0 = now; s.fp = s.p; } p = Math.min(100, s.fp + (100 - s.fp) * Math.min(1, (now - s.f0) / 380)); }
+      else p = Math.max(s.p, waitP(now - s.t0));
+      s.p = p;
+      if (fill.current) fill.current.style.width = `${p}%`;
+      if (man.current) man.current.style.left = `${p}%`;
+      if (txt.current) txt.current.textContent = `Loading… ${Math.floor(p)}%`;
+      if (!(finish && p >= 100)) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+  }, [finish]);
+  return <div className={`loader ${className}`.trim()} role="status" aria-live="polite" style={{ "--lw": `${barW}px` }} data-notr>
+    <div className="ld-track" style={{ paddingTop: runH - 4 }}>
+      <span className="ld-man" ref={man} style={{ width: runW, height: runH, marginLeft: -Math.round(runW * RUN.footX / RUN.w), "--fw": `${runW}px`,
+        backgroundImage: `url(${RUN.src})`, backgroundSize: `${runW * RUN.frames}px ${runH}px` }} />
+      <div className="ld-bar"><i ref={fill} /></div>
+    </div>
+    <span className="ld-txt" ref={txt}>Loading… 0%</span>
+  </div>;
+}
+/* shows the loader until ready, lets it reach 100%, then shows the content (a function, so it is only built once the data is there) */
+export function Wait({ ready, children, size, className }) {
+  const ph = useFinish(!!ready);
+  if (ph === "done") return typeof children === "function" ? children() : children ?? null;
+  return <Loader size={size} className={className} finish={ph === "finish"} />;
 }

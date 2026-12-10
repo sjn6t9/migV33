@@ -1,7 +1,7 @@
 // Pre EC Check: the agency's RAIMS account checks a passport (BMET registration, finger, availability, alerts).
 // Admin/staff with the BMET clearance permission, and agents, can use it.
 import React from "react";
-import { FilePick, Loader } from "../ui.jsx";
+import { FilePick, Loader, Wait } from "../ui.jsx";
 import { LuSearch, LuTriangleAlert, LuShieldCheck, LuX, LuCircleCheck, LuCircleX, LuListPlus, LuDownload, LuSend, LuFileCheck, LuCirclePlus } from "react-icons/lu";
 import { CountrySelect, agentsList } from "./Passports.jsx";
 import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
@@ -100,7 +100,7 @@ export function PreEcCheck({ onClose, onManual }) {
       <Field label="Passport number *" full><div className="preec-pp"><input type="text" value={f.passport} maxLength={15} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={e => setF({ ...f, passport: e.target.value.toUpperCase() })} placeholder="A12345678" />
         <button className="btn pri" disabled={busy}><LuSearch /> {busy ? "Checking…" : "Search"}</button></div></Field>
     </form>}
-    {busy && <Loader className="mt12" />}
+    <Wait ready={!(busy)} className="mt12">{null}</Wait>
     {res && (res.ok ? <div className="preec-res">
       <h4 className="mt14 mb6">Employee information</h4>
       {res.alerts.map((a, i) => { const m = /^(alert|warning|notice)\s*:\s*/i.exec(a); return <div key={i} className="preec-alert" role="alert"><LuTriangleAlert /> <span data-notr>{m ? <><b>{m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()}:</b> {a.slice(m[0].length)}</> : a}</span></div>; })}
