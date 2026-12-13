@@ -90,12 +90,17 @@ export default function App() {
   });
 
   const boot = useFinish(!!(store.loaded || store.offline)); // the start-up loader runs to 100% before the site appears
+  // the start-up screen in the page itself (see scripts/assemble.mjs) shows until the server has answered, then runs to 100% and fades
+  const preEl = typeof document !== "undefined" ? document.getElementById("pre") : null;
+  const preReady = !!(store.loaded || store.offline) || ["verify", "receipt", "salary", "statement", "handoff"].includes(page);
+  useEffect(() => { if (preReady) window.__preDone?.(); }, [preReady]);
   if (page === "verify") return <><VerifyMember id={arg} /><Toast /></>;
   if (page === "receipt") return <><VerifyReceipt token={arg} /><Toast /></>;
   if (page === "salary") return <><VerifySalary token={arg} /><Toast /></>;
   if (page === "statement") return <><VerifyStatement token={arg} /><Toast /></>;
   // until the server has answered, we do not know who is signed in: show a short loading screen, not the sign-in form
-  if (boot !== "done" && page !== "handoff") return <div className="boot-splash"><Logo size={72} /><Loader size={Math.min(380, window.innerWidth - 60)} finish={boot === "finish"} /></div>;
+  if (preEl && page !== "handoff" && !(store.loaded || store.offline)) return null; // the start-up screen covers the page
+  if (!preEl && boot !== "done" && page !== "handoff") return <div className="boot-splash"><Logo size={72} /><Loader size={Math.min(380, window.innerWidth - 60)} finish={boot === "finish"} /></div>;
   if (panelSite) return (
     <>
       <PanelHeader kind={panelSite} dash={!!me() && !["handoff", "setup", "job", "post"].includes(page)} />

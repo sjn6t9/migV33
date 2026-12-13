@@ -1,4 +1,3 @@
-import { RUNNER } from "./runnerSprite.js";
 import React from "react";
 import { createPortal } from "react-dom";
 import { LuUpload, LuFileText, LuRefreshCw, LuChevronLeft, LuChevronRight, LuCalendarDays, LuList } from "react-icons/lu";
@@ -356,6 +355,7 @@ export function useDayView(items, dateOf, { min = 30, off = false, label = "entr
 /* ---- the loading animation: a 3D runner with the Bangladesh flag runs along a classic loading bar ----
    It goes from 0% to 100% once. While the server is working it keeps moving but slows down (it never reaches 100% on its own);
    when the data has arrived it runs quickly to 100% and the page appears. */
+const RUNNER = (typeof window !== "undefined" && window.__RUNNER) || { src: "", w: 91, h: 150, frames: 16 }; // put in the page by the start-up screen
 const RUN = { ...RUNNER, footX: RUNNER.w * 75 / 120 }; // one frame of the sprite strip, and where the runner stands on the bar
 // decode the runner once, as soon as the page code runs: the first loader then shows him from the very first moment
 let runReady = false; const runImg = typeof Image !== "undefined" ? new Image() : null;
