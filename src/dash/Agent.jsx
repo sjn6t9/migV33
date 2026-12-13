@@ -63,7 +63,7 @@ export function Agent({ u }) {
 
   if (t === "overview") body = <>
     <div className="row"><Avatar name={u.name} src={ag.docs?.photo?.data} size={56} /><h2>{ag.business || u.name}</h2></div>{banner}
-    {AGENT_DOCS.some(([k]) => !ag.docs?.[k]) && <div className="notice">Your profile documents are incomplete. <button className="btn link sm" onClick={() => setTab("agent", "profile")}>Upload photo, NID and trade licence</button></div>}
+    {AGENT_DOCS.some(([k]) => !ag.docs?.[k]) && <div className="notice warn-y">⚠ Your profile documents are incomplete. <button className="btn link sm" onClick={() => setTab("agent", "profile")}>Upload photo, NID and trade licence</button></div>}
     <Tiles items={[[myWorkers, "My workers"], [C.filter(open).length, "Clearance in progress"], [C.filter(c => c.card).length, "Clearance cards received"], [A.length, "Job applications"], [bdtFmt(bal), "Balance due to agency", true]]} />
     <div className="row">
       <button className="btn pri" onClick={() => setTab("agent", "clearance")}><LuStamp /> New clearance application</button>

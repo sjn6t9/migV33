@@ -2,7 +2,7 @@ import { VisaFileForm, WafidImport, WafidBookmarkHelp } from "./dash/Visa.jsx";
 import { Headlines } from "./Headlines.jsx";
 import { Captcha, captchaOk, resetCaptcha } from "./Captcha.jsx";
 import React, { useState, useEffect, useSyncExternalStore } from "react";
-import { LuMenu, LuBell, LuCheck, LuMoon, LuSun, LuLanguages, LuLogOut, LuLayoutDashboard, LuLogIn, LuUserPlus, LuSend, LuMailCheck, LuRefreshCw, LuDownload, LuFileText, LuKeyRound, LuWifiOff, LuPhone, LuMail, LuMegaphone, LuCamera, LuSettings2, LuChevronRight, LuMonitor } from "react-icons/lu";
+import { LuMenu, LuBell, LuCheck, LuMoon, LuSun, LuLanguages, LuLogOut, LuLayoutDashboard, LuLogIn, LuUserPlus, LuSend, LuMailCheck, LuRefreshCw, LuDownload, LuFileText, LuKeyRound, LuWifiOff, LuPhone, LuMail, LuMegaphone, LuCamera, LuSettings2, LuChevronRight, LuMonitor, LuTriangleAlert } from "react-icons/lu";
 import { FaWhatsapp, FaFacebookF, FaYoutube, FaLinkedinIn, FaTiktok } from "react-icons/fa6";
 import { ChatWidget } from "./Chat.jsx";
 import { TeamChatWidget } from "./TeamChat.jsx";
@@ -12,7 +12,7 @@ import { mailUnread } from "./dash/Mail.jsx";
 import { PrayerBar } from "./dash/Prayer.jsx";
 import { openModal, closeModal, signOut, toast, formData, setClStatus, downloadFile, fileExt, act, afterLogin, readUpload, DOC_TYPES, confirmBox, dashHash, setTab } from "./actions.js";
 import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer, Loader, useFinish, MeCard } from "./ui.jsx";
-import { CardAdmin, AgentDocsView, DocView, RaimsCard } from "./dash/shared.jsx";
+import { CardAdmin, AgentDocsView, DocView, RaimsCard, AGENT_DOCS } from "./dash/shared.jsx";
 import { Home, Jobs, JobDetail, Services, About, Blog, Post, Contact, Track, Setup, Team, waLink } from "./pages/Public.jsx";
 import { Dashboard } from "./dash/Dashboard.jsx";
 import { ClPayForm, ClFixForm } from "./dash/Agent.jsx";
@@ -318,7 +318,9 @@ function ProfileMenu({ u, kind }) {
       {office ? <div className="prof-id" onClick={e => { if (e.target.closest("button")) setOpen(false); }}><MeCard /></div> : <>
         <div className="prof-head"><Avatar name={u.name} src={src} size={72} gold={u.goldUntil} /><div><b data-notr>{u.name}</b><span className="muted small" data-notr>{sub}</span></div></div>
         <label className={`btn sm prof-item${busy ? " disabled" : ""}`}><LuCamera /> {busy ? "Saving…" : "Change Profile Picture"}<input type="file" accept="image/*" hidden onChange={pick} disabled={busy} /></label>
-        {src && <button className="btn sm link danger prof-item" onClick={() => act("me.photo", { remove: true })}><LuTrash2 /> Remove picture</button>}</>}
+        {src && <button className="btn sm link danger prof-item" onClick={() => act("me.photo", { remove: true })}><LuTrash2 /> Remove picture</button>}
+        {(() => { const miss = AGENT_DOCS.filter(([k]) => !u.agent?.docs?.[k]); return miss.length ? <div className="prof-warn" role="alert"><LuTriangleAlert /><div><b>Documents not uploaded</b><span>Upload these to complete your agent profile:</span><span className="prof-miss">{miss.map(x => <i key={x[0]}>{x[1]}</i>)}</span>
+          <button type="button" className="btn sm prof-warn-btn" onClick={() => { setOpen(false); setTab("agent", "profile"); }}><LuUpload /> Upload documents</button></div></div> : null; })()}</>}
       <hr />
       <div className="prof-row"><span className="prof-lbl">{theme === "dark" ? <LuMoon /> : theme === "light" ? <LuSun /> : <LuMonitor />} Theme</span>
         <div className="prof-seg" role="radiogroup" aria-label="Theme">{[["light", "Day", LuSun], ["dark", "Night", LuMoon], ["", "System", LuMonitor]].map(([v, lb, I]) =>
