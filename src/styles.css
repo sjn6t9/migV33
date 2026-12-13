@@ -1865,3 +1865,9 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .prof-seg button.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700;color:var(--brand)}
 .prof-row select{width:100%}
 .prof-pop .btn.prof-out{color:#c0392b;border-color:color-mix(in srgb,#c0392b 45%,transparent)}
+
+/* notifications not opened yet: a red dot and a red border */
+.bell-pop .bell-item.new{border:1.5px solid #e0303f!important;background:color-mix(in srgb,#e0303f 6%,transparent);position:relative}
+.bell-pop .bell-item.new+.bell-item{border-top-color:transparent}
+.bell-pop .bell-item.new .bell-dot{background:#e0303f!important;box-shadow:0 0 0 3px color-mix(in srgb,#e0303f 22%,transparent)}
+.bell-pop .bell-list{display:flex;flex-direction:column;gap:6px}

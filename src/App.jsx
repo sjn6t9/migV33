@@ -177,16 +177,23 @@ function Header({ navOn }) {
 let AC = null;
 const unlockAudio = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch {} };
 if (typeof window !== "undefined") ["pointerdown", "keydown", "touchstart"].forEach(ev => window.addEventListener(ev, unlockAudio, { passive: true }));
+/* the notification sound: a soft three-note message chime (like a phone's message tone), with a bell-like overtone */
 function chime() {
   try {
     unlockAudio(); if (!AC || AC.state !== "running") return; const t = AC.currentTime;
-    [[880, 0], [1318.5, 0.16]].forEach(([f, d]) => {
-      const o = AC.createOscillator(), g = AC.createGain(); o.type = "sine"; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.35, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.45);
-      o.connect(g).connect(AC.destination); o.start(t + d); o.stop(t + d + 0.5);
+    const out = AC.createGain(); out.gain.value = 0.55; out.connect(AC.destination);
+    [[1174.66, 0], [1567.98, 0.12], [2349.32, 0.24]].forEach(([f, d], k) => {
+      for (const [mul, vol, type] of [[1, 0.42, "sine"], [2, 0.08, "sine"], [3.01, 0.035, "triangle"]]) {
+        const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f * mul;
+        const len = k === 2 ? 1.1 : 0.55;
+        g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(vol, t + d + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d + len);
+        o.connect(g).connect(out); o.start(t + d); o.stop(t + d + len + 0.05);
+      }
     });
   } catch {}
 }
+/* admin / staff: only these notices ring — a file approved, or something waiting for approval / for you to confirm */
+const RINGS = /\bapproved\b|approval|asks you to confirm|lets you confirm|open approvals|waiting for you to confirm/i;
 const ackKey = uid => `mam.bellAck.${uid}`;
 const getAck = uid => { try { return localStorage.getItem(ackKey(uid)); } catch { return null; } };
 const setAck = (uid, at) => { try { localStorage.setItem(ackKey(uid), at || ""); } catch {} };
@@ -237,10 +244,10 @@ function MailBtn({ u }) {
 function NotifBell({ u }) {
   const [pos, setPos] = useState(null); const ref = React.useRef(null);
   const N = store.S.notifications.filter(n => n.uid === u.id).slice(0, 40); const n = N.filter(x => !x.read).length;
-  const staff = u.role === "admin" || u.role === "staff", newest = N.find(x => !x.read && !/^New mail from/i.test(x.text) && (staff || x.ring))?.at || ""; // agents: only notices that ring (e.g. an application back to them)
+  const staff = u.role === "admin" || u.role === "staff", newest = N.find(x => !x.read && !/^New mail from/i.test(x.text) && (x.ring || (staff && RINGS.test(x.text))))?.at || ""; // office: approvals only; agents: notices that ring (e.g. an application back to them)
   const [ack, setAckS] = useState(() => { const a = getAck(u.id); if (a == null) { setAck(u.id, newest); return newest; } return a; });
   const ringing = !!newest && newest > (ack || "");
-  useEffect(() => { if (!ringing) return; chime(); const t = setInterval(chime, 5000); return () => clearInterval(t); }, [ringing, newest]);
+  useEffect(() => { if (!ringing) return; chime(); const t = setInterval(chime, 30000); return () => clearInterval(t); }, [ringing, newest]); // every 30 s until the bell is pressed
   const stopRing = () => { const at = N[0]?.at || newest; setAck(u.id, at); setAckS(at); };
   useEffect(() => {
     if (!pos) return;
