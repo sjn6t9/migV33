@@ -105,6 +105,8 @@ export function PrayerTimes() {
 }
 
 /* the panel header, between the name and the profile: the prayer time now, its jamaat, the time left and the next prayer */
+/* Bangla possessive: ফজর → ফজরের, এশা → এশার, জুমা → জুমার (after a vowel sign only র) */
+const ofBn = w => /[\u09BE-\u09CC]$/.test(w) ? w + "র" : w + "ের";
 const NAMES = { fajr: "ফজর", dhuhr: "যোহর", asr: "আসর", maghrib: "মাগরিব", isha: "এশা" };
 const bnN = x => String(x).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
 export function PrayerBar() {
@@ -132,7 +134,7 @@ export function PrayerBar() {
         <small>{k ? `বাকি ${lh}` : `যোহর আসতে ${lh}`} · পরের: <b>{label(nextK)}</b> {hm(T[nextK])}</small></span>
     </button>
     <button type="button" className="pcard jam" onClick={go} title="মসজিদের জামাতের সময়">
-      <span className="pcard-main"><small><LuMoonStar /> {k ? `${label(k)}ের জামাত` : `${label(nextK)}ের জামাত`}</small>
+      <span className="pcard-main"><small><LuMoonStar /> {`${ofBn(label(k || nextK))} জামাত`}</small>
         {(k ? jam : nextJam) != null
           ? <><span className="pcard-big">{hm(k ? jam : nextJam)}</span><small>{k && toJam != null ? (toJam > 0 ? `জামাত আসতে ${toJam >= 60 ? `${bnN(Math.floor(toJam / 60))} ঘ ` : ""}${bnN(toJam % 60)} মি` : "জামাত হয়ে গেছে") : "মসজিদের সময়"}</small></>
           : <><span className="pcard-big none">—</span><small>সময় দিন</small></>}</span>

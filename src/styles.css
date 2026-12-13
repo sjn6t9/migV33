@@ -1888,3 +1888,12 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .notice.warn-y{background:#fff8db!important;border:1.5px solid #f2c200!important;color:#5a4400!important}
 :root[data-theme="dark"] .notice.warn-y{background:#3a3000!important;border-color:#c9a200!important;color:#ffe680!important}
 .prof-warn .prof-miss{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}.prof-warn .prof-miss i{font-style:normal;font-weight:600;padding:1px 8px;border-radius:99px;background:#ffe680;color:#4a3800}
+
+/* panel top bar (admin / staff / agent): bigger round buttons; room above so the count badges are not cut off */
+.admin-top .utilbar .wrap{min-height:54px;padding-top:8px;padding-bottom:8px}
+.admin-top .utilbar .prefs{gap:9px}
+.admin-top .utilbar .prefs .btn.icon,.admin-top .utilbar .prefs .bell-btn,.admin-top .utilbar .prefs>.btn{width:40px;height:40px;min-width:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:19px}
+.admin-top .utilbar .prefs .btn svg,.admin-top .utilbar .prefs .bell-btn svg{width:19px;height:19px}
+.admin-top .utilbar .prefs .count{top:-6px;inset-inline-end:-6px;font-size:11.5px;min-width:20px}
+.admin-top .utilbar .langsel{height:40px}
+@media (max-width:560px){.admin-top .utilbar .prefs{gap:7px}.admin-top .utilbar .prefs .btn.icon,.admin-top .utilbar .prefs .bell-btn,.admin-top .utilbar .prefs>.btn{width:38px;height:38px;min-width:38px}}
