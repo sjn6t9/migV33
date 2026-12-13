@@ -1801,3 +1801,51 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 :root[data-theme="dark"] .ld-txt{color:#cfeedd;text-shadow:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ld-txt{color:#cfeedd;text-shadow:none}}
 @media (prefers-reduced-motion:reduce){.ld-man{animation-duration:2.4s}}
+/* agent panel › My Accounts */
+.agb-cash{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 16px;text-align:end}
+.agb-cash span{display:block;font-size:12px;color:var(--muted)}.agb-cash b{font-size:22px;color:var(--brand)}
+.agb-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.agb-tiles>div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.agb-tiles span{display:block;font-size:12px;color:var(--muted)}.agb-tiles b{font-size:20px}
+.agb-tiles .due b,.agb-b.due,.agb-bal.due b{color:#c0392b}.agb-tiles .owe b,.agb-b.owe,.agb-bal.owe b{color:#1f7a45}
+.agb-b .small{font-weight:500;opacity:.8}
+.agb-tbl tr.click{cursor:pointer}.agb-tbl tr.click:hover td{background:var(--surface-2)}
+.agb-tbl td a{color:inherit;text-decoration:none;white-space:nowrap}
+.agb-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.agb-head h2{margin:0}
+.agb-bal{text-align:end}.agb-bal span{display:block;font-size:12px;color:var(--muted)}.agb-bal b{font-size:24px}
+.agb-form{margin-bottom:14px}
+@media (max-width:640px){.agb-tiles{grid-template-columns:1fr 1fr}.agb-tiles>div:first-child{grid-column:1/-1}.agb-cash{width:100%;text-align:start;margin-top:8px}}
+
+/* ---- prayer times on a phone ---- */
+@media (max-width:760px){
+  .pbar{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
+  .pcard{min-width:0;padding:7px 10px;gap:8px;overflow:hidden}
+  .pcard-row{flex-wrap:wrap;gap:2px 8px}
+  .pcard-row b{font-size:15px}.pcard-time{font-size:13.5px}
+  .pcard-big{font-size:21px}
+  .pcard-main small{white-space:normal;line-height:1.25}
+  .agent-top .acct{gap:6px}.agent-top .acct .hide-lg{display:none}
+}
+@media (max-width:520px){
+  .pcard-ico{display:none}
+  .agent-top .topbar>.logo>div{display:none}
+}
+@media (max-width:640px){
+  .salah-tbl thead{display:none}
+  .salah-tbl,.salah-tbl tbody{display:block;width:100%}
+  .salah-tbl tr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .salah-tbl td{display:block;padding:0;border:0}
+  .salah-tbl td.salah-start{text-align:end;white-space:nowrap}
+  .salah-tbl td.salah-start::before{content:"শুরু ";color:var(--muted);font-size:12px}
+  .salah-tbl td:nth-child(3){grid-column:1/-1}
+  .salah-tbl input[type=time]{max-width:none;width:100%}
+  .salah-tbl td:nth-child(3)::before{content:"মসজিদের জামাত";display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+  .wp-tbl thead{display:none}
+  .wp-tbl,.wp-tbl tbody{display:block;width:100%}
+  .wp-tbl tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:10px 8px;border-bottom:1px solid var(--line)}
+  .wp-tbl td{display:flex;flex-direction:column;align-items:center;padding:0;border:0;min-width:0}
+  .wp-tbl td:first-child{grid-column:1/-1;align-items:flex-start;margin-bottom:4px}
+  .wp-tbl td.wp-c::before{content:attr(data-l);font-size:11.5px;color:var(--muted);margin-bottom:2px;white-space:nowrap}
+}
+@media (max-width:760px){.pbar{padding:0 10px;box-sizing:border-box}}
+@media (max-width:640px){.tbl table.wp-tbl,.tbl table.salah-tbl{min-width:0!important;width:100%}}

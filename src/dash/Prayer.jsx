@@ -82,13 +82,13 @@ export function PrayerTimes() {
       <div className="tbl"><table className="salah-tbl"><thead><tr><th data-notr>ওয়াক্ত</th><th data-notr>শুরুর সময়</th><th data-notr>মসজিদের জামাত</th></tr></thead><tbody>
         {rows.map(([k, name, t]) => <tr key={k} className={next[0] === k ? "next" : ""}>
           <td data-notr><b>{name}</b>{next[0] === k && <span className="salah-next">পরের ওয়াক্ত</span>}</td>
-          <td className="num" data-notr>{hm(t)}</td>
+          <td className="num salah-start" data-notr>{hm(t)}</td>
           <td>{k === "maghrib" && f.maghribAuto
             ? <><b className="num" data-notr>{hm(T.maghrib)}</b> <span className="muted small" data-notr>ওয়াক্ত শুরুর সাথে (অটো)</span> <button type="button" className="btn sm link" onClick={() => setF({ ...f, maghribAuto: false, maghrib: f.maghrib || toHHMM(T.maghrib) })} data-notr>নিজে দিন</button></>
             : <><input type="time" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} aria-label={`${name} জামাত`} />{f[k] && <span className="muted small" data-notr> {hm(toMin(f[k]))}</span>}
               {k === "maghrib" && <button type="button" className="btn sm link" onClick={() => setF({ ...f, maghribAuto: true })} data-notr>অটো করুন</button>}</>}</td>
         </tr>)}
-        <tr><td data-notr><b>জুমা</b> <span className="muted small">(শুক্রবার, যোহরের বদলে)</span></td><td className="num" data-notr>{hm(T.dhuhr)}</td>
+        <tr><td data-notr><b>জুমা</b> <span className="muted small">(শুক্রবার, যোহরের বদলে)</span></td><td className="num salah-start" data-notr>{hm(T.dhuhr)}</td>
           <td><input type="time" value={f.jumuah} onChange={e => setF({ ...f, jumuah: e.target.value })} aria-label="জুমার জামাত" />{f.jumuah && <span className="muted small" data-notr> {hm(toMin(f.jumuah))}</span>}</td></tr>
       </tbody></table></div>
       <div className="fgrid mt12">
@@ -169,7 +169,7 @@ function WhoPrayed({ T }) {
       <tbody>{list.map(r => <tr key={r.id}>
         <td>{(() => { const inner = <><Avatar name={r.name} src={r.photo} size={30} gold={r.idc?.goldUntil} />{r.idc ? <IdName name={r.name} idc={r.idc} compact title={false} /> : <b data-notr>{r.name}</b>}</>;
           return admin || r.id === store.S.session ? <button type="button" className="xp-link wp-who" onClick={() => openModal("xpDay", { id: r.id })}>{inner}</button> : <span className="wp-who">{inner}</span>; })()}</td>
-        {SLOTS.map(([k]) => { const s = state(r, k); return <td key={k} className={`wp-c ${s}`}>{s === "yes" ? <span className="wp-yes"><LuCheck /><small className="num">{t12(r.done[k].t)}</small></span> : s === "no" ? <span className="wp-no" title="পড়েনি"><LuX /></span> : s === "now" ? <span className="wp-now" data-notr>চলছে</span> : <span className="muted">—</span>}</td>; })}
+        {SLOTS.map(([k, l]) => { const s = state(r, k); return <td key={k} className={`wp-c ${s}`} data-l={k === "dhuhr" && fri ? "জুমা" : l}>{s === "yes" ? <span className="wp-yes"><LuCheck /><small className="num">{t12(r.done[k].t)}</small></span> : s === "no" ? <span className="wp-no" title="পড়েনি"><LuX /></span> : s === "now" ? <span className="wp-now" data-notr>চলছে</span> : <span className="muted">—</span>}</td>; })}
       </tr>)}</tbody></table></div>)}</Wait>}
   </div>;
 }

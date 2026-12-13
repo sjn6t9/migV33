@@ -265,7 +265,7 @@ function NotifBell({ u }) {
 function PanelHeader({ kind, dash }) {
   const u = me(); const label = kind === "agent" ? "Agent panel" : "Admin panel";
   return (
-    <header className="top admin-top">
+    <header className={`top admin-top${kind === "agent" ? " agent-top" : ""}`}>
       <div className="utilbar"><div className="wrap"><div className="util-l"><span className="util-lic"><LuShieldCheck /> {kind === "agent" ? "Agent panel · Mam & Mam Overseas Ltd." : "Admin panel · Mam & Mam Overseas Ltd."}</span></div>
         {kind === "agent" ? <Prefs /> : <div className="prefs panel-tools">{/* admin / staff: language is in Settings */}
           {SITE.main && <a className="btn sm icon" href={SITE.main} target="_blank" rel="noopener noreferrer" aria-label="View website" title="View website"><LuExternalLink /></a>}

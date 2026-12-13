@@ -1,11 +1,12 @@
 import { FlightSearch, FlightRequest, TicketFlight } from "./Flights.jsx";
 import React from "react";
 import { PrayerTimes, PrayerAlarm } from "./Prayer.jsx";
+import { AgentBooks } from "./AgentBooks.jsx";
 import { Statement } from "./Statement.jsx";
 import { agentRows } from "../statement.js";
 import { receiptPdf, receiptUrl } from "../receipt.js";
 import { MailBox, mailUnread } from "./Mail.jsx";
-import { LuMail, LuLayoutDashboard, LuUser, LuUsers, LuStamp, LuBriefcase, LuWallet, LuBell, LuPencil, LuTrash2, LuSend, LuPlus, LuEye, LuTicket, LuPlaneTakeoff, LuMoonStar } from "react-icons/lu";
+import { LuMail, LuLayoutDashboard, LuUser, LuUsers, LuStamp, LuBriefcase, LuWallet, LuBell, LuPencil, LuTrash2, LuSend, LuPlus, LuEye, LuTicket, LuPlaneTakeoff, LuMoonStar, LuBookOpen } from "react-icons/lu";
 import { store, commit, worker, job, live, money, fdate, bdtFmt, balanceOf, unread, now, COUNTRIES, CL_DOCS, PAY_METHODS, loadState } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, withdraw, readUpload, act, DOC_TYPES, downloadFile, cardFileName } from "../actions.js";
 import { LuShieldCheck, LuDownload, LuMaximize2, LuMinimize2, LuRefreshCw, LuSearch, LuFileText, LuBanknote, LuCirclePlus, LuX } from "react-icons/lu";
@@ -141,6 +142,7 @@ export function Agent({ u }) {
 
   if (t === "mail") body = <MailBox />;
   if (t === "prayer") body = <PrayerTimes />;
+  if (t === "books") body = <AgentBooks />;
   if (t === "account") {
     const pay = async e => {
       const [d, fd] = formData(e); const form = e.currentTarget; const f = fd.get("proof");
@@ -225,7 +227,7 @@ export function Agent({ u }) {
   return (
     <div className="wrap dash">
       <PrayerAlarm />
-      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, myWorkers], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["mail", "Mail", LuMail, mailUnread(false)], ["account", "Account", LuWallet], ["prayer", "Prayer times", LuMoonStar]]} head={<MeCard />} />
+      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, myWorkers], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["mail", "Mail", LuMail, mailUnread(false)], ["account", "Account", LuWallet], ["books", "My Accounts", LuBookOpen], ["prayer", "Prayer times", LuMoonStar]]} head={<MeCard />} />
       <div className="panel">{body}</div>
     </div>
   );

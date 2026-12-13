@@ -258,6 +258,7 @@ function viewFor(u) {
   const addUsers = (list, full = true) => { for (const x of list) if (x && !pub.users.some(y => y.id === x.id)) pub.users.push(cleanUser(x, full)); };
   pub.users = pub.users.filter(x => x.id !== u.id); addUsers([u]);
   if (u.role === "agent") { const dd = bdDay(); if (!(u.xpDays ||= []).includes(dd)) { u.xpDays.push(dd); if (u.xpDays.length > 3000) u.xpDays.splice(0, u.xpDays.length - 3000); agXpMemo.key = ""; save(); } } // a day in the panel: +50 XP
+  if (u.role === "agent") pub.agBook = db.agBooks?.[u.id] || { people: [], entries: [] }; // the agent's own accounts: only they see them
   if (isStaffRole(u) || u.role === "agent") { pub.myJamaat = u.jamaat || null; // prayer times: this person's mosque
     const dd = bdDay(); pub.mySalah = (db.salah || []).filter(e => e.uid === u.id && e.day === dd).map(e => e.slot); } // prayers already answered today (any device)
   if (u.role === "candidate") {
@@ -1153,6 +1154,38 @@ A["admin.clStatus"] = async (d, u) => {
     if (n && r?.msg) r.msg += ` ${n} more file(s) with ${ic} changed too.`;
   }
   return r;
+};
+/* ---- an agent's own accounts (their cash book, and the accounts of their own agents and clients). Private to the agent. ----
+   people: { id, kind: "agent" | "client", name, phone, address, passport, note }
+   entries: { id, date, at, type, amount, method, desc, personId? }
+     own cash book (no person): "in" money in · "out" money out
+     with a person: "charge" they owe me · "received" they paid me (cash in) · "paid" I paid them (cash out) · "bill" I owe them */
+const AGB_TYPES = { cash: ["in", "out"], person: ["charge", "received", "paid", "bill"] };
+const agBook = u => ((db.agBooks ||= {})[u.id] ||= { people: [], entries: [] });
+A["agbook.person"] = async (d, u) => {
+  needRole(u, "agent"); const B = agBook(u);
+  if (d.op === "delete") { const p = B.people.find(x => x.id === d.id); must(p, "Not found.");
+    B.people = B.people.filter(x => x.id !== p.id); B.entries = B.entries.filter(e => e.personId !== p.id); return { msg: `${p.name} and their entries were deleted.` }; }
+  const name = str(d.name, 120); must(name.length >= 2, "Enter the name.");
+  const rec = { kind: d.kind === "client" ? "client" : "agent", name, phone: str(d.phone, 30), address: str(d.address, 200), passport: str(d.passport, 20).toUpperCase(), note: str(d.note, 300) };
+  if (d.op === "edit") { const p = B.people.find(x => x.id === d.id); must(p, "Not found."); Object.assign(p, rec, { kind: p.kind }); return { msg: "Saved." }; }
+  must(B.people.length < 5000, "Too many accounts.");
+  if (rec.phone) must(!B.people.some(x => x.kind === rec.kind && x.phone && x.phone === rec.phone), `An account with the mobile ${rec.phone} is already there.`);
+  const p = { id: id("ap"), ...rec, at: now() }; B.people.push(p);
+  return { msg: `${rec.kind === "client" ? "Client" : "Agent"} account made for ${name}.`, id: p.id };
+};
+A["agbook.entry"] = async (d, u) => {
+  needRole(u, "agent"); const B = agBook(u);
+  if (d.op === "delete") { const e = B.entries.find(x => x.id === d.id); must(e, "Not found."); B.entries = B.entries.filter(x => x.id !== e.id); return { msg: "Entry deleted." }; }
+  const p = d.personId ? B.people.find(x => x.id === d.personId) : null; must(!d.personId || p, "Account not found.");
+  must((p ? AGB_TYPES.person : AGB_TYPES.cash).includes(d.type), "Choose the kind of entry.");
+  const amount = Math.round(numv(d.amount, 0, 1e9) * 100) / 100; must(amount > 0, "Enter the amount.");
+  const date = okDate(d.date) || bdDay(); must(date <= bdDay(), "The date cannot be in the future.");
+  const rec = { date, type: d.type, amount, method: str(d.method, 40), desc: str(d.desc, 300), ref: str(d.ref, 60), personId: p?.id || "" };
+  if (d.op === "edit") { const e = B.entries.find(x => x.id === d.id); must(e, "Not found."); Object.assign(e, rec, { edited: now() }); return { msg: "Saved." }; }
+  must(B.entries.length < 100000, "Too many entries.");
+  B.entries.push({ id: id("ae"), at: now(), ...rec });
+  return { msg: "Entry saved." };
 };
 /* "Back to agent": an agent's application has a mistake (wrong or unclear documents). The office writes what is wrong;
    the agent is told (with a sound), sees the note on the file, fixes it and sends it again (it comes back as New / Pending). */
