@@ -1,12 +1,12 @@
 import { FlightSearch, FlightRequest, TicketFlight } from "./Flights.jsx";
 import React from "react";
 import { PrayerTimes, PrayerAlarm } from "./Prayer.jsx";
-import { AgentBooks } from "./AgentBooks.jsx";
+import { AgentBooks, AgentPassports } from "./AgentBooks.jsx";
 import { Statement } from "./Statement.jsx";
 import { agentRows } from "../statement.js";
 import { receiptPdf, receiptUrl } from "../receipt.js";
 import { MailBox, mailUnread } from "./Mail.jsx";
-import { LuMail, LuLayoutDashboard, LuUser, LuUsers, LuStamp, LuBriefcase, LuWallet, LuBell, LuPencil, LuTrash2, LuSend, LuPlus, LuEye, LuTicket, LuPlaneTakeoff, LuMoonStar, LuBookOpen } from "react-icons/lu";
+import { LuMail, LuLayoutDashboard, LuUser, LuUsers, LuStamp, LuBriefcase, LuWallet, LuBell, LuPencil, LuTrash2, LuSend, LuPlus, LuEye, LuTicket, LuPlaneTakeoff, LuMoonStar, LuBookOpen, LuBookUser } from "react-icons/lu";
 import { store, commit, worker, job, live, money, fdate, bdtFmt, balanceOf, unread, now, COUNTRIES, CL_DOCS, PAY_METHODS, loadState } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, withdraw, readUpload, act, DOC_TYPES, downloadFile, cardFileName } from "../actions.js";
 import { LuShieldCheck, LuDownload, LuMaximize2, LuMinimize2, LuRefreshCw, LuSearch, LuFileText, LuBanknote, LuCirclePlus, LuX } from "react-icons/lu";
@@ -143,6 +143,7 @@ export function Agent({ u }) {
   if (t === "mail") body = <MailBox />;
   if (t === "prayer") body = <PrayerTimes />;
   if (t === "books") body = <AgentBooks />;
+  if (t === "ppentry") body = <AgentPassports />;
   if (t === "account") {
     const pay = async e => {
       const [d, fd] = formData(e); const form = e.currentTarget; const f = fd.get("proof");
@@ -227,7 +228,7 @@ export function Agent({ u }) {
   return (
     <div className="wrap dash">
       <PrayerAlarm />
-      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, myWorkers], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["mail", "Mail", LuMail, mailUnread(false)], ["account", "Account", LuWallet], ["books", "My Accounts", LuBookOpen], ["prayer", "Prayer times", LuMoonStar]]} head={<MeCard />} />
+      <Rail role="agent" items={[["overview", "Overview", LuLayoutDashboard], ["profile", "Agent profile", LuUser], ["workers", "My workers", LuUsers, myWorkers], ["clearance", "BMET clearance", LuStamp, C.filter(open).length], ["jobs", "Job applications", LuBriefcase, A.length], ["tickets", "Air tickets", LuTicket, S.tickets.filter(x => x.agentId === u.id && x.status === "requested").length], ["mail", "Mail", LuMail, mailUnread(false)], ["account", "Account", LuWallet], ["books", "My Accounts", LuBookOpen], ["ppentry", "Passport Entry", LuBookUser], ["prayer", "Prayer times", LuMoonStar]]} head={<MeCard />} />
       <div className="panel">{body}</div>
     </div>
   );
@@ -362,7 +363,7 @@ export function GroupEcForm({ C, W, active, onDone, admin }) {
       for (const x of list) {
         const contractF = pick(`contract_${x.key}`);
         const files = { passport: await readUpload(pick(`pass_${x.key}`), { imageMax: 1800 }), visa: await readUpload(pick(`visa_${x.key}`), { imageMax: 1800 }), contract: contractF ? await readUpload(contractF, { imageMax: 1800 }) : null };
-        const r = await act(admin ? "admin.clearance" : "agent.clearance", { ...(admin ? (ag ? { agentId: ag.id } : { agentName: agText.trim() }) : {}), ...(x.id ? { workerId: x.id } : { newWorker: x.nw }), country: d.country, employer: d.employer, visaNo: d[`visaNo_${x.key}`] || "", visaType: d.visaType, flightDate: d.flightDate, notes: d.notes, files }, { quiet: true });
+        const r = await act(admin ? "admin.clearance" : "agent.clearance", { ...(admin ? (ag ? { agentId: ag.id } : { agentName: agText.trim() }) : {}), ...(x.id ? { workerId: x.id } : { newWorker: x.nw }), country: d.country, employer: d.employer, visaNo: d[`visaNo_${x.key}`] || "", ...(admin ? {} : { myAgent: d[`myAgent_${x.key}`] ?? "Self" }), visaType: d.visaType, flightDate: d.flightDate, notes: d.notes, files }, { quiet: true });
         if (r) ok++; else break; // the server's reason is shown; the workers already sent leave the list
       }
       if (ok && ok < list.length) { const done = new Set(list.slice(0, ok).map(x => x.key)); setSel(L => L.filter(id => !done.has(id))); setFresh(L => L.filter(k => !done.has(`n${k}`))); }
@@ -375,7 +376,7 @@ export function GroupEcForm({ C, W, active, onDone, admin }) {
       <h3 className="full">Create New Application Manually</h3>
       <p className="muted small full">Choose the workers going to the same country and employer. Each worker gets their own EC Ref No.</p>
       {admin && <Field label="Agent" hint={ag ? "Registered agent: the file also shows in this agent's portal." : agText.trim() ? "From the agent list (a new name is added to it)." : "Pick a registered agent from the list, or type a name."} full>
-        <AgentInput value={agText} onChange={e => setAgText(e.target.value)} maxLength={120} placeholder="Select an agent or type a name" />
+        <AgentInput self={false} value={agText} onChange={e => setAgText(e.target.value)} maxLength={120} placeholder="Select an agent or type a name" />
         <AgentDatalist id="ec-agent-list" />
       </Field>}
       <Field label="Destination country"><select name="country" defaultValue="Saudi Arabia"><ClCountryOptions /></select></Field>
@@ -389,6 +390,7 @@ export function GroupEcForm({ C, W, active, onDone, admin }) {
       {sel.map(id => { const w = worker(id); return (
         <div key={id} className="full ec-worker">
           <div className="b mb6">{w.name} <span className="muted small" data-notr>· {w.passport}</span></div>
+          {!admin && <MyAgentField k={id} />}
           <EcDocs k={id} />
         </div>); })}
       {fresh.map(k => (
@@ -401,6 +403,7 @@ export function GroupEcForm({ C, W, active, onDone, admin }) {
             <Field label="Mobile number (optional)"><input type="tel" name={`nwPhone_n${k}`} maxLength={30} /></Field>
             <Field label="Trade (optional)"><input type="text" name={`nwTrade_n${k}`} maxLength={80} placeholder="e.g. Mason" /></Field>
           </div>
+          {!admin && <MyAgentField k={`n${k}`} />}
           <EcDocs k={`n${k}`} />
           <datalist id="ec-pp-list">{(S.passports || []).filter(x => !W.some(w => (w.passport || "").replace(/\s+/g, "").toUpperCase() === x.passport)).map(x => <option key={x.id} value={x.passport}>{`${x.name} · ${x.country}`}</option>)}</datalist>
         </div>))}
@@ -413,6 +416,13 @@ export function GroupEcForm({ C, W, active, onDone, admin }) {
   );
 }
 
+/* agent panel: who brought this worker. The passport goes into Passport Entry under that agent ("Self": the worker's own name) */
+function MyAgentField({ k }) {
+  const ag = (store.S.agBook?.people || []).filter(p => p.kind === "agent").map(p => p.name).sort((a, b) => a.localeCompare(b));
+  return <div className="fgrid mb6"><Field label="Agent (for my Passport Entry)" hint="Self = the worker's own name. A new agent name is saved in My agents.">
+    <input type="text" name={`myAgent_${k}`} defaultValue="Self" maxLength={120} list="ec-my-agents" onFocus={e => e.target.select()} />
+    <datalist id="ec-my-agents"><option value="Self" />{ag.map(a => <option key={a} value={a} />)}</datalist></Field></div>;
+}
 function EcDocs({ k }) {
   return (
     <div className="fgrid">

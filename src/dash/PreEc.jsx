@@ -59,7 +59,7 @@ function ApplyClearance({ res, onDone }) {
     try {
       const up = f => readUpload(f, { imageMax: 1800 });
       const files = { passport: await up(pick("passport")), visa: await up(pick("visa")), contract: pick("contract") ? await up(pick("contract")) : null, others: await Promise.all(others.map(up)) };
-      const r = await act("agent.clearance", { ...(w ? { workerId: w.id } : { newWorker: { name: name || pp, passport: pp, phone: res.entry?.bmet?.mobile || "" } }), country: fd.get("country"), files, preEc: { bmet: res.entry?.bmet || {} } });
+      const r = await act("agent.clearance", { ...(w ? { workerId: w.id } : { newWorker: { name: name || pp, passport: pp, phone: res.entry?.bmet?.mobile || "" } }), country: fd.get("country"), files, preEc: { bmet: res.entry?.bmet || {} }, myAgent: fd.get("myAgent") ?? "Self" });
       if (r) { setOpen(false); onDone?.(); }
     } catch (err) { toast(err.message); } finally { setBusy(false); }
   };
@@ -68,6 +68,9 @@ function ApplyClearance({ res, onDone }) {
   return <form className="card fgrid mt10 preec-apply-form" onSubmit={submit} noValidate>
     <h4 className="full">{`Apply BMET Clearance · ${name || pp}`}</h4>
     <Field label="Country *" full><select name="country" defaultValue=""><option value="">Select country</option><ClCountryOptions /></select></Field>
+    <Field label="Agent (for my Passport Entry)" full hint="Self = the worker's own name. A new agent name is saved in My Accounts › My agents.">
+      <input type="text" name="myAgent" defaultValue="Self" maxLength={120} list="preec-my-agents" onFocus={e => e.target.select()} />
+      <datalist id="preec-my-agents"><option value="Self" />{(store.S.agBook?.people || []).filter(p => p.kind === "agent").map(p => <option key={p.id} value={p.name} />)}</datalist></Field>
     <Field label="Passport copy *" hint="PDF or JPG"><FilePick name="passport" accept=".pdf,image/*" /></Field>
     <Field label="Visa copy *" hint="PDF or JPG"><FilePick name="visa" accept=".pdf,image/*" /></Field>
     <Field label="Employment contract (optional)"><FilePick name="contract" accept=".pdf,image/*" /></Field>

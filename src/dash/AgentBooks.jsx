@@ -2,12 +2,13 @@
    - Cash book: their own money in / money out, plus the payments they take from or give to their people
    - My agents / My clients: an account for each person, with charges, payments and a running balance (who owes whom) */
 import React from "react";
-import { LuPlus, LuPencil, LuTrash2, LuArrowLeft, LuWallet, LuUsers, LuUserRound, LuSearch, LuEye, LuPhone } from "react-icons/lu";
+import { LuPlus, LuPencil, LuTrash2, LuArrowLeft, LuWallet, LuUsers, LuUserRound, LuSearch, LuEye, LuPhone, LuFileSpreadsheet } from "react-icons/lu";
+import { xlsx } from "../receipt.js";
 import { store } from "../store.js";
 import { act, confirmBox, toast } from "../actions.js";
 import { Statement } from "./Statement.jsx";
 import { Field } from "./shared.jsx";
-import { Empty } from "../ui.jsx";
+import { Empty, useDayView } from "../ui.jsx";
 
 const today = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
 const amt = n => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -140,5 +141,70 @@ export function AgentBooks() {
     <div className="mr-seg mt12" role="tablist">{[["cash", "Cash book", LuWallet, B.entries.filter(e => !e.personId).length], ["agent", "My agents", LuUsers, n("agent")], ["client", "My clients", LuUserRound, n("client")]].map(([k, l, I, c]) =>
       <button key={k} type="button" role="tab" aria-selected={view === k && !p} className={view === k ? "on" : ""} onClick={() => { setView(k); setPid(null); }}><I /> {l}<span>{c}</span></button>)}</div>
     <div className="mt14">{p ? <PersonPage key={p.id} p={p} back={() => setPid(null)} /> : view === "cash" ? <CashBook /> : <People key={view} kind={view} open={setPid} />}</div>
+  </>;
+}
+
+/* ---------- Agent panel › Passport Entry: the agent's own list of passports (with or after BMET clearance) ----------
+   Each passport is written under the agent who brought the worker; "Self" writes the worker's own name.
+   A new agent name is saved in My Accounts › My agents. The list can be downloaded (Excel). */
+const CL_WORD = { pending: "Applied", received: "Received", returned: "Back to you", sent_bmet: "Sent to BMET", final: "Final approval", approved: "Approved", rejected: "Rejected" };
+export function AgentPassports() {
+  const S = store.S, B = book(), L = B.passports || [], me = S.session;
+  const myCl = (S.clearances || []).filter(c => c.agentId === me);
+  const wOf = c => (S.workers || []).find(w => w.id === c.workerId) || {};
+  const clFor = pp => { const c = myCl.filter(c => String(wOf(c).passport || "").replace(/\s+/g, "").toUpperCase() === pp).sort((a, b) => String(b.created).localeCompare(String(a.created)))[0]; return c; };
+  const empty = { id: "", name: "", passport: "", country: "Saudi Arabia", mobile: "", agent: "Self", note: "", clId: "" };
+  const [f, setF] = React.useState(empty), [q, setQ] = React.useState(""), [show, setShow] = React.useState(!L.length);
+  const set = k => e => setF({ ...f, [k]: e.target.value });
+  const inList = new Set(L.map(p => p.passport));
+  const pickable = myCl.filter(c => c.status !== "rejected" && !inList.has(String(wOf(c).passport || "").replace(/\s+/g, "").toUpperCase()))
+    .sort((a, b) => (b.status === "approved") - (a.status === "approved") || String(b.created).localeCompare(String(a.created)));
+  const pickCl = id => { const c = myCl.find(x => x.id === id); if (!c) return; const w = wOf(c); setF({ ...f, clId: c.id, name: w.name || "", passport: String(w.passport || "").toUpperCase(), country: c.country || f.country, mobile: w.phone || "" }); };
+  const save = async e => {
+    e.preventDefault();
+    const r = await act("agbook.passport", { ...f, op: f.id ? "edit" : "add" }); if (r) { setF({ ...empty, agent: f.agent, country: f.country }); if (f.id) setShow(false); }
+  };
+  const ql = q.trim().toLowerCase();
+  const list0 = L.filter(p => !ql || [p.name, p.passport, p.agent, p.mobile, p.country].some(v => String(v || "").toLowerCase().includes(ql)));
+  const dv = useDayView(list0, p => p.at, { min: 30, off: !!ql, label: "passports" }), list = dv.list;
+  const download = () => xlsx("Passports", [["SL", "Full name", "Passport No.", "Country", "Agent", "Mobile", "BMET clearance", "Note", "Added"].map(v => ({ v, s: 1 })),
+    ...list0.map((p, i) => { const c = clFor(p.passport); return [i + 1, p.name, p.passport, p.country, p.self ? `${p.agent} (Self)` : p.agent, p.mobile, c ? CL_WORD[c.status] || c.status : "", p.note, String(p.at || "").slice(0, 10)]; })],
+    [6, 28, 16, 16, 24, 16, 18, 26, 12], `passport-entry-${today()}.xlsx`);
+  const agents = B.people.filter(p => p.kind === "agent").map(p => p.name).sort((a, b) => a.localeCompare(b));
+  return <>
+    <div className="row between wrap"><div><h1>Passport Entry</h1><p className="muted">Keep a list of your workers' passports, when you apply for BMET clearance or after it. Write "Self" when the worker came on their own; an agent's name is saved in My Accounts › My agents.</p></div>
+      <div className="row"><button className="btn" disabled={!list0.length} onClick={download}><LuFileSpreadsheet /> Download list (Excel)</button>
+        <button className="btn pri" onClick={() => { setF(empty); setShow(!show || !!f.id); }}><LuPlus /> New entry</button></div></div>
+    {show && <form className="card fgrid agb-form mt12" onSubmit={save}>
+      <h3 className="full">{f.id ? `Edit ${f.passport}` : "New passport entry"}</h3>
+      {!f.id && pickable.length > 0 && <Field label="From my BMET clearance files" full hint="Pick a file to fill in the worker, or type below"><select value={f.clId} onChange={e => pickCl(e.target.value)}>
+        <option value="">Choose a clearance file (optional)</option>{pickable.map(c => { const w = wOf(c); return <option key={c.id} value={c.id}>{`${w.name || "—"} · ${String(w.passport || "").toUpperCase()} · ${c.country} · ${CL_WORD[c.status] || c.status}`}</option>; })}</select></Field>}
+      <Field label="Worker's full name"><input type="text" value={f.name} onChange={set("name")} required maxLength={120} /></Field>
+      <Field label="Passport no."><input type="text" value={f.passport} onChange={e => setF({ ...f, passport: e.target.value.toUpperCase() })} required maxLength={20} style={{ textTransform: "uppercase" }} /></Field>
+      <Field label="Country"><input type="text" value={f.country} onChange={set("country")} maxLength={60} list="agpp-countries" /><datalist id="agpp-countries">{["Saudi Arabia", "Malaysia", "Fiji", "Qatar", "Oman", "Kuwait", "UAE", "Bahrain", "Jordan", "Singapore"].map(c => <option key={c} value={c} />)}</datalist></Field>
+      <Field label="Agent" hint={/^\s*self\s*$/i.test(f.agent) || !f.agent.trim() ? "Self: written in the worker's own name" : agents.some(a => a.toLowerCase() === f.agent.trim().toLowerCase()) ? "One of My agents" : "A new name is saved in My agents"}>
+        <input type="text" value={f.agent} onChange={set("agent")} maxLength={120} list="agpp-agents" placeholder="Self or an agent's name" onFocus={e => e.target.select()} />
+        <datalist id="agpp-agents"><option value="Self" />{agents.map(a => <option key={a} value={a} />)}</datalist></Field>
+      <Field label="Mobile (optional)"><input type="tel" value={f.mobile} onChange={set("mobile")} maxLength={30} /></Field>
+      <Field label="Note (optional)"><input type="text" value={f.note} onChange={set("note")} maxLength={300} /></Field>
+      <div className="full row"><button className="btn pri" type="submit"><LuPlus /> {f.id ? "Save" : "Save entry"}</button>{(f.id || L.length > 0) && <button type="button" className="btn" onClick={() => { setF(empty); setShow(false); }}>Close</button>}</div>
+    </form>}
+    <div className="row between wrap mt12">
+      <div className="search-in"><LuSearch /><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, passport, agent, mobile" /></div>
+      <span className="muted small">{`${L.length} passports · ${L.filter(p => p.self).length} Self`}</span>
+    </div>
+    <div className="mt8">{dv.bar}</div>
+    {list.length ? <div className="tbl mt8"><table className="agb-tbl agpp-tbl"><thead><tr><th>SL</th><th>Full name</th><th>Passport No.</th><th>Country</th><th>Agent</th><th>BMET clearance</th><th>Added</th><th></th></tr></thead><tbody>
+      {list.map((p, i) => { const c = clFor(p.passport); return <tr key={p.id}>
+        <td className="num">{i + 1}</td>
+        <td><b data-notr>{p.name}</b>{p.mobile && <div className="muted small num">{p.mobile}</div>}{p.note && <div className="muted small" data-notr>{p.note}</div>}</td>
+        <td className="num" data-notr>{p.passport}</td><td data-notr>{p.country || "—"}</td>
+        <td><span data-notr>{p.agent}</span>{p.self && <> <span className="ec-badge s-approved" title="No agent: written in the worker's own name">Self</span></>}</td>
+        <td>{c ? <span className={`ec-badge s-${c.status}`}>{CL_WORD[c.status] || c.status}</span> : <span className="muted small">—</span>}</td>
+        <td className="num small">{String(p.at || "").slice(0, 10).split("-").reverse().join("-")}</td>
+        <td className="nowrap"><button className="btn sm ghost" title="Edit" onClick={() => { setF({ id: p.id, name: p.name, passport: p.passport, country: p.country || "", mobile: p.mobile || "", agent: p.self ? "Self" : p.agent, note: p.note || "", clId: p.clId || "" }); setShow(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}><LuPencil /></button>
+          <button className="btn sm ghost" title="Remove" onClick={() => confirmBox(`Remove passport ${p.passport} (${p.name}) from your list?`, () => act("agbook.passport", { op: "delete", id: p.id }), "Remove")}><LuTrash2 /></button></td>
+      </tr>; })}
+    </tbody></table></div> : <Empty>{q ? "No passport matches your search." : dv.on ? "No passports on this day." : "No passports yet. Press \"New entry\", or add them when you apply for BMET clearance."}</Empty>}
   </>;
 }

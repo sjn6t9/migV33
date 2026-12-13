@@ -787,6 +787,7 @@ A["agent.clearance"] = async (d, u) => {
   const fee = Number(db.settings.clearanceFee || 0);
   if (fee > 0) db.ledger.push(clCharge(u.id, db.clearances[db.clearances.length - 1], "BMET clearance processing", fee));
   notifyAdmins(`New BMET clearance application: ${w.name} (${d.country}) from ${agentName(u)}. See Applications › Clearance applications.`, "clearance");
+  if (d.myAgent != null) try { agPassport(u, { name: w.name, passport: w.passport, country: d.country, mobile: w.phone, agent: d.myAgent, clId: db.clearances[db.clearances.length - 1].id }); } catch { /* the application is in; the list entry can be made by hand */ }
   return { msg: "Clearance application submitted." };
 };
 /* the agency creates a clearance file itself: for a registered agent (the agent sees it in their portal) or for a custom agent / reference name typed in */
@@ -1161,6 +1162,33 @@ A["admin.clStatus"] = async (d, u) => {
      own cash book (no person): "in" money in · "out" money out
      with a person: "charge" they owe me · "received" they paid me (cash in) · "paid" I paid them (cash out) · "bill" I owe them */
 const AGB_TYPES = { cash: ["in", "out"], person: ["charge", "received", "paid", "bill"] };
+const isSelf = v => /^\s*self\s*$/i.test(String(v || "")); // "Self" in an agent field: the worker's own name
+/* the agent's Passport Entry: passports of their workers (with or after BMET clearance), each with the agent who brought them.
+   "Self" (or nothing) writes the worker's own name; a new agent name is saved in My Accounts › My agents. */
+function agPassport(u, x, opts = {}) {
+  const B = agBook(u); B.passports ||= [];
+  const name = str(x.name, 120), passport = ppNorm(x.passport).replace(/[^A-Z0-9]/g, "").slice(0, 20);
+  must(name.length >= 2, "Enter the worker's full name."); must(/^[A-Z0-9]{6,15}$/.test(passport), "Check the passport number (letters and numbers, 6 to 15).");
+  const self = !str(x.agent) || isSelf(x.agent), agent = self ? name : str(x.agent, 120).replace(/\s+/g, " ");
+  let personId = "";
+  if (!self) { // the agent's own agent: found in My agents, or added there
+    let p = B.people.find(a => a.kind === "agent" && bookKey(a.name) === bookKey(agent));
+    if (!p) { p = { id: id("ap"), kind: "agent", name: agent, phone: "", address: "", passport: "", note: "", at: now() }; B.people.push(p); }
+    personId = p.id;
+  }
+  const rec = { name, passport, country: str(x.country, 60), mobile: str(x.mobile, 30), agent, self, personId, note: str(x.note, 300), ...(x.clId ? { clId: str(x.clId, 40) } : {}) };
+  const old = opts.id ? B.passports.find(p => p.id === opts.id) : B.passports.find(p => p.passport === passport);
+  if (opts.id) must(old, "Not found.");
+  if (opts.id || old) { if (opts.id) must(!B.passports.some(p => p.id !== old.id && p.passport === passport), `Passport ${passport} is already in your list.`); Object.assign(old, rec, { updated: now() }); return { p: old, added: false }; }
+  must(B.passports.length < 50000, "The list is full.");
+  const p = { id: id("app"), ...rec, at: now() }; B.passports.unshift(p); return { p, added: true };
+}
+A["agbook.passport"] = async (d, u) => {
+  needRole(u, "agent"); const B = agBook(u); B.passports ||= [];
+  if (d.op === "delete") { const p = B.passports.find(x => x.id === d.id); must(p, "Not found."); B.passports = B.passports.filter(x => x.id !== p.id); return { msg: `Passport ${p.passport} removed from your list.` }; }
+  const r = agPassport(u, d, { id: d.op === "edit" ? d.id : "" });
+  return { msg: d.op === "edit" ? "Saved." : r.added ? `Passport ${r.p.passport} entered${r.p.self ? " (Self)" : ` under ${r.p.agent}`}.` : `Passport ${r.p.passport} was already in your list; its details were updated.` };
+};
 const agBook = u => ((db.agBooks ||= {})[u.id] ||= { people: [], entries: [] });
 A["agbook.person"] = async (d, u) => {
   needRole(u, "agent"); const B = agBook(u);
@@ -4377,7 +4405,7 @@ function bhcItem(x) {
   const wp = str(x.wp, 40).toUpperCase(); must(wp, `Enter the work permit number for ${name}.`);
   const co = bhcCo(x.company); must(co.name, `Enter the company for ${name}.`);
   const bm = x.bmet && typeof x.bmet === "object" ? Object.fromEntries(PP_BMET.map(k => [k, str(x.bmet[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)) : null;
-  return { passport, name, wp, company: co, agentId: ag?.role === "agent" ? ag.id : "", ref: ag?.role === "agent" ? agentName(ag) : str(x.ref, 120), ...(bm && Object.keys(bm).length ? { bmet: { ...bm, checked: now() } } : {}) };
+  return { passport, name, wp, company: co, agentId: ag?.role === "agent" ? ag.id : "", ref: ag?.role === "agent" ? agentName(ag) : isSelf(x.ref) ? name : str(x.ref, 120), ...(bm && Object.keys(bm).length ? { bmet: { ...bm, checked: now() } } : {}) };
 }
 let bhcFilling = false;
 async function bhcFillRun() { // workers not found in Pre EC yet: look again
@@ -4475,7 +4503,8 @@ A["admin.passport"] = async (d, u) => {
     const info = x.info && typeof x.info === "object" ? Object.fromEntries(PP_INFO.map(k => [k, VISA_DATES.includes(k) ? okDay(x.info[k]) : str(x.info[k], k === "address" ? 1000 : 160)]).filter(([, v]) => v)) : undefined;
     // BMET details (from Pre EC Check, or typed): registration, finger, availability, Bangla name, NID, parents, mobile …
     const bm = x.bmet && typeof x.bmet === "object" ? Object.fromEntries(PP_BMET.map(k => [k, str(x.bmet[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)) : undefined;
-    const ref = ag ? agentName(ag) : str(x.ref, 120), mobile = ag || ref ? "" : ppMobile(x.mobile); // no agent: the passenger's own mobile, so their portal account finds the passport
+    const self = !ag && isSelf(x.ref); // "Self": the worker came on their own; the entry is written in their own name
+    const ref = ag ? agentName(ag) : self ? name : str(x.ref, 120), mobile = ag || (ref && !self) ? "" : ppMobile(x.mobile); // no agent: the passenger's own mobile, so their portal account finds the passport
     const job = x.job && typeof x.job === "object" ? Object.fromEntries(PP_JOB.map(k => [k, str(x.job[k], k === "companyAddress" || k === "workSite" || k === "accommodation" ? 300 : 160)]).filter(([, v]) => v)) : null;
     if (job && x.job.eu) { const eu = ppEu(x.job.eu); if (eu) job.eu = eu; }
     if (job && x.job.kw) { const kw = ppEu(x.job.kw); if (kw) job.kw = kw; }
@@ -4554,7 +4583,8 @@ A["admin.passport"] = async (d, u) => {
     const fiji = { profession: str(x.profession, 80), experience: Math.max(0, Math.min(50, Number(x.experience) || 0)), returnee, prevCountry: returnee === "yes" ? str(x.prevCountry, 80) : "",
       submitted: x.submitted === "photocopy" ? "photocopy" : "original", docs: ["photo", "police", "medical"].filter(k => (x.docs || []).includes(k)), note: str(x.note, 1000), at: now(), by: u.name };
     must(fiji.profession, "Enter the profession."); must(returnee === "no" || fiji.prevCountry, "Enter the country the person came back from.");
-    const ref = ag ? agentName(ag) : str(d.ref, 120), mobile = ag || ref ? "" : ppMobile(d.mobile);
+    const self = !ag && isSelf(d.ref);
+    const ref = ag ? agentName(ag) : self ? name : str(d.ref, 120), mobile = ag || (ref && !self) ? "" : ppMobile(d.mobile);
     const old = d.id ? db.passports.find(p => p.id === d.id) : ppOn(passport, "visa");
     must(!d.id || old, "Passport not found.");
     if (old) {
