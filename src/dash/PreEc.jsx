@@ -59,7 +59,7 @@ function ApplyClearance({ res, onDone }) {
     try {
       const up = f => readUpload(f, { imageMax: 1800 });
       const files = { passport: await up(pick("passport")), visa: await up(pick("visa")), contract: pick("contract") ? await up(pick("contract")) : null, others: await Promise.all(others.map(up)) };
-      const r = await act("agent.clearance", { ...(w ? { workerId: w.id } : { newWorker: { name: name || pp, passport: pp, phone: res.entry?.bmet?.mobile || "" } }), country: fd.get("country"), files, preEc: { bmet: res.entry?.bmet || {} }, myAgent: fd.get("myAgent") ?? "Self" });
+      const r = await act("agent.clearance", { ...(w ? { workerId: w.id } : { newWorker: { name: name || pp, passport: pp, phone: res.entry?.bmet?.mobile || "" } }), country: fd.get("country"), files, preEc: { bmet: res.entry?.bmet || {} }, myAgent: fd.get("myAgent") ?? "Self", myRate: fd.get("myRate") || "" });
       if (r) { setOpen(false); onDone?.(); }
     } catch (err) { toast(err.message); } finally { setBusy(false); }
   };
@@ -71,6 +71,7 @@ function ApplyClearance({ res, onDone }) {
     <Field label="Agent (for my Passport Entry)" full hint="Empty or Self = the worker's own name. A new agent name is saved in My Accounts › My agents.">
       <input type="text" name="myAgent" maxLength={120} list="preec-my-agents" placeholder="Self (or an agent's name)" />
       <datalist id="preec-my-agents"><option value="Self" />{(store.S.agBook?.people || []).filter(p => p.kind === "agent").map(p => <option key={p.id} value={p.name} />)}</datalist></Field>
+    <Field label="Rate / price (BDT, optional)" full hint="Added to that agent's (or the worker's) account in My Accounts"><input type="number" name="myRate" min="0" step="any" inputMode="decimal" placeholder="0" /></Field>
     <Field label="Passport copy *" hint="PDF or JPG"><FilePick name="passport" accept=".pdf,image/*" /></Field>
     <Field label="Visa copy *" hint="PDF or JPG"><FilePick name="visa" accept=".pdf,image/*" /></Field>
     <Field label="Employment contract (optional)"><FilePick name="contract" accept=".pdf,image/*" /></Field>

@@ -787,7 +787,7 @@ A["agent.clearance"] = async (d, u) => {
   const fee = Number(db.settings.clearanceFee || 0);
   if (fee > 0) db.ledger.push(clCharge(u.id, db.clearances[db.clearances.length - 1], "BMET clearance processing", fee));
   notifyAdmins(`New BMET clearance application: ${w.name} (${d.country}) from ${agentName(u)}. See Applications › Clearance applications.`, "clearance");
-  if (d.myAgent != null) try { agPassport(u, { name: w.name, passport: w.passport, country: d.country, mobile: w.phone, agent: d.myAgent, clId: db.clearances[db.clearances.length - 1].id }); } catch { /* the application is in; the list entry can be made by hand */ }
+  if (d.myAgent != null) try { agPassport(u, { name: w.name, passport: w.passport, country: d.country, mobile: w.phone, agent: d.myAgent, rate: d.myRate, clId: db.clearances[db.clearances.length - 1].id }); } catch { /* the application is in; the list entry can be made by hand */ }
   return { msg: "Clearance application submitted." };
 };
 /* the agency creates a clearance file itself: for a registered agent (the agent sees it in their portal) or for a custom agent / reference name typed in */
@@ -1176,18 +1176,40 @@ function agPassport(u, x, opts = {}) {
     if (!p) { p = { id: id("ap"), kind: "agent", name: agent, phone: "", address: "", passport: "", note: "", at: now() }; B.people.push(p); }
     personId = p.id;
   }
-  const rec = { name, passport, country: str(x.country, 60), mobile: str(x.mobile, 30), agent, self, personId, note: str(x.note, 300), ...(x.clId ? { clId: str(x.clId, 40) } : {}) };
+  const rate = x.rate === "" || x.rate == null ? null : Math.round(numv(x.rate, 0, 1e9) * 100) / 100;
+  const rec = { name, passport, country: str(x.country, 60), mobile: str(x.mobile, 30), agent, self, personId, note: str(x.note, 300), ...(x.clId ? { clId: str(x.clId, 40) } : {}), ...(rate != null ? { rate } : {}) };
   const old = opts.id ? B.passports.find(p => p.id === opts.id) : B.passports.find(p => p.passport === passport);
   if (opts.id) must(old, "Not found.");
-  if (opts.id || old) { if (opts.id) must(!B.passports.some(p => p.id !== old.id && p.passport === passport), `Passport ${passport} is already in your list.`); Object.assign(old, rec, { updated: now() }); return { p: old, added: false }; }
-  must(B.passports.length < 50000, "The list is full.");
-  const p = { id: id("app"), ...rec, at: now() }; B.passports.unshift(p); return { p, added: true };
+  let p, added = false;
+  if (opts.id || old) { if (opts.id) must(!B.passports.some(q => q.id !== old.id && q.passport === passport), `Passport ${passport} is already in your list.`); if (rate == null && opts.id) delete old.rate; Object.assign(old, rec, { updated: now() }); p = old; }
+  else { must(B.passports.length < 50000, "The list is full."); p = { id: id("app"), ...rec, at: now() }; B.passports.unshift(p); added = true; }
+  agPassportCharge(B, p);
+  return { p, added };
+}
+/* the passport's rate goes into My Accounts as a charge: on the agent's account, or (Self) on the worker's own client account.
+   Editing the passport changes the charge; no rate (or 0) removes it. */
+function agPassportCharge(B, p) {
+  const ix = B.entries.findIndex(e => e.ppId === p.id);
+  if (!(p.rate > 0)) { if (ix >= 0) B.entries.splice(ix, 1); delete p.clientId; return; }
+  let personId = p.personId;
+  if (p.self) { // the worker is the client
+    let c = B.people.find(a => a.kind === "client" && (a.id === p.clientId || (a.passport && a.passport === p.passport)));
+    if (!c) { c = { id: id("ap"), kind: "client", name: p.name, phone: p.mobile || "", address: "", passport: p.passport, note: "", at: now() }; B.people.push(c); }
+    personId = c.id; p.clientId = c.id;
+  } else delete p.clientId;
+  const desc = `Passport ${p.passport} · ${p.name}${p.country ? ` · ${p.country}` : ""}`;
+  if (ix >= 0) Object.assign(B.entries[ix], { personId, amount: p.rate, desc, edited: now() });
+  else B.entries.push({ id: id("ae"), at: now(), date: bdDay(), type: "charge", amount: p.rate, method: "", desc, ref: "", personId, ppId: p.id });
 }
 A["agbook.passport"] = async (d, u) => {
   needRole(u, "agent"); const B = agBook(u); B.passports ||= [];
-  if (d.op === "delete") { const p = B.passports.find(x => x.id === d.id); must(p, "Not found."); B.passports = B.passports.filter(x => x.id !== p.id); return { msg: `Passport ${p.passport} removed from your list.` }; }
+  if (d.op === "delete") { const p = B.passports.find(x => x.id === d.id); must(p, "Not found."); B.passports = B.passports.filter(x => x.id !== p.id);
+    const had = B.entries.some(e => e.ppId === p.id); B.entries = B.entries.filter(e => e.ppId !== p.id);
+    return { msg: `Passport ${p.passport} removed from your list${had ? ", with its charge in My Accounts" : ""}.` }; }
   const r = agPassport(u, d, { id: d.op === "edit" ? d.id : "" });
-  return { msg: d.op === "edit" ? "Saved." : r.added ? `Passport ${r.p.passport} entered${r.p.self ? " (Self)" : ` under ${r.p.agent}`}.` : `Passport ${r.p.passport} was already in your list; its details were updated.` };
+  const who = r.p.self ? `client ${r.p.name}` : r.p.agent;
+  const ch = r.p.rate > 0 ? (d.op === "edit" || !r.added ? ` The charge on ${who}'s account in My Accounts is now ${r.p.rate.toLocaleString("en-US")} BDT.` : ` ${r.p.rate.toLocaleString("en-US")} BDT is added to ${who}'s account in My Accounts.`) : "";
+  return { msg: (d.op === "edit" ? "Saved." : r.added ? `Passport ${r.p.passport} entered${r.p.self ? " (Self)" : ` under ${r.p.agent}`}.` : `Passport ${r.p.passport} was already in your list; its details were updated.`) + ch };
 };
 const agBook = u => ((db.agBooks ||= {})[u.id] ||= { people: [], entries: [] });
 A["agbook.person"] = async (d, u) => {
@@ -1204,7 +1226,9 @@ A["agbook.person"] = async (d, u) => {
 };
 A["agbook.entry"] = async (d, u) => {
   needRole(u, "agent"); const B = agBook(u);
-  if (d.op === "delete") { const e = B.entries.find(x => x.id === d.id); must(e, "Not found."); B.entries = B.entries.filter(x => x.id !== e.id); return { msg: "Entry deleted." }; }
+  if (d.op === "delete") { const e = B.entries.find(x => x.id === d.id); must(e, "Not found.");
+    if (e.ppId) { const p = (B.passports || []).find(x => x.id === e.ppId); if (p) delete p.rate; }
+    B.entries = B.entries.filter(x => x.id !== e.id); return { msg: "Entry deleted." }; }
   const p = d.personId ? B.people.find(x => x.id === d.personId) : null; must(!d.personId || p, "Account not found.");
   must((p ? AGB_TYPES.person : AGB_TYPES.cash).includes(d.type), "Choose the kind of entry.");
   const amount = Math.round(numv(d.amount, 0, 1e9) * 100) / 100; must(amount > 0, "Enter the amount.");

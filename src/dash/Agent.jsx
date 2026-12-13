@@ -330,15 +330,16 @@ function ClearanceList({ C, W, active }) {
 function PpEntryCell({ name, passport, country, mobile, clId }) {
   const pp = String(passport || "").replace(/\s+/g, "").toUpperCase();
   const B = store.S.agBook || {}, have = (B.passports || []).find(p => p.passport === pp);
-  const [open, setOpen] = React.useState(false), [ag, setAg] = React.useState("");
+  const [open, setOpen] = React.useState(false), [ag, setAg] = React.useState(""), [rate, setRate] = React.useState("");
   if (!pp) return <span className="muted small">—</span>;
   if (have) return <span className="pe-done" title="In my Passport Entry"><LuCheck /> <span data-notr>{have.agent}</span>{have.self && <span className="ec-badge s-approved">Self</span>}</span>;
   if (!open) return <button type="button" className="btn sm pe-save" onClick={() => setOpen(true)}><LuSave /> Save to Entry</button>;
   const agents = (B.people || []).filter(p => p.kind === "agent").map(p => p.name).sort((a, b) => a.localeCompare(b));
-  const save = async e => { e.preventDefault(); if (await act("agbook.passport", { op: "add", name, passport: pp, country, mobile: mobile || "", agent: ag.trim() || "Self", clId: clId || "" })) setOpen(false); };
+  const save = async e => { e.preventDefault(); if (await act("agbook.passport", { op: "add", name, passport: pp, country, mobile: mobile || "", agent: ag.trim() || "Self", rate, clId: clId || "" })) setOpen(false); };
   return <form className="pe-form" onSubmit={save}>
     <input type="text" value={ag} onChange={e => setAg(e.target.value)} list="pe-agents" maxLength={120} placeholder="Self (or an agent's name)" aria-label="Agent name, or empty for Self" autoFocus />
     <datalist id="pe-agents"><option value="Self" />{agents.map(a => <option key={a} value={a} />)}</datalist>
+    <input type="number" min="0" step="any" inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)} placeholder="Rate (BDT), optional" aria-label="Rate in BDT" />
     <div className="row tight"><button className="btn sm pri" type="submit"><LuSave /> Save</button><button type="button" className="btn sm" onClick={() => setOpen(false)} aria-label="Cancel"><LuX /></button></div>
   </form>;
 }
@@ -381,7 +382,7 @@ export function GroupEcForm({ C, W, active, onDone, admin }) {
       for (const x of list) {
         const contractF = pick(`contract_${x.key}`);
         const files = { passport: await readUpload(pick(`pass_${x.key}`), { imageMax: 1800 }), visa: await readUpload(pick(`visa_${x.key}`), { imageMax: 1800 }), contract: contractF ? await readUpload(contractF, { imageMax: 1800 }) : null };
-        const r = await act(admin ? "admin.clearance" : "agent.clearance", { ...(admin ? (ag ? { agentId: ag.id } : { agentName: agText.trim() }) : {}), ...(x.id ? { workerId: x.id } : { newWorker: x.nw }), country: d.country, employer: d.employer, visaNo: d[`visaNo_${x.key}`] || "", ...(admin ? {} : { myAgent: d[`myAgent_${x.key}`] ?? "Self" }), visaType: d.visaType, flightDate: d.flightDate, notes: d.notes, files }, { quiet: true });
+        const r = await act(admin ? "admin.clearance" : "agent.clearance", { ...(admin ? (ag ? { agentId: ag.id } : { agentName: agText.trim() }) : {}), ...(x.id ? { workerId: x.id } : { newWorker: x.nw }), country: d.country, employer: d.employer, visaNo: d[`visaNo_${x.key}`] || "", ...(admin ? {} : { myAgent: d[`myAgent_${x.key}`] ?? "Self", myRate: d[`myRate_${x.key}`] || "" }), visaType: d.visaType, flightDate: d.flightDate, notes: d.notes, files }, { quiet: true });
         if (r) ok++; else break; // the server's reason is shown; the workers already sent leave the list
       }
       if (ok && ok < list.length) { const done = new Set(list.slice(0, ok).map(x => x.key)); setSel(L => L.filter(id => !done.has(id))); setFresh(L => L.filter(k => !done.has(`n${k}`))); }
@@ -439,7 +440,8 @@ function MyAgentField({ k }) {
   const ag = (store.S.agBook?.people || []).filter(p => p.kind === "agent").map(p => p.name).sort((a, b) => a.localeCompare(b));
   return <div className="fgrid mb6"><Field label="Agent (for my Passport Entry)" hint="Empty or Self = the worker's own name. A new agent name is saved in My agents.">
     <input type="text" name={`myAgent_${k}`} maxLength={120} list="ec-my-agents" placeholder="Self (or an agent's name)" />
-    <datalist id="ec-my-agents"><option value="Self" />{ag.map(a => <option key={a} value={a} />)}</datalist></Field></div>;
+    <datalist id="ec-my-agents"><option value="Self" />{ag.map(a => <option key={a} value={a} />)}</datalist></Field>
+    <Field label="Rate / price (BDT, optional)" hint="Added to that agent's (or the worker's) account in My Accounts"><input type="number" name={`myRate_${k}`} min="0" step="any" inputMode="decimal" placeholder="0" /></Field></div>;
 }
 function EcDocs({ k }) {
   return (
