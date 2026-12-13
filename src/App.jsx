@@ -2,7 +2,7 @@ import { VisaFileForm, WafidImport, WafidBookmarkHelp } from "./dash/Visa.jsx";
 import { Headlines } from "./Headlines.jsx";
 import { Captcha, captchaOk, resetCaptcha } from "./Captcha.jsx";
 import React, { useState, useEffect, useSyncExternalStore } from "react";
-import { LuMenu, LuBell, LuCheck, LuMoon, LuSun, LuLanguages, LuLogOut, LuLayoutDashboard, LuLogIn, LuUserPlus, LuSend, LuMailCheck, LuRefreshCw, LuDownload, LuFileText, LuKeyRound, LuWifiOff, LuPhone, LuMail, LuMegaphone, LuCamera, LuSettings2, LuChevronRight } from "react-icons/lu";
+import { LuMenu, LuBell, LuCheck, LuMoon, LuSun, LuLanguages, LuLogOut, LuLayoutDashboard, LuLogIn, LuUserPlus, LuSend, LuMailCheck, LuRefreshCw, LuDownload, LuFileText, LuKeyRound, LuWifiOff, LuPhone, LuMail, LuMegaphone, LuCamera, LuSettings2, LuChevronRight, LuMonitor } from "react-icons/lu";
 import { FaWhatsapp, FaFacebookF, FaYoutube, FaLinkedinIn, FaTiktok } from "react-icons/fa6";
 import { ChatWidget } from "./Chat.jsx";
 import { TeamChatWidget } from "./TeamChat.jsx";
@@ -11,7 +11,7 @@ import { store, subscribe, getVersion, touch, me, user, job, unread, PAGES, fdat
 import { mailUnread } from "./dash/Mail.jsx";
 import { PrayerBar } from "./dash/Prayer.jsx";
 import { openModal, closeModal, signOut, toast, formData, setClStatus, downloadFile, fileExt, act, afterLogin, readUpload, DOC_TYPES, confirmBox, dashHash, setTab } from "./actions.js";
-import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer, Loader, useFinish } from "./ui.jsx";
+import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer, Loader, useFinish, MeCard } from "./ui.jsx";
 import { CardAdmin, AgentDocsView, DocView, RaimsCard } from "./dash/shared.jsx";
 import { Home, Jobs, JobDetail, Services, About, Blog, Post, Contact, Track, Setup, Team, waLink } from "./pages/Public.jsx";
 import { Dashboard } from "./dash/Dashboard.jsx";
@@ -22,7 +22,7 @@ import { VerifyStatement } from "./dash/Statements.jsx";
 import { StatusCell, ClPayCell, ClPayModal, AgentReceiveModal, ClReturnForm } from "./dash/Admin.jsx";
 import { LANGS, getLang, setLang, t, onLang } from "./i18n.js";
 import { VisitingCard, VerifyMember, VerifyBody } from "./VCard.jsx";
-import { currentTheme, toggleTheme } from "./theme.js";
+import { currentTheme, toggleTheme, savedTheme, setTheme } from "./theme.js";
 import { SITE } from "./site.js";
 import { LuPencil, LuUser, LuBuilding2, LuExternalLink, LuShieldCheck, LuUpload, LuTrash2, LuLock, LuEye, LuEyeOff, LuStamp, LuPlaneTakeoff, LuWallet, LuUsers, LuFileCheck2, LuBadgeCheck } from "react-icons/lu";
 import { AgentBookEdit, AgentInfoModal, AgentAliasEdit } from "./dash/AgentBook.jsx";
@@ -291,29 +291,38 @@ function PanelHeader({ kind, dash }) {
   );
 }
 
-/* panel header, right: the profile button. Picture, change picture; on a computer also Settings and Log out
-   (on a phone those stay in the menu / header as before) */
+/* panel header, right: the profile button. Admin / staff: the ID card (picture from Expert Team, name, level, XP);
+   agents: their picture, which they can change. Below: Day / Night / System, Language, Settings and Log out. */
 function ProfileMenu({ u, kind }) {
-  const [open, setOpen] = React.useState(false), [busy, setBusy] = React.useState(false), ref = React.useRef(null);
+  const [open, setOpen] = React.useState(false), [busy, setBusy] = React.useState(false), [, setN] = React.useState(0), ref = React.useRef(null);
   React.useEffect(() => { if (!open) return; const f = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }; const k = e => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", f); document.addEventListener("keydown", k); return () => { document.removeEventListener("pointerdown", f); document.removeEventListener("keydown", k); }; }, [open]);
-  const src = u.photo?.id ? `/api/files/${u.photo.id}` : "";
+  const office = kind !== "agent" && !!u.idc;
+  // office IDs show the picture from Expert Team (the same as on the ID card); agents their own picture
+  const src = office ? (u.idc.photo || (store.S.team || []).find(m => m.id === u.memberId)?.photo?.data || "") : u.photo?.id ? `/api/files/${u.photo.id}` : "";
   const pick = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; if (!/^image\//.test(f.type)) return toast("Choose a photo (JPG or PNG).");
     setBusy(true); try { await act("me.photo", { file: await readUpload(f, { imageMax: 600 }) }); } catch (err) { toast(err.message); } setBusy(false); };
   const sub = kind === "agent" ? u.agent?.business || "Agent" : u.role === "admin" ? "Admin" : u.title || "Staff";
   const out = kind === "agent" ? (SITE.main ? agentSignOut : signOut) : signOut;
+  const theme = savedTheme(), l = getLang();
   return <div className="prof" ref={ref}>
-    <button className="prof-btn" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Profile" title="Profile"><Avatar name={u.name} src={src} size={36} gold={u.goldUntil} /></button>
+    <button className="prof-btn" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Profile" title="Profile"><Avatar name={u.name} src={src} size={36} gold={office ? u.idc.goldUntil : u.goldUntil} /></button>
     {open && <div className="prof-pop" role="menu">
-      <div className="prof-head"><Avatar name={u.name} src={src} size={72} gold={u.goldUntil} /><div><b data-notr>{u.name}</b><span className="muted small" data-notr>{sub}</span></div></div>
-      <label className={`btn sm prof-item${busy ? " disabled" : ""}`}><LuCamera /> {busy ? "Saving…" : "Change Profile Picture"}<input type="file" accept="image/*" hidden onChange={pick} disabled={busy} /></label>
-      {src && <button className="btn sm link danger prof-item" onClick={() => act("me.photo", { remove: true })}><LuTrash2 /> Remove picture</button>}
-      <div className="prof-desk">
-        <hr />
-        {kind === "agent" ? <button className="btn sm prof-item" onClick={() => { setOpen(false); openModal("password"); }}><LuSettings2 /> Settings · change password</button>
-          : <button className="btn sm prof-item" onClick={() => { setOpen(false); setTab(u.role, "mysettings"); }}><LuSettings2 /> Settings</button>}
-        <button className="btn sm prof-item" onClick={() => { setOpen(false); out(); }}><LuLogOut /> Log out</button>
-      </div>
+      {office ? <div className="prof-id" onClick={e => { if (e.target.closest("button")) setOpen(false); }}><MeCard /></div> : <>
+        <div className="prof-head"><Avatar name={u.name} src={src} size={72} gold={u.goldUntil} /><div><b data-notr>{u.name}</b><span className="muted small" data-notr>{sub}</span></div></div>
+        <label className={`btn sm prof-item${busy ? " disabled" : ""}`}><LuCamera /> {busy ? "Saving…" : "Change Profile Picture"}<input type="file" accept="image/*" hidden onChange={pick} disabled={busy} /></label>
+        {src && <button className="btn sm link danger prof-item" onClick={() => act("me.photo", { remove: true })}><LuTrash2 /> Remove picture</button>}</>}
+      <hr />
+      <div className="prof-row"><span className="prof-lbl">{theme === "dark" ? <LuMoon /> : theme === "light" ? <LuSun /> : <LuMonitor />} Theme</span>
+        <div className="prof-seg" role="radiogroup" aria-label="Theme">{[["light", "Day", LuSun], ["dark", "Night", LuMoon], ["", "System", LuMonitor]].map(([v, lb, I]) =>
+          <button key={lb} type="button" role="radio" aria-checked={theme === v} className={theme === v ? "on" : ""} onClick={() => { setTheme(v); setN(n => n + 1); }}><I /> {lb}</button>)}</div></div>
+      <label className="prof-row"><span className="prof-lbl"><LuLanguages /> Language</span>
+        <select value={l} aria-label="Language" data-notr onChange={async e => { const ok = await setLang(e.target.value); if (!ok) toast("The language could not be loaded. Check your connection and try again."); setN(n => n + 1); }}>
+          {LANGS.map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
+      <hr />
+      {kind === "agent" ? <button className="btn sm prof-item" onClick={() => { setOpen(false); openModal("password"); }}><LuSettings2 /> Settings · change password</button>
+        : <button className="btn sm prof-item" onClick={() => { setOpen(false); setTab(u.role, "mysettings"); }}><LuSettings2 /> Settings</button>}
+      <button className="btn sm prof-item prof-out" onClick={() => { setOpen(false); out(); }}><LuLogOut /> Log out</button>
     </div>}
   </div>;
 }
