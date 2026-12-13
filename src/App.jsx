@@ -676,7 +676,7 @@ function ClearanceCard({ cid, admin }) {
       {c.files && (["passport", "visa", "contract"].some(k => c.files[k]) || c.files.others?.length)
         ? <div className="stack8">{[["passport", "Passport copy"], ["visa", "Visa copy"], ["contract", "Employment contract"]].filter(([k]) => c.files[k]).map(([k, l]) => <ClFile key={k} c={c} f={c.files[k]} label={l} />)}
           {(c.files.others || []).map((f, i) => <ClFile key={i} c={c} f={f} label={`Other document ${i + 1}`} />)}</div>
-        : <p className="muted small">No documents uploaded.</p>}
+        : <p className="muted small">{c.docsPurged ? <>{"Documents deleted from the server 90 days after approval. The Clearance Card is kept."} <span data-notr>({fdate(c.docsPurged)})</span></> : "No documents uploaded."}</p>}
       <h4 className="mt16 mb6">History</h4>{c.history.map((h, i) => <div key={i} className="small">{fdate(h.at)} — {h.t || LABEL[h.s]}</div>)}
       <div className="mt16"><RaimsCard c={c} who={clPerson(c).kind === "agent" ? "agent" : "job seeker"} compact /></div>
     </div>
@@ -690,6 +690,7 @@ function ClearanceCard({ cid, admin }) {
       {c.files && ["passport", "visa", "contract"].some(k => c.files[k]) || c.files?.others?.length ? <><h4 className="mt16 mb6">Uploaded documents</h4>
         <div className="stack8">{[["passport", "Passport copy"], ["visa", "Visa copy"], ["contract", "Employment contract"]].filter(([k]) => c.files[k]).map(([k, l]) => <ClFile key={k} c={c} f={c.files[k]} label={l} />)}
           {(c.files.others || []).map((f, i) => <ClFile key={i} c={c} f={f} label={`Other document ${i + 1}`} />)}</div></> : null}
+      {c.docsPurged && <p className="muted small mt8">Documents deleted from the server 90 days after approval. The Clearance Card is kept. <span data-notr>({fdate(c.docsPurged)})</span></p>}
       {admin && <ClDocUpload c={c} />}
       <h4 className="mt16 mb6">Documents ({c.docs.length}/{CL_DOCS.length})</h4>
       <div className="row tight">{CL_DOCS.map(d => <span key={d} className={`chip${c.docs.includes(d) ? "" : " missing"}`}>{c.docs.includes(d) ? "✓ " : ""}{d}</span>)}</div>

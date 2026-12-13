@@ -1809,6 +1809,22 @@ A["admin.raimsIds"] = async (d, u) => {
   must(false, "Unknown request.");
 };
 setInterval(autoSync, 15 * 60e3).unref();
+/* Disk space: 90 days after an agent's BMET clearance file is Approved, its uploaded documents (passport, visa,
+   contract, others) are deleted from the server. The Clearance Card, the payment proof and the file record stay. */
+const CL_DOC_KEEP_DAYS = 90;
+function clApprovedAt(c) { const h = [...(c.history || [])].reverse().find(x => x.s === "approved"); return h?.at || c.card?.sentAt || ""; }
+function purgeOldClDocs() {
+  const cut = Date.now() - CL_DOC_KEEP_DAYS * 864e5; let n = 0;
+  for (const c of db.clearances) {
+    if (c.status !== "approved" || !c.agentId || !(c.via === "agent" || !c.by) || c.docsPurged) continue;
+    const at = Date.parse(clApprovedAt(c)); if (!at || at > cut) continue;
+    const f = c.files || {}, list = [f.passport, f.visa, f.contract, ...(f.others || [])].filter(Boolean);
+    for (const x of list) { try { dropFile(x); } catch {} }
+    c.files = { passport: null, visa: null, contract: null, others: [] }; c.docsPurged = now(); n++;
+  }
+  if (n) { save(); console.log(`[cleanup] removed the documents of ${n} approved clearance file(s) older than ${CL_DOC_KEEP_DAYS} days`); }
+}
+setTimeout(purgeOldClDocs, 60e3).unref(); setInterval(purgeOldClDocs, 6 * 3600e3).unref();
 const syncSoon = () => { clearTimeout(soonT); soonT = setTimeout(autoSync, 20e3); soonT.unref?.(); };
 const lastRaims = new Map(); // the last RAIMS page read, for the admin to download when a page is not read right
 /* Pre EC Check (RAIMS): admin/staff with the BMET clearance permission, and agents */
