@@ -153,7 +153,7 @@ export function AgentPassports() {
   const myCl = (S.clearances || []).filter(c => c.agentId === me);
   const wOf = c => (S.workers || []).find(w => w.id === c.workerId) || {};
   const clFor = pp => { const c = myCl.filter(c => String(wOf(c).passport || "").replace(/\s+/g, "").toUpperCase() === pp).sort((a, b) => String(b.created).localeCompare(String(a.created)))[0]; return c; };
-  const empty = { id: "", name: "", passport: "", country: "Saudi Arabia", mobile: "", agent: "Self", note: "", clId: "" };
+  const empty = { id: "", name: "", passport: "", country: "Saudi Arabia", mobile: "", agent: "", note: "", clId: "" };
   const [f, setF] = React.useState(empty), [q, setQ] = React.useState(""), [show, setShow] = React.useState(!L.length);
   const set = k => e => setF({ ...f, [k]: e.target.value });
   const inList = new Set(L.map(p => p.passport));
@@ -183,7 +183,7 @@ export function AgentPassports() {
       <Field label="Passport no."><input type="text" value={f.passport} onChange={e => setF({ ...f, passport: e.target.value.toUpperCase() })} required maxLength={20} style={{ textTransform: "uppercase" }} /></Field>
       <Field label="Country"><input type="text" value={f.country} onChange={set("country")} maxLength={60} list="agpp-countries" /><datalist id="agpp-countries">{["Saudi Arabia", "Malaysia", "Fiji", "Qatar", "Oman", "Kuwait", "UAE", "Bahrain", "Jordan", "Singapore"].map(c => <option key={c} value={c} />)}</datalist></Field>
       <Field label="Agent" hint={/^\s*self\s*$/i.test(f.agent) || !f.agent.trim() ? "Self: written in the worker's own name" : agents.some(a => a.toLowerCase() === f.agent.trim().toLowerCase()) ? "One of My agents" : "A new name is saved in My agents"}>
-        <input type="text" value={f.agent} onChange={set("agent")} maxLength={120} list="agpp-agents" placeholder="Self or an agent's name" onFocus={e => e.target.select()} />
+        <input type="text" value={f.agent} onChange={set("agent")} maxLength={120} list="agpp-agents" placeholder="Self (or an agent's name)" />
         <datalist id="agpp-agents"><option value="Self" />{agents.map(a => <option key={a} value={a} />)}</datalist></Field>
       <Field label="Mobile (optional)"><input type="tel" value={f.mobile} onChange={set("mobile")} maxLength={30} /></Field>
       <Field label="Note (optional)"><input type="text" value={f.note} onChange={set("note")} maxLength={300} /></Field>
@@ -202,7 +202,7 @@ export function AgentPassports() {
         <td><span data-notr>{p.agent}</span>{p.self && <> <span className="ec-badge s-approved" title="No agent: written in the worker's own name">Self</span></>}</td>
         <td>{c ? <span className={`ec-badge s-${c.status}`}>{CL_WORD[c.status] || c.status}</span> : <span className="muted small">—</span>}</td>
         <td className="num small">{String(p.at || "").slice(0, 10).split("-").reverse().join("-")}</td>
-        <td className="nowrap"><button className="btn sm ghost" title="Edit" onClick={() => { setF({ id: p.id, name: p.name, passport: p.passport, country: p.country || "", mobile: p.mobile || "", agent: p.self ? "Self" : p.agent, note: p.note || "", clId: p.clId || "" }); setShow(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}><LuPencil /></button>
+        <td className="nowrap"><button className="btn sm ghost" title="Edit" onClick={() => { setF({ id: p.id, name: p.name, passport: p.passport, country: p.country || "", mobile: p.mobile || "", agent: p.self ? "" : p.agent, note: p.note || "", clId: p.clId || "" }); setShow(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}><LuPencil /></button>
           <button className="btn sm ghost" title="Remove" onClick={() => confirmBox(`Remove passport ${p.passport} (${p.name}) from your list?`, () => act("agbook.passport", { op: "delete", id: p.id }), "Remove")}><LuTrash2 /></button></td>
       </tr>; })}
     </tbody></table></div> : <Empty>{q ? "No passport matches your search." : dv.on ? "No passports on this day." : "No passports yet. Press \"New entry\", or add them when you apply for BMET clearance."}</Empty>}

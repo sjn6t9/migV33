@@ -6,7 +6,7 @@ import { Statement } from "./Statement.jsx";
 import { agentRows } from "../statement.js";
 import { receiptPdf, receiptUrl } from "../receipt.js";
 import { MailBox, mailUnread } from "./Mail.jsx";
-import { LuMail, LuLayoutDashboard, LuUser, LuUsers, LuStamp, LuBriefcase, LuWallet, LuBell, LuPencil, LuTrash2, LuSend, LuPlus, LuEye, LuTicket, LuPlaneTakeoff, LuMoonStar, LuBookOpen, LuBookUser } from "react-icons/lu";
+import { LuMail, LuLayoutDashboard, LuUser, LuUsers, LuStamp, LuBriefcase, LuWallet, LuBell, LuPencil, LuTrash2, LuSend, LuPlus, LuEye, LuTicket, LuPlaneTakeoff, LuMoonStar, LuBookOpen, LuBookUser, LuSave, LuCheck } from "react-icons/lu";
 import { store, commit, worker, job, live, money, fdate, bdtFmt, balanceOf, unread, now, COUNTRIES, CL_DOCS, PAY_METHODS, loadState } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, withdraw, readUpload, act, DOC_TYPES, downloadFile, cardFileName } from "../actions.js";
 import { LuShieldCheck, LuDownload, LuMaximize2, LuMinimize2, LuRefreshCw, LuSearch, LuFileText, LuBanknote, LuCirclePlus, LuX } from "react-icons/lu";
@@ -295,11 +295,11 @@ function ClearanceList({ C, W, active }) {
         <label className="ec-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setPage(1); }} placeholder="EC Ref No, name or passport" /><LuSearch /></label>
       </div>
       {dv.bar}
-      <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>EC Ref No</th><th>Country</th><th>Status</th><th>Submission Date</th><th>Payment Status</th><th>Option</th></tr></thead><tbody>
+      <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>EC Ref No</th><th>Country</th><th>Status</th><th>Submission Date</th><th>Payment Status</th><th>Passport Entry</th><th>Option</th></tr></thead><tbody>
         {shown.length ? shown.map(({ c, w, bhc: x }, i) => { if (!c) return (
           <tr key={"bhc" + w.passport}>
             <td>{(pg - 1) * per + i + 1}</td><td><b data-notr>{w.name}</b></td><td className="num" data-notr>{w.passport}</td><td className="muted">—</td><td>{x.country || "—"}</td>
-            <td><span className="ec-badge s-bhc">Mail sent to BHC</span></td><td className="num">{ecDate(x.date)}</td><td className="muted">—</td><td className="muted small">Entered by the office</td>
+            <td><span className="ec-badge s-bhc">Mail sent to BHC</span></td><td className="num">{ecDate(x.date)}</td><td className="muted">—</td><td><PpEntryCell name={w.name} passport={w.passport} country={x.country} /></td><td className="muted small">Entered by the office</td>
           </tr>); const pay = ecPay(c); return (
           <tr key={c.id}>
             <td>{(pg - 1) * per + i + 1}</td>
@@ -312,17 +312,35 @@ function ClearanceList({ C, W, active }) {
                 <button className="btn sm pri mt4" onClick={() => openModal("clFix", { cid: c.id })}><LuSend /> Fix &amp; send again</button></div>}</td>
             <td className="num">{ecDate(c.created)}</td>
             <td><span className={`ec-badge pay-${pay}`}>{PAY_LABEL[pay]}</span>{pay === "unpaid" && c.payment?.status === "rejected" && <div className="small bad mt4">{c.payment.note ? `Receipt not accepted: ${c.payment.note}` : "Receipt not accepted"}</div>}</td>
+            <td><PpEntryCell name={w.name} passport={w.passport} country={c.country} mobile={w.phone} clId={c.id} /></td>
             <td><div className="ec-opts">
               <button className="ec-ico view" title="View details" aria-label="View details" onClick={() => openModal("clearance", { cid: c.id })}><LuEye /></button>
               {c.card && <button className="ec-ico pdf" title="Download clearance card" aria-label="Download clearance card" onClick={() => downloadFile(c.card.data, cardFileName(c))}><LuDownload /></button>}
               {pay === "unpaid" && <button className="ec-ico pay" title="Submit payment receipt" aria-label="Submit payment receipt" onClick={() => openModal("clPay", { cid: c.id })}><LuBanknote /></button>}
             </div></td>
-          </tr>); }) : <tr><td colSpan={9}><Empty>{C.length || bhc.length ? "No application matches your search." : "No clearance applications yet."}</Empty></td></tr>}
+          </tr>); }) : <tr><td colSpan={10}><Empty>{C.length || bhc.length ? "No application matches your search." : "No clearance applications yet."}</Empty></td></tr>}
       </tbody></table></div>
       {rows.length > 0 && <div className="row between mt8 ec-foot"><span className="muted small">{`Showing ${(pg - 1) * per + 1} to ${Math.min(pg * per, rows.length)} of ${rows.length} entries`}</span>
         <div className="row tight"><button className="btn sm" disabled={pg <= 1} onClick={() => setPage(pg - 1)}>Previous</button><span className="small b">{pg} / {pages}</span><button className="btn sm" disabled={pg >= pages} onClick={() => setPage(pg + 1)}>Next</button></div></div>}
     </div>
   </>;
+}
+
+/* BMET clearance list: a passport not yet in my Passport Entry gets "Save to Entry", with the agent's name or Self */
+function PpEntryCell({ name, passport, country, mobile, clId }) {
+  const pp = String(passport || "").replace(/\s+/g, "").toUpperCase();
+  const B = store.S.agBook || {}, have = (B.passports || []).find(p => p.passport === pp);
+  const [open, setOpen] = React.useState(false), [ag, setAg] = React.useState("");
+  if (!pp) return <span className="muted small">—</span>;
+  if (have) return <span className="pe-done" title="In my Passport Entry"><LuCheck /> <span data-notr>{have.agent}</span>{have.self && <span className="ec-badge s-approved">Self</span>}</span>;
+  if (!open) return <button type="button" className="btn sm pe-save" onClick={() => setOpen(true)}><LuSave /> Save to Entry</button>;
+  const agents = (B.people || []).filter(p => p.kind === "agent").map(p => p.name).sort((a, b) => a.localeCompare(b));
+  const save = async e => { e.preventDefault(); if (await act("agbook.passport", { op: "add", name, passport: pp, country, mobile: mobile || "", agent: ag.trim() || "Self", clId: clId || "" })) setOpen(false); };
+  return <form className="pe-form" onSubmit={save}>
+    <input type="text" value={ag} onChange={e => setAg(e.target.value)} list="pe-agents" maxLength={120} placeholder="Self (or an agent's name)" aria-label="Agent name, or empty for Self" autoFocus />
+    <datalist id="pe-agents"><option value="Self" />{agents.map(a => <option key={a} value={a} />)}</datalist>
+    <div className="row tight"><button className="btn sm pri" type="submit"><LuSave /> Save</button><button type="button" className="btn sm" onClick={() => setOpen(false)} aria-label="Cancel"><LuX /></button></div>
+  </form>;
 }
 
 /* one form for one or more workers going to the same country and employer; each worker gets their own EC file */
@@ -419,8 +437,8 @@ export function GroupEcForm({ C, W, active, onDone, admin }) {
 /* agent panel: who brought this worker. The passport goes into Passport Entry under that agent ("Self": the worker's own name) */
 function MyAgentField({ k }) {
   const ag = (store.S.agBook?.people || []).filter(p => p.kind === "agent").map(p => p.name).sort((a, b) => a.localeCompare(b));
-  return <div className="fgrid mb6"><Field label="Agent (for my Passport Entry)" hint="Self = the worker's own name. A new agent name is saved in My agents.">
-    <input type="text" name={`myAgent_${k}`} defaultValue="Self" maxLength={120} list="ec-my-agents" onFocus={e => e.target.select()} />
+  return <div className="fgrid mb6"><Field label="Agent (for my Passport Entry)" hint="Empty or Self = the worker's own name. A new agent name is saved in My agents.">
+    <input type="text" name={`myAgent_${k}`} maxLength={120} list="ec-my-agents" placeholder="Self (or an agent's name)" />
     <datalist id="ec-my-agents"><option value="Self" />{ag.map(a => <option key={a} value={a} />)}</datalist></Field></div>;
 }
 function EcDocs({ k }) {

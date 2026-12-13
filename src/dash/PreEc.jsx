@@ -68,8 +68,8 @@ function ApplyClearance({ res, onDone }) {
   return <form className="card fgrid mt10 preec-apply-form" onSubmit={submit} noValidate>
     <h4 className="full">{`Apply BMET Clearance · ${name || pp}`}</h4>
     <Field label="Country *" full><select name="country" defaultValue=""><option value="">Select country</option><ClCountryOptions /></select></Field>
-    <Field label="Agent (for my Passport Entry)" full hint="Self = the worker's own name. A new agent name is saved in My Accounts › My agents.">
-      <input type="text" name="myAgent" defaultValue="Self" maxLength={120} list="preec-my-agents" onFocus={e => e.target.select()} />
+    <Field label="Agent (for my Passport Entry)" full hint="Empty or Self = the worker's own name. A new agent name is saved in My Accounts › My agents.">
+      <input type="text" name="myAgent" maxLength={120} list="preec-my-agents" placeholder="Self (or an agent's name)" />
       <datalist id="preec-my-agents"><option value="Self" />{(store.S.agBook?.people || []).filter(p => p.kind === "agent").map(p => <option key={p.id} value={p.name} />)}</datalist></Field>
     <Field label="Passport copy *" hint="PDF or JPG"><FilePick name="passport" accept=".pdf,image/*" /></Field>
     <Field label="Visa copy *" hint="PDF or JPG"><FilePick name="visa" accept=".pdf,image/*" /></Field>
