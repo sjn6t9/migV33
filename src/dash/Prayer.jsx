@@ -2,7 +2,7 @@
    person's city, beside the jamaat time of their own mosque (which they set themselves). From 5 minutes before a jamaat a
    sound plays every 30 seconds until they press "আমি নামাজ পড়বো". */
 import React from "react";
-import { LuSave, LuVolume2, LuVolumeX, LuMoonStar, LuSun, LuMoon, LuCheck, LuX, LuChevronLeft, LuChevronRight, LuUsers, LuSunrise, LuSunset, LuSunDim, LuHouse, LuHourglass, LuCircleCheck, LuLock } from "react-icons/lu";
+import { LuSave, LuVolume2, LuVolumeX, LuMoonStar, LuSun, LuMoon, LuCheck, LuX, LuChevronLeft, LuChevronRight, LuUsers, LuSunrise, LuSunset, LuSunDim, LuHouse, LuHourglass, LuCircleCheck, LuLock, LuPlus, LuTrash2 } from "react-icons/lu";
 import { Avatar, IdName, Loader, Wait } from "../ui.jsx";
 import { openModal, confirmBox } from "../actions.js";
 import { store } from "../store.js";
@@ -24,6 +24,9 @@ export function todayTimes(city) {
 const useToday = city => { const [, t] = React.useState(0); React.useEffect(() => { const f = () => t(x => x + 1); listeners.add(f); return () => listeners.delete(f); }, []); return todayTimes(city); };
 /** a prayer's jamaat time (minutes): Maghrib follows the start of its time unless the person set their own */
 export const jamaatOf = (k, T, j = J()) => (k === "maghrib" && (j.maghribAuto !== false || !j.maghrib) ? T.maghrib : toMin(j[k]));
+const XPS = { fajr: 1500, dhuhr: 500, asr: 500, maghrib: 500, isha: 1000 };
+const xpOf = k => (store.S.salahXps || XPS)[k === "jumuah" ? "dhuhr" : k] || 500;
+const bnN2 = n => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
 const ackKey = (uid, day, p) => `mam.salah.${uid}.${day}.${p}`;
 const acked = (uid, day, p) => { try { return !!localStorage.getItem(ackKey(uid, day, p)); } catch { return false; } };
 const doAck = (uid, day, p) => { try { localStorage.setItem(ackKey(uid, day, p), "1"); } catch {} };
@@ -42,17 +45,29 @@ function dueJamaat(uid) {
   return null;
 }
 
-/** always on in the panels: the reminder card and its sound */
+/** always on in the panels: at the jamaat, a window with the hadith (set by the admin) that stays until one of its two
+    buttons is pressed: "আমি নামাজ পড়বো" (XP and the ring) or "আমি নামাজ পড়বো না" (a du'a, then it closes) */
 export function PrayerAlarm() {
-  const uid = store.S.session, [, tick] = React.useState(0), last = React.useRef(0);
+  const uid = store.S.session, [, tick] = React.useState(0), last = React.useRef(0), [no, setNo] = React.useState(false);
   React.useEffect(() => { const t = setInterval(() => tick(x => x + 1), 5000); return () => clearInterval(t); }, []);
   const due = dueJamaat(uid);
   React.useEffect(() => { if (!due) return; const nowMs = Date.now(); if (nowMs - last.current >= 30000) { last.current = nowMs; tone("salah"); } });
-  if (!due) return null;
-  return <div className="salah-alarm" role="alert">
-    <LuMoonStar />
-    <div><b data-notr>{due.name} নামাজের জামাত {hm(due.at)}</b><span className="small" data-notr>{due.left > 0 ? `আর ${String(due.left).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d])} মিনিট বাকি` : "জামাত শুরু হয়েছে"}</span></div>
-    <button className="btn pri" onClick={() => { doAck(uid, due.day, due.key); last.current = 0; tick(x => x + 1); act("prayer.go", { p: due.key, until: Math.round(due.until) }); }} data-notr>আমি নামাজ পড়বো{store.S.users?.find(x => x.id === uid)?.idc ? " · +500 XP" : ""}</button>
+  React.useEffect(() => { if (!due && !no) return; const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, [!!due || no]);
+  if (!due && !no) return null;
+  const hadith = store.S.salahText?.popup || "", xp = !!store.S.users?.find(x => x.id === uid)?.idc || store.S.users?.find(x => x.id === uid)?.role === "agent";
+  const yes = () => { doAck(uid, due.day, due.key); last.current = 0; tick(x => x + 1); act("prayer.go", { p: due.key, until: Math.round(due.until) }); };
+  const nope = () => { doAck(uid, due.day, due.key); last.current = 0; setNo(true); setTimeout(() => setNo(false), 4500); };
+  return <div className="sp-bg" role="presentation" data-notr>
+    <div className="sp-win" role="alertdialog" aria-modal="true" aria-labelledby="sp-h">
+      {no ? <div className="sp-dua"><LuMoonStar /><b>আল্লাহ আপনাকে হেদায়েত দান করুক ----আমীন</b></div> : <>
+        <div className="sp-head"><span className="sp-ico"><LuMoonStar /></span><div><b id="sp-h">{due.name} নামাজের জামাত {hm(due.at)}</b>
+          <span className="small">{due.left > 0 ? `আর ${bnN2(due.left)} মিনিট বাকি` : "জামাত শুরু হয়েছে"}</span></div></div>
+        {hadith && <div className="sp-text">{hadith}</div>}
+        <div className="sp-btns">
+          <button type="button" className="btn sp-no" onClick={nope}><LuX /> আমি নামাজ পড়বো না</button>
+          <button type="button" className="btn pri sp-yes" onClick={yes}><LuCheck /> <span>আমি নামাজ পড়বো{xp && <small className="sp-xp">+{xpOf(due.key)} XP</small>}</span></button>
+        </div></>}
+    </div>
   </div>;
 }
 
@@ -78,6 +93,7 @@ export function PrayerTimes() {
   return <div className="salah">
     <div className="ec-head"><div><h2 data-notr>নামাজের সময়সূচি</h2><p className="muted small" data-notr>আজকের নামাজের সময় ({city[1]}) এবং আপনার মসজিদের জামাতের সময়। জামাতের ৫ মিনিট আগে থেকে ৩০ সেকেন্ড পর পর সাউন্ড হবে, "আমি নামাজ পড়বো" চাপলে বন্ধ হবে।</p></div></div>
     <MySalah T={T} />
+    {role === "admin" && <SalahTexts />}
     <div className="card mt16">
       {locked && <p className="ms-note" data-notr><LuLock /> জামাতের সময় অফিস থেকে (Admin{j0.setBy ? `: ${j0.setBy}` : ""}) দেওয়া হয়েছে, আপনার জন্য অটো সেট আছে। আপনি শুধু সাউন্ড চালু/বন্ধ করতে পারবেন।</p>}
       {role === "admin" && <p className="ms-note" data-notr>এখানে দেওয়া জামাতের সময় অফিসের সব Admin ও Staff-এর জন্য অটো সেট হয়ে যাবে।</p>}
@@ -131,13 +147,13 @@ function MySalah({ T }) {
   return <div className="card ms" data-notr>
     <div className="row between wrap ms-head"><h3 className="row6"><LuCircleCheck /> আজ কোন ওয়াক্ত পড়েছি</h3>
       <span className="ms-count"><b className="num">{bnN(cnt)}</b>/{bnN(5)} ওয়াক্ত</span></div>
-    <p className="muted small">বাসায় বা অন্য কোথাও পড়লে (যেমন ফজর/এশা) ওয়াক্ত শুরু হওয়ার পর এখানে "পড়েছি" চাপুন{xp ? ", প্রতি ওয়াক্তে +৫০০ XP" : ""}। ভুল হলে নিজের দেওয়া চিহ্ন আবার চেপে তুলে দিতে পারবেন।</p>
+    <p className="muted small">বাসায় বা অন্য কোথাও পড়লে (যেমন ফজর/এশা) ওয়াক্ত শুরু হওয়ার পর এখানে "পড়েছি" চাপুন{xp ? ` (ফজর +${bnN2(xpOf("fajr"))}, এশা +${bnN2(xpOf("isha"))}, যোহর/আসর/মাগরিব +${bnN2(xpOf("dhuhr"))} XP)` : ""}। ভুল হলে নিজের দেওয়া চিহ্ন আবার চেপে তুলে দিতে পারবেন।</p>
     <ul className="ms-list">{rows.map(r => { const I = PICON[r.k]; return <li key={r.k} className={`ms-row ${r.state}`}>
       <span className={`ms-ico ${r.k}`}><I /></span>
       <span className="ms-name"><b>{r.nm}</b><small className="num">{r.y ? "ফজরের আগ পর্যন্ত" : hm(r.at)}</small></span>
       {r.state === "jamaat" ? <span className="ms-chip ok"><LuCheck /> পড়েছি · জামাতে</span>
         : r.state === "manual" ? <button type="button" className="ms-chip ok" disabled={busy === r.k} title="চিহ্ন তুলে দিতে চাপুন"
-            onClick={() => confirmBox(`${r.nm}-এর "পড়েছি" চিহ্ন তুলে দেবেন?${xp ? " এর ৫০০ XP-ও বাদ যাবে।" : ""}`, () => mark(r.k, false, r.y), "তুলে দিন")}><LuHouse /> পড়েছি</button>
+            onClick={() => confirmBox(`${r.nm}-এর "পড়েছি" চিহ্ন তুলে দেবেন?${xp ? ` এর ${bnN2(xpOf(r.k))} XP-ও বাদ যাবে।` : ""}`, () => mark(r.k, false, r.y), "তুলে দিন")}><LuHouse /> পড়েছি</button>
         : r.state === "later" ? <span className="ms-chip wait"><LuHourglass /> আসছে</span>
         : <button type="button" className={`ms-chip mark${r.state === "late" ? " late" : ""}`} disabled={busy === r.k} onClick={() => mark(r.k, true, r.y)}>{busy === r.k ? "…" : <><LuCheck /> পড়েছি</>}</button>}
       {r.state === "late" && <small className="ms-miss">পড়া হয়নি?</small>}
@@ -220,8 +236,6 @@ function WhoPrayed({ T }) {
 /* admin / staff, under the prayer cards: the prayer headline. Red: this person's own prayers of today whose time is over and
    which they have not marked ("… ফজর ও যোহরের নামাজ আসরের সাথে ক্বাযা পড়ে নিন"). Green: the office people who prayed today,
    by name (never who did not), with a du'a. */
-/* shown only to those who have a prayer to make up (text as given by the managing director) */
-const HADITH_217 = "২১৭। আবূ হুরাইরাহ (রাযিয়াল্লাহু ‘আনহু) হতে বর্ণিত আছে, নবী সাল্লাল্লাহু ’আলাইহি ওয়াসাল্লাম বলেনঃ আমার ইচ্ছা হয়, আমি আমার যুবকদের কাঠের স্তুপ সংগ্রহ করার নির্দেশ দেই, অতঃপর নামায আদায়ের নির্দেশ দেই এবং ইকামাত বলা হবে (নামায শুরু হয়ে যাবে), অতঃপর যেসব লোক নামাযে উপস্থিত হয়নি তাদের (ঘরে) আগুন লাগিয়ে পুড়িয়ে দেই। —সহীহ। ইবনু মাজাহ– (৭৯১), বুখারী ও মুসলিম।";
 const ORDER5 = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 const andJoin = a => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} ও ${a[a.length - 1]}`;
 export function QazaLine({ name }) {
@@ -247,14 +261,41 @@ export function QazaLine({ name }) {
     const nm = g.sl.map(k => k === "dhuhr" && n.friday && j.jumuah ? "জুমা" : NAMES[k]), last = nm.pop();
     return `${andJoin(g.names)} ${nm.length ? `${nm.join(", ")} ও ${ofBn(last)}` : ofBn(last)} নামাজ পড়েছেন`;
   });
-  const prayed = lines.length ? `${lines.join("; ")}, আল্লাহ তাদের নামাজ কবুল করুন ও অন্য যারা নামাজ পড়তে পারেননি আল্লাহ তাদের নামাজ পড়ার তৌফিক দান করুক। --আমীন` : "";
-  if (!qaza && !prayed) return null;
-  const items = <>{qaza && <span className="qz-red">{qaza}</span>}{qaza && <span className="qz-hadith">{HADITH_217}</span>}{prayed && <span className="qz-ok">{prayed}</span>}</>;
+  const TX = S.salahText || {}, dua = TX.dua ?? "", miss = qaza ? (TX.lines || []).filter(l => l.to === "missed").map(l => l.text) : [], forAll = (TX.lines || []).filter(l => l.to === "all").map(l => l.text);
+  const prayed = lines.length ? `${lines.join("; ")}${dua ? `, ${dua}` : ""}` : "";
+  if (!qaza && !prayed && !forAll.length) return null;
+  const items = <>{qaza && <span className="qz-red">{qaza}</span>}{miss.map((t, i) => <span key={"m" + i} className="qz-hadith">{t}</span>)}{prayed && <span className="qz-ok">{prayed}</span>}{forAll.map((t, i) => <span key={"a" + i} className="qz-all">{t}</span>)}</>;
   const go = () => { location.hash = "#dashboard/prayer"; };
   return <div className={`wrap qaza${qaza ? "" : " ok"}`} role="status" data-notr>
     <button type="button" className="qaza-in" onClick={go} title="নামাজের সময়সূচি">
       <span className="qaza-lbl"><LuMoonStar /> {qaza ? "ক্বাযা" : "নামাজ"}</span>
-      <span className="qaza-view"><span className="qaza-track" style={{ animationDuration: `${Math.max(16, Math.round((qaza.length + (qaza ? HADITH_217.length : 0) + prayed.length) / 6))}s` }}><span className="qz-set">{items}</span><span className="qz-set" aria-hidden="true">{items}</span></span></span>
+      <span className="qaza-view"><span className="qaza-track" style={{ animationDuration: `${Math.max(16, Math.round((qaza.length + miss.join("").length + prayed.length + forAll.join("").length) / 6))}s` }}><span className="qz-set">{items}</span><span className="qz-set" aria-hidden="true">{items}</span></span></span>
     </button>
+  </div>;
+}
+
+/* admin: the prayer texts — the hadith in the "আমি নামাজ পড়বো" window, the du'a after who prayed, and headline lines */
+function SalahTexts() {
+  const T0 = store.S.salahText || {}, [open, setOpen] = React.useState(false), [busy, setBusy] = React.useState(false);
+  const [v, setV] = React.useState(() => ({ popup: T0.popup || "", dua: T0.dua || "", lines: (T0.lines || []).map(l => ({ ...l })) }));
+  const setLine = (i, x) => setV(o => ({ ...o, lines: o.lines.map((l, k) => k === i ? { ...l, ...x } : l) }));
+  const save = async () => { setBusy(true); await act("salah.text", v); setBusy(false); };
+  return <div className="card mt16 st-card" data-notr>
+    <button type="button" className="row between st-toggle" onClick={() => setOpen(!open)} aria-expanded={open}><b className="row6"><LuMoonStar /> নামাজের লেখা (Admin)</b>{open ? <LuChevronLeft style={{ transform: "rotate(-90deg)" }} /> : <LuChevronRight />}</button>
+    {open && <>
+      <p className="muted small">এগুলো Admin বদলাতে পারবেন। নাম, ওয়াক্ত আর ক্বাযার লেখা নিজে থেকে তৈরি হয়, সেগুলো এখানে নেই।</p>
+      <label className="st-f"><span>"আমি নামাজ পড়বো" পপআপের হাদিস</span><textarea rows={5} value={v.popup} onChange={e => setV({ ...v, popup: e.target.value })} /></label>
+      <label className="st-f"><span>যারা নামাজ পড়েছেন তাদের নামের পরের দোয়া</span><textarea rows={2} value={v.dua} onChange={e => setV({ ...v, dua: e.target.value })} /></label>
+      <div className="st-f"><span>হেডলাইনের অন্যান্য লেখা</span>
+        {v.lines.map((l, i) => <div key={l.id || i} className="st-line">
+          <textarea rows={3} value={l.text} onChange={e => setLine(i, { text: e.target.value })} aria-label={`Headline ${i + 1}`} />
+          <div className="row6"><select value={l.to} onChange={e => setLine(i, { to: e.target.value })} aria-label="কারা দেখবে">
+            <option value="missed">যাদের ক্বাযা বাকি</option><option value="all">সবাই</option></select>
+            <button type="button" className="btn sm link danger" onClick={() => setV(o => ({ ...o, lines: o.lines.filter((_, k) => k !== i) }))}><LuTrash2 /> মুছুন</button></div>
+        </div>)}
+        <button type="button" className="btn sm" onClick={() => setV(o => ({ ...o, lines: [...o.lines, { id: "", text: "", to: "all" }] }))}><LuPlus /> নতুন লেখা যোগ করুন</button>
+      </div>
+      <button type="button" className="btn pri mt10" disabled={busy} onClick={save}><LuSave /> {busy ? "…" : "সেভ করুন"}</button>
+    </>}
   </div>;
 }

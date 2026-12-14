@@ -221,9 +221,11 @@ export function Stars({ n }) {
 }
 /* Initials avatar drawn with CSS; no photo or icon file needed */
 /** the golden ring after "আমি নামাজ পড়বো": until the next prayer time */
-export const goldOn = until => !!until && Date.parse(until) > Date.now();
+export const goldOn = until => !!until && Date.parse(String(until).split("|")[0]) > Date.now();
+/** the ring's colours: "green" after Fajr, "mix" (green and gold) after another prayer on a day Fajr was prayed, else "gold" */
+export const ringKind = until => String(until || "").split("|")[1] || "gold";
 export function Avatar({ name, size = 56, src, gold }) {
-  if (goldOn(gold)) return <span className="av-gold" style={{ width: size, height: size }} title="নামাজের পর · গোল্ডেন" data-notr><Avatar name={name} size={size} src={src} /></span>;
+  if (goldOn(gold)) return <span className={`av-gold ring-${ringKind(gold)}`} style={{ width: size, height: size }} title="নামাজের পর · গোল্ডেন" data-notr><Avatar name={name} size={size} src={src} /></span>;
   if (src) return <img className="avatar photo" src={src} alt="" width={size} height={size} style={{ width: size, height: size }} />;
   const ini = String(name || "?").replace(/\(.*?\)/g, "").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
   return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden="true">{ini}</span>;
@@ -285,7 +287,7 @@ export function IdName({ name, idc, compact = false, title = true, as: Tag = "sp
   if (!idc) return <Tag className="idn" data-notr>{name}</Tag>;
   // admin: the blue of the Verified badge; staff: the green of the S badge
   const kind = idc.kind === "admin" ? "admin" : idc.kind === "agent" ? `agent tier-${levelTier(idc.level)}` : "staff";
-  return <Tag className={`idn idn-${kind}${compact ? " compact" : ""}${goldOn(idc.goldUntil) ? " idn-gold" : ""}`}>
+  return <Tag className={`idn idn-${kind}${compact ? " compact" : ""}${goldOn(idc.goldUntil) ? ` idn-gold ring-${ringKind(idc.goldUntil)}` : ""}`}>
     <span className="idn-top"><b className="idn-name" data-notr>{name}</b>
       <RoleBadges role={idc.kind} size={compact ? 15 : 17} />
       <span className="idn-lv" title={idc.kind !== "admin" ? `${idc.xp} XP` : undefined}>Lv {idc.level}</span></span>

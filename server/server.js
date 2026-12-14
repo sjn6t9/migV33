@@ -263,7 +263,7 @@ function viewFor(u) {
   if (isStaffRole(u) || u.role === "agent") { pub.myJamaat = effJamaat(u); // prayer times: this person's mosque (office: the admin's)
     const dd = bdDay(), yd = new Date(Date.parse(dd + "T00:00:00Z") - 864e5).toISOString().slice(0, 10), mine = (db.salah || []).filter(e => e.uid === u.id);
     pub.mySalah = mine.filter(e => e.day === dd).map(e => e.slot); // prayers already answered today (any device)
-    pub.mySalahManual = mine.filter(e => e.day === dd && e.manual).map(e => e.slot);
+    pub.mySalahManual = mine.filter(e => e.day === dd && e.manual).map(e => e.slot); pub.salahText = salahText(); pub.salahXps = SALAH_XPS;
     const yi = mine.find(e => e.day === yd && e.slot === "isha"); pub.myIshaY = yi ? (yi.manual ? "manual" : "jamaat") : ""; }
   if (isStaffRole(u)) { // the office's prayers today, for the prayer headline (only who prayed, never who did not)
     const dd = bdDay(), by = {}; for (const e of db.salah || []) if (e.day === dd) (by[e.uid] ||= new Set()).add(e.slot);
@@ -3339,7 +3339,9 @@ function levelOf(xp, from = 1) { let lv = Math.max(1, Math.min(LEVEL_MAX, Math.f
 const XP_FREE_FROM = "2026-11-29T03:25:00.000Z";
 const xpWork = e => e.area !== "Sign-in" && !((e.type === "raims.preEc" || e.type === "admin.passport") && e.at >= XP_FREE_FROM);
 let xpMemo = { key: "", map: null };
-const SALAH_XP = 500; // "আমি নামাজ পড়বো" at a jamaat
+const SALAH_XP = 500; // the default
+const SALAH_XPS = { fajr: 1500, dhuhr: 500, asr: 500, maghrib: 500, isha: 1000 }; // XP for each prayer (Jumu'ah counts as Dhuhr)
+const salahXp = e => SALAH_XPS[e?.slot || e] || SALAH_XP;
 if (!db.salah) db.salah = [];
 // the office's jamaat times: until an admin saves them again, take them from an admin who already set their own
 if (!db.officeJamaat) { const a = db.users.find(x => x.role === "admin" && x.jamaat && ["fajr", "dhuhr", "asr", "isha"].some(k => x.jamaat[k]));
@@ -3356,8 +3358,8 @@ function xpAll() {
   for (const [uid, days] of Object.entries(ATT.marks || {})) { if (!ids.has(uid)) continue;
     for (const [d, m] of Object.entries(days)) { if (!m) continue; W(uid).days.add(d); if (onlyStaff.has(uid) && m.at && (m.by === "auto" || m.by === "self")) (byDay[d] ||= []).push([m.at, uid]); } }
   for (const list of Object.values(byDay)) list.sort((a, b) => a[0].localeCompare(b[0])).slice(0, 3).forEach(([, uid], i) => { W(uid).office += [100, 50, 20][i]; });
-  for (const e of db.salah || []) if (ids.has(e.uid)) W(e.uid).salah = (W(e.uid).salah || 0) + 1;
-  for (const [uid, w] of Object.entries(map)) { const sal = (w.salah || 0) * SALAH_XP, xp = w.days.size * 10 + w.work * 50 + w.replies.size * 10 + w.office + sal;
+  for (const e of db.salah || []) if (ids.has(e.uid)) W(e.uid).salah = (W(e.uid).salah || 0) + salahXp(e);
+  for (const [uid, w] of Object.entries(map)) { const sal = w.salah || 0, xp = w.days.size * 10 + w.work * 50 + w.replies.size * 10 + w.office + sal;
     map[uid] = { xp, ...levelOf(xp), parts: { login: w.days.size * 10, work: w.work * 50, replies: w.replies.size * 10, office: w.office, salah: sal } }; }
   xpMemo = { key, map }; return map;
 }
@@ -3372,8 +3374,8 @@ function agXpAll() {
   for (const uid of ids) W(uid);
   for (const e of db.agentLog) if (ids.has(e.agentId)) W(e.agentId).days.add(bdDate(e.at));
   for (const c of db.clearances) if (c.via === "agent" && ids.has(c.agentId)) W(c.agentId).cl++;
-  for (const e of db.salah || []) if (ids.has(e.uid)) W(e.uid).salah++;
-  for (const [uid, w] of Object.entries(map)) { const p = { login: w.days.size * AG_XP.day, clearance: w.cl * AG_XP.cl, salah: w.salah * SALAH_XP }, xp = p.login + p.clearance + p.salah;
+  for (const e of db.salah || []) if (ids.has(e.uid)) W(e.uid).salah += salahXp(e);
+  for (const [uid, w] of Object.entries(map)) { const p = { login: w.days.size * AG_XP.day, clearance: w.cl * AG_XP.cl, salah: w.salah }, xp = p.login + p.clearance + p.salah;
     map[uid] = { xp, ...levelOf(xp), parts: p }; }
   agXpMemo = { key, map }; return map;
 }
@@ -4342,6 +4344,12 @@ A["me.jamaat"] = async (d, u) => {
   if (u.role === "admin") { db.officeJamaat = { ...Object.fromEntries(JAM_KEYS.map(k => [k, mine[k]])), by: u.name, at: now() }; return { msg: "Jamaat times saved for the whole office." }; }
   return { msg: "Jamaat times saved." };
 };
+/* the ring round the picture until the next prayer time: green after Fajr, green and gold after another prayer when Fajr
+   was prayed that day too, golden otherwise. Kept as "<until>|<kind>" (the time first, so it still compares with now()). */
+function ringOf(u, day, slot, until) {
+  const fajr = slot === "fajr" || db.salah.some(e => e.uid === u.id && e.day === day && e.slot === "fajr");
+  return `${until}|${slot === "fajr" ? "green" : fajr ? "mix" : "gold"}`;
+}
 /* "আমি নামাজ পড়বো" at a jamaat: 500 XP (admin / staff) and a golden ring on the picture and the ID until the next prayer time.
    Once per prayer a day (Jumu'ah takes Dhuhr's place); only from 5 minutes before the jamaat to 15 after, when the person set its time. */
 const SALAH = { fajr: "Fajr", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha", jumuah: "Jumu'ah" };
@@ -4357,11 +4365,21 @@ A["prayer.go"] = async (d, u) => {
   const until = new Date(Date.parse(day + "T00:00:00Z") - 6 * 3600e3 + um * 60e3).toISOString();
   db.salah.push({ id: id("sl"), uid: u.id, day, p, slot, at: now(), until });
   if (db.salah.length > 60000) db.salah.splice(0, db.salah.length - 60000);
-  u.goldUntil = until; xpMemo.key = ""; agXpMemo.key = "";
-  return { msg: `+${SALAH_XP} XP · may Allah accept your ${SALAH[p]} prayer.`, xp: SALAH_XP, goldUntil: until };
+  u.goldUntil = ringOf(u, day, slot, until); xpMemo.key = ""; agXpMemo.key = "";
+  return { msg: `+${salahXp(slot)} XP · may Allah accept your ${SALAH[p]} prayer.`, xp: salahXp(slot), goldUntil: u.goldUntil };
 };
 /* a prayer said elsewhere (at home, e.g. Fajr / Isha): the person marks it themselves, the same day, once its time has started
    (last night's Isha until today's Fajr). The same 500 XP, no golden ring. A mark made this way can be taken back that day. */
+/* the prayer texts the admin sets: the hadith in the "আমি নামাজ পড়বো" window, the du'a after the names of those who prayed,
+   and extra headline lines (for everyone, or only for those with a prayer to make up) */
+const HADITH_217 = "২১৭। আবূ হুরাইরাহ (রাযিয়াল্লাহু ‘আনহু) হতে বর্ণিত আছে, নবী সাল্লাল্লাহু ’আলাইহি ওয়াসাল্লাম বলেনঃ আমার ইচ্ছা হয়, আমি আমার যুবকদের কাঠের স্তুপ সংগ্রহ করার নির্দেশ দেই, অতঃপর নামায আদায়ের নির্দেশ দেই এবং ইকামাত বলা হবে (নামায শুরু হয়ে যাবে), অতঃপর যেসব লোক নামাযে উপস্থিত হয়নি তাদের (ঘরে) আগুন লাগিয়ে পুড়িয়ে দেই। —সহীহ। ইবনু মাজাহ– (৭৯১), বুখারী ও মুসলিম।";
+const SALAH_TEXT_DEF = () => ({ popup: HADITH_217, dua: "আল্লাহ তাদের নামাজ কবুল করুন ও অন্য যারা নামাজ পড়তে পারেননি আল্লাহ তাদের নামাজ পড়ার তৌফিক দান করুক। --আমীন", lines: [{ id: "h217", text: HADITH_217, to: "missed" }] });
+const salahText = () => (db.salahText ||= SALAH_TEXT_DEF());
+A["salah.text"] = async (d, u) => {
+  must(u?.role === "admin", "Only the admin can change these texts.", 403);
+  const lines = (Array.isArray(d.lines) ? d.lines : []).slice(0, 30).map(x => ({ id: str(x.id, 20) || id("sx"), text: str(x.text, 1500), to: x.to === "all" ? "all" : "missed" })).filter(x => x.text);
+  db.salahText = { popup: str(d.popup, 3000), dua: str(d.dua, 600), lines }; return { msg: "Prayer texts saved." };
+};
 A["prayer.mark"] = async (d, u) => {
   must(u && (isStaffRole(u) || u.role === "agent"), "You do not have permission for this.", 403);
   const slot = ["fajr", "dhuhr", "asr", "maghrib", "isha"].includes(d.p) ? d.p : null; must(slot, "Unknown prayer.");
@@ -4377,8 +4395,11 @@ A["prayer.mark"] = async (d, u) => {
   if (ex) return { already: true };
   db.salah.push({ id: id("sl"), uid: u.id, day, p: slot, slot, at: now(), manual: true });
   if (db.salah.length > 60000) db.salah.splice(0, db.salah.length - 60000);
+  // marked within its own time: the ring too, until the next prayer time starts
+  const next = T && { fajr: T.dhuhr, dhuhr: T.asr, asr: T.maghrib, maghrib: T.isha, isha: T.fajr + 1440 }[slot];
+  if (next && !d.yesterday && nowMin < next) u.goldUntil = ringOf(u, day, slot, new Date(Date.parse(day + "T00:00:00Z") - 6 * 3600e3 + next * 60e3).toISOString());
   xpMemo.key = ""; agXpMemo.key = "";
-  return { msg: `+${SALAH_XP} XP · may Allah accept your ${SALAH[slot]} prayer.`, xp: SALAH_XP };
+  return { msg: `+${salahXp(slot)} XP · may Allah accept your ${SALAH[slot]} prayer.`, xp: salahXp(slot) };
 };
 /* who prayed today (pressed "আমি নামাজ পড়বো") and who did not: staff and admins see the office and the agents */
 A["prayer.who"] = async (d, u) => {
@@ -4402,7 +4423,7 @@ A["xp.day"] = async (d, u) => {
     if ((x.xpDays || []).includes(day) || first) items.push({ t: first ? at(first.at) : "", kind: "login", what: "Opened the agent panel today", xp: AG_XP.day });
     for (const c of db.clearances) if (c.via === "agent" && c.agentId === x.id && bdDate(c.created) === day) { const w = worker(c.workerId);
       items.push({ t: at(c.created), kind: "work", area: "BMET clearance", what: [w?.name, w?.passport, c.country].filter(Boolean).join(" · ") || "Clearance file sent", xp: AG_XP.cl }); }
-    for (const e of db.salah) if (e.uid === x.id && e.day === day) items.push({ t: at(e.at), kind: "salah", what: `${SALAH[e.p]} prayer · ${e.manual ? "marked by self" : '"আমি নামাজ পড়বো"'}`, xp: SALAH_XP });
+    for (const e of db.salah) if (e.uid === x.id && e.day === day) items.push({ t: at(e.at), kind: "salah", what: `${SALAH[e.p]} prayer · ${e.manual ? "marked by self" : '"আমি নামাজ পড়বো"'}`, xp: salahXp(e) });
     items.sort((a, b) => (a.t || "00:00").localeCompare(b.t || "00:00"));
     return { id: x.id, name: x.agent?.business || x.name, idc: agentCard(x), day, items, total: items.reduce((s, i) => s + i.xp, 0) };
   }
@@ -4414,7 +4435,7 @@ A["xp.day"] = async (d, u) => {
   for (const c of db.chats || []) for (const m of c.msgs || []) if (m.from === "agency" && m.by === x.id && bdDate(m.at) === day && !seen.has(c.id)) { seen.add(c.id); items.push({ t: at(m.at), kind: "chat", what: `Replied in live chat${c.name ? ` to ${c.name}` : ""}`, xp: 10 }); }
   if (x.role === "staff") { const list = Object.entries(ATT.marks || {}).map(([uid, ds]) => [uid, ds?.[day]]).filter(([uid, m]) => m?.at && (m.by === "auto" || m.by === "self") && user(uid)?.role === "staff").sort((a, b) => a[1].at.localeCompare(b[1].at));
     const i = list.findIndex(([uid]) => uid === x.id); if (i >= 0 && i < 3) items.push({ t: at(list[i][1].at), kind: "office", what: `${["First", "Second", "Third"][i]} to the office`, xp: [100, 50, 20][i] }); }
-  for (const e of db.salah) if (e.uid === x.id && e.day === day) items.push({ t: at(e.at), kind: "salah", what: `${SALAH[e.p]} prayer · ${e.manual ? "marked by self" : '"আমি নামাজ পড়বো"'}`, xp: SALAH_XP });
+  for (const e of db.salah) if (e.uid === x.id && e.day === day) items.push({ t: at(e.at), kind: "salah", what: `${SALAH[e.p]} prayer · ${e.manual ? "marked by self" : '"আমি নামাজ পড়বো"'}`, xp: salahXp(e) });
   items.sort((a, b) => (a.t || "00:00").localeCompare(b.t || "00:00"));
   return { id: x.id, name: x.name, idc: idCard(x), day, items, total: items.reduce((s, i) => s + i.xp, 0) };
 };
