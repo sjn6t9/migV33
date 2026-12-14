@@ -220,6 +220,8 @@ function WhoPrayed({ T }) {
 /* admin / staff, under the prayer cards: the prayer headline. Red: this person's own prayers of today whose time is over and
    which they have not marked ("… ফজর ও যোহরের নামাজ আসরের সাথে ক্বাযা পড়ে নিন"). Green: the office people who prayed today,
    by name (never who did not), with a du'a. */
+/* shown only to those who have a prayer to make up (text as given by the managing director) */
+const HADITH_217 = "২১৭। আবূ হুরাইরাহ (রাযিয়াল্লাহু ‘আনহু) হতে বর্ণিত আছে, নবী সাল্লাল্লাহু ’আলাইহি ওয়াসাল্লাম বলেনঃ আমার ইচ্ছা হয়, আমি আমার যুবকদের কাঠের স্তুপ সংগ্রহ করার নির্দেশ দেই, অতঃপর নামায আদায়ের নির্দেশ দেই এবং ইকামাত বলা হবে (নামায শুরু হয়ে যাবে), অতঃপর যেসব লোক নামাযে উপস্থিত হয়নি তাদের (ঘরে) আগুন লাগিয়ে পুড়িয়ে দেই। —সহীহ। ইবনু মাজাহ– (৭৯১), বুখারী ও মুসলিম।";
 const ORDER5 = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 const andJoin = a => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} ও ${a[a.length - 1]}`;
 export function QazaLine({ name }) {
@@ -247,12 +249,12 @@ export function QazaLine({ name }) {
   });
   const prayed = lines.length ? `${lines.join("; ")}, আল্লাহ তাদের নামাজ কবুল করুন ও অন্য যারা নামাজ পড়তে পারেননি আল্লাহ তাদের নামাজ পড়ার তৌফিক দান করুক। --আমীন` : "";
   if (!qaza && !prayed) return null;
-  const items = <>{qaza && <span className="qz-red">{qaza}</span>}{prayed && <span className="qz-ok">{prayed}</span>}</>;
+  const items = <>{qaza && <span className="qz-red">{qaza}</span>}{qaza && <span className="qz-hadith">{HADITH_217}</span>}{prayed && <span className="qz-ok">{prayed}</span>}</>;
   const go = () => { location.hash = "#dashboard/prayer"; };
   return <div className={`wrap qaza${qaza ? "" : " ok"}`} role="status" data-notr>
     <button type="button" className="qaza-in" onClick={go} title="নামাজের সময়সূচি">
       <span className="qaza-lbl"><LuMoonStar /> {qaza ? "ক্বাযা" : "নামাজ"}</span>
-      <span className="qaza-view"><span className="qaza-track" style={{ animationDuration: `${Math.max(16, Math.round((qaza.length + prayed.length) / 6))}s` }}><span className="qz-set">{items}</span><span className="qz-set" aria-hidden="true">{items}</span></span></span>
+      <span className="qaza-view"><span className="qaza-track" style={{ animationDuration: `${Math.max(16, Math.round((qaza.length + (qaza ? HADITH_217.length : 0) + prayed.length) / 6))}s` }}><span className="qz-set">{items}</span><span className="qz-set" aria-hidden="true">{items}</span></span></span>
     </button>
   </div>;
 }

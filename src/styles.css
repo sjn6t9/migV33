@@ -1950,3 +1950,4 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 :root[data-theme="dark"] .qz-red{color:#ff8a80}
 @media (max-width:760px){.qz-set>span{font-size:14px}}
 @media (prefers-reduced-motion:reduce){.qaza-track>.qz-set+.qz-set{display:none}.qz-set>span{white-space:normal}}
+.qz-hadith{color:#9b1c1c;font-weight:600!important}:root[data-theme="dark"] .qz-hadith{color:#ffb3ad}
