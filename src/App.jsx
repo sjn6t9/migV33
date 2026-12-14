@@ -9,7 +9,7 @@ import { TeamChatWidget } from "./TeamChat.jsx";
 import { ShareJob } from "./Share.jsx";
 import { store, subscribe, getVersion, touch, me, user, job, unread, PAGES, fdate, kb, candOf, worker, clPerson, LABEL, CL_STAGES, CL_DOCS , findMember, bdtFmt, balanceOf } from "./store.js";
 import { mailUnread } from "./dash/Mail.jsx";
-import { PrayerBar } from "./dash/Prayer.jsx";
+import { PrayerBar, QazaLine } from "./dash/Prayer.jsx";
 import { openModal, closeModal, signOut, toast, formData, setClStatus, downloadFile, fileExt, act, afterLogin, readUpload, DOC_TYPES, confirmBox, dashHash, setTab } from "./actions.js";
 import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer, Loader, useFinish, MeCard } from "./ui.jsx";
 import { CardAdmin, AgentDocsView, DocView, RaimsCard, AGENT_DOCS } from "./dash/shared.jsx";
@@ -294,6 +294,7 @@ function PanelHeader({ kind, dash }) {
         </div>}
         {kind !== "agent" && u && <div className="acct"><ProfileMenu u={u} kind={kind} /></div>}
       </div>
+      {u && ["admin", "staff"].includes(u.role) && <QazaLine name={u.name} />}
     </header>
   );
 }

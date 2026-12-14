@@ -216,3 +216,27 @@ function WhoPrayed({ T }) {
       </tr>)}</tbody></table></div>)}</Wait>}
   </div>;
 }
+
+/* admin / staff, under the prayer cards: a red running line with this person's own prayers of today whose time is over and
+   which they have not marked, e.g. "Sujon Islam ফজর ও যোহরের নামাজ আসরের সাথে ক্বাযা পড়ে নিন" */
+export function QazaLine({ name }) {
+  const S = store.S, j = J(), { T } = useToday(j.city), [, t] = React.useState(0);
+  React.useEffect(() => { const i = setInterval(() => t(x => x + 1), 30000); return () => clearInterval(i); }, []);
+  if (!S.myJamaat && !S.mySalah) return null;
+  const n = bdNow(), m = n.min, done = new Set(S.mySalah || []);
+  if (m < T.fajr) return null; // a new day: nothing is over yet
+  const ends = { fajr: T.sunrise, dhuhr: T.asr, asr: T.maghrib, maghrib: T.isha };
+  const missed = ["fajr", "dhuhr", "asr", "maghrib"].filter(k => m >= ends[k] && !done.has(k)).map(k => NAMES[k]);
+  if (!missed.length) return null;
+  const order = [["isha", T.isha], ["maghrib", T.maghrib], ["asr", T.asr], ["dhuhr", T.dhuhr]], cur = (order.find(([, a]) => m >= a) || ["dhuhr"])[0];
+  const curName = cur === "dhuhr" && n.friday && j.jumuah ? "জুমা" : NAMES[cur];
+  const list = missed.length === 1 ? ofBn(missed[0]) : `${missed.slice(0, -1).join(", ")} ও ${ofBn(missed[missed.length - 1])}`;
+  const text = `${name || ""} ${list} নামাজ ${ofBn(curName)} সাথে ক্বাযা পড়ে নিন`.trim();
+  const go = () => { location.hash = "#dashboard/prayer"; };
+  return <div className="wrap qaza" role="status" data-notr>
+    <button type="button" className="qaza-in" onClick={go} title="নামাজের সময়সূচি · পড়ে থাকলে সেখানে &quot;পড়েছি&quot; দিন">
+      <span className="qaza-lbl"><LuMoonStar /> ক্বাযা</span>
+      <span className="qaza-view"><span className="qaza-track"><span>{text}</span><span aria-hidden="true">{text}</span></span></span>
+    </button>
+  </div>;
+}

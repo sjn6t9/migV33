@@ -1925,3 +1925,15 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .wp-yes.home{color:#1f6fb2}
 :root[data-theme="dark"] .ms-row.jamaat,:root[data-theme="dark"] .ms-row.manual{background:rgba(46,180,120,.1)}
 @media (max-width:560px){.ms-row{gap:9px;padding:8px 8px 8px 8px}.ms-ico{width:36px;height:36px}.ms-name b{font-size:15px}.ms-chip{padding:7px 12px;font-size:13px}}
+
+/* the qaza line under the prayer cards: red, like the headlines */
+.wrap.qaza{padding-bottom:8px}
+.qaza-in{display:flex;align-items:stretch;width:100%;padding:0;border:1.5px solid #d32f2f;border-radius:10px;background:#fff5f5;overflow:hidden;cursor:pointer;font:inherit;text-align:start}
+.qaza-lbl{display:flex;align-items:center;gap:6px;background:#d32f2f;color:#fff;padding:7px 12px;font-weight:700;font-size:14px;white-space:nowrap;flex:none}
+.qaza-view{flex:1;overflow:hidden;display:flex;align-items:center;mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent)}
+.qaza-track{display:inline-flex;white-space:nowrap;animation:hl-run 16s linear infinite}
+.qaza-track>span{padding:0 48px 0 16px;color:#c62828;font-weight:700;font-size:15px}
+.qaza-in:hover .qaza-track{animation-play-state:paused}
+:root[data-theme="dark"] .qaza-in{background:#2a1214;border-color:#ef5350}:root[data-theme="dark"] .qaza-track>span{color:#ff8a80}
+@media (prefers-reduced-motion:reduce){.qaza-track{animation:none}.qaza-track>span+span{display:none}.qaza-track>span{white-space:normal}}
+@media (max-width:760px){.wrap.qaza{padding-inline:10px}.qaza-track>span{font-size:14px}}
