@@ -1960,3 +1960,13 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .bhc-upl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px;padding:12px;border:1.5px dashed var(--line);border-radius:12px}
 .bhc-upl p{flex-basis:100%;margin:0}
 .bhc-refin{min-width:150px;padding:5px 8px;font-size:13.5px}
+/* prayer headline: one text size for every part (iOS was enlarging the long green part), a little smaller on phones */
+.qaza,.qaza *{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.qaza .qaza-track>.qz-set>span,.qaza .qaza-track>.qz-set>span *{font-size:15px!important;line-height:1.3}
+.qaza .qz-set>span{font-weight:700!important}
+@media (max-width:760px){
+  .qaza .qaza-track>.qz-set>span,.qaza .qaza-track>.qz-set>span *{font-size:13px!important}
+  .qaza .qz-set>span{padding:0 32px 0 12px}
+  .qaza .qaza-lbl{font-size:13px;padding:6px 10px}.qaza .qaza-lbl svg{width:15px;height:15px}
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
