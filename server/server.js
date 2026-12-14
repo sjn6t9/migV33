@@ -4540,18 +4540,20 @@ function bhcParse(buf) {
   return { rows: out, date, note: out.length ? "" : "No worker was found in this file. Type the workers below." };
 }
 let bhcFilling = false;
-async function bhcFillRun() { // workers not found in Pre EC yet: look again
+// a worker still to look at in Pre EC: not found yet, or BIO finger / availability not done yet (these change later)
+const bhcOpen = it => !it.bmet?.regNo || !/success/i.test(it.bmet?.finger || "") || !/^available/i.test(it.bmet?.available || "");
+async function bhcFillRun() { // workers not found in Pre EC yet, or whose finger / availability may have changed: look again
   if (bhcFilling || !raimsReady()) return; bhcFilling = true;
   try {
     for (const L of bhcDb().letters) for (const it of L.items) {
-      if (it.bmet?.regNo || (it.tried && Date.now() - Date.parse(it.tried) < 6 * 3600e3)) continue;
+      if (!bhcOpen(it) || (it.tried && Date.now() - Date.parse(it.tried) < 6 * 3600e3)) continue;
       it.tried = now();
       try { const r = await preEcCheck({ passport: it.passport, returnee: "no" });
-        if (r.ok && r.entry && (r.entry.bmet?.regNo || r.entry.bmet?.nid)) { const b = r.entry.bmet || {}; it.bmet = { ...Object.fromEntries(PP_BMET.map(k => [k, str(b[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)), checked: now() }; save(); } } catch {}
+        if (r.ok && r.entry && (r.entry.bmet?.regNo || r.entry.bmet?.nid)) { const b = r.entry.bmet || {}; it.bmet = { ...(it.bmet || {}), ...Object.fromEntries(PP_BMET.map(k => [k, str(b[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)), checked: now() }; save(); } } catch {}
     }
   } finally { bhcFilling = false; save(); }
 }
-setInterval(() => { if (db.bhc?.letters?.some(L => L.items.some(i => !i.bmet?.regNo))) bhcFillRun().catch(() => {}); }, 6 * 3600e3).unref();
+setInterval(() => { if (db.bhc?.letters?.some(L => L.items.some(bhcOpen))) bhcFillRun().catch(() => {}); }, 6 * 3600e3).unref();
 A["bhc"] = async (d, u) => {
   must(can(u, "clearance"), "You do not have permission for this.", 403);
   const B = bhcDb();
@@ -4599,7 +4601,13 @@ A["bhc"] = async (d, u) => {
   }
   if (d.op === "remove") { must(u.role === "admin", "Only the admin can remove a letter.", 403); const i = B.letters.findIndex(L => L.id === d.id); must(i >= 0, "Letter not found.");
     if (B.letters[i].pdf) dropFile(B.letters[i].pdf); if (B.letters[i].file) dropFile(B.letters[i].file); B.letters.splice(i, 1); save(); return { ok: true }; }
-  if (d.op === "recheck") { for (const L of B.letters) for (const it of L.items) if (!it.bmet?.regNo) delete it.tried; bhcFillRun().catch(() => {}); return { ok: true }; }
+  if (d.op === "recheck") { let n = 0; for (const L of B.letters) for (const it of L.items) if (bhcOpen(it)) { delete it.tried; n++; } bhcFillRun().catch(() => {}); return { ok: true, n }; }
+  if (d.op === "ref") { // Workers mailed: the agent / reference of one worker changed
+    const L = B.letters.find(x => x.id === d.id); must(L, "Letter not found."); const it = L.items.find(x => x.passport === d.passport); must(it, "Worker not found.");
+    const ag = d.agentId ? user(d.agentId) : null;
+    it.agentId = ag?.role === "agent" ? ag.id : ""; it.ref = ag?.role === "agent" ? agentName(ag) : isSelf(d.ref) ? it.name : str(d.ref, 120);
+    save(); return { msg: `Agent / Ref. of ${it.name} saved.` };
+  }
   must(false, "Unknown request.");
 };
 const bhcView = () => { const B = bhcDb(); return { letters: B.letters.map(L => ({ ...L, pdf: fileRef(L.pdf), ...(L.file ? { file: fileRef(L.file) } : {}) })), companies: B.companies,

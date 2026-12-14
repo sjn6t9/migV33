@@ -1959,3 +1959,4 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .bhc-mode button.on{background:var(--surface,#fff);color:var(--brand,#0b5d3a);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .bhc-upl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px;padding:12px;border:1.5px dashed var(--line);border-radius:12px}
 .bhc-upl p{flex-basis:100%;margin:0}
+.bhc-refin{min-width:150px;padding:5px 8px;font-size:13.5px}

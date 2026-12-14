@@ -158,13 +158,24 @@ function Settings() {
   </div>;
 }
 
+// Workers mailed: the Agent / Ref. can be changed in place (saved when the field is left or Enter is pressed)
+function RefCell({ x }) {
+  const [v, setV] = React.useState(x.ref || ""), ags = agentsList(), last = React.useRef(x.ref || "");
+  React.useEffect(() => { setV(x.ref || ""); last.current = x.ref || ""; }, [x.ref]);
+  const save = async (val = v) => { const t = String(val).trim(); if (t === last.current.trim()) return; last.current = t; const a = ags.find(y => y.name === t);
+    await act("bhc", { op: "ref", id: x.L.id, passport: x.passport, ref: t, agentId: a ? a.id : "" }); };
+  return <AgentInput value={v} maxLength={120} placeholder="Agent / Ref." className="bhc-refin" aria-label={`Agent / Ref. of ${x.name}`}
+    onChange={e => { setV(e.target.value); if (typeof e.target.blur !== "function") save(e.target.value); }} // picked from the list: saved at once
+    onBlur={() => save()} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />;
+}
+
 export function MailBhc() {
   const B = bhc(), me = (store.S.users || []).find(x => x.id === store.S.session), [q, setQ] = React.useState(""), [open, setOpen] = React.useState(null), [set, setSet] = React.useState(false), [ed, setEd] = React.useState({ key: 1, L: null });
   const edit = L => { setEd(e => ({ key: e.key + 1, L })); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const all = B.letters.flatMap(L => L.items.map((it, i) => ({ ...it, L, i })));
   const ql = q.trim().toLowerCase();
   const list = ql ? all.filter(x => [x.name, x.passport, x.wp, x.company?.name, x.ref].join(" ").toLowerCase().includes(ql)) : all;
-  const pending = all.filter(x => !x.bmet?.regNo).length;
+  const pending = all.filter(x => !x.bmet?.regNo || !/success/i.test(x.bmet?.finger || "") || !/^available/i.test(x.bmet?.available || "")).length;
   const recheck = async () => { const r = await act("bhc", { op: "recheck" }); if (r?.ok) toast("Checking Pre EC again. The list updates as RAIMS answers."); };
   const remove = L => confirmBox(`Remove letter ${L.no} (${L.items.length} workers) from the list?`, () => act("bhc", { op: "remove", id: L.id }), "Remove");
   const excel = () => xlsx("Mail to BHC", [["SL", "Worker Name", "Passport No.", "Visa (WP No.)", "Company", "Agent / Ref.", "Mailed", "Letter", "Persons in letter", "BMET Reg. No", "BIO Finger", "Availability", "NID", "Date of Birth"].map(v => ({ v, s: 1 })),
@@ -196,7 +207,7 @@ export function MailBhc() {
     {list.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker Name</th><th>Passport No.</th><th>Visa (WP No.)</th><th>Company</th><th>Agent / Ref.</th><th>Mailed</th><th>BMET Reg. No</th><th>BIO Finger</th><th>Availability</th><th>NID</th><th>Date of Birth</th></tr></thead><tbody>
       {list.map((x, i) => <tr key={x.L.id + x.i}>
         <td>{i + 1}</td><td className="b" data-notr>{x.name}{x.bmet?.nameBn && x.bmet.nameBn !== x.name && <div className="muted small">{x.bmet.nameBn}</div>}</td>
-        <td className="num ec-ref" data-notr>{x.passport}</td><td className="num" data-notr>{x.wp}</td><td data-notr>{x.company?.name}</td><td data-notr>{x.ref || "—"}</td>
+        <td className="num ec-ref" data-notr>{x.passport}</td><td className="num" data-notr>{x.wp}</td><td data-notr>{x.company?.name}</td><td data-notr><RefCell x={x} /></td>
         <td>{fdate(x.L.date)}<div className="muted small">{`Letter ${x.L.no} · ${x.L.items.length} persons`}</div></td>
         {x.bmet?.regNo ? <><td className="num" data-notr>{x.bmet.regNo}</td>
           <td><span className={`ec-badge ${/success/i.test(x.bmet.finger) ? "s-approved" : "s-rejected"}`}>{x.bmet.finger || "—"}</span></td>
