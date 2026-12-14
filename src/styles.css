@@ -1952,3 +1952,10 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 @media (prefers-reduced-motion:reduce){.qaza-track>.qz-set+.qz-set{display:none}.qz-set>span{white-space:normal}}
 .qz-hadith{color:#9b1c1c;font-weight:600!important}:root[data-theme="dark"] .qz-hadith{color:#ffb3ad}
 .stp-pe{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 8px}.stp-pe svg{color:#1f8a5b}.stp-pe select{padding:3px 6px}
+
+/* Mail to BHC: New letter / Upload old letter */
+.bhc-mode{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--soft,#f1f3f2);margin-bottom:12px}
+.bhc-mode button{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:7px 14px;border-radius:9px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+.bhc-mode button.on{background:var(--surface,#fff);color:var(--brand,#0b5d3a);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.bhc-upl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px;padding:12px;border:1.5px dashed var(--line);border-radius:12px}
+.bhc-upl p{flex-basis:100%;margin:0}

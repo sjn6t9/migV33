@@ -2,11 +2,12 @@
 // Workers are added by passport number (details from RAIMS Pre EC Check, or typed), each with the work permit number,
 // the company and the agent; the letter is made as a PDF and kept with the day it was mailed.
 import React from "react";
-import { LuMail, LuPlus, LuX, LuSearch, LuShieldCheck, LuRefreshCw, LuFileDown, LuEye, LuSend, LuSettings, LuChevronDown, LuChevronRight, LuTrash2, LuUpload, LuFileSpreadsheet, LuPencil, LuSave } from "react-icons/lu";
+import { LuMail, LuPlus, LuX, LuSearch, LuShieldCheck, LuRefreshCw, LuFileDown, LuEye, LuSend, LuSettings, LuChevronDown, LuChevronRight, LuTrash2, LuUpload, LuFileSpreadsheet, LuPencil, LuSave, LuFileText, LuPaperclip, LuCheck } from "react-icons/lu";
 import { store, fdate } from "../store.js";
 import { act, toast, confirmBox, readUpload, readAsDataUrl } from "../actions.js";
 import { canvasPdf } from "../contract.js";
 import { drawBhcLetter, loadImg } from "../bhcLetter.js";
+import { bhcDocx } from "../bhcDocx.js";
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { saveBlob, xlsx } from "../receipt.js";
@@ -36,8 +37,22 @@ function CompanyPick({ value, onChange }) {
   </div>;
 }
 
+// the letter as a Word file, from its workers and date (with the letter details and pad saved now)
+async function wordLetter(items, date, file) {
+  const S = bhc().settings, [lh, sg] = await Promise.all([loadImg(S.letterhead), loadImg(S.signature)]);
+  saveBlob(await bhcDocx({ settings: S, items: items.map(r => ({ ...r, passport: String(r.passport || "").replace(/\s+/g, "").toUpperCase() })), date: new Date(date + "T12:00:00") }, { letterhead: lh, signature: sg }), file);
+}
+
 function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter already made, to correct
   const [rows, setRows] = React.useState(() => edit ? edit.items.map(x => ({ ...newRow(), ...x, company: { ...blankCo, ...x.company }, pre: x.bmet?.regNo ? "found" : "" })) : [newRow()]), [date, setDate] = React.useState(edit?.date || today()), [busy, setBusy] = React.useState(""), [prev, setPrev] = React.useState(null);
+  // "upload": an old letter made by hand before, kept in the list with its file; its workers are read from it (Word / PDF) or typed
+  const [mode, setMode] = React.useState(edit?.manual ? "upload" : "new"), [file, setFile] = React.useState(null), up = mode === "upload";
+  const pickOld = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+    let x; try { x = await readUpload(f, { word: true, pdfMaxMB: 15 }); } catch (err) { return toast(err.message); }
+    setFile(x); setBusy("read");
+    const r = await act("bhc", { op: "parse", file: x }, { quiet: true }); setBusy("");
+    if (r?.rows?.length) { setRows(r.rows.map(w => ({ ...newRow(), ...w, company: { ...blankCo, ...w.company }, ref: "", agentId: "" }))); if (r.date) setDate(r.date); toast(`${r.rows.length} workers read from the letter. Check them and add Agent / Ref.`); }
+    else if (r) toast(r.note || "Type the workers below."); };
   const ags = agentsList();
   const set = (k, x) => setRows(rs => rs.map(r => r.k === k ? { ...r, ...x } : r));
   const pre = async r => { // the worker's details from RAIMS Pre EC Check
@@ -54,8 +69,8 @@ function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter alrea
     for (const r of ready) {
       if (r.passport.replace(/\s+/g, "").length < 6) { toast("Check the passport number."); return false; }
       if (r.name.trim().length < 2) { toast(`Enter the name for passport ${r.passport}.`); return false; }
-      if (!r.wp.trim()) { toast(`Enter the work permit number for ${r.name}.`); return false; }
-      if (!r.company.name.trim()) { toast(`Enter the company for ${r.name}.`); return false; }
+      if (!up && !r.wp.trim()) { toast(`Enter the work permit number for ${r.name}.`); return false; }
+      if (!up && !r.company.name.trim()) { toast(`Enter the company for ${r.name}.`); return false; }
     }
     return true;
   };
@@ -68,10 +83,14 @@ function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter alrea
   const download = async () => { if (!check()) return; setBusy("pdf"); saveBlob(await canvasPdf(await make()), fileName()); setBusy(""); };
   const send = async () => {
     if (!check()) return;
-    if (edit) return sendNow();
+    if (edit || up) return sendNow();
     confirmBox(`Save this letter as mailed to BHC on ${fdate(date)}? ${ready.length} workers will be added to the mailed list.`, () => sendNow(), "Save as mailed");
   };
+  const word = async () => { if (!check()) return; setBusy("word"); try { await wordLetter(ready, date, fileName().replace(/\.pdf$/, ".docx")); } finally { setBusy(""); } };
   const sendNow = async () => {
+    if (up) { setBusy("send");
+      const r = await act("bhc", { op: edit ? "update" : "upload", ...(edit ? { id: edit.id } : {}), date, file: file || undefined, items: ready.map(({ passport, name, wp, ref, agentId, company, bmet }) => ({ passport, name, wp, ref, agentId, company, bmet })) });
+      setBusy(""); if (r?.ok) { toast(edit ? `Letter ${r.no} corrected.` : `Old letter saved as letter ${r.no}: ${ready.length} workers.`); setRows([newRow()]); setFile(null); onDone(); } return; }
     setBusy("send"); const blob = await canvasPdf(await make()), data = await readAsDataUrl(blob);
     const r = await act("bhc", { op: edit ? "update" : "send", ...(edit ? { id: edit.id } : {}), date, items: ready.map(({ passport, name, wp, ref, agentId, company, bmet }) => ({ passport, name, wp, ref, agentId, company, bmet })), pdf: { name: fileName(), type: "application/pdf", size: blob.size, data } });
     setBusy(""); if (r?.ok) { toast(edit ? `Letter ${r.no} corrected.` : `Letter ${r.no} saved: ${ready.length} workers.`); setRows([newRow()]); setPrev(null); onDone(); }
@@ -80,7 +99,15 @@ function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter alrea
     location.href = `mailto:${encodeURIComponent(S.mailTo || "")}?subject=${encodeURIComponent(`${S.subject || "Fiji visa verification."} (${n} persons)`)}&body=${encodeURIComponent(`Dear Sir,\n\nPlease find attached the letter for Fiji visa verification of ${n} persons.\n\nWith best regards,\n`)}`; };
 
   return <div className="card bhc-new">
-    <div className="row between"><b>{edit ? `Correct letter ${edit.no}` : "New letter"}</b><label className="row6 small">Date <input type="date" value={date} onChange={e => setDate(e.target.value || today())} /></label></div>
+    {!edit && <div className="bhc-mode" role="tablist">
+      <button type="button" role="tab" aria-selected={!up} className={up ? "" : "on"} onClick={() => setMode("new")}><LuFileDown /> New letter</button>
+      <button type="button" role="tab" aria-selected={up} className={up ? "on" : ""} onClick={() => setMode("upload")}><LuUpload /> Upload old letter</button></div>}
+    {up && <div className="bhc-upl">
+      <label className="btn sm"><LuPaperclip /> {busy === "read" ? "Reading…" : file ? "Choose another file" : "Choose the letter (Word, PDF or picture)"}<input type="file" hidden accept=".doc,.docx,.pdf,image/*" onChange={pickOld} /></label>
+      {file && <span className="small ok-txt" data-notr><LuCheck /> {file.name}</span>}
+      {edit?.manual && !file && (edit.pdf || edit.file) && <span className="muted small">The file saved before stays.</span>}
+      <p className="muted small">The workers are read from a Word or PDF letter. Check each row, add the Agent / Ref. by hand, then Save to list. The work permit number and company may stay empty when the letter has none.</p></div>}
+    <div className="row between"><b>{edit ? `Correct letter ${edit.no}` : up ? "Old letter" : "New letter"}</b><label className="row6 small">Date <input type="date" value={date} onChange={e => setDate(e.target.value || today())} /></label></div>
     <p className="muted small">Type the passport number: the name comes from RAIMS Pre EC Check. When it is not there yet, type the name; the details show in the list below once RAIMS has them.</p>
     <div className="bhc-rows">
       {rows.map((r, i) => <div key={r.k} className="bhc-row">
@@ -99,11 +126,12 @@ function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter alrea
       <button type="button" className="btn sm" onClick={() => setRows(rs => [...rs, newRow(rs[rs.length - 1]?.company)])}><LuPlus /> Add worker</button>
       <span className="grow" />
       <span className="muted small">{`${ready.length} workers`}</span>
-      <button type="button" className="btn sm" disabled={!!busy} onClick={preview}><LuEye /> {busy === "preview" ? "…" : "Preview"}</button>
+      {!up && <><button type="button" className="btn sm" disabled={!!busy} onClick={preview}><LuEye /> {busy === "preview" ? "…" : "Preview"}</button>
       <button type="button" className="btn sm" disabled={!!busy} onClick={download}><LuFileDown /> {busy === "pdf" ? "…" : "Generate letter (PDF)"}</button>
-      <button type="button" className="btn sm" onClick={mailto} disabled={!ready.length}><LuMail /> Open e-mail</button>
+      <button type="button" className="btn sm" disabled={!!busy} onClick={word}><LuFileText /> {busy === "word" ? "…" : "Word (.docx)"}</button>
+      <button type="button" className="btn sm" onClick={mailto} disabled={!ready.length}><LuMail /> Open e-mail</button></>}
       {edit && <button type="button" className="btn sm link" onClick={onDone}><LuX /> Cancel</button>}
-      <button type="button" className="btn sm pri" disabled={!!busy} onClick={send}>{edit ? <LuSave /> : <LuSend />} {busy === "send" ? "…" : edit ? "Save changes" : "Save as mailed"}</button>
+      <button type="button" className="btn sm pri" disabled={!!busy} onClick={send}>{edit || up ? <LuSave /> : <LuSend />} {busy === "send" ? "…" : edit ? "Save changes" : up ? "Save to list" : "Save as mailed"}</button>
     </div>
     {prev && <div className="bhc-prev mt10">{prev.map((src, i) => <img key={i} src={src} alt={`Letter page ${i + 1}`} />)}<button type="button" className="btn sm link" onClick={() => setPrev(null)}><LuX /> Close preview</button></div>}
     <datalist id="bhc-companies">{bhc().companies.map(c => <option key={c.id} value={c.name} />)}</datalist>
@@ -150,11 +178,12 @@ export function MailBhc() {
     <div className="ec-tools mt14"><b>{`Letters mailed (${B.letters.length})`}</b></div>
     {B.letters.length ? <div className="tbl ec-tbl"><table><thead><tr><th>Letter</th><th>Mailed</th><th>Persons</th><th>Companies</th><th>Agents</th><th></th></tr></thead><tbody>
       {B.letters.map(L => <React.Fragment key={L.id}><tr>
-        <td className="b"><button type="button" className="btn sm link" onClick={() => setOpen(open === L.id ? null : L.id)} aria-expanded={open === L.id}>{open === L.id ? <LuChevronDown /> : <LuChevronRight />} {`Letter ${L.no}`}</button>{L.edited && <div className="muted small">{`Corrected ${fdate(L.edited)}`}</div>}</td>
+        <td className="b"><button type="button" className="btn sm link" onClick={() => setOpen(open === L.id ? null : L.id)} aria-expanded={open === L.id}>{open === L.id ? <LuChevronDown /> : <LuChevronRight />} {`Letter ${L.no}`}</button>{L.manual && <div className="muted small">Uploaded (old letter)</div>}{L.edited && <div className="muted small">{`Corrected ${fdate(L.edited)}`}</div>}</td>
         <td>{fdate(L.date)}</td><td className="num b">{L.items.length}</td>
         <td data-notr>{[...new Set(L.items.map(x => x.company?.name).filter(Boolean))].join(", ")}</td>
         <td data-notr>{[...new Set(L.items.map(x => x.ref).filter(Boolean))].join(", ") || "—"}</td>
-        <td className="row6">{L.pdf && <a className="btn sm" href={L.pdf.data} download={L.pdf.name}><LuFileDown /> PDF</a>}<button type="button" className="btn sm" onClick={() => edit(L)}><LuPencil /> Edit</button>{me?.role === "admin" && <button type="button" className="btn sm link" aria-label="Remove letter" onClick={() => remove(L)}><LuTrash2 /></button>}</td></tr>
+        <td className="row6">{L.pdf && <a className="btn sm" href={L.pdf.data} download={L.pdf.name}><LuFileDown /> PDF</a>}{L.file && <a className="btn sm" href={L.file.data} download={L.file.name}><LuPaperclip /> File</a>}
+          {!L.manual && <button type="button" className="btn sm" onClick={() => wordLetter(L.items, L.date, `BHC_Letter_${L.no}_${L.items.length}_Persons.docx`)}><LuFileText /> Word</button>}<button type="button" className="btn sm" onClick={() => edit(L)}><LuPencil /> Edit</button>{me?.role === "admin" && <button type="button" className="btn sm link" aria-label="Remove letter" onClick={() => remove(L)}><LuTrash2 /></button>}</td></tr>
         {open === L.id && <tr className="bhc-open"><td colSpan={6}><ol className="bhc-ol">{L.items.map((x, i) => <li key={i} data-notr><b>{x.name}</b> · {x.passport} · {x.wp} · {x.company?.name}{x.ref ? ` · ${x.ref}` : ""}</li>)}</ol></td></tr>}
       </React.Fragment>)}</tbody></table></div> : <Empty>No letter mailed yet.</Empty>}
 

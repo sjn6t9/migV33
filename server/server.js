@@ -7,6 +7,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 import { pdfLines, qatarVisa, pdfTextLines, maldivesVisa } from "./pdftext.js";
 import { profilePage } from "./profile.js";
 import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs, readNidFront, readNidBack, bnTessdata } from "./ocr.js";
@@ -4482,14 +4483,61 @@ const BHC_DEF = { to: "High Commissioner,\nBangladesh High Commission, Australia
 const bhcDb = () => (db.bhc ||= { letters: [], companies: [], settings: {} });
 const BHC_CO = ["name", "address", "email", "phone"];
 const bhcCo = x => Object.fromEntries(BHC_CO.map(k => [k, str(x?.[k], k === "address" ? 300 : 160)]));
-function bhcItem(x) {
+function bhcItem(x, loose = false) { // loose: an old letter uploaded, where the work permit or company may be missing
   const passport = ppNorm(x.passport).replace(/[^A-Z0-9]/g, "").slice(0, 20), ag = x.agentId ? user(x.agentId) : null;
   must(/^[A-Z0-9]{6,15}$/.test(passport), `Check the passport number ${x.passport || ""}.`);
   const name = str(x.name, 120); must(name.length >= 2, `Enter the name for passport ${passport}.`);
-  const wp = str(x.wp, 40).toUpperCase(); must(wp, `Enter the work permit number for ${name}.`);
-  const co = bhcCo(x.company); must(co.name, `Enter the company for ${name}.`);
+  const wp = str(x.wp, 40).toUpperCase(); must(wp || loose, `Enter the work permit number for ${name}.`);
+  const co = bhcCo(x.company); must(co.name || loose, `Enter the company for ${name}.`);
   const bm = x.bmet && typeof x.bmet === "object" ? Object.fromEntries(PP_BMET.map(k => [k, str(x.bmet[k], k === "address" ? 600 : 160)]).filter(([, v]) => v)) : null;
   return { passport, name, wp, company: co, agentId: ag?.role === "agent" ? ag.id : "", ref: ag?.role === "agent" ? agentName(ag) : isSelf(x.ref) ? name : str(x.ref, 120), ...(bm && Object.keys(bm).length ? { bmet: { ...bm, checked: now() } } : {}) };
+}
+/* reading an old letter: the rows of its table (Word: the table cells; PDF: the text lines with a passport number) */
+function zipEntry(buf, want) { // one file out of a .docx (zip)
+  let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) return null;
+  let p = buf.readUInt32LE(e + 16); const n = buf.readUInt16LE(e + 10);
+  for (let i = 0; i < n; i++) {
+    const m = buf.readUInt16LE(p + 10), cs = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42);
+    const name = buf.toString("utf8", p + 46, p + 46 + nl);
+    if (name === want) { const start = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28), data = buf.subarray(start, start + cs); return m === 8 ? zlib.inflateRawSync(data) : data; }
+    p += 46 + nl + xl + cl;
+  }
+  return null;
+}
+const PP_RE = /\b([A-Z]{1,2}\d{7,8})\b/;
+function bhcParse(buf) {
+  const rows = []; let date = "";
+  const dm = t => { const m = /Date\s*:?\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/i.exec(t); if (m && !date) date = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; };
+  const coOf = t => { const g = k => (new RegExp(`${k}\\s*:\\s*(.*?)(?=\\s*(?:Company|Address|E-?Mail|Phone)\\s*:|$)`, "i").exec(t) || [])[1]?.trim() || "";
+    return { name: g("Company"), address: g("Address"), email: g("E-?Mail"), phone: g("Phone") }; };
+  if (buf.subarray(0, 2).toString("latin1") === "PK") { // Word
+    const xml = zipEntry(buf, "word/document.xml")?.toString("utf8"); must(xml, "This Word file could not be read.");
+    const txt = s => s.replace(/<w:tab\/>/g, " ").replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+    dm(txt(xml).replace(/\n/g, " "));
+    let co = null;
+    for (const tr of xml.match(/<w:tr[ >][\s\S]*?<\/w:tr>/g) || []) {
+      const cells = (tr.match(/<w:tc>[\s\S]*?<\/w:tc>/g) || []).map(c => txt(c).replace(/\s*\n\s*/g, " ").trim());
+      const pi = cells.findIndex(c => PP_RE.test(c.toUpperCase().replace(/\s+/g, ""))); if (pi < 0) continue;
+      const passport = PP_RE.exec(cells[pi].toUpperCase().replace(/\s+/g, ""))[1];
+      const name = (cells[pi - 1] || "").replace(/^\d+\.?\s*/, "").trim(), wp = (cells[pi + 1] || "").replace(/\s+/g, "").toUpperCase();
+      const rest = cells.slice(pi + 2).join(" "); if (/Company\s*:/i.test(rest)) co = coOf(rest); else if (rest.trim() && !co) co = { name: rest.trim(), address: "", email: "", phone: "" };
+      rows.push({ passport, name, wp: /^[A-Z0-9\-\/]{4,}$/.test(wp) ? wp : "", company: co || { name: "", address: "", email: "", phone: "" } });
+    }
+  } else if (/^%PDF/.test(buf.subarray(0, 5).toString("latin1"))) {
+    let lines = []; try { lines = pdfTextLines(buf); } catch { throw new Fail("This PDF could not be read. Type the workers below."); }
+    let co = null;
+    for (const t of lines) { dm(t);
+      const m = PP_RE.exec(t); if (!m) { if (/Company\s*:/i.test(t)) co = coOf(t); continue; }
+      const before = t.slice(0, m.index).replace(/^\s*\d+\.?\s*/, "").trim(), after = t.slice(m.index + m[1].length).trim().split(/\s+/);
+      const wp = /^[A-Z0-9\-\/]{4,}$/.test(after[0] || "") ? after[0] : "";
+      const rest = after.slice(wp ? 1 : 0).join(" "); if (/Company\s*:/i.test(rest)) co = coOf(rest);
+      rows.push({ passport: m[1], name: before, wp, company: co || { name: "", address: "", email: "", phone: "" } });
+    }
+  } else return { rows: [], date: "", note: "A picture cannot be read. Type the workers below." };
+  // a company written in the middle of its rows (PDF): the rows above it, still without one, take it too
+  for (let i = rows.length - 2; i >= 0; i--) if (!rows[i].company.name && rows[i + 1].company.name) rows[i].company = { ...rows[i + 1].company };
+  const seen = new Set(), out = rows.filter(r => !seen.has(r.passport) && seen.add(r.passport));
+  return { rows: out, date, note: out.length ? "" : "No worker was found in this file. Type the workers below." };
 }
 let bhcFilling = false;
 async function bhcFillRun() { // workers not found in Pre EC yet: look again
@@ -4525,21 +4573,36 @@ A["bhc"] = async (d, u) => {
   }
   if (d.op === "update") { // a letter corrected after it was made: its date, workers and the letter itself
     const L = B.letters.find(x => x.id === d.id); must(L, "Letter not found.");
-    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 200).map(bhcItem); must(items.length, "Add at least one worker.");
+    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 300).map(x => bhcItem(x, !!L.manual)); must(items.length, "Add at least one worker.");
     const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
     for (const it of items) { const c = it.company; if (!B.companies.some(x => x.name.toLowerCase() === c.name.toLowerCase())) B.companies.unshift({ id: id("co"), ...c }); }
     const old = new Map(L.items.map(i => [i.passport, i])); // Pre EC details already found stay with their workers
     L.items = items.map(it => it.bmet || !old.get(it.passport)?.bmet ? it : { ...it, bmet: old.get(it.passport).bmet });
     L.date = okDay(d.date) || L.date;
-    if (d.pdf?.data) { const f = storeFile({ ...d.pdf, name: `BHC_Letter_${L.no}_${items.length}_Persons.pdf` }, u.id, { images: false, pdf: true }); if (L.pdf) dropFile(L.pdf); L.pdf = f; }
+    if (d.pdf?.data && !L.manual) { const f = storeFile({ ...d.pdf, name: `BHC_Letter_${L.no}_${items.length}_Persons.pdf` }, u.id, { images: false, pdf: true }); if (L.pdf) dropFile(L.pdf); L.pdf = f; }
     L.edited = now(); L.editedBy = u.id; save(); bhcFillRun().catch(() => {}); return { ok: true, no: L.no };
   }
+  if (d.op === "parse") { // an old letter (Word or PDF): its workers, to check and save to the list
+    const m = /^data:([^;,]*);base64,(.+)$/.exec(String(d.file?.data || "")); must(m, "Choose the letter file.");
+    const buf = Buffer.from(m[2], "base64"); must(buf.length < 20e6, "The file is too large.");
+    return bhcParse(buf);
+  }
+  if (d.op === "upload") { // an old letter, made by hand before: kept in the list with its workers (Agent / Ref. typed)
+    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 300).map(x => bhcItem(x, true)); must(items.length, "Add at least one worker.");
+    const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
+    for (const it of items) { const c = it.company; if (c.name && !B.companies.some(x => x.name.toLowerCase() === c.name.toLowerCase())) B.companies.unshift({ id: id("co"), ...c }); }
+    const date = okDay(d.date) || now().slice(0, 10), no = (B.letters.reduce((m, L) => Math.max(m, L.no || 0), 0) || 0) + 1;
+    const file = d.file?.data ? storeFile({ ...d.file, name: str(d.file.name, 120) || `BHC_Letter_${no}` }, u.id, { images: true, pdf: true, word: true, maxSize: 15 * 1048576 }) : null;
+    const isPdf = file && /pdf/i.test(file.mime || "") || /\.pdf$/i.test(file?.name || "");
+    B.letters.unshift({ id: id("bhc"), no, date, sentAt: now(), by: u.id, items, manual: true, ...(file ? (isPdf ? { pdf: file } : { file }) : {}), note: str(d.note, 300) });
+    save(); bhcFillRun().catch(() => {}); return { ok: true, no };
+  }
   if (d.op === "remove") { must(u.role === "admin", "Only the admin can remove a letter.", 403); const i = B.letters.findIndex(L => L.id === d.id); must(i >= 0, "Letter not found.");
-    if (B.letters[i].pdf) dropFile(B.letters[i].pdf); B.letters.splice(i, 1); save(); return { ok: true }; }
+    if (B.letters[i].pdf) dropFile(B.letters[i].pdf); if (B.letters[i].file) dropFile(B.letters[i].file); B.letters.splice(i, 1); save(); return { ok: true }; }
   if (d.op === "recheck") { for (const L of B.letters) for (const it of L.items) if (!it.bmet?.regNo) delete it.tried; bhcFillRun().catch(() => {}); return { ok: true }; }
   must(false, "Unknown request.");
 };
-const bhcView = () => { const B = bhcDb(); return { letters: B.letters.map(L => ({ ...L, pdf: fileRef(L.pdf) })), companies: B.companies,
+const bhcView = () => { const B = bhcDb(); return { letters: B.letters.map(L => ({ ...L, pdf: fileRef(L.pdf), ...(L.file ? { file: fileRef(L.file) } : {}) })), companies: B.companies,
   settings: { ...BHC_DEF, ...Object.fromEntries(Object.entries(B.settings).filter(([k, v]) => !["letterhead", "signature"].includes(k) && v)), letterhead: B.settings.letterhead ? `/api/files/${B.settings.letterhead.id}` : "/api/bhc/letterhead", signature: B.settings.signature ? `/api/files/${B.settings.signature.id}` : "/api/bhc/signature", custom: { letterhead: !!B.settings.letterhead, signature: !!B.settings.signature } } }; };
 /* ---------- Stamp: the recruiting agency's undertaking (অঙ্গীকারনামা) for BMET, printed on stamp paper ----------
    Kept with its workers (from the passport entries or Pre EC, or typed), the country, the number of workers and the
