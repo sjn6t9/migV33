@@ -145,16 +145,21 @@ function StampForm({ init, onDone }) {
     if (!check()) return; setBusy(pdf ? "pdf" : "save");
     try {
       const d = toDoc(v, ready.length);
-      let bulked = v.bulked;
-      if (v.bulk && !v.bulked) { // BMET clearance files for the same workers (Add bulk), before the stamp is kept
-        const b = await act("admin.clearanceBulk", { country: v.country, employer: "", visaType: v.visaType, flightDate: "", notes: "",
-          rows: ready.map(r => { const a = findAg(r.agent); return { passport: ppKey(r.passport), name: r.name.trim(), icNo: v.ic, raimsId: v.rid, phone: r.mobile.trim(), ...(a ? { agentId: a.id } : { agentName: r.agent.trim() }), fee: r.fee, due: r.due }; }) });
+      let bulked = v.bulked; const said = [];
+      // BMET Passport Entry: every worker of the stamp, except the passports entered before
+      const pe = await act("admin.passport", { op: "add", list: "bmet", skip: true, rows: ready.map(r => { const ag = (r.agent || "").trim() || agentOf(r.passport), a = findAg(ag);
+        return { name: r.name.trim(), passport: ppKey(r.passport), country: v.country, gender: v.gender || "Male", ...(a ? { agentId: a.id } : { ref: ag }) }; }) }, { quiet: true });
+      if (!pe) return; said.push(pe.added ? `${pe.added} passport(s) entered in BMET Passport Entry` : "every passport was already in BMET Passport Entry");
+      if (v.bulk) { // BMET clearance files for the same workers (Add bulk); workers who already have a file are left out
+        const b = await act("admin.clearanceBulk", { skipExisting: true, country: v.country, employer: "", visaType: v.visaType, flightDate: "", notes: "",
+          rows: ready.map(r => { const a = findAg(r.agent); return { passport: ppKey(r.passport), name: r.name.trim(), icNo: v.ic, raimsId: v.rid, phone: r.mobile.trim(), ...(a ? { agentId: a.id } : { agentName: r.agent.trim() }), fee: r.fee, due: r.due }; }) }, { quiet: true });
         if (!b) return; bulked = true; setV(o => ({ ...o, bulked: true, bulk: false }));
+        said.push(b.made ? `${b.made} clearance file(s) made${b.skipped ? `, ${b.skipped} already had one` : ""}` : "every worker already had a clearance file");
       }
       const r = await act("stamp", { op: "save", id: v.id || undefined, bulked, icNo: v.ic, raimsId: v.rid, date: v.date, country: v.country, countryBn: d.countryBn, count: d.count, office: v.office, signatures: v.signatures, items: items(), sig: v.sig || undefined });
       if (!r?.ok) return;
       if (pdf) saveBlob(await canvasPdf(await make(), "letter"), fileName());
-      toast(v.id ? `Stamp ${r.no} corrected.` : `Stamp ${r.no} saved: ${ready.length} workers.`); onDone();
+      toast(`${v.id ? `Stamp ${r.no} corrected.` : `Stamp ${r.no} saved: ${ready.length} workers.`} ${said.join("; ")}.`); onDone();
     } finally { setBusy(""); }
   };
   const pickSig = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { set({ sig: await readUpload(f, { imageMax: 900 }) }); } catch (err) { toast(err.message); } };
@@ -217,7 +222,10 @@ function StampForm({ init, onDone }) {
       </div>)}
     </div>
     <div className="stp-bulk mt10">
-      {v.bulked ? <span className="small ok-txt"><LuCheck /> These workers were sent to BMET clearance (Add bulk).</span> : <>
+      <p className="small muted stp-pe"><LuCheck /> On Save / Generate, the workers go to Passport Entry › BMET Passport Entry; passports entered before are left out.
+        <span className="row6">Male / Female: <select value={v.gender || "Male"} onChange={e => setV(o => ({ ...o, gender: e.target.value }))} aria-label="Male or Female"><option>Male</option><option>Female</option></select></span></p>
+      {v.bulked && <span className="small ok-txt"><LuCheck /> Add bulk was done for this stamp before. Tick it again to add only the new workers.</span>}
+      <>
         <label className="chk"><input type="checkbox" checked={v.bulk} onChange={e => setV(o => ({ ...o, bulk: e.target.checked, rows: o.rows.map(r => r.agent || !r.passport ? r : { ...r, agent: agentOf(r.passport) }) }))} /> <LuStamp /> Also Add bulk: make BMET clearance files for these workers (optional)</label>
         {v.bulk && <>
           <p className="muted small">The files are made with the country, IC number and RAIMS number above when the stamp is saved or generated. Each worker needs an agent.</p>
@@ -229,7 +237,7 @@ function StampForm({ init, onDone }) {
               <td><input type="number" min="0" value={r.due} aria-label="Due amount" onChange={e => setRow(r.k, { due: e.target.value })} /></td></tr>)}
           </tbody></table></div>
           <AgentDatalist id="stamp-agents" />
-        </>}</>}
+        </>}</>
     </div>
     <div className="row6 wrap mt10">
       <button type="button" className="btn sm" onClick={() => set({ rows: [...v.rows, newRow(v.rows[v.rows.length - 1])] })}><LuPlus /> Add worker</button>

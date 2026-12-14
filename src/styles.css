@@ -1951,3 +1951,4 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 @media (max-width:760px){.qz-set>span{font-size:14px}}
 @media (prefers-reduced-motion:reduce){.qaza-track>.qz-set+.qz-set{display:none}.qz-set>span{white-space:normal}}
 .qz-hadith{color:#9b1c1c;font-weight:600!important}:root[data-theme="dark"] .qz-hadith{color:#ffb3ad}
+.stp-pe{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 8px}.stp-pe svg{color:#1f8a5b}.stp-pe select{padding:3px 6px}

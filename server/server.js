@@ -802,7 +802,13 @@ A["admin.clearanceBulk"] = async (d, u) => {
   needPerm(u, "clearance");
   const rows = Array.isArray(d.rows) ? d.rows.slice(0, 200) : []; must(rows.length, "Add at least one row.");
   must(clCountryOk(d.country), "Select a country.");
-  const seen = new Set();
+  const seen = new Set(), skipped = [];
+  if (d.skipExisting) { // Stamp › Add bulk: workers who already have a clearance file are left out, the rest are added
+    const has = r => { const pass = str(r.passport, 30).replace(/\s+/g, "").toUpperCase(), w = db.workers.find(x => x.passport.replace(/\s+/g, "").toUpperCase() === pass);
+      return w && db.clearances.some(c => c.workerId === w.id && c.status !== "rejected") ? pass : ""; };
+    for (let i = rows.length - 1; i >= 0; i--) { const p = has(rows[i]); if (p) { skipped.unshift(p); rows.splice(i, 1); } }
+    if (!rows.length) return { msg: `All ${skipped.length} worker(s) already have a BMET clearance file; nothing new to add.`, made: 0, skipped: skipped.length };
+  }
   rows.forEach((r, i) => { // check every row first, so nothing is saved when one row is wrong
     const pass = str(r.passport, 30).replace(/\s+/g, "").toUpperCase(), n = `Row ${i + 1}: `;
     must(pass, n + "enter the passport number."); must(str(r.name).length >= 2, n + "enter the candidate name.");
@@ -817,7 +823,7 @@ A["admin.clearanceBulk"] = async (d, u) => {
   });
   for (const r of rows) await A["admin.clearance"]({ bulk: true, agentId: r.agentId || "", agentName: r.agentName, newWorker: { name: r.name, passport: r.passport, phone: r.phone }, icNo: r.icNo, raimsId: r.raimsId, fee: r.fee, due: r.due, country: d.country, employer: d.employer, visaType: d.visaType, flightDate: d.flightDate, notes: d.notes }, u);
   notifyAdmins(`${rows.length} BMET clearance file(s) added in bulk (${d.country}) by ${u.name}.`, "clearance");
-  return { msg: `${rows.length} clearance application(s) created.` };
+  return { msg: `${rows.length} clearance application(s) created.${skipped.length ? ` ${skipped.length} already had a file and were left out.` : ""}`, made: rows.length, skipped: skipped.length };
 };
 A["admin.clearance"] = async (d, u) => {
   needPerm(u, "clearance");
@@ -4601,15 +4607,23 @@ A["admin.passport"] = async (d, u) => {
     must(!made.find((v, i) => made.findIndex(w => w.passport === v.passport) !== i), "The same passport is twice in the list.");
     // a passport already in another list is added to this one (its details updated), not entered twice
     const side = sideOf(tag), dup = made.find(v => db.passports.some(p => p.passport === v.passport && ppLists(p).includes(tag)));
-    must(!dup || d.upsert, `Passport ${dup?.passport} is already in the list.`);
-    let merged = 0;
+    must(!dup || d.upsert || d.skip, `Passport ${dup?.passport} is already in the list.`);
+    let merged = 0, skippedN = 0; const added = [];
     for (const v of made) {
+      if (d.skip) { // Stamp: a passport already entered is left as it is; only new ones are added
+        const old = ppOn(v.passport, side);
+        if (old && ppLists(old).includes(tag)) { skippedN++; continue; }
+        if (old) { old.lists = [...new Set([...ppLists(old), tag])]; old.updated = now(); added.push(v); continue; }
+        db.passports.unshift({ id: id("pp"), ...v, lists: [tag], by: u.name, at: now() }); added.push(v); continue;
+      }
       const old = ppOn(v.passport, side); // the same passport in the other entry (BMET / Visa applications) is a separate entry with its own agent
       // Add bulk › Add to Entry List: a passport already entered keeps its Male/Female and gets the new name, country and Ref.
       if (old && d.upsert) { const { gender, ...rest } = v; Object.assign(old, rest, old.gender ? {} : { gender }, { lists: [...new Set([...ppLists(old), tag])], updated: now() }); merged++; continue; }
       if (old) { Object.assign(old, v, { info: { ...(old.info || {}), ...(v.info || {}) }, ...(v.bmet || old.bmet ? { bmet: { ...(old.bmet || {}), ...(v.bmet || {}) } } : {}), lists: [...new Set([...ppLists(old), tag])], updated: now() }); merged++; }
       else db.passports.unshift({ id: id("pp"), ...v, lists: [tag], by: u.name, at: now() });
     }
+    if (d.skip) { if (tag === "bmet") ppFillQueue(added.map(v => ppOn(v.passport, "bmet")).filter(Boolean));
+      return { msg: `${added.length} passport(s) added to BMET Passport Entry${skippedN ? `, ${skippedN} already there` : ""}.`, added: added.length, skipped: skippedN }; }
     if (tag === "bmet") ppFillQueue(made.map(v => ppOn(v.passport, "bmet")).filter(Boolean));
     return { msg: made.length > 1 ? `${made.length} passports added.` : merged ? `Passport ${made[0].passport} was already entered elsewhere; it is now in this list too.` : `Passport ${made[0].passport} added.` };
   }
