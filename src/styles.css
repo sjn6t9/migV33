@@ -1937,3 +1937,16 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 :root[data-theme="dark"] .qaza-in{background:#2a1214;border-color:#ef5350}:root[data-theme="dark"] .qaza-track>span{color:#ff8a80}
 @media (prefers-reduced-motion:reduce){.qaza-track{animation:none}.qaza-track>span+span{display:none}.qaza-track>span{white-space:normal}}
 @media (max-width:760px){.wrap.qaza{padding-inline:10px}.qaza-track>span{font-size:14px}}
+
+/* prayer bar: the time left of this prayer; red in its last 15 minutes */
+.pcard-track i{transition:width .6s ease,background-color .6s ease}
+.pcard-track.end i{background:#d32f2f!important}
+/* prayer headline: red qaza item and green "who prayed" item */
+.qaza-track>.qz-set{display:inline-flex;padding:0;color:inherit}
+.qz-set>span{padding:0 48px 0 16px;font-weight:700;font-size:15px;white-space:nowrap}
+.qz-red{color:#c62828}.qz-ok{color:#0b6b43}
+.wrap.qaza.ok .qaza-in{border-color:#1f8a5b;background:#f1faf5}.wrap.qaza.ok .qaza-lbl{background:#1f8a5b}
+:root[data-theme="dark"] .qz-ok{color:#7fdcae}:root[data-theme="dark"] .wrap.qaza.ok .qaza-in{background:#0f2219;border-color:#2eb478}
+:root[data-theme="dark"] .qz-red{color:#ff8a80}
+@media (max-width:760px){.qz-set>span{font-size:14px}}
+@media (prefers-reduced-motion:reduce){.qaza-track>.qz-set+.qz-set{display:none}.qz-set>span{white-space:normal}}

@@ -263,7 +263,10 @@ function viewFor(u) {
     const dd = bdDay(), yd = new Date(Date.parse(dd + "T00:00:00Z") - 864e5).toISOString().slice(0, 10), mine = (db.salah || []).filter(e => e.uid === u.id);
     pub.mySalah = mine.filter(e => e.day === dd).map(e => e.slot); // prayers already answered today (any device)
     pub.mySalahManual = mine.filter(e => e.day === dd && e.manual).map(e => e.slot);
-    const yi = mine.find(e => e.day === yd && e.slot === "isha"); pub.myIshaY = yi ? (yi.manual ? "manual" : "jamaat") : ""; } // prayers already answered today (any device)
+    const yi = mine.find(e => e.day === yd && e.slot === "isha"); pub.myIshaY = yi ? (yi.manual ? "manual" : "jamaat") : ""; }
+  if (isStaffRole(u)) { // the office's prayers today, for the prayer headline (only who prayed, never who did not)
+    const dd = bdDay(), by = {}; for (const e of db.salah || []) if (e.day === dd) (by[e.uid] ||= new Set()).add(e.slot);
+    pub.officeSalah = db.users.filter(x => isStaffRole(x) && x.status !== "suspended" && by[x.id]).map(x => ({ name: x.name, slots: [...by[x.id]] })); } // prayers already answered today (any device)
   if (u.role === "candidate") {
     pub.applications = db.applications.filter(a => a.candidateId === u.id);
     pub.jobs = db.jobs.filter(j => j.status === "active" || pub.applications.some(a => a.jobId === j.id));

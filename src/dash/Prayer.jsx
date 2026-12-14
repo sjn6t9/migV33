@@ -171,7 +171,7 @@ export function PrayerBar() {
       <span className="pcard-ico">{period === "night" || period === "dusk" ? <LuMoon /> : <LuSun />}</span>
       <span className="pcard-main"><small>{city} · {bnN(n.day.split("-").reverse().join("/"))}</small>
         <span className="pcard-row"><b>{k ? label(k) : "সূর্যোদয়ের পর"}</b><span className="pcard-time">{k ? hm(a) : hm(T.sunrise)}</span></span>
-        <span className="pcard-track"><i style={{ width: `${pct}%` }} /></span>
+        <span className={`pcard-track${k && left <= 15 ? " end" : ""}`}><i style={{ width: `${100 - pct}%` }} /></span>
         <small>{k ? `বাকি ${lh}` : `যোহর আসতে ${lh}`} · পরের: <b>{label(nextK)}</b> {hm(T[nextK])}</small></span>
     </button>
     <button type="button" className="pcard jam" onClick={go} title="মসজিদের জামাতের সময়">
@@ -217,26 +217,42 @@ function WhoPrayed({ T }) {
   </div>;
 }
 
-/* admin / staff, under the prayer cards: a red running line with this person's own prayers of today whose time is over and
-   which they have not marked, e.g. "Sujon Islam ফজর ও যোহরের নামাজ আসরের সাথে ক্বাযা পড়ে নিন" */
+/* admin / staff, under the prayer cards: the prayer headline. Red: this person's own prayers of today whose time is over and
+   which they have not marked ("… ফজর ও যোহরের নামাজ আসরের সাথে ক্বাযা পড়ে নিন"). Green: the office people who prayed today,
+   by name (never who did not), with a du'a. */
+const ORDER5 = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+const andJoin = a => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} ও ${a[a.length - 1]}`;
 export function QazaLine({ name }) {
   const S = store.S, j = J(), { T } = useToday(j.city), [, t] = React.useState(0);
   React.useEffect(() => { const i = setInterval(() => t(x => x + 1), 30000); return () => clearInterval(i); }, []);
   if (!S.myJamaat && !S.mySalah) return null;
   const n = bdNow(), m = n.min, done = new Set(S.mySalah || []);
-  if (m < T.fajr) return null; // a new day: nothing is over yet
-  const ends = { fajr: T.sunrise, dhuhr: T.asr, asr: T.maghrib, maghrib: T.isha };
-  const missed = ["fajr", "dhuhr", "asr", "maghrib"].filter(k => m >= ends[k] && !done.has(k)).map(k => NAMES[k]);
-  if (!missed.length) return null;
-  const order = [["isha", T.isha], ["maghrib", T.maghrib], ["asr", T.asr], ["dhuhr", T.dhuhr]], cur = (order.find(([, a]) => m >= a) || ["dhuhr"])[0];
-  const curName = cur === "dhuhr" && n.friday && j.jumuah ? "জুমা" : NAMES[cur];
-  const list = missed.length === 1 ? ofBn(missed[0]) : `${missed.slice(0, -1).join(", ")} ও ${ofBn(missed[missed.length - 1])}`;
-  const text = `${name || ""} ${list} নামাজ ${ofBn(curName)} সাথে ক্বাযা পড়ে নিন`.trim();
+  let qaza = "";
+  if (m >= T.fajr) {
+    const ends = { fajr: T.sunrise, dhuhr: T.asr, asr: T.maghrib, maghrib: T.isha };
+    const missed = ["fajr", "dhuhr", "asr", "maghrib"].filter(k => m >= ends[k] && !done.has(k)).map(k => NAMES[k]);
+    if (missed.length) {
+      const order = [["isha", T.isha], ["maghrib", T.maghrib], ["asr", T.asr], ["dhuhr", T.dhuhr]], cur = (order.find(([, a]) => m >= a) || ["dhuhr"])[0];
+      const curName = cur === "dhuhr" && n.friday && j.jumuah ? "জুমা" : NAMES[cur];
+      const list = missed.length === 1 ? ofBn(missed[0]) : `${missed.slice(0, -1).join(", ")} ও ${ofBn(missed[missed.length - 1])}`;
+      qaza = `${name || ""} ${list} নামাজ ${ofBn(curName)} সাথে ক্বাযা পড়ে নিন`.trim();
+    }
+  }
+  // who prayed: people with the same prayers in one sentence, most prayers first
+  const groups = new Map();
+  for (const x of S.officeSalah || []) { const sl = ORDER5.filter(k => x.slots.includes(k)); if (!sl.length) continue; const key = sl.join(","); if (!groups.has(key)) groups.set(key, { sl, names: [] }); groups.get(key).names.push(x.name); }
+  const lines = [...groups.values()].sort((a, b) => b.sl.length - a.sl.length).map(g => {
+    const nm = g.sl.map(k => k === "dhuhr" && n.friday && j.jumuah ? "জুমা" : NAMES[k]), last = nm.pop();
+    return `${andJoin(g.names)} ${nm.length ? `${nm.join(", ")} ও ${ofBn(last)}` : ofBn(last)} নামাজ পড়েছেন`;
+  });
+  const prayed = lines.length ? `${lines.join("; ")}, আল্লাহ তাদের নামাজ কবুল করুন ও অন্য যারা নামাজ পড়তে পারেননি আল্লাহ তাদের নামাজ পড়ার তৌফিক দান করুক। --আমীন` : "";
+  if (!qaza && !prayed) return null;
+  const items = <>{qaza && <span className="qz-red">{qaza}</span>}{prayed && <span className="qz-ok">{prayed}</span>}</>;
   const go = () => { location.hash = "#dashboard/prayer"; };
-  return <div className="wrap qaza" role="status" data-notr>
-    <button type="button" className="qaza-in" onClick={go} title="নামাজের সময়সূচি · পড়ে থাকলে সেখানে &quot;পড়েছি&quot; দিন">
-      <span className="qaza-lbl"><LuMoonStar /> ক্বাযা</span>
-      <span className="qaza-view"><span className="qaza-track"><span>{text}</span><span aria-hidden="true">{text}</span></span></span>
+  return <div className={`wrap qaza${qaza ? "" : " ok"}`} role="status" data-notr>
+    <button type="button" className="qaza-in" onClick={go} title="নামাজের সময়সূচি">
+      <span className="qaza-lbl"><LuMoonStar /> {qaza ? "ক্বাযা" : "নামাজ"}</span>
+      <span className="qaza-view"><span className="qaza-track" style={{ animationDuration: `${Math.max(16, Math.round((qaza.length + prayed.length) / 6))}s` }}><span className="qz-set">{items}</span><span className="qz-set" aria-hidden="true">{items}</span></span></span>
     </button>
   </div>;
 }
