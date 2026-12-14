@@ -1999,3 +1999,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .st-f textarea{width:100%;font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
 .st-line{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px}
 .sp-btns .btn{flex:1 1 0;min-width:0;white-space:normal;line-height:1.25;text-align:center}.sp-btns .btn>span{display:flex;flex-direction:column;align-items:center}.sp-xp{font-size:12px;font-weight:600;opacity:.9}
+
+/* prayer headline: a sign between headlines, and each its own colour */
+.qaza .qaza-track>.qz-set{align-items:center}
+.qaza .qz-set>span{padding:0 14px!important}
+.qz-sep{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;margin:0 10px;border-radius:50%;background:linear-gradient(135deg,#f5c542,#1f8a5b);color:#fff;box-shadow:0 0 0 3px rgba(31,138,91,.12)}
+.qz-sep svg{width:15px;height:15px}
+.qz-red{color:#c62828}.qz-hadith{color:#8e24aa}.qz-ok{color:#0b6b43}
+.qz-c0{color:#1f4f8a}.qz-c1{color:#b25d00}.qz-c2{color:#00796b}.qz-c3{color:#6a1b9a}.qz-c4{color:#ad1457}
+:root[data-theme="dark"] .qz-hadith{color:#e1a6ff}:root[data-theme="dark"] .qz-c0{color:#9cc4ff}:root[data-theme="dark"] .qz-c1{color:#ffc07a}:root[data-theme="dark"] .qz-c2{color:#7fe0d1}:root[data-theme="dark"] .qz-c3{color:#d7a8ff}:root[data-theme="dark"] .qz-c4{color:#ff9ac4}
+@media (max-width:760px){.qz-sep{width:22px;height:22px;margin:0 6px}.qz-sep svg{width:13px;height:13px}.qaza .qz-set>span{padding:0 10px!important}}

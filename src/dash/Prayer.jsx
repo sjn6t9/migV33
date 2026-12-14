@@ -264,7 +264,9 @@ export function QazaLine({ name }) {
   const TX = S.salahText || {}, dua = TX.dua ?? "", miss = qaza ? (TX.lines || []).filter(l => l.to === "missed").map(l => l.text) : [], forAll = (TX.lines || []).filter(l => l.to === "all").map(l => l.text);
   const prayed = lines.length ? `${lines.join("; ")}${dua ? `, ${dua}` : ""}` : "";
   if (!qaza && !prayed && !forAll.length) return null;
-  const items = <>{qaza && <span className="qz-red">{qaza}</span>}{miss.map((t, i) => <span key={"m" + i} className="qz-hadith">{t}</span>)}{prayed && <span className="qz-ok">{prayed}</span>}{forAll.map((t, i) => <span key={"a" + i} className="qz-all">{t}</span>)}</>;
+  // each headline its own colour, with a sign between them so one is told from the next
+  const list = [qaza && ["qz-red", qaza], ...miss.map(t => ["qz-hadith", t]), prayed && ["qz-ok", prayed], ...forAll.map((t, i) => [`qz-all qz-c${i % 5}`, t])].filter(Boolean);
+  const items = <>{list.map(([c, t], i) => <React.Fragment key={i}><span className={c}>{t}</span><i className="qz-sep" aria-hidden="true"><LuMoonStar /></i></React.Fragment>)}</>;
   const go = () => { location.hash = "#dashboard/prayer"; };
   return <div className={`wrap qaza${qaza ? "" : " ok"}`} role="status" data-notr>
     <button type="button" className="qaza-in" onClick={go} title="নামাজের সময়সূচি">
