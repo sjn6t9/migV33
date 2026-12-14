@@ -1897,3 +1897,31 @@ html.theme-switching *,html.theme-switching *::before,html.theme-switching *::af
 .admin-top .utilbar .prefs .count{top:-6px;inset-inline-end:-6px;font-size:11.5px;min-width:20px}
 .admin-top .utilbar .langsel{height:40px}
 @media (max-width:560px){.admin-top .utilbar .prefs{gap:7px}.admin-top .utilbar .prefs .btn.icon,.admin-top .utilbar .prefs .bell-btn,.admin-top .utilbar .prefs>.btn{width:38px;height:38px;min-width:38px}}
+
+/* "আজ কোন ওয়াক্ত পড়েছি" (prayer page): one row a prayer, with its state */
+.ms-head h3{margin:0}.ms-head{margin-bottom:4px}
+.ms-count{font-size:14px;color:var(--muted)}.ms-count b{font-size:20px;color:var(--brand,#0b5d3a)}
+.ms-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ms-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 12px 10px 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface)}
+.ms-row.now{border-color:var(--brand,#0b5d3a);box-shadow:0 0 0 3px rgba(11,93,58,.08)}
+.ms-row.jamaat,.ms-row.manual{background:rgba(11,93,58,.06);border-color:rgba(11,93,58,.35)}
+.ms-row.later{opacity:.75}
+.ms-ico{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.ms-ico svg{width:22px;height:22px}
+.ms-ico.fajr{background:linear-gradient(160deg,#1d2b64,#f8b26a)}.ms-ico.dhuhr{background:linear-gradient(160deg,#4facfe,#ffd76a)}
+.ms-ico.asr{background:linear-gradient(160deg,#f6a04d,#f2c94c)}.ms-ico.maghrib{background:linear-gradient(160deg,#ee5d5d,#6a3093)}.ms-ico.isha{background:linear-gradient(160deg,#0f2027,#2c5364)}
+.ms-name{display:flex;flex-direction:column;line-height:1.25;min-width:0}.ms-name b{font-size:16.5px}.ms-name small{color:var(--muted);font-size:13px}
+.ms-chip{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;font-weight:600;font-size:14px;border:1.5px solid transparent;white-space:nowrap;font-family:inherit;line-height:1.2}
+.ms-chip svg{width:17px;height:17px}
+.ms-chip.ok{background:#1f8a5b;color:#fff}button.ms-chip.ok{cursor:pointer}button.ms-chip.ok:hover{background:#17724a}
+.ms-chip.wait{background:var(--surface-2,#f1f3f2);color:var(--muted)}
+.ms-chip.mark{background:transparent;color:#1f8a5b;border-color:#1f8a5b;cursor:pointer}.ms-chip.mark:hover{background:#1f8a5b;color:#fff}
+.ms-chip.mark.late{color:#b26a00;border-color:#e0a030}.ms-chip.mark.late:hover{background:#e0a030;color:#fff}
+.ms-chip:disabled{opacity:.6;cursor:wait}
+.ms-miss{grid-column:3;justify-self:center;margin-top:-6px;font-size:11.5px;color:#b26a00}
+.ms-note{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;padding:9px 12px;border-radius:10px;background:var(--surface-2,#f1f6f3);font-size:13.5px;color:var(--ink)}
+.ms-note svg{flex:none;margin-top:2px}
+.ms-fs{border:0;margin:0;padding:0;min-width:0}.ms-fs:disabled{opacity:.7}
+.wp-yes.home{color:#1f6fb2}
+:root[data-theme="dark"] .ms-row.jamaat,:root[data-theme="dark"] .ms-row.manual{background:rgba(46,180,120,.1)}
+@media (max-width:560px){.ms-row{gap:9px;padding:8px 8px 8px 8px}.ms-ico{width:36px;height:36px}.ms-name b{font-size:15px}.ms-chip{padding:7px 12px;font-size:13px}}

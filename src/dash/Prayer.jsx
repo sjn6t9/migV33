@@ -2,9 +2,9 @@
    person's city, beside the jamaat time of their own mosque (which they set themselves). From 5 minutes before a jamaat a
    sound plays every 30 seconds until they press "আমি নামাজ পড়বো". */
 import React from "react";
-import { LuSave, LuVolume2, LuVolumeX, LuMoonStar, LuSun, LuMoon, LuCheck, LuX, LuChevronLeft, LuChevronRight, LuUsers } from "react-icons/lu";
+import { LuSave, LuVolume2, LuVolumeX, LuMoonStar, LuSun, LuMoon, LuCheck, LuX, LuChevronLeft, LuChevronRight, LuUsers, LuSunrise, LuSunset, LuSunDim, LuHouse, LuHourglass, LuCircleCheck, LuLock } from "react-icons/lu";
 import { Avatar, IdName, Loader, Wait } from "../ui.jsx";
-import { openModal } from "../actions.js";
+import { openModal, confirmBox } from "../actions.js";
 import { store } from "../store.js";
 import { act } from "../actions.js";
 import { tone } from "../sound.js";
@@ -74,9 +74,14 @@ export function PrayerTimes() {
     return () => clearTimeout(t);
   }, [JSON.stringify(f)]);
   const city = CITIES.find(c => c[0] === f.city) || CITIES[0];
+  const role = (store.S.users || []).find(x => x.id === store.S.session)?.role, locked = role === "staff" && !!j0.office;
   return <div className="salah">
     <div className="ec-head"><div><h2 data-notr>নামাজের সময়সূচি</h2><p className="muted small" data-notr>আজকের নামাজের সময় ({city[1]}) এবং আপনার মসজিদের জামাতের সময়। জামাতের ৫ মিনিট আগে থেকে ৩০ সেকেন্ড পর পর সাউন্ড হবে, "আমি নামাজ পড়বো" চাপলে বন্ধ হবে।</p></div></div>
-    <div className="card">
+    <MySalah T={T} />
+    <div className="card mt16">
+      {locked && <p className="ms-note" data-notr><LuLock /> জামাতের সময় অফিস থেকে (Admin{j0.setBy ? `: ${j0.setBy}` : ""}) দেওয়া হয়েছে, আপনার জন্য অটো সেট আছে। আপনি শুধু সাউন্ড চালু/বন্ধ করতে পারবেন।</p>}
+      {role === "admin" && <p className="ms-note" data-notr>এখানে দেওয়া জামাতের সময় অফিসের সব Admin ও Staff-এর জন্য অটো সেট হয়ে যাবে।</p>}
+      <fieldset className="ms-fs" disabled={locked}>
       <div className="salah-top"><label className="small" data-notr>শহর <select value={f.city} onChange={e => setF({ ...f, city: e.target.value })}>{CITIES.map(c => <option key={c[0]} value={c[0]}>{c[1]}</option>)}</select></label>
         <span className="muted small" data-notr>সূর্যোদয় {hm(T.sunrise)}</span></div>
       <div className="tbl"><table className="salah-tbl"><thead><tr><th data-notr>ওয়াক্ত</th><th data-notr>শুরুর সময়</th><th data-notr>মসজিদের জামাত</th></tr></thead><tbody>
@@ -93,6 +98,8 @@ export function PrayerTimes() {
       </tbody></table></div>
       <div className="fgrid mt12">
         <label className="field"><span className="lbl" data-notr>মসজিদের নাম</span><input type="text" value={f.mosque} onChange={e => setF({ ...f, mosque: e.target.value })} maxLength={80} placeholder="যেমন: বায়তুল মোকাররম" data-notr /></label>
+      </div></fieldset>
+      <div className="fgrid mt8">
         <label className="row6 small" style={{ alignSelf: "end" }}><input type="checkbox" checked={f.sound} onChange={e => setF({ ...f, sound: e.target.checked })} /> {f.sound ? <LuVolume2 /> : <LuVolumeX />} <span data-notr>জামাতের আগে সাউন্ড</span></label>
       </div>
       <div className="row tight mt14"><button className="btn pri" onClick={save} disabled={busy}><LuSave /> <span data-notr>জামাতের সময় সেভ করুন</span></button>
@@ -101,6 +108,40 @@ export function PrayerTimes() {
       <p className="muted small mt8" data-notr>{web ? <>সময়ের সূত্র: <a href={web.source} target="_blank" rel="noopener noreferrer">muslimbangla.com</a> (আজকের সময়সূচি)।</> : "muslimbangla.com থেকে এখন সময় আনা যায়নি, তাই সময় এখানে হিসাব করা হয়েছে: ইসলামিক ফাউন্ডেশন বাংলাদেশের পদ্ধতি (ফজর ও এশা ১৮°, আসর হানাফি), ১-২ মিনিট পার্থক্য হতে পারে।"} সাউন্ডের জন্য প্যানেলটা খোলা রাখুন এবং একবার পেজে ক্লিক করুন।</p>
     </div>
     {["admin", "staff"].includes((store.S.users || []).find(x => x.id === store.S.session)?.role) && <WhoPrayed T={T} />}
+  </div>;
+}
+
+
+/* "আজ কোন ওয়াক্ত পড়েছি": each prayer of today with its state. A prayer said at home (Fajr / Isha …) is marked here by hand
+   once its time has started (last night's Isha until today's Fajr); a hand mark can be taken back, a jamaat one cannot. */
+const PICON = { fajr: LuSunrise, dhuhr: LuSun, asr: LuSunDim, maghrib: LuSunset, isha: LuMoonStar };
+function MySalah({ T }) {
+  const S = store.S, [, tick] = React.useState(0), [busy, setBusy] = React.useState("");
+  React.useEffect(() => { const i = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(i); }, []);
+  const n = bdNow(), j = J(), done = new Set(S.mySalah || []), man = new Set(S.mySalahManual || []), xp = !!(S.users || []).find(x => x.id === S.session)?.idc || S.users?.find(x => x.id === S.session)?.role === "agent";
+  const ends = { fajr: T.sunrise, dhuhr: T.asr, asr: T.maghrib, maghrib: T.isha, isha: T.fajr + 1440 }, night = n.min < T.fajr;
+  const mark = async (k, on, y) => { setBusy(k); await act("prayer.mark", { p: k, on, yesterday: !!y }); setBusy(""); };
+  const rows = PRAYERS.map(([k, name]) => {
+    const y = k === "isha" && night, st = y ? (S.myIshaY || "") : done.has(k) ? (man.has(k) ? "manual" : "jamaat") : "";
+    const started = y || n.min >= T[k] - 1, nm = k === "dhuhr" && n.friday && j.jumuah ? "জুমা" : name;
+    const state = st ? st : !started ? "later" : n.min < ends[k] ? "now" : "late";
+    return { k, nm: y ? "এশা (গত রাত)" : nm, at: T[k], y, state };
+  });
+  const cnt = rows.filter(r => r.state === "jamaat" || r.state === "manual").length;
+  return <div className="card ms" data-notr>
+    <div className="row between wrap ms-head"><h3 className="row6"><LuCircleCheck /> আজ কোন ওয়াক্ত পড়েছি</h3>
+      <span className="ms-count"><b className="num">{bnN(cnt)}</b>/{bnN(5)} ওয়াক্ত</span></div>
+    <p className="muted small">বাসায় বা অন্য কোথাও পড়লে (যেমন ফজর/এশা) ওয়াক্ত শুরু হওয়ার পর এখানে "পড়েছি" চাপুন{xp ? ", প্রতি ওয়াক্তে +৫০০ XP" : ""}। ভুল হলে নিজের দেওয়া চিহ্ন আবার চেপে তুলে দিতে পারবেন।</p>
+    <ul className="ms-list">{rows.map(r => { const I = PICON[r.k]; return <li key={r.k} className={`ms-row ${r.state}`}>
+      <span className={`ms-ico ${r.k}`}><I /></span>
+      <span className="ms-name"><b>{r.nm}</b><small className="num">{r.y ? "ফজরের আগ পর্যন্ত" : hm(r.at)}</small></span>
+      {r.state === "jamaat" ? <span className="ms-chip ok"><LuCheck /> পড়েছি · জামাতে</span>
+        : r.state === "manual" ? <button type="button" className="ms-chip ok" disabled={busy === r.k} title="চিহ্ন তুলে দিতে চাপুন"
+            onClick={() => confirmBox(`${r.nm}-এর "পড়েছি" চিহ্ন তুলে দেবেন?${xp ? " এর ৫০০ XP-ও বাদ যাবে।" : ""}`, () => mark(r.k, false, r.y), "তুলে দিন")}><LuHouse /> পড়েছি</button>
+        : r.state === "later" ? <span className="ms-chip wait"><LuHourglass /> আসছে</span>
+        : <button type="button" className={`ms-chip mark${r.state === "late" ? " late" : ""}`} disabled={busy === r.k} onClick={() => mark(r.k, true, r.y)}>{busy === r.k ? "…" : <><LuCheck /> পড়েছি</>}</button>}
+      {r.state === "late" && <small className="ms-miss">পড়া হয়নি?</small>}
+    </li>; })}</ul>
   </div>;
 }
 
@@ -165,13 +206,13 @@ function WhoPrayed({ T }) {
     <div className="sr-nav mt8"><button type="button" className="btn sm" onClick={() => shift(-1)} disabled={!d}><LuChevronLeft /> Previous day</button>
       <b className="sr-when" data-notr>{isToday ? "আজ · " : ""}{label}</b>
       <button type="button" className="btn sm" onClick={() => shift(1)} disabled={!d || isToday}>Next day <LuChevronRight /></button></div>
-    <p className="muted small mt8" data-notr>যারা জামাতের সময় "আমি নামাজ পড়বো" চেপেছে তাদের পাশে ✓ আর চাপার সময়; ওয়াক্ত শেষ হয়ে গেলে যারা চাপেনি তাদের পাশে ✗। {admin ? "নামে ক্লিক করলে সেদিন কোন কাজে কত XP পেয়েছে তা দেখা যাবে।" : "নিজের নামে ক্লিক করলে সেদিনের XP দেখা যাবে।"}</p>
+    <p className="muted small mt8" data-notr>যারা জামাতের সময় "আমি নামাজ পড়বো" চেপেছে তাদের পাশে ✓, আর যারা বাসায় পড়ে নিজে "পড়েছি" দিয়েছে তাদের পাশে ঘরের চিহ্ন, সাথে সময়; ওয়াক্ত শেষ হয়ে গেলে যারা চাপেনি তাদের পাশে ✗। {admin ? "নামে ক্লিক করলে সেদিন কোন কাজে কত XP পেয়েছে তা দেখা যাবে।" : "নিজের নামে ক্লিক করলে সেদিনের XP দেখা যাবে।"}</p>
     {<Wait ready={!(!d)} className="mt12">{() => (!list.length ? <p className="muted mt12" data-notr>কেউ নেই।</p> :
     <div className="tbl mt8"><table className="wp-tbl"><thead><tr><th data-notr>নাম</th>{SLOTS.map(([k, l]) => <th key={k} data-notr>{k === "dhuhr" && fri ? "জুমা" : l}<small className="num">{bnN(count(k))}/{bnN(list.length)}</small></th>)}</tr></thead>
       <tbody>{list.map(r => <tr key={r.id}>
         <td>{(() => { const inner = <><Avatar name={r.name} src={r.photo} size={30} gold={r.idc?.goldUntil} />{r.idc ? <IdName name={r.name} idc={r.idc} compact title={false} /> : <b data-notr>{r.name}</b>}</>;
           return admin || r.id === store.S.session ? <button type="button" className="xp-link wp-who" onClick={() => openModal("xpDay", { id: r.id })}>{inner}</button> : <span className="wp-who">{inner}</span>; })()}</td>
-        {SLOTS.map(([k, l]) => { const s = state(r, k); return <td key={k} className={`wp-c ${s}`} data-l={k === "dhuhr" && fri ? "জুমা" : l}>{s === "yes" ? <span className="wp-yes"><LuCheck /><small className="num">{t12(r.done[k].t)}</small></span> : s === "no" ? <span className="wp-no" title="পড়েনি"><LuX /></span> : s === "now" ? <span className="wp-now" data-notr>চলছে</span> : <span className="muted">—</span>}</td>; })}
+        {SLOTS.map(([k, l]) => { const s = state(r, k); return <td key={k} className={`wp-c ${s}`} data-l={k === "dhuhr" && fri ? "জুমা" : l}>{s === "yes" ? <span className={`wp-yes${r.done[k].m ? " home" : ""}`} title={r.done[k].m ? "নিজে চিহ্ন দিয়েছে (বাসায়/অন্য কোথাও)" : "জামাতে"}>{r.done[k].m ? <LuHouse /> : <LuCheck />}<small className="num">{t12(r.done[k].t)}</small></span> : s === "no" ? <span className="wp-no" title="পড়েনি"><LuX /></span> : s === "now" ? <span className="wp-now" data-notr>চলছে</span> : <span className="muted">—</span>}</td>; })}
       </tr>)}</tbody></table></div>)}</Wait>}
   </div>;
 }
