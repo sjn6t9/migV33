@@ -13,6 +13,7 @@ import { Empty, useDayView } from "../ui.jsx";
 import { COUNTRIES, MIDDLE_EAST, ASIA, EUROPE } from "../constants.js";
 import { xlsx } from "../receipt.js";
 import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
+import { bhcItemOf } from "./Stamp.jsx";
 
 export const passports = () => store.S.passports || [];
 /* the passports of one entry list: "bmet", "ksa" or "fiji" */
@@ -53,9 +54,30 @@ export const fillKsaFrom = p => { const I = p.info || {}, B = p.bmet || {};
 export const ppLine = p => `1 ${p.country.toUpperCase()} PP (${p.passport}) · ${p.name}`;
 const fdate = iso => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
+/* the agent a BMET entry is written under: a registered agent, or a Ref. that is not the worker's own name (Self) */
+const agKey = p => p.agentId ? `a:${p.agentId}` : p.ref && p.ref.trim().toLowerCase() !== String(p.name || "").trim().toLowerCase() ? `r:${p.ref.trim().toLowerCase()}` : "";
+/* the day a passport's BMET clearance was approved (the newest approved file of that passport) */
+export function approvedOn(pp) {
+  const n = ppNo(pp), ws = new Set((store.S.workers || []).filter(w => ppNo(w.passport) === n).map(w => w.id)); let best = "";
+  for (const c of store.S.clearances || []) if (ws.has(c.workerId) && c.status === "approved") { const h = [...(c.history || [])].reverse().find(x => x.s === "approved"); const at = h?.at || c.updated || c.at || ""; if (at > best) best = at; }
+  return best;
+}
+function agentInfo(key, list) {
+  if (key.startsWith("a:")) { const u = (store.S.users || []).find(x => x.id === key.slice(2)) || {}, A = u.agent || {};
+    return { name: A.business || u.name || "", fullName: u.name || "", agency: A.ownName && A.ownName !== A.business ? A.ownName : "", mobile: A.phone || u.phone || "", email: u.email || "", address: [A.address, A.district].filter(Boolean).join(", ") }; }
+  const nm = list[0]?.ref || "", b = (store.S.agentBook || []).find(x => x.name.trim().toLowerCase() === key.slice(2)) || {};
+  return { name: b.name || nm, fullName: b.fullName || "", agency: b.agency || "", mobile: b.mobile || "", email: b.email || "", address: b.address || "" };
+}
+
 export function PassportEntry({ title } = {}) {
-  const [q, setQ] = React.useState(""); const [edit, setEdit] = React.useState(null); const [n, setN] = React.useState(50);
-  const mine = passports().filter(inList("bmet")), list0 = mine.filter(ppMatch(q));
+  const [q, setQ] = React.useState(""); const [edit, setEdit] = React.useState(null); const [n, setN] = React.useState(50); const [ag, setAg] = React.useState("");
+  const all = passports().filter(inList("bmet"));
+  // Agent: the agents with passports here, and, when one is chosen, only that agent's passports with the approval date
+  const agOpts = React.useMemo(() => { const m = new Map(); for (const p of all) { const k = agKey(p); if (!k) continue; const o = m.get(k) || { k, name: p.ref || "", n: 0 }; o.n++; m.set(k, o); }
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name)); }, [all]);
+  const mine = ag ? all.filter(p => agKey(p) === ag) : all, list0 = mine.filter(ppMatch(q)), agi = ag ? agentInfo(ag, mine) : null;
+  const pdf = async () => { const { agentPassportsPdf } = await import("../agentPpPdf.js");
+    await agentPassportsPdf(agi, list0.map(p => { const a = approvedOn(p.passport); return { name: p.name, passport: p.passport, regNo: p.bmet?.regNo || "", country: p.country, approved: a ? fdate(a) : "" }; })); };
   const dv = useDayView(list0, p => p.at, { min: 30, off: !!q, label: "passports" }), list = dv.list; // day by day; a search looks through every day
   const miss = mine.filter(p => !p.bmet?.regNo).length; const [filling, setFilling] = React.useState(false);
   const fill = async () => { setFilling(true); await act("admin.passport", { op: "raimsFill" }); setTimeout(() => setFilling(false), 4000); };
@@ -64,18 +86,26 @@ export function PassportEntry({ title } = {}) {
     <div className="ec-head"><div><h2>{title || "Passport entry"}</h2><p className="muted small">Enter passports once; use them in BMET clearance applications, money receipts and account entries. A Ref. that is one of our agents lets that agent use the passport too.</p></div></div>
     <PassportForm />
     <div className="ec-tools mt14">
-      <b>{`Passports (${mine.length})`}</b><span className="grow" />
+      <b>{`Passports (${mine.length})`}</b>
+      <select className="pp-agsel" value={ag} onChange={e => { setAg(e.target.value); setN(50); }} aria-label="Agent"><option value="">All agents</option>
+        {agOpts.map(o => <option key={o.k} value={o.k}>{`${o.name} (${o.n})`}</option>)}</select>
+      <span className="grow" />
       <label className="ec-search mr-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setN(50); }} placeholder="Search name, passport number, country or Ref." aria-label="Search passports" /><LuSearch /></label>
       {miss > 0 && store.S.raims?.saved && <button className="btn soft" disabled={filling} onClick={fill} title="Reads BMET Reg. No, BIO Finger, Availability, NID and Date of Birth from RAIMS Pre EC Check"><LuRefreshCw /> {`Fill from RAIMS (${miss})`}</button>}
       <button className="btn" disabled={!list.length} onClick={exportXlsx}><LuFileSpreadsheet /> Excel</button>
+      {agi && <button className="btn" disabled={!list0.length} onClick={pdf}><LuFileText /> PDF</button>}
     </div>
+    {agi && <div className="pp-agcard" data-notr><b>{agi.name}</b>
+      {[["Full name", agi.fullName], ["Agency", agi.agency], ["Mobile", agi.mobile], ["E-mail", agi.email], ["Address", agi.address]].filter(([, v]) => v).map(([l, v]) => <span key={l}><i>{l}:</i> {v}</span>)}
+      <span><i>Passports:</i> {mine.length} · <i>Approved:</i> {mine.filter(p => approvedOn(p.passport)).length}</span></div>}
     <div className="mt8">{dv.bar}</div>
-    {list.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Full name</th><th>Passport No.</th><th>BMET Reg. No</th><th>BIO Finger</th><th>Availability</th><th>NID</th><th>Date of Birth</th><th>Country</th><th>Male/Female</th><th>Ref.</th><th>Added</th><th>Actions</th></tr></thead><tbody>
+    {list.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Full name</th><th>Passport No.</th><th>BMET Reg. No</th>{agi ? <th>Approved</th> : <><th>BIO Finger</th><th>Availability</th></>}<th>NID</th><th>Date of Birth</th><th>Country</th><th>Male/Female</th><th>Ref.</th><th>Added</th><th>Actions</th></tr></thead><tbody>
       {list.slice(0, n).map((p, i) => edit === p.id ? <EditRow key={p.id} p={p} onDone={() => setEdit(null)} /> : <tr key={p.id}>
         <td>{i + 1}</td><td className="b" data-notr>{p.name}{p.bmet?.nameBn && p.bmet.nameBn !== p.name && <div className="muted small">{p.bmet.nameBn}</div>}</td><td className="num ec-ref" data-notr>{p.passport}</td>
         <td className="num" data-notr>{p.bmet?.regNo || "—"}</td>
+        {agi ? <td>{(() => { const a = approvedOn(p.passport); return a ? <span className="ec-badge s-approved">{fdate(a)}</span> : <span className="muted small">Not yet</span>; })()}</td> : <>
         <td>{p.bmet?.finger ? <span className={`ec-badge ${/success/i.test(p.bmet.finger) ? "s-approved" : "s-rejected"}`}>{p.bmet.finger}</span> : "—"}</td>
-        <td>{p.bmet?.available ? <span className={`ec-badge ${/^available/i.test(p.bmet.available) ? "s-approved" : "s-rejected"}`}>{p.bmet.available}</span> : "—"}</td>
+        <td>{p.bmet?.available ? <span className={`ec-badge ${/^available/i.test(p.bmet.available) ? "s-approved" : "s-rejected"}`}>{p.bmet.available}</span> : "—"}</td></>}
         <td className="num" data-notr>{p.bmet?.nid || "—"}</td><td className="num nowrap" data-notr>{p.bmet?.dob || "—"}</td><td>{p.country}</td><td>{p.gender}</td><td data-notr>{p.ref || "—"}</td>
         <td className="num small">{fdate(p.at)}<div className="muted">{p.by}</div></td>
         <td><div className="row6 nowrap pp-acts">
@@ -110,7 +140,13 @@ function Fields({ v, set, idx, lookup }) {
   return <>
     <Field label="Country"><CountrySelect value={v.country} onChange={c => set({ country: c })} /></Field>
     <Field label="Passport number"><div className="preec-pp"><input type="text" value={v.passport} onChange={e => { const no = e.target.value.toUpperCase(), k = lookup && !findPP(no, "bmet") && findOther(no, "bmet");
+        const b = lookup && !findPP(no, "bmet") && !k && bhcItemOf(no);
         if (k && k.id !== v.from) { const F = fillBmetFrom(k); set({ ...F, passport: no, country: F.country || v.country, from: k.id }); toast(`Filled from ${ppListNames(k) || "the passport list"}. Check and change anything you need — the agent here can be a different one.`); }
+        else if (b && v.from !== "bhc:" + ppNo(no)) { // Mail to BHC › Workers mailed: name, agent / Ref., Pre EC details, work permit and company
+          const ag = (store.S.users || []).find(u => u.id === b.agentId && u.role === "agent"), c = b.company || {};
+          set({ passport: no, from: "bhc:" + ppNo(no), name: b.name || v.name, country: v.country || "Fiji", ref: ag ? (ag.agent?.business || ag.name) : b.ref || v.ref, agentId: ag ? ag.id : "",
+            bmet: { ...(v.bmet || {}), ...(b.bmet || {}) }, job: { ...(v.job || {}), visaNo: b.wp || "", company: c.name || "", companyAddress: c.address || "", companyMobile: c.phone || "" } });
+          toast("Filled from Mail to BHC › Workers mailed (name, Agent / Ref., work permit, company and Pre EC details). Check and change anything you need."); }
         else set({ passport: no, ...(!k && v.from ? { from: "" } : {}) }); }} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} />
       {store.S.raimsReady && <button type="button" className="btn sm" disabled={busy} title="Fill from RAIMS Pre EC Check" onClick={fill}><LuShieldCheck /> {busy ? "…" : "Pre EC"}</button>}</div></Field>
     {!ready ? <p className="full muted small pp-wait">Choose the country and enter the passport number — the other fields for that country then show here.</p> : <>

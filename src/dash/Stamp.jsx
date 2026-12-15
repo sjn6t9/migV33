@@ -45,10 +45,18 @@ export function knownPhone(employer) {
 const agentsAll = () => (store.S.users || []).filter(x => x.role === "agent");
 const agName = a => a.agent?.business || a.name;
 const findAg = t => agentsAll().find(a => agName(a).trim().toLowerCase() === String(t || "").trim().toLowerCase());
+/* Mail to BHC › Workers mailed: the newest letter's line for a passport (agent / Ref., work permit, company, Pre EC details) */
+export function bhcItemOf(pp) {
+  const k = ppKey(pp); if (k.length < 6) return null;
+  for (const L of store.S.bhc?.letters || []) { const it = (L.items || []).find(x => ppKey(x.passport) === k); if (it) return it; }
+  return null;
+}
+const fromBhc = it => { const c = it.company || {}, B = it.bmet || {};
+  return { name: String(it.name || "").toUpperCase(), visaNo: String(it.wp || "").toUpperCase(), employer: c.name || "", empAddress: c.address || "", empPhone: c.phone || "", mobile: B.mobile || "", address: shortAddr(B.address) }; };
 function agentOf(pp) {
-  const k = ppKey(pp), w = (store.S.workers || []).find(y => ppKey(y.passport) === k), p = passports().find(y => ppKey(y.passport) === k && (y.lists || []).includes("bmet")) || passports().find(y => ppKey(y.passport) === k);
-  const a = agentsAll().find(x => x.id === (w?.agentId || p?.agentId));
-  return a ? agName(a) : w?.agentName || p?.ref || "";
+  const k = ppKey(pp), w = (store.S.workers || []).find(y => ppKey(y.passport) === k), p = passports().find(y => ppKey(y.passport) === k && (y.lists || []).includes("bmet")) || passports().find(y => ppKey(y.passport) === k), b = bhcItemOf(k);
+  const a = agentsAll().find(x => x.id === (w?.agentId || p?.agentId || b?.agentId));
+  return a ? agName(a) : w?.agentName || p?.ref || b?.ref || "";
 }
 const lastOffice = () => { const t = ST().list[0]; return t?.office ? { ...STAMP_OFFICE, ...t.office } : { ...STAMP_OFFICE }; };
 const NOTICK = { country: false, countryBn: false, count: false, sig: false };
@@ -83,10 +91,11 @@ function StampForm({ init, onDone }) {
   const fill = async r => { // the worker's details: the office's passport entry, then RAIMS Pre EC Check
     const pp = ppKey(r.passport); if (pp.length < 6 || r.filled === pp) return;
     if (v.rows.some(x => x.k !== r.k && ppKey(x.passport) === pp)) return toast(`Passport ${pp} is in the list already.`);
-    const p = passports().find(x => ppKey(x.passport) === pp && (x.lists || []).includes("bmet")) || passports().find(x => ppKey(x.passport) === pp), got = p ? fromEntry(p) : {};
-    const keep = Object.fromEntries(Object.entries(got).filter(([, x]) => x));
-    setRow(r.k, { passport: pp, ...keep, ...(r.agent ? {} : { agent: agentOf(pp) }), filled: pp, pre: p ? "entry" : "" });
-    if (p && !v.country) set({ country: p.country, ...(v.bnAuto ? { countryBn: countryBn(p.country) } : {}) });
+    const p = passports().find(x => ppKey(x.passport) === pp && (x.lists || []).includes("bmet")) || passports().find(x => ppKey(x.passport) === pp), b = bhcItemOf(pp);
+    // the passport entry first; what it lacks comes from Mail to BHC › Workers mailed
+    const keep = { ...Object.fromEntries(Object.entries(b ? fromBhc(b) : {}).filter(([, x]) => x)), ...Object.fromEntries(Object.entries(p ? fromEntry(p) : {}).filter(([, x]) => x)) };
+    setRow(r.k, { passport: pp, ...keep, ...(r.agent ? {} : { agent: agentOf(pp) }), filled: pp, pre: p ? "entry" : b ? "bhc" : "" });
+    const ctry = p?.country || (b ? "Fiji" : ""); if (ctry && !v.country) set({ country: ctry, ...(v.bnAuto ? { countryBn: countryBn(ctry) } : {}) });
     if ((!keep.name || !keep.address || !keep.mobile) && store.S.raimsReady) {
       setRow(r.k, { pre: "…" });
       const x = await act("raims.preEc", { passport: pp, returnee: "no" }, { quiet: true });
@@ -147,8 +156,9 @@ function StampForm({ init, onDone }) {
       const d = toDoc(v, ready.length);
       let bulked = v.bulked; const said = [];
       // BMET Passport Entry: every worker of the stamp, except the passports entered before
-      const pe = await act("admin.passport", { op: "add", list: "bmet", skip: true, rows: ready.map(r => { const ag = (r.agent || "").trim() || agentOf(r.passport), a = findAg(ag);
-        return { name: r.name.trim(), passport: ppKey(r.passport), country: v.country, gender: v.gender || "Male", ...(a ? { agentId: a.id } : { ref: ag }) }; }) }, { quiet: true });
+      const pe = await act("admin.passport", { op: "add", list: "bmet", skip: true, rows: ready.map(r => { const ag = (r.agent || "").trim() || agentOf(r.passport), a = findAg(ag), b = bhcItemOf(r.passport);
+        return { name: r.name.trim(), passport: ppKey(r.passport), country: v.country, gender: v.gender || "Male", mobile: r.mobile || "", ...(a ? { agentId: a.id } : { ref: ag }),
+          ...(b?.bmet ? { bmet: b.bmet } : {}), job: { visaNo: r.visaNo || b?.wp || "", company: r.employer || b?.company?.name || "", companyAddress: r.empAddress || b?.company?.address || "", companyMobile: r.empPhone || b?.company?.phone || "" } }; }) }, { quiet: true });
       if (!pe) return; said.push(pe.added ? `${pe.added} passport(s) entered in BMET Passport Entry` : "every passport was already in BMET Passport Entry");
       if (v.bulk) { // BMET clearance files for the same workers (Add bulk); workers who already have a file are left out
         const b = await act("admin.clearanceBulk", { skipExisting: true, country: v.country, employer: "", visaType: v.visaType, flightDate: "", notes: "",
@@ -202,7 +212,7 @@ function StampForm({ init, onDone }) {
         <span className="bhc-sl">{i + 1}.</span>
         <Field label="Passport No."><div className="preec-pp"><input type="text" value={r.passport} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} onChange={e => setRow(r.k, { passport: e.target.value.toUpperCase(), pre: "" })} onBlur={() => fill(r)} />
           <button type="button" className="btn sm" disabled={r.pre === "…"} title="Fill the details" onClick={() => fill({ ...r, filled: "" })}><LuShieldCheck /> {r.pre === "…" ? "…" : "Fill"}</button></div>
-          {r.pre === "raims" && <span className="small ok-txt">From RAIMS</span>}{r.pre === "entry" && <span className="small ok-txt">From the passport entry</span>}{r.pre === "found" && <span className="small ok-txt">Found in Pre EC</span>}{r.pre === "none" && <span className="small bhc-warn">Not found — type the details</span>}</Field>
+          {r.pre === "raims" && <span className="small ok-txt">From RAIMS</span>}{r.pre === "entry" && <span className="small ok-txt">From the passport entry</span>}{r.pre === "bhc" && <span className="small ok-txt">From Mail to BHC</span>}{r.pre === "found" && <span className="small ok-txt">Found in Pre EC</span>}{r.pre === "none" && <span className="small bhc-warn">Not found — type the details</span>}</Field>
         <Field label="Worker Name"><input type="text" value={r.name} maxLength={120} onChange={e => setRow(r.k, { name: e.target.value.toUpperCase() })} /></Field>
         <Field label="Address (upazila, district)"><input type="text" value={r.address} maxLength={300} placeholder="KERANIGANJ, DHAKA" onChange={e => setRow(r.k, { address: e.target.value.toUpperCase() })} /></Field>
         <Field label="Mobile"><input type="text" value={r.mobile} maxLength={30} placeholder="01XXXXXXXXX" onChange={e => setRow(r.k, { mobile: e.target.value })} /></Field>

@@ -2009,3 +2009,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .qz-c0{color:#1f4f8a}.qz-c1{color:#b25d00}.qz-c2{color:#00796b}.qz-c3{color:#6a1b9a}.qz-c4{color:#ad1457}
 :root[data-theme="dark"] .qz-hadith{color:#e1a6ff}:root[data-theme="dark"] .qz-c0{color:#9cc4ff}:root[data-theme="dark"] .qz-c1{color:#ffc07a}:root[data-theme="dark"] .qz-c2{color:#7fe0d1}:root[data-theme="dark"] .qz-c3{color:#d7a8ff}:root[data-theme="dark"] .qz-c4{color:#ff9ac4}
 @media (max-width:760px){.qz-sep{width:22px;height:22px;margin:0 6px}.qz-sep svg{width:13px;height:13px}.qaza .qz-set>span{padding:0 10px!important}}
+
+/* BMET Passport Entry: one agent's passports */
+.pp-agsel{max-width:260px;padding:7px 10px;border-radius:10px}
+.pp-agcard{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--soft,#eef6f2);border:1px solid var(--line)}
+.pp-agcard b{flex-basis:100%;font-size:17px}.pp-agcard i{font-style:normal;color:var(--muted)}
