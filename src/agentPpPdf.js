@@ -9,10 +9,9 @@ const COLS = [["SL", 64, "l"], ["Full name", 400, "l"], ["Passport No.", 170, "l
 export async function agentPassportsPdf(agent, rows) {
   await fontsReady(); const logo = await loadImg("/brand/logo-w320.webp?v=2");
   const info = [["Full name", agent.fullName], ["Agency", agent.agency], ["Mobile", agent.mobile], ["E-mail", agent.email], ["Address", agent.address]].filter(([, v]) => v && String(v).trim());
-  const top0 = 330 + Math.max(1, Math.ceil(info.length / 2)) * 34 + 96; // first page: header, agent block, totals
+  const top0 = 330 + Math.max(1, Math.ceil(info.length / 2)) * 34 + 30; // first page: header, agent block, totals
   const per0 = Math.floor((PH - 60 - top0 - RH) / RH), per = Math.floor((PH - 60 - 84 - RH) / RH);
   const pages = []; { let i = 0; pages.push(rows.slice(0, per0)); i = per0; while (i < rows.length) { pages.push(rows.slice(i, i + per)); i += per; } }
-  const approved = rows.filter(r => r.approved).length;
   const canvases = pages.map((chunk, pi) => {
     const c = document.createElement("canvas"); c.width = PW; c.height = PH; const g = c.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, PW, PH); let y;
@@ -33,10 +32,7 @@ export async function agentPassportsPdf(agent, rows) {
         g.fillStyle = MUTED; g.font = `600 17px ${F}`; g.fillText(`${l}:`, x, yy); const lw = g.measureText(`${l}: `).width;
         g.fillStyle = INK; g.font = `700 17px ${F}`; g.fillText(clip(g, String(v).replace(/\s+/g, " "), w - lw), x + lw, yy); });
       y += Math.max(1, Math.ceil(info.length / 2)) * 34;
-      [["Passports", rows.length], ["Approved", approved], ["Not approved yet", rows.length - approved]].forEach(([l, v], k) => {
-        const w = (PW - 2 * M - 40) / 3, x = M + k * (w + 20); rr(g, x, y, w, 70, 12); g.fillStyle = k === 1 ? "#e6f6ea" : TINT; g.fill();
-        g.fillStyle = MUTED; g.font = `600 16px ${F}`; g.fillText(l, x + 18, y + 28); g.fillStyle = k === 1 ? GREEN : INK; g.font = `800 26px ${F}`; g.fillText(String(v), x + 18, y + 58); });
-      y += 96;
+      y += 30;
     } else {
       g.fillStyle = GREEN; g.fillRect(0, 0, PW, 8); g.textAlign = "left"; g.fillStyle = INK; g.font = `700 20px ${F}`; g.fillText(clip(g, `${OFFICE.name} · ${agent.name}`, PW - 2 * M - 200), M, 56);
       g.textAlign = "right"; g.fillStyle = MUTED; g.font = `500 17px ${F}`; g.fillText(`Page ${pi + 1} of ${pages.length}`, PW - M, 56); y = 84;
