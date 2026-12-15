@@ -3,7 +3,7 @@
 import { TAGLINE, OFFICE, pdfFromCanvases, saveBlob, loadImg, rr, fitFont, clip, fontsReady, FONT as F, GREEN, DEEP, RED, INK, MUTED, LINE, TINT } from "./receipt.js";
 
 const PW = 1240, PH = 1754, M = 40, RH = 38;
-const COLS = [["SL", 64, "l"], ["Full name", 400, "l"], ["Passport No.", 170, "l"], ["BMET Reg. No", 190, "l"], ["Country", 160, "l"], ["Approved", 176, "l"]];
+const COLS = [["SL", 64, "l"], ["Full name", 400, "l"], ["Passport No.", 170, "l"], ["Mobile", 190, "l"], ["Country", 160, "l"], ["Approved", 176, "l"]];
 
 /** agent: { name, fullName, mobile, email, address, agency }; rows: [{ name, passport, regNo, country, approved }] */
 export async function agentPassportsPdf(agent, rows) {
@@ -25,6 +25,7 @@ export async function agentPassportsPdf(agent, rows) {
       g.textAlign = "left"; g.fillStyle = MUTED; g.font = `600 18px ${F}`; g.fillText("Agent", M, 232);
       g.fillStyle = INK; fitFont(g, agent.name, 760, 34, 800); g.fillText(clip(g, agent.name, 760), M, 274);
       g.textAlign = "right"; g.fillStyle = MUTED; g.font = `500 18px ${F}`;
+      if (agent.period) { g.fillStyle = INK; g.font = `700 18px ${F}`; g.fillText(agent.period, PW - M, 236); g.fillStyle = MUTED; g.font = `500 18px ${F}`; }
       g.fillText(`Printed: ${new Date().toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`, PW - M, 274);
       // the agent's details, two to a line
       y = 318; g.textAlign = "left";
@@ -47,7 +48,7 @@ export async function agentPassportsPdf(agent, rows) {
     const base = pi === 0 ? 0 : per0 + (pi - 1) * per;
     chunk.forEach((r, k) => {
       g.fillStyle = k % 2 ? "#f6f8f7" : "#fff"; g.fillRect(M, y, TW, RH); g.strokeStyle = LINE; g.lineWidth = 1; g.strokeRect(M, y, TW, RH);
-      const cells = [`${base + k + 1}.`, r.name, r.passport, r.regNo || "—", r.country || "", r.approved || "Not yet"];
+      const cells = [`${base + k + 1}.`, r.name, r.passport, r.mobile || "—", r.country || "", r.approved || "Not yet"];
       let cx = M; cells.forEach((v, ci) => { const w = COLS[ci][1];
         g.fillStyle = ci === 5 ? (r.approved ? GREEN : MUTED) : INK; g.font = `${ci === 1 || ci === 2 || (ci === 5 && r.approved) ? 700 : 500} 16px ${F}`;
         g.fillText(clip(g, String(v), w - 20), cx + 10, y + 25); cx += w; });

@@ -70,14 +70,19 @@ function agentInfo(key, list) {
 }
 
 export function PassportEntry({ title } = {}) {
-  const [q, setQ] = React.useState(""); const [edit, setEdit] = React.useState(null); const [n, setN] = React.useState(50); const [ag, setAg] = React.useState("");
+  const [q, setQ] = React.useState(""); const [edit, setEdit] = React.useState(null); const [n, setN] = React.useState(50); const [ag, setAg] = React.useState(""), [from, setFrom] = React.useState(""), [to, setTo] = React.useState("");
   const all = passports().filter(inList("bmet"));
   // Agent: the agents with passports here, and, when one is chosen, only that agent's passports with the approval date
   const agOpts = React.useMemo(() => { const m = new Map(); for (const p of all) { const k = agKey(p); if (!k) continue; const o = m.get(k) || { k, name: p.ref || "", n: 0 }; o.n++; m.set(k, o); }
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name)); }, [all]);
-  const mine = ag ? all.filter(p => agKey(p) === ag) : all, list0 = mine.filter(ppMatch(q)), agi = ag ? agentInfo(ag, mine) : null;
+  // one agent: a date range picks the passports approved on those days (Date by Date)
+  const bdDay = iso => iso ? new Date(Date.parse(iso) + 6 * 3600e3).toISOString().slice(0, 10) : "";
+  const inRange = p => { if (!ag || (!from && !to)) return true; const d = bdDay(approvedOn(p.passport)); return !!d && (!from || d >= from) && (!to || d <= to); };
+  const mine = ag ? all.filter(p => agKey(p) === ag) : all, list0 = mine.filter(ppMatch(q)).filter(inRange), agi = ag ? agentInfo(ag, mine) : null;
+  const mob = p => p.bmet?.mobile || p.mobile || "";
   const pdf = async () => { const { agentPassportsPdf } = await import("../agentPpPdf.js");
-    await agentPassportsPdf(agi, list0.map(p => { const a = approvedOn(p.passport); return { name: p.name, passport: p.passport, regNo: p.bmet?.regNo || "", country: p.country, approved: a ? fdate(a) : "" }; })); };
+    await agentPassportsPdf({ ...agi, period: from || to ? `Approved: ${from ? fdate(from) : "Start"} – ${to ? fdate(to) : "Today"}` : "" },
+      list0.map(p => { const a = approvedOn(p.passport); return { name: p.name, passport: p.passport, mobile: mob(p), country: p.country, approved: a ? fdate(a) : "" }; })); };
   const dv = useDayView(list0, p => p.at, { min: 30, off: !!q, label: "passports" }), list = dv.list; // day by day; a search looks through every day
   const miss = mine.filter(p => !p.bmet?.regNo).length; const [filling, setFilling] = React.useState(false);
   const fill = async () => { setFilling(true); await act("admin.passport", { op: "raimsFill" }); setTimeout(() => setFilling(false), 4000); };
@@ -87,7 +92,7 @@ export function PassportEntry({ title } = {}) {
     <PassportForm />
     <div className="ec-tools mt14">
       <b>{`Passports (${mine.length})`}</b>
-      <select className="pp-agsel" value={ag} onChange={e => { setAg(e.target.value); setN(50); }} aria-label="Agent"><option value="">All agents</option>
+      <select className="pp-agsel" value={ag} onChange={e => { setAg(e.target.value); setN(50); if (!e.target.value) { setFrom(""); setTo(""); } }} aria-label="Agent"><option value="">All agents</option>
         {agOpts.map(o => <option key={o.k} value={o.k}>{`${o.name} (${o.n})`}</option>)}</select>
       <span className="grow" />
       <label className="ec-search mr-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setN(50); }} placeholder="Search name, passport number, country or Ref." aria-label="Search passports" /><LuSearch /></label>
@@ -97,13 +102,16 @@ export function PassportEntry({ title } = {}) {
     </div>
     {agi && <div className="pp-agcard" data-notr><b>{agi.name}</b>
       {[["Full name", agi.fullName], ["Agency", agi.agency], ["Mobile", agi.mobile], ["E-mail", agi.email], ["Address", agi.address]].filter(([, v]) => v).map(([l, v]) => <span key={l}><i>{l}:</i> {v}</span>)}
-      <span><i>Passports:</i> {mine.length} · <i>Approved:</i> {mine.filter(p => approvedOn(p.passport)).length}</span></div>}
+      <span><i>Passports:</i> {mine.length} · <i>Approved:</i> {mine.filter(p => approvedOn(p.passport)).length}</span>
+      <span className="pp-range"><i>Approved from</i><input type="date" value={from} max={to || undefined} onChange={e => { setFrom(e.target.value); setN(50); }} aria-label="Approved from" />
+        <i>to</i><input type="date" value={to} min={from || undefined} onChange={e => { setTo(e.target.value); setN(50); }} aria-label="Approved to" />
+        {(from || to) && <><b className="pp-rn">{list0.length} passport(s)</b><button type="button" className="btn sm link" onClick={() => { setFrom(""); setTo(""); }}><LuX /> Clear</button></>}</span></div>}
     <div className="mt8">{dv.bar}</div>
-    {list.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Full name</th><th>Passport No.</th><th>BMET Reg. No</th>{agi ? <th>Approved</th> : <><th>BIO Finger</th><th>Availability</th></>}<th>NID</th><th>Date of Birth</th><th>Country</th><th>Male/Female</th><th>Ref.</th><th>Added</th><th>Actions</th></tr></thead><tbody>
+    {list.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Full name</th><th>Passport No.</th><th>{agi ? "Mobile" : "BMET Reg. No"}</th>{agi ? <th>Approved</th> : <><th>BIO Finger</th><th>Availability</th></>}<th>NID</th><th>Date of Birth</th><th>Country</th><th>Male/Female</th><th>Ref.</th><th>Added</th><th>Actions</th></tr></thead><tbody>
       {list.slice(0, n).map((p, i) => edit === p.id ? <EditRow key={p.id} p={p} onDone={() => setEdit(null)} /> : <tr key={p.id}>
         <td>{i + 1}</td><td className="b" data-notr>{p.name}{p.bmet?.nameBn && p.bmet.nameBn !== p.name && <div className="muted small">{p.bmet.nameBn}</div>}</td><td className="num ec-ref" data-notr>{p.passport}</td>
-        <td className="num" data-notr>{p.bmet?.regNo || "—"}</td>
-        {agi ? <td>{(() => { const a = approvedOn(p.passport); return a ? <span className="ec-badge s-approved">{fdate(a)}</span> : <span className="muted small">Not yet</span>; })()}</td> : <>
+        <td className="num nowrap" data-notr>{agi ? mob(p) || "—" : p.bmet?.regNo || "—"}</td>
+        {agi ? <td className="nowrap">{(() => { const a = approvedOn(p.passport); return a ? <span className="ec-badge s-approved nowrap">{fdate(a)}</span> : <span className="muted small">Not yet</span>; })()}</td> : <>
         <td>{p.bmet?.finger ? <span className={`ec-badge ${/success/i.test(p.bmet.finger) ? "s-approved" : "s-rejected"}`}>{p.bmet.finger}</span> : "—"}</td>
         <td>{p.bmet?.available ? <span className={`ec-badge ${/^available/i.test(p.bmet.available) ? "s-approved" : "s-rejected"}`}>{p.bmet.available}</span> : "—"}</td></>}
         <td className="num" data-notr>{p.bmet?.nid || "—"}</td><td className="num nowrap" data-notr>{p.bmet?.dob || "—"}</td><td>{p.country}</td><td>{p.gender}</td><td data-notr>{p.ref || "—"}</td>

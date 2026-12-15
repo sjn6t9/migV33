@@ -2014,3 +2014,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .pp-agsel{max-width:260px;padding:7px 10px;border-radius:10px}
 .pp-agcard{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--soft,#eef6f2);border:1px solid var(--line)}
 .pp-agcard b{flex-basis:100%;font-size:17px}.pp-agcard i{font-style:normal;color:var(--muted)}
+.pp-range{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;flex-basis:100%;margin-top:4px}
+.pp-range input{padding:5px 8px;border-radius:8px;border:1px solid var(--line);font:inherit}.pp-rn{color:var(--brand,#0b5d3a)}
+.ec-badge.nowrap,td.nowrap{white-space:nowrap}
