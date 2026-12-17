@@ -1,12 +1,29 @@
 import React from "react";
-import { LuLayoutDashboard, LuBuilding2, LuPlus, LuBriefcase, LuUsers, LuPackage, LuBell, LuPencil, LuPause, LuPlay, LuCircleX, LuRotateCcw } from "react-icons/lu";
+import { LuLayoutDashboard, LuBuilding2, LuPlus, LuBriefcase, LuUsers, LuPackage, LuBell, LuPencil, LuPause, LuPlay, LuCircleX, LuRotateCcw, LuUpload, LuFileCheck, LuPaperclip } from "react-icons/lu";
 import { store, commit, appsFor, fdate, num, unread, COUNTRIES, CATS, TYPES, BENEFITS, STAGES, LABEL } from "../store.js";
-import { toast, formData, setTab, act } from "../actions.js";
+import { toast, formData, setTab, act, readUpload } from "../actions.js";
 import { Rail, Tiles, Pill, Empty } from "../ui.jsx";
 import { NotifPanel, ApplicantTable, Field, Options, JobFields, blankJob } from "./shared.jsx";
 import { ShareButton } from "../Share.jsx";
 
 const ui = store.ui;
+
+/* the papers needed with a job: the employer uploads all three before the job can be submitted */
+const JOB_DOCS = [["demand", "Demand letter"], ["poa", "Power of attorney"], ["agreement", "Agreement between the agencies"]];
+function JobDocs({ e0 }) {
+  const [, re] = React.useState(0), D = ui.jobDocs || (ui.jobDocs = {});
+  React.useEffect(() => { ui.jobDocs = {}; re(x => x + 1); }, [e0?.id]);
+  const pick = async (k, f) => { if (!f) return; try { D[k] = await readUpload(f, { word: true, pdfMaxMB: 10 }); re(x => x + 1); } catch (e) { toast(e.message); } };
+  return <div className="full jd-box">
+    <b>Required documents</b><p className="muted small">Upload all three (PDF, JPG or Word). The job can be submitted only after they are uploaded.</p>
+    <div className="jd-grid">{JOB_DOCS.map(([k, l]) => { const nw = D[k], old = e0?.docs?.[k], ok = nw || old;
+      return <div key={k} className={`jd-item${ok ? " ok" : ""}`}>
+        <span className="jd-l">{ok ? <LuFileCheck /> : <LuPaperclip />} {l} <i className="req">*</i></span>
+        {nw ? <span className="small ok-txt" data-notr>{nw.name}</span> : old ? <a className="small" href={old.data} target="_blank" rel="noopener" data-notr>{old.name}</a> : <span className="small muted">Not uploaded</span>}
+        <label className="btn sm"><LuUpload /> {ok ? "Change" : "Upload"}<input type="file" hidden accept=".pdf,.doc,.docx,image/*" onChange={e => { pick(k, e.target.files?.[0]); e.target.value = ""; }} /></label>
+      </div>; })}</div>
+  </div>;
+}
 
 export function Employer({ u }) {
   const S = store.S; const t = ui.tab.employer;
@@ -36,7 +53,10 @@ export function Employer({ u }) {
         <Field label="City"><input type="text" name="city" defaultValue={c.city} /></Field>
         <Field label="Website"><input type="url" name="website" defaultValue={c.website} placeholder="https://" /></Field>
         <Field label="Commercial registration / trade licence no."><input type="text" name="licenseNo" defaultValue={c.licenseNo} /></Field>
+        <Field label="Address" full><input type="text" name="address" defaultValue={c.address} maxLength={300} placeholder="Office address of the company" /></Field>
+        <Field label="Mobile number"><input type="tel" name="phone" defaultValue={c.phone} maxLength={40} placeholder="+966 5x xxx xxxx" /></Field>
         <Field label="Contact person"><input type="text" name="person" defaultValue={u.name} /></Field>
+        <Field label="Contact person's number"><input type="tel" name="personPhone" defaultValue={c.personPhone} maxLength={40} placeholder="Mobile / WhatsApp" /></Field>
         <Field label="About the company" full><textarea name="about" defaultValue={c.about} /></Field>
         <div className="full row"><button className="btn pri" type="submit">Save profile</button>
           {c.verify === "verified" ? <Pill s="verified" /> : c.verify === "pending" ? <Pill s="pending" /> :
@@ -52,8 +72,10 @@ export function Employer({ u }) {
     const submit = async e => {
       const [d, fd] = formData(e);
       if (Number(d.salaryMax) < Number(d.salaryMin)) return toast("“Salary to” must be equal to or higher than “Salary from”.");
-      const r = await act("emp.jobSave", { ...d, id: e0?.id, benefits: fd.getAll("benefits") });
-      if (r) { ui.editJob = null; ui.tab.employer = "jobs"; commit(); }
+      const miss = JOB_DOCS.filter(([k]) => !ui.jobDocs?.[k] && !e0?.docs?.[k]);
+      if (miss.length) return toast(`Upload the ${miss.map(x => x[1]).join(", ")} before you submit the job.`);
+      const r = await act("emp.jobSave", { ...d, id: e0?.id, benefits: fd.getAll("benefits"), docs: ui.jobDocs || {} });
+      if (r) { ui.editJob = null; ui.jobDocs = {}; ui.tab.employer = "jobs"; commit(); }
     };
     body = <>
       <h2>{e0 ? "Edit job" : "Post a new job"}</h2>
@@ -62,6 +84,7 @@ export function Employer({ u }) {
       {S.settings.moderation && <p className="muted small">New and edited jobs are reviewed by the agency before they go live.</p>}
       <form className="card fgrid" onSubmit={submit} key={e0?.id || "new"}>
         <JobFields j={j} />
+        <JobDocs e0={e0} />
         <div className="full row"><button className="btn pri" type="submit" disabled={u.status !== "active" || noCredit}>{e0 ? "Save changes" : "Submit job"}</button>
           {e0 && <button className="btn" type="button" onClick={() => { ui.editJob = null; setTab("employer", "jobs"); }}>Cancel</button>}</div>
       </form>

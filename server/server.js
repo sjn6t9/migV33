@@ -338,6 +338,9 @@ function viewFor(u) {
   // the office sees the Agent Name it gave an agent in place of the agency name; the agent never sees it
   if (isStaffRole(u)) pub.users = pub.users.map(x => x.role === "agent" && x.agent?.alias ? { ...x, agent: { ...x.agent, business: x.agent.alias, ownName: x.agent.business } } : x);
   else pub.users = pub.users.map(x => x.agent?.alias ? { ...x, agent: (({ alias, ...r }) => r)(x.agent) } : x);
+  // a job's documents (demand letter, power of attorney, agreement) go only to its employer and to the office
+  if (pub.jobs) pub.jobs = pub.jobs.map(j => !j.docs ? j : (isStaffRole(u) || (u && j.employerId === u.id))
+    ? { ...j, docs: Object.fromEntries(Object.entries(j.docs).map(([k, v]) => [k, fileRef(v)])) } : (({ docs, ...x }) => x)(j));
   return pub;
 }
 
@@ -651,20 +654,31 @@ function publishJob(j) {
 }
 A["emp.company"] = async (d, u) => {
   must(u?.role === "employer", "Not allowed.", 403);
-  Object.assign(u.company, { name: str(d.name, 150) || u.company.name, industry: str(d.industry, 60), country: COUNTRIES[d.country] ? d.country : u.company.country, city: str(d.city, 80), website: str(d.website, 200), licenseNo: str(d.licenseNo, 80), about: str(d.about, 3000) });
+  Object.assign(u.company, { name: str(d.name, 150) || u.company.name, industry: str(d.industry, 60), country: COUNTRIES[d.country] ? d.country : u.company.country, city: str(d.city, 80), website: str(d.website, 200), licenseNo: str(d.licenseNo, 80), about: str(d.about, 3000),
+    address: str(d.address, 300), phone: str(d.phone, 40), personPhone: str(d.personPhone, 40) });
   if (str(d.person)) u.name = str(d.person, 120); return { msg: "Company profile saved." };
 };
 A["emp.requestVerify"] = async (_, u) => { must(u?.role === "employer", "Not allowed.", 403); u.company.verify = "pending"; notifyAdmins(`Verification request: ${u.company.name}.`, "users"); return { msg: "Verification request sent to the agency." }; };
+/* the papers an employer gives with a job: demand letter, power of attorney, agreement between the two agencies */
+const JOB_DOCS = { demand: "Demand letter", poa: "Power of attorney", agreement: "Agreement between the agencies" };
+function jobDocsIn(d, u, old = {}) {
+  const out = { ...old };
+  for (const k of Object.keys(JOB_DOCS)) { const f = d.docs?.[k]; if (f?.data) { const n = storeFile(f, u.id, { images: true, pdf: true, word: true, maxSize: 10 * 1048576 }); if (out[k]) dropFile(out[k]); out[k] = n; } }
+  for (const [k, l] of Object.entries(JOB_DOCS)) must(out[k], `Upload the ${l.toLowerCase()} before you submit the job.`);
+  return out;
+}
 A["emp.jobSave"] = async (d, u) => {
   needRole(u, "employer"); const data = jobData(d);
   if (d.id) {
     const j = job(d.id); must(j && j.employerId === u.id, "Job not found.");
+    j.docs = jobDocsIn(d, u, j.docs || {});
     Object.assign(j, data, { updatedAt: now() }); if (db.settings.moderation && j.status === "active") j.status = "pending";
     if (j.status === "pending") notifyAdmins(`Job edited, needs review: ${j.title}.`, "jobs");
     return { msg: db.settings.moderation ? "Changes saved and sent for review." : "Changes saved." };
   }
-  if (db.settings.paidPosting) { must((u.credits || 0) >= 1, "No job post credits left."); u.credits--; }
-  const nj = { id: id("j"), employerId: u.id, ...data, featured: false, status: "pending", created: now() };
+  if (db.settings.paidPosting) must((u.credits || 0) >= 1, "No job post credits left.");
+  const docs = jobDocsIn(d, u); if (db.settings.paidPosting) u.credits--;
+  const nj = { id: id("j"), employerId: u.id, ...data, docs, featured: false, status: "pending", created: now() };
   db.jobs.push(nj); if (!db.settings.moderation) publishJob(nj);
   notifyAdmins(`New job submitted for review: ${nj.title} by ${u.company.name}.`, "jobs");
   return { msg: db.settings.moderation ? "Job submitted. It goes live after the agency approves it." : "Job is live." };
