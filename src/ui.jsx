@@ -191,7 +191,7 @@ export function Rail({ role, items, foot = [], head = null }) {
   // the open section counts as seen (its own changes; a section with tabs marks each tab as it is opened)
   React.useEffect(() => { if (!cur) return; if (role === "agent") { if (fresh[cur]) markSeen(role, cur); return; }
     const T = store.S.touch?.[cur] || []; if (T.some(x => !x[2]) && unseen(store.S.session, store.S.touch, getSeen(store.S.session) || {}, cur, "")) { markSeen(role, cur); touch(); } });
-  const inPanel = !!(SITE.admin || SITE.agent); // the panels open this drawer from the ☰ button in their header
+  const inPanel = !!(SITE.admin || SITE.agent || SITE.employer); // the panels open this drawer from the ☰ button in their header
   const open = inPanel ? !!store.ui.railOpen : open0;
   const setOpen = v => { if (inPanel) { store.ui.railOpen = v; touch(); } else setOpen0(v); };
   const pick = k => { if (fresh[k] && role === "agent") markSeen(role, k); store.ui.tab[role] = k; if (k !== "post") store.ui.editJob = null; setOpen(false); go("dashboard"); touch(); window.scrollTo({ top: 0, behavior: "smooth" }); };

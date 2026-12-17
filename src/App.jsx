@@ -55,7 +55,7 @@ export default function App() {
   else if (h.startsWith("dashboard/")) { page = "dashboard"; arg = h.slice(10); }
   else if (h === "wafid-import") page = "wafid";
   else if (!PAGES.includes(h) && h !== "dashboard") page = "home";
-  const panelSite = SITE.admin ? "admin" : SITE.agent ? "agent" : null; // admin.<domain> or agent.<domain>
+  const panelSite = SITE.admin ? "admin" : SITE.agent ? "agent" : SITE.employer ? "employer" : null; // admin.<domain>, agent.<domain> or employer.<domain>
   if (panelSite && h.startsWith("handoff-")) { page = "handoff"; arg = h.slice(8); }
   else if (panelSite && !["dashboard", "setup", "job", "post", "verify", "receipt", "salary", "statement", "wafid"].includes(page)) page = "dashboard"; // the panel opens straight to the dashboard
   // the address names the dashboard section: opening or reloading #dashboard/<section> opens that section
@@ -107,7 +107,7 @@ export default function App() {
       {store.offline && <div className="demo-strip"><div className="wrap"><span><LuWifiOff /> Cannot reach the server. Check your internet connection; the page will work again when it is back.</span></div></div>}
       <main>{page === "handoff" ? <section className="sec"><div className="wrap"><p className="muted">Signing you in…</p></div></section> : page === "setup" && panelSite === "admin" ? <Setup token={arg} /> : page === "job" ? <JobDetail id={arg} /> : page === "post" ? <Post id={arg} /> : page === "wafid" && me() ? <WafidImport /> : me() ? <Dashboard /> : <PanelSignIn kind={panelSite} />}</main>
       <ModalHost />
-      {panelSite === "agent" && <ChatWidget assistant={false} />}
+      {(panelSite === "agent" || panelSite === "employer") && <ChatWidget assistant={false} />}
       {me() && (me().role === "admin" || me().role === "staff") && <TeamChatWidget me={me()} />}
       <Toast />
     </>
@@ -270,11 +270,11 @@ function NotifBell({ u }) {
 
 /* the separate panels: admin.<domain> and agent.<domain> */
 function PanelHeader({ kind, dash }) {
-  const u = me(); const label = kind === "agent" ? "Agent panel" : "Admin panel";
+  const u = me(), ext = kind === "agent" || kind === "employer", label = kind === "agent" ? "Agent panel" : kind === "employer" ? "Employer panel" : "Admin panel";
   return (
-    <header className={`top admin-top${kind === "agent" ? " agent-top" : ""}`}>
-      <div className="utilbar"><div className="wrap"><div className="util-l"><span className="util-lic"><LuShieldCheck /> {kind === "agent" ? "Agent panel · Mam & Mam Overseas Ltd." : "Admin panel · Mam & Mam Overseas Ltd."}</span></div>
-        {kind === "agent" ? <Prefs /> : <div className="prefs panel-tools">{/* admin / staff: language is in Settings */}
+    <header className={`top admin-top${ext ? " agent-top" : ""}`}>
+      <div className="utilbar"><div className="wrap"><div className="util-l"><span className="util-lic"><LuShieldCheck /> {label} · Mam &amp; Mam Overseas Ltd.</span></div>
+        {ext ? <Prefs /> : <div className="prefs panel-tools">{/* admin / staff: language is in Settings */}
           {SITE.main && <a className="btn sm icon" href={SITE.main} target="_blank" rel="noopener noreferrer" aria-label="View website" title="View website"><LuExternalLink /></a>}
           {u && ["admin", "staff", "agent"].includes(u.role) && <MailBtn key={"m" + u.id} u={u} />}{u && <NotifBell key={u.id} u={u} />}
           <ThemeBtn /></div>}</div></div>
@@ -282,17 +282,17 @@ function PanelHeader({ kind, dash }) {
         {dash && <button className="btn menu-btn panel-menu" onClick={() => { store.ui.railOpen = true; touch(); }} aria-label="Open menu" aria-expanded={!!store.ui.railOpen}><LuMenu /></button>}
         <a className="logo" href="#dashboard" aria-label={`${label} home`}><Logo /><div><b>MAM &amp; MAM OVERSEAS LTD.</b><span>{label}</span></div></a>
         {u && ["admin", "staff", "agent"].includes(u.role) && <PrayerBar />}
-        {kind === "agent" && <div className="acct">
+        {ext && <div className="acct">
           {SITE.main && <a className="btn sm" href={SITE.main} target="_blank" rel="noopener noreferrer"><LuExternalLink /> <span className="hide-sm">View website</span></a>}
           {u && <>
             {["admin", "staff", "agent"].includes(u.role) && <MailBtn key={"m" + u.id} u={u} />}<NotifBell key={u.id} u={u} />
-            {kind === "agent" && <>{/* admin and staff change the password and log out from Settings, at the bottom of the menu */}
+            {ext && <>{/* admin and staff change the password and log out from Settings, at the bottom of the menu */}
               <button className="btn sm mob-only" onClick={() => openModal("password")} aria-label="Change password" title="Change password"><LuKeyRound /></button>
               <button className="btn sm mob-only" onClick={SITE.main ? agentSignOut : signOut} aria-label="Sign out" title="Sign out"><LuLogOut /><span className="hide-lg">Sign out</span></button></>}
             <ProfileMenu u={u} kind={kind} />
           </>}
         </div>}
-        {kind !== "agent" && u && <div className="acct"><ProfileMenu u={u} kind={kind} /></div>}
+        {!ext && u && <div className="acct"><ProfileMenu u={u} kind={kind} /></div>}
       </div>
       {u && ["admin", "staff"].includes(u.role) && <QazaLine name={u.name} />}
     </header>
@@ -305,13 +305,13 @@ function ProfileMenu({ u, kind }) {
   const [open, setOpen] = React.useState(false), [busy, setBusy] = React.useState(false), [, setN] = React.useState(0), ref = React.useRef(null);
   React.useEffect(() => { if (!open) return; const f = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }; const k = e => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", f); document.addEventListener("keydown", k); return () => { document.removeEventListener("pointerdown", f); document.removeEventListener("keydown", k); }; }, [open]);
-  const office = kind !== "agent" && !!u.idc;
+  const ext = kind === "agent" || kind === "employer", office = !ext && !!u.idc;
   // office IDs show the picture from Expert Team (the same as on the ID card); agents their own picture
   const src = office ? (u.idc.photo || (store.S.team || []).find(m => m.id === u.memberId)?.photo?.data || "") : u.photo?.id ? `/api/files/${u.photo.id}` : "";
   const pick = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; if (!/^image\//.test(f.type)) return toast("Choose a photo (JPG or PNG).");
     setBusy(true); try { await act("me.photo", { file: await readUpload(f, { imageMax: 600 }) }); } catch (err) { toast(err.message); } setBusy(false); };
-  const sub = kind === "agent" ? u.agent?.business || "Agent" : u.role === "admin" ? "Admin" : u.title || "Staff";
-  const out = kind === "agent" ? (SITE.main ? agentSignOut : signOut) : signOut;
+  const sub = kind === "agent" ? u.agent?.business || "Agent" : kind === "employer" ? u.company?.name || "Employer" : u.role === "admin" ? "Admin" : u.title || "Staff";
+  const out = ext ? (SITE.main ? agentSignOut : signOut) : signOut;
   const theme = savedTheme(), l = getLang();
   return <div className="prof" ref={ref}>
     <button className="prof-btn" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Profile" title="Profile"><Avatar name={u.name} src={src} size={36} gold={office ? u.idc.goldUntil : u.goldUntil} /></button>
@@ -320,7 +320,7 @@ function ProfileMenu({ u, kind }) {
         <div className="prof-head"><Avatar name={u.name} src={src} size={72} gold={u.goldUntil} /><div><b data-notr>{u.name}</b><span className="muted small" data-notr>{sub}</span></div></div>
         <label className={`btn sm prof-item${busy ? " disabled" : ""}`}><LuCamera /> {busy ? "Saving…" : "Change Profile Picture"}<input type="file" accept="image/*" hidden onChange={pick} disabled={busy} /></label>
         {src && <button className="btn sm link danger prof-item" onClick={() => act("me.photo", { remove: true })}><LuTrash2 /> Remove picture</button>}
-        {(() => { const miss = AGENT_DOCS.filter(([k]) => !u.agent?.docs?.[k]); return miss.length ? <div className="prof-warn" role="alert"><LuTriangleAlert /><div><b>Documents not uploaded</b><span>Upload these to complete your agent profile:</span><span className="prof-miss">{miss.map(x => <i key={x[0]}>{x[1]}</i>)}</span>
+        {kind === "agent" && (() => { const miss = AGENT_DOCS.filter(([k]) => !u.agent?.docs?.[k]); return miss.length ? <div className="prof-warn" role="alert"><LuTriangleAlert /><div><b>Documents not uploaded</b><span>Upload these to complete your agent profile:</span><span className="prof-miss">{miss.map(x => <i key={x[0]}>{x[1]}</i>)}</span>
           <button type="button" className="btn sm prof-warn-btn" onClick={() => { setOpen(false); setTab("agent", "profile"); }}><LuUpload /> Upload documents</button></div></div> : null; })()}</>}
       <hr />
       <div className="prof-row"><span className="prof-lbl">{theme === "dark" ? <LuMoon /> : theme === "light" ? <LuSun /> : <LuMonitor />} Theme</span>
@@ -330,7 +330,7 @@ function ProfileMenu({ u, kind }) {
         <select value={l} aria-label="Language" data-notr onChange={async e => { const ok = await setLang(e.target.value); if (!ok) toast("The language could not be loaded. Check your connection and try again."); setN(n => n + 1); }}>
           {LANGS.map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
       <hr />
-      {kind === "agent" ? <button className="btn sm prof-item" onClick={() => { setOpen(false); openModal("password"); }}><LuSettings2 /> Settings · change password</button>
+      {ext ? <button className="btn sm prof-item" onClick={() => { setOpen(false); openModal("password"); }}><LuSettings2 /> Settings · change password</button>
         : <button className="btn sm prof-item" onClick={() => { setOpen(false); setTab(u.role, "mysettings"); }}><LuSettings2 /> Settings</button>}
       <button className="btn sm prof-item prof-out" onClick={() => { setOpen(false); out(); }}><LuLogOut /> Log out</button>
     </div>}
@@ -343,15 +343,16 @@ async function agentSignOut() {
 }
 
 function PanelSignIn({ kind }) {
-  const busy = store.ui.busy; const agent = kind === "agent";
+  const busy = store.ui.busy; const agent = kind === "agent", emp = kind === "employer";
   const [show, setShow] = useState(false), [caps, setCaps] = useState(false), [reg, setReg] = useState(false);
   // a new agent registers right here on the agent panel (no trip to the main website)
   const register = async e => {
     const [d] = formData(e);
     if (d.pass !== d.pass2) return toast("Passwords do not match. Type the same password in both fields.");
     if (!captchaOk(d)) return;
-    const r = await act("auth.register", { ...d, role: "agent" }, { quiet: true }); resetCaptcha();
+    const r = await act("auth.register", { ...d, role: emp ? "employer" : "agent" }, { quiet: true }); resetCaptcha();
     if (!r) return;
+    if (emp) { store.ui.tab.employer = "company"; toast("Account created. The agency will approve it soon."); afterLogin(r); return; }
     store.ui.tab.agent = "profile";
     // a 6-digit code goes to the agent's email; the account is made once the code is entered
     if (r.verify) { openModal("verify", { uid: r.verify, email: r.email, sent: r.sent, code: r.code }); return; }
@@ -365,7 +366,8 @@ function PanelSignIn({ kind }) {
     if (r?.verify) { toast(r.msg); openModal("verify", { uid: r.verify, email: r.email }); return; } // registered but the email code was never entered
     if (r) afterLogin(r);
   };
-  const points = agent
+  const points = emp ? [[LuBuilding2, "Your company profile and verification"], [LuPlaneTakeoff, "Post jobs with the demand letter and papers"], [LuUsers, "Applicants for your jobs, step by step"]]
+    : agent
     ? [[LuStamp, "BMET clearance applications and Pre EC Check"], [LuUsers, "Your workers, files and job applications"], [LuWallet, "Payments, account balance and money receipts"]]
     : [[LuFileCheck2, "BMET clearance, passports and visa files"], [LuUsers, "Agents, staff and office work"], [LuWallet, "Payments, receipts and statements"]];
   const capsKey = e => setCaps(!!e.getModifierState?.("CapsLock"));
@@ -373,18 +375,21 @@ function PanelSignIn({ kind }) {
     <section className="signin-wrap"><div className="signin">
       <aside className="signin-side">
         <div className="signin-brand"><span className="signin-logo"><Logo size={52} /></span><div><b>MAM &amp; MAM OVERSEAS LTD.</b><span>Government licensed recruiting agency · RL 1217</span></div></div>
-        <div className="signin-pitch"><span className="signin-tag">{agent ? <><LuPlaneTakeoff /> Agent panel</> : <><LuShieldCheck /> Admin panel</>}</span>
-          <h2>{agent ? "Everything for your workers, in one place." : "Run the agency's work from one place."}</h2>
+        <div className="signin-pitch"><span className="signin-tag">{emp ? <><LuBuilding2 /> Employer panel</> : agent ? <><LuPlaneTakeoff /> Agent panel</> : <><LuShieldCheck /> Admin panel</>}</span>
+          <h2>{emp ? "Hire Bangladeshi workers through a licensed agency." : agent ? "Everything for your workers, in one place." : "Run the agency's work from one place."}</h2>
           <ul>{points.map(([I, l]) => <li key={l}><span><I /></span>{l}</li>)}</ul></div>
         <p className="signin-foot"><LuBadgeCheck /> Licensed by the Government of Bangladesh · RL 1217</p>
       </aside>
-      {agent && reg ? <form className="signin-form" onSubmit={register} key="reg">
+      {(agent || emp) && reg ? <form className="signin-form" onSubmit={register} key="reg">
         <div className="signin-mlogo"><Logo size={56} /></div>
-        <h1>Create an agent account</h1>
-        <p className="muted">Register your office. The agency checks and approves new agent accounts.</p>
+        <h1>{emp ? "Register your company" : "Create an agent account"}</h1>
+        <p className="muted">{emp ? "The agency checks and approves new employer accounts." : "Register your office. The agency checks and approves new agent accounts."}</p>
         <label className="signin-f"><span>Full name</span><div className="signin-in"><LuUser aria-hidden="true" /><input type="text" name="name" required autoFocus autoComplete="name" placeholder="Your full name" /></div></label>
+        {emp ? <>
+        <label className="signin-f"><span>Company name</span><div className="signin-in"><LuBuilding2 aria-hidden="true" /><input type="text" name="company" required autoComplete="organization" placeholder="Your company" /></div></label>
+        <label className="signin-f"><span>Mobile number</span><div className="signin-in"><LuPhone aria-hidden="true" /><input type="tel" name="ephone" autoComplete="tel" placeholder="+966 5x xxx xxxx" inputMode="tel" /></div></label></> : <>
         <label className="signin-f"><span>Business / office name</span><div className="signin-in"><LuBuilding2 aria-hidden="true" /><input type="text" name="business" required autoComplete="organization" placeholder="e.g. Malek Travels" /></div></label>
-        <label className="signin-f"><span>Mobile number</span><div className="signin-in"><LuPhone aria-hidden="true" /><input type="tel" name="aphone" required autoComplete="tel" placeholder="01XXXXXXXXX" inputMode="tel" /></div></label>
+        <label className="signin-f"><span>Mobile number</span><div className="signin-in"><LuPhone aria-hidden="true" /><input type="tel" name="aphone" required autoComplete="tel" placeholder="01XXXXXXXXX" inputMode="tel" /></div></label></>}
         <label className="signin-f"><span>Email</span><div className="signin-in"><LuMail aria-hidden="true" /><input type="email" name="email" required autoComplete="email" placeholder="name@example.com" inputMode="email" /></div></label>
         <div className="signin-two">
           <label className="signin-f"><span>Password</span><div className="signin-in"><LuLock aria-hidden="true" /><input type={show ? "text" : "password"} name="pass" minLength={6} required autoComplete="new-password" placeholder="Min. 6 characters" />
@@ -392,22 +397,22 @@ function PanelSignIn({ kind }) {
           <label className="signin-f"><span>Confirm password</span><div className="signin-in"><LuLock aria-hidden="true" /><input type={show ? "text" : "password"} name="pass2" minLength={6} required autoComplete="new-password" placeholder="Type it again" /></div></label>
         </div>
         <Captcha />
-        <button className="btn pri signin-btn" type="submit" disabled={busy}>{busy ? <span className="boot-dots sm"><i /><i /><i /></span> : <><LuUserPlus /> Create agent account</>}</button>
+        <button className="btn pri signin-btn" type="submit" disabled={busy}>{busy ? <span className="boot-dots sm"><i /><i /><i /></span> : <><LuUserPlus /> {emp ? "Create employer account" : "Create agent account"}</>}</button>
         <p className="muted small signin-alt">Already have an account? <a href="#" onClick={e => { e.preventDefault(); setReg(false); }}>Sign in</a></p>
       </form> :
       <form className="signin-form" onSubmit={login} key="login">
         <div className="signin-mlogo"><Logo size={56} /></div>
-        <h1>{agent ? "Agent sign in" : "Welcome back"}</h1>
-        <p className="muted">{agent ? "Sign in with your registered agent account." : "For the agency's admin and staff only."}</p>
-        <label className="signin-f"><span>{agent ? "Email" : "Email or username"}</span><div className="signin-in"><LuMail aria-hidden="true" /><input type={agent ? "email" : "text"} name="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus placeholder={agent ? "name@example.com" : "name@example.com or username"} inputMode="email" /></div></label>
+        <h1>{emp ? "Employer sign in" : agent ? "Agent sign in" : "Welcome back"}</h1>
+        <p className="muted">{emp ? "Sign in with your registered employer account." : agent ? "Sign in with your registered agent account." : "For the agency's admin and staff only."}</p>
+        <label className="signin-f"><span>{agent || emp ? "Email" : "Email or username"}</span><div className="signin-in"><LuMail aria-hidden="true" /><input type={agent || emp ? "email" : "text"} name="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus placeholder={agent || emp ? "name@example.com" : "name@example.com or username"} inputMode="email" /></div></label>
         <label className="signin-f"><span>Password</span><div className="signin-in"><LuLock aria-hidden="true" /><input type={show ? "text" : "password"} name="pass" required autoComplete="current-password" placeholder="Your password" onKeyUp={capsKey} onKeyDown={capsKey} />
           <button type="button" className="signin-eye" onClick={() => setShow(x => !x)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}>{show ? <LuEyeOff /> : <LuEye />}</button></div>
           {caps && <em className="signin-caps">Caps Lock is on.</em>}</label>
         <Captcha />
         <button className="btn pri signin-btn" type="submit" disabled={busy}>{busy ? <span className="boot-dots sm"><i /><i /><i /></span> : <><LuLogIn /> Sign in</>}</button>
         <p className="signin-safe"><LuShieldCheck /> You stay signed in on this device for 30 days, or until you sign out.</p>
-        {(agent || SITE.main) && (agent
-          ? <p className="muted small signin-alt">New agent? <a href="#" onClick={e => { e.preventDefault(); setReg(true); }}>Create an agent account</a></p>
+        {(agent || emp || SITE.main) && (agent || emp
+          ? <p className="muted small signin-alt">{emp ? "New employer?" : "New agent?"} <a href="#" onClick={e => { e.preventDefault(); setReg(true); }}>{emp ? "Register your company" : "Create an agent account"}</a></p>
           : <p className="muted small signin-alt">Job seeker, employer or agent? <a href={SITE.main}>Go to the website</a></p>)}
       </form>}
     </div></section>

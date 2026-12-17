@@ -418,7 +418,7 @@ A["auth.login"] = async (d0, u, ctx) => { const { email, pass } = d0;
   // admin and staff may sign in with their username instead of the email
   const x = db.users.find(y => y.email === who) || (!who.includes("@") ? db.users.find(y => isStaffRole(y) && y.username === who) : null);
   must(x && checkPass(pass, x.pass), "Email/username or password is wrong.");
-  must(zoneAllows(ctx.zone, x) || (ctx.zone === "main" && AGENT_HOST && x.role === "agent"), zoneMsg(ctx.zone), ctx.zone === "main" ? 400 : 403);
+  must(zoneAllows(ctx.zone, x) || (ctx.zone === "main" && ((AGENT_HOST && x.role === "agent") || (empLive && x.role === "employer"))), zoneMsg(ctx.zone), ctx.zone === "main" ? 400 : 403);
   must(x.status !== "suspended", "This account is suspended. Contact the agency.");
   if (x.status === "unverified") return { verify: x.id, email: x.email, msg: "Verify your email address to continue." };
   // admin and staff: a one-time code by email at the first sign-in of the day from a network; after that, the same day from the same network, no code
@@ -466,14 +466,14 @@ A["auth.otpResend"] = async ({ otp }, u, ctx) => {
 A["auth.handoff"] = async ({ token: t }, u, ctx) => {
   limit(ctx.ip, "handoff", 30, 15 * 60e3);
   const h = handoffs.get(String(t || "")); handoffs.delete(String(t || ""));
-  must(ctx.zone === "agent" && h && h.exp > Date.now(), "This sign-in link has expired. Sign in again.");
-  const x = user(h.uid); must(x && x.role === "agent" && x.status !== "suspended", "This sign-in link has expired. Sign in again.");
+  must((ctx.zone === "agent" || ctx.zone === "employer") && h && h.exp > Date.now(), "This sign-in link has expired. Sign in again.");
+  const x = user(h.uid); must(x && x.role === ctx.zone && x.status !== "suspended", "This sign-in link has expired. Sign in again.");
   ctx.login(x); return { msg: `Signed in as ${x.name}` };
 };
 A["auth.logout"] = async (_, u, ctx) => { ctx.logout(); return {}; };
 A["auth.register"] = async (d, u, ctx) => { await needCaptcha(d, ctx);
   // the agent panel takes new agent accounts only; the admin panel takes none
-  must(ctx.zone !== "admin" && (ctx.zone !== "agent" || d.role === "agent"), zoneMsg(ctx.zone), 403);
+  must(ctx.zone !== "admin" && (ctx.zone !== "agent" || d.role === "agent") && (ctx.zone !== "employer" || d.role === "employer"), zoneMsg(ctx.zone), 403);
   limit(ctx.ip, "register", 6, 3600e3);
   const role = ctx.zone === "agent" ? "agent" : ["candidate", "employer", "agent"].includes(d.role) ? d.role : "candidate";
   const email = str(d.email, 200).toLowerCase(), name = str(d.name, 120);
@@ -489,7 +489,7 @@ A["auth.register"] = async (d, u, ctx) => { await needCaptcha(d, ctx);
     const sent = await sendCode(nu);
     return { verify: nu.id, email, sent, ...(SHOW_CODES ? { code: nu.verify.code } : {}) };
   }
-  if (role === "employer") { must(str(d.company).length >= 2, "Enter your company name."); nu.company = { name: str(d.company, 150), country: "Saudi Arabia", city: "", industry: "Construction", website: "", licenseNo: "", about: "", verify: "none" }; nu.credits = 1; nu.featuredCredits = 0; }
+  if (role === "employer") { must(str(d.company).length >= 2, "Enter your company name."); nu.company = { name: str(d.company, 150), country: "Saudi Arabia", city: "", industry: "Construction", website: "", licenseNo: "", about: "", verify: "none", phone: str(d.ephone, 40) }; nu.credits = 1; nu.featuredCredits = 0; }
   if (role === "agent") { // an agent confirms the email with a 6-digit code first; the agency is told once it is confirmed
     must(str(d.business).length >= 2, "Enter your business name."); must(str(d.aphone, 30).replace(/\D/g, "").length >= 10, "Enter a valid mobile number, e.g. 01XXXXXXXXX.");
     nu.agent = { business: str(d.business, 150), phone: str(d.aphone, 30), district: "", address: "", docs: {} }; nu.status = "unverified";
@@ -2608,10 +2608,24 @@ function cookies(req) { return Object.fromEntries((req.headers.cookie || "").spl
    signs in there is handed over to the agent panel. localhost and IP addresses are not split. */
 const ADMIN_HOST = (process.env.ADMIN_HOST || "").trim().toLowerCase();
 const AGENT_HOST = (process.env.AGENT_HOST || "").trim().toLowerCase();
+/* the employer panel: employer.<domain> (EMPLOYER_HOST, or made from the other panels' names). Employers are sent there
+   only once that address really reaches this app (checked every few minutes), so nothing breaks before the web server
+   and DNS know the name; until then they keep working on the public site. */
+const EMPLOYER_HOST = (process.env.EMPLOYER_HOST || ((process.env.ADMIN_HOST || process.env.AGENT_HOST || "").trim().toLowerCase().replace(/^(admin|agent)\./, "employer.").replace(/^(?!employer\.).*/, ""))).trim().toLowerCase();
+let empLive = !!process.env.EMPLOYER_HOST && process.env.EMPLOYER_LIVE !== "0";
+const EMP_PROBE = crypto.randomBytes(12).toString("hex");
+async function empProbe() {
+  if (!EMPLOYER_HOST || process.env.EMPLOYER_HOST) return;
+  try { const r = await fetch(`https://${EMPLOYER_HOST}/api/health?probe=1`, { signal: AbortSignal.timeout(8000) }); const j = await r.json().catch(() => ({}));
+    const was = empLive; empLive = r.ok && j.probe === EMP_PROBE; if (empLive !== was) console.log(`[employer panel] ${EMPLOYER_HOST} ${empLive ? "is live: employers sign in there" : "is not reachable: employers stay on the public site"}`); }
+  catch { if (empLive) console.log(`[employer panel] ${EMPLOYER_HOST} is not reachable: employers stay on the public site`); empLive = false; }
+}
+setTimeout(empProbe, 15e3).unref?.(); setInterval(empProbe, 5 * 60e3).unref?.();
 const reqHost = req => String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().replace(/:\d+$/, "").toLowerCase();
 function hostZone(req) {
-  if (!ADMIN_HOST && !AGENT_HOST) return "any";
+  if (!ADMIN_HOST && !AGENT_HOST && !EMPLOYER_HOST) return "any";
   const h = reqHost(req);
+  if (EMPLOYER_HOST && h === EMPLOYER_HOST) return "employer";
   if (ADMIN_HOST && h === ADMIN_HOST) return "admin";
   if (AGENT_HOST && h === AGENT_HOST) return "agent";
   if (!h || h === "localhost" || /^[\d.]+$/.test(h) || h.startsWith("[")) return "any";
@@ -2621,19 +2635,21 @@ const isStaffRole = x => x && (x.role === "admin" || x.role === "staff");
 const zoneAllows = (zone, x) => zone === "any" ? true
   : zone === "admin" ? isStaffRole(x)
   : zone === "agent" ? x?.role === "agent"
-  : !(ADMIN_HOST && isStaffRole(x)) && !(AGENT_HOST && x?.role === "agent");
-const mainUrl = () => `https://${(process.env.CANONICAL_HOST || "").trim().toLowerCase() || (ADMIN_HOST || AGENT_HOST).replace(/^(admin|agent)\./, "")}`;
+  : zone === "employer" ? x?.role === "employer"
+  : !(ADMIN_HOST && isStaffRole(x)) && !(AGENT_HOST && x?.role === "agent") && !(empLive && x?.role === "employer");
+const mainUrl = () => `https://${(process.env.CANONICAL_HOST || "").trim().toLowerCase() || (ADMIN_HOST || AGENT_HOST || EMPLOYER_HOST).replace(/^(admin|agent|employer)\./, "")}`;
 // on the public site an admin/staff account looks like a wrong password: the admin panel's address is not shown there
 const zoneMsg = zone => zone === "admin" ? `This is the agency's admin panel. Job seekers, employers and agents sign in at ${mainUrl()}`
   : zone === "agent" ? `This is the agent panel. Job seekers and employers sign in at ${mainUrl()}`
+  : zone === "employer" ? `This is the employer panel. Job seekers and agents sign in at ${mainUrl()}`
   : "Email or password is wrong.";
 /* agent signing in on the public site: a one-time pass (2 minutes) that the agent panel exchanges for its own session */
 const handoffs = new Map();
-function agentHandoff(x, req) {
+function agentHandoff(x, req, host = AGENT_HOST) {
   const t = crypto.randomBytes(24).toString("hex"); handoffs.set(t, { uid: x.id, exp: Date.now() + 120e3 });
   for (const [k, v] of handoffs) if (v.exp < Date.now()) handoffs.delete(k);
   const port = String(req.headers.host || "").match(/:\d+$/)?.[0] || "";
-  return `${secure(req) ? "https" : "http"}://${AGENT_HOST}${secure(req) ? "" : port}/#handoff-${t}`;
+  return `${secure(req) ? "https" : "http"}://${host}${secure(req) ? "" : port}/#handoff-${t}`;
 }
 function sessionUser(req) {
   const t = cookies(req).mam_s; const s = t && db.sessions[t];
@@ -2747,6 +2763,7 @@ async function handleApi(req, res, url) {
       ip: clientIp(req), token, zone,
       login: x => {
         if (zone === "main" && AGENT_HOST && x.role === "agent") { ctx.redirect = agentHandoff(x, req); return; } // sign in on the agent panel instead
+        if (zone === "main" && empLive && x.role === "employer") { ctx.redirect = agentHandoff(x, req, EMPLOYER_HOST); return; } // and employers on theirs
         must(zoneAllows(zone, x), zoneMsg(zone), 403); const t = crypto.randomBytes(32).toString("hex"); db.sessions[t] = { uid: x.id, exp: new Date(Date.now() + SESSION_DAYS * 864e5).toISOString() }; if (token) delete db.sessions[token]; ctx.token = t; ctx.user = x;
         if (isStaffRole(x)) for (const [k, v] of Object.entries(db.sessions)) if (v.uid === x.id && k !== t) delete db.sessions[k]; // admin and staff: one sign-in at a time
         setCookie.push(`mam_s=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure(req) ? "; Secure" : ""}`); },
@@ -2773,7 +2790,7 @@ async function handleApi(req, res, url) {
   }
   if (url.pathname.startsWith("/api/chat")) return chatApi(req, res, url, u, zone);
   if (url.pathname.startsWith("/api/team")) return teamApi(req, res, url, u);
-  if (url.pathname === "/api/health") return send(res, 200, { ok: true });
+  if (url.pathname === "/api/health") return send(res, 200, { ok: true, ...(url.searchParams.get("probe") && hostZone(req) === "employer" ? { probe: EMP_PROBE } : {}) });
   return send(res, 404, { error: "Not found." });
 }
 
@@ -2813,8 +2830,8 @@ if(small){cap.style.bottom=Math.max(8,innerHeight-r.bottom+r.height/2-14)+"px";c
 const BUILD = (() => { try { return crypto.createHash("sha1").update(fs.readFileSync(path.join(STATIC_DIR, "index.html"))).digest("hex").slice(0, 10); } catch { return String(Date.now()); } })();
 function indexHtml(req) {
   const zone = hostZone(req);
-  const site = { admin: zone === "admin", agent: zone === "agent", main: ADMIN_HOST || AGENT_HOST ? mainUrl() : "" }; // the admin panel's address is never sent to the public site
-  const head = `<script>window.__SITE__=${JSON.stringify(site).replace(/</g, "\\u003c")}</script>${zone === "admin" || zone === "agent" ? '<meta name="robots" content="noindex, nofollow">' : ""}`;
+  const site = { admin: zone === "admin", agent: zone === "agent", employer: zone === "employer", main: ADMIN_HOST || AGENT_HOST || EMPLOYER_HOST ? mainUrl() : "" }; // the admin panel's address is never sent to the public site
+  const head = `<script>window.__SITE__=${JSON.stringify(site).replace(/</g, "\\u003c")}</script>${zone === "admin" || zone === "agent" || zone === "employer" ? '<meta name="robots" content="noindex, nofollow">' : ""}`;
   // the aipraktor chat widget is registered for the public site only (it refuses other addresses)
   // its button sits in the bottom corner, so our WhatsApp / chat / "i" buttons move up above it
   const body = zone === "main" ? AI_WIDGET : "";
@@ -2866,7 +2883,7 @@ const server = http.createServer(async (req, res) => {
     const canon = (process.env.CANONICAL_HOST || "").trim().toLowerCase();
     if (canon) {
       const h = reqHost(req);
-      if (h && h !== canon && h !== ADMIN_HOST && h !== AGENT_HOST && h !== "localhost" && !/^[\d.]+$/.test(h) && !h.startsWith("[")) { res.writeHead(301, { Location: `https://${canon}${req.url}`, "Cache-Control": "max-age=3600" }); return res.end(); }
+      if (h && h !== canon && h !== ADMIN_HOST && h !== AGENT_HOST && h !== EMPLOYER_HOST && h !== "localhost" && !/^[\d.]+$/.test(h) && !h.startsWith("[")) { res.writeHead(301, { Location: `https://${canon}${req.url}`, "Cache-Control": "max-age=3600" }); return res.end(); }
     }
     const m = url.pathname.match(/^\/job\/([a-z0-9]+)\/?$/i); if (m) return serveJobShare(req, res, m[1]);
     return serveStatic(req, res, url);
