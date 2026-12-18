@@ -34,7 +34,13 @@ export async function buildBackup(state, extra = {}) {
       ...(S.users || []).filter(u => u.role === "agent").map(u => ({ k: "reg", id: u.id, name: u.agent?.business || u.name, fullName: u.name, mobile: u.agent?.phone || u.phone || "", email: u.email || "", due: balanceOf(u.id), pps: agentPassports({ reg: { id: u.id } }).length, rows: agentRows(S.ledger || [], u.id) })),
       ...bookAgents().map(a => { const b = bookAccount(a); return { k: "book", id: a.id, name: a.name, fullName: a.fullName, mobile: a.mobile, email: a.email, due: b.due, pps: b.pps, rows: bookRows(a) }; })];
     const dueTxt = d => (d > 0.004 ? `Due ${tk(d)}` : d < -0.004 ? `Advance ${tk(-d)}` : "Settled");
-    const list = { name: "Agents", widths: [6, 28, 24, 16, 26, 10, 20], rows: [...top("Agent accounts", day),
+    const reg = (S.users || []).filter(u => u.role === "agent"), L0 = S.ledger || [];
+    const regRows = reg.map(a => { const conf = L0.filter(l => l.agentId === a.id && l.status === "confirmed"), ch = conf.filter(l => l.type === "charge").reduce((s, l) => s + Number(l.amount), 0), pd = conf.filter(l => l.type === "payment").reduce((s, l) => s + Number(l.amount), 0);
+      return [a.agent?.business || a.name, a.name, a.agent?.phone || "", M(ch), M(pd), MB(ch - pd), L0.filter(l => l.agentId === a.id && l.status === "pending").length || "—"]; });
+    const list = { name: "Agents", widths: [28, 24, 16, 16, 16, 16, 20], rows: [...top("Agent accounts", day),
+      [B("Agents"), reg.length], [B("Total due from agents"), MB(reg.reduce((t, a) => t + balanceOf(a.id), 0))], [B("Payments to confirm"), L0.filter(l => l.type === "payment" && l.status === "pending").length], [],
+      ["Agent", "Full name", "Mobile", "Charges (BDT)", "Paid (BDT)", "Balance due", "Pending"].map(B), ...regRows, [], [],
+      [B("Agents (registered and written by name)")],
       ["SL", "Agent name", "Full name", "Mobile", "Email", "Passports", "Due / advance (BDT)"].map(B),
       ...all.map((a, i) => [i + 1, a.name || "—", a.fullName || "—", a.mobile || "—", a.email || "—", a.pps, dueTxt(a.due)]),
       [], ["", "", "", "", "", B("Total due"), MB(all.reduce((t, a) => t + (a.due > 0 ? a.due : 0), 0))]] };
