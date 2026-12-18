@@ -2,9 +2,10 @@
    downloaded and sent to a colleague; the admin connects the office's Dropbox, where these and Payments & receipts
    are saved every day. */
 import React from "react";
-import { LuFolderLock, LuFolder, LuFolderPlus, LuUpload, LuDownload, LuEye, LuSend, LuTrash2, LuLock, LuKeyRound, LuInbox, LuSearch, LuPencil, LuFolderInput, LuCloud, LuCloudOff, LuRefreshCw, LuX, LuFileText, LuFileImage, LuFileSpreadsheet, LuFile } from "react-icons/lu";
+import { LuFolderLock, LuFolder, LuFolderPlus, LuUpload, LuDownload, LuEye, LuSend, LuTrash2, LuLock, LuKeyRound, LuInbox, LuSearch, LuPencil, LuFolderInput, LuCloud, LuCloudOff, LuRefreshCw, LuX, LuFileText, LuFileImage, LuFileSpreadsheet, LuFile, LuMail, LuFileBadge as LuFileStamp, LuFileUser, LuSignature, LuFolderOpen } from "react-icons/lu";
 import { store, commit, me, fdate } from "../store.js";
-import { act, toast, confirmBox, readAsDataUrl } from "../actions.js";
+import { act, toast, confirmBox, readAsDataUrl, openModal } from "../actions.js";
+import { passports, hasContract } from "./Passports.jsx";
 import { Empty } from "../ui.jsx";
 
 const kb = n => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
@@ -59,14 +60,31 @@ function Dropbox({ D }) {
   </div>;
 }
 
-export function OfficeDocs() {
+/* Employment contract: pick a passport from BMET Passport Entry and make its contract (the same as its "Contract" button) */
+function ContractTool() {
+  const [q, setQ] = React.useState(""), ql = q.trim().toLowerCase();
+  const all = passports().filter(p => (p.lists || ["bmet"]).includes("bmet") && hasContract(p.country));
+  const list = (ql ? all.filter(p => `${p.name} ${p.passport} ${p.country} ${p.ref || ""}`.toLowerCase().includes(ql)) : all).slice(0, 60);
+  return <div>
+    <div className="row between od-wr od-bar"><div><h3 className="m0">Employment Contract Generator</h3><p className="muted small m0">Choose a passport saved in BMET Passport Entry. Countries with a contract form only.</p></div>
+      <label className="od-search"><LuSearch /><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Name, passport, country, Ref." autoFocus /></label></div>
+    {list.length ? <div className="od-list">{list.map(p => <div key={p.id} className="od-item">
+      <span className="od-ico"><LuSignature /></span>
+      <div className="od-info"><b data-notr>{p.name}</b><span className="muted small" data-notr>{p.passport} · {p.country}{p.ref ? ` · ${p.ref}` : ""}</span></div>
+      <div className="od-acts"><button className="btn sm pri" onClick={() => openModal("contract", { v: { ...p, id: p.id, job: p.job || {}, ppCopyRef: p.ppCopy ? { ...p.ppCopy, data: `/api/files/${p.ppCopy.id}` } : null }, sig: true })}>
+        <LuSignature /> {p.contract ? "Contract ✓ · open" : "Generate contract"}</button></div></div>)}</div>
+      : <Empty>{ql ? "No passport matches." : "No passport in BMET Passport Entry has a country with a contract form yet."}</Empty>}
+  </div>;
+}
+
+export function OfficeDocs({ tools } = {}) {
   const S = store.S, D = S.docs || {}, u = me(), admin = u?.role === "admin", ui = store.ui;
   const [q, setQ] = React.useState(""), [send, setSend] = React.useState(null), [busy, setBusy] = React.useState(false), [chPin, setChPin] = React.useState(false), [, tick] = React.useState(0);
   React.useEffect(() => { const m = new URLSearchParams(location.search).get("dbx"); if (m) { toast(m); history.replaceState(null, "", location.pathname + location.hash); } }, []);
   React.useEffect(() => { if (!D.until) return; const t = setInterval(() => { if (Date.parse(D.until) < Date.now()) { act("docs.lock", {}, { quiet: true }); } tick(x => x + 1); }, 30000); return () => clearInterval(t); }, [D.until]);
   if (!D.hasPin) return <><h2>Office documents</h2><PinBox setup admin={admin} /></>;
   if (!D.open) return <><h2>Office documents</h2><PinBox /></>;
-  const folders = D.folders || [], files = D.files || [], uid = S.session;
+  const folders = D.folders || [], files = D.files || [], uid = S.session, tool = tools && ["bhc", "stamp", "noc", "contract"].includes(ui.docTool) ? ui.docTool : "files";
   const sel = ui.docFolder === "received" || folders.some(f => f.id === ui.docFolder) ? ui.docFolder : folders[0]?.id || "";
   const setSel = id => { ui.docFolder = id; commit(); };
   const received = files.filter(x => (x.sentTo || []).some(s => s.uid === uid));
@@ -83,6 +101,9 @@ export function OfficeDocs() {
         {admin && <button className="btn sm" onClick={() => setChPin(!chPin)}><LuKeyRound /> Change PIN</button>}
         <button className="btn sm" onClick={() => act("docs.lock", {}, { quiet: true })}><LuLock /> Lock</button></div></div>
     {chPin && <ChangePin onDone={() => setChPin(false)} />}
+    {tools && <nav className="pay-tabs od-tabs" aria-label="Office documents">{[["files", "Documents", LuFolderOpen], ["bhc", "Mail to BHC", LuMail], ["stamp", "Stamp", LuFileStamp], ["noc", "NOC", LuFileUser], ["contract", "Employment Contract", LuSignature]].map(([k, l, I]) =>
+      <button key={k} className={tool === k ? "on" : ""} aria-current={tool === k ? "page" : undefined} onClick={() => { ui.docTool = k; commit(); }}><I /> {l}</button>)}</nav>}
+    {tool === "contract" ? <ContractTool /> : tool !== "files" ? tools[tool] : <>
     {admin && D.dropbox && <Dropbox D={D.dropbox} />}
     <div className="od-grid">
       <aside className="od-side">
@@ -113,6 +134,8 @@ export function OfficeDocs() {
               <a className="btn sm" href={x.ref.data} target="_blank" rel="noopener"><LuEye /> View</a>
               <a className="btn sm" href={x.ref.data} download={x.ref.name}><LuDownload /></a>
               <button className="btn sm" onClick={() => setSend(send === x.id ? null : x.id)}><LuSend /> Send</button>
+              <button className="btn sm" title="Rename" aria-label="Rename" onClick={() => { const ext = (/\.[a-z0-9]{1,6}$/i.exec(x.ref.name) || [""])[0], base = ext ? x.ref.name.slice(0, -ext.length) : x.ref.name;
+                const n = prompt("New name of the document", base); if (n && n.trim() && n.trim() !== base) act("docs.file", { op: "rename", id: x.id, name: n.trim() + (ext && !n.trim().toLowerCase().endsWith(ext.toLowerCase()) ? ext : "") }); }}><LuPencil /></button>
               <select className="od-move" value="" onChange={e => e.target.value && act("docs.file", { op: "move", id: x.id, folder: e.target.value })} aria-label="Move to folder" title="Move to folder">
                 <option value="">Move…</option>{folders.filter(y => y.id !== x.folder).map(y => <option key={y.id} value={y.id}>{y.name}</option>)}</select>
               {(admin || x.by === uid) && <button className="btn sm link danger" onClick={() => confirmBox(`Delete "${x.ref.name}"?`, () => act("docs.file", { op: "delete", id: x.id }), "Delete")} aria-label="Delete"><LuTrash2 /></button>}
@@ -120,7 +143,7 @@ export function OfficeDocs() {
           </div>; })}</div>
           : <Empty>{ql ? "No file matches." : sel === "received" ? "Nothing has been sent to you yet." : folders.length ? "No files in this folder. Press Upload files." : "Make a folder first."}</Empty>}
       </section>
-    </div>
+    </div></>}
   </div>;
 }
 
