@@ -42,7 +42,7 @@ function Dropbox({ D }) {
     <div className="row between od-wr"><b className="row6">{D.connected ? <LuCloud /> : <LuCloudOff />} Dropbox backup {D.connected && <span className="ec-badge s-approved">Connected</span>}</b>
       {D.connected && <div className="row6"><button className="btn sm" disabled={D.running} onClick={() => act("dropbox.backup", {})}><LuRefreshCw /> {D.running ? "Backing up…" : "Back up now"}</button>
         <button className="btn sm link danger" onClick={() => confirmBox("Disconnect Dropbox? Nothing already in Dropbox is deleted.", () => act("dropbox.disconnect", {}), "Disconnect")}>Disconnect</button></div>}</div>
-    {D.connected ? <p className="small">Account: <b data-notr>{D.account?.name}{D.account?.email ? ` · ${D.account.email}` : ""}</b>. Every night after 2 am, the office documents and everything in Payments &amp; receipts (money receipts, payer accounts, due receipts, the full data and the attached slips) are saved in Dropbox › Apps › your app.</p>
+    {D.connected ? <p className="small">Account: <b data-notr>{D.account?.name}{D.account?.email ? ` · ${D.account.email}` : ""}</b>. Every night after 2 am, the office documents and everything in Payments &amp; receipts (Money receipts, Agent accounts, Main account, Transaction history, Other accounts, Passport Delivery List, Due Amount List, Salary accounts, Statements, the full data and every attached slip) are saved in Dropbox › Apps › your app, in a folder for each day.</p>
       : <p className="small">Connect the office's Dropbox: the office documents and Payments &amp; receipts are then saved there every day.</p>}
     {D.last && <p className={`small ${D.last.ok ? "ok-txt" : "err-txt"}`}>Last backup: {when(D.last.at)} · {D.last.msg}</p>}
     {!D.connected && <>
