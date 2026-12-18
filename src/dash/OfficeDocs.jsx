@@ -37,7 +37,7 @@ function SendBox({ f, people, onClose }) {
 }
 
 function Dropbox({ D }) {
-  const [key, setKey] = React.useState(D.appKey || ""), [help, setHelp] = React.useState(!D.connected);
+  const [key, setKey] = React.useState(D.appKey || ""); // the steps and the key show only while Dropbox is not connected
   return <div className="card od-dbx">
     <div className="row between od-wr"><b className="row6">{D.connected ? <LuCloud /> : <LuCloudOff />} Dropbox backup {D.connected && <span className="ec-badge s-approved">Connected</span>}</b>
       {D.connected && <div className="row6"><button className="btn sm" disabled={D.running} onClick={() => act("dropbox.backup", {})}><LuRefreshCw /> {D.running ? "Backing up…" : "Back up now"}</button>
@@ -46,14 +46,13 @@ function Dropbox({ D }) {
       : <p className="small">Connect the office's Dropbox: the office documents and Payments &amp; receipts are then saved there every day.</p>}
     {D.last && <p className={`small ${D.last.ok ? "ok-txt" : "err-txt"}`}>Last backup: {when(D.last.at)} · {D.last.msg}</p>}
     {!D.connected && <>
-      <button type="button" className="btn sm link" onClick={() => setHelp(!help)}>{help ? "Hide the steps" : "How to get the app key"}</button>
-      {help && <ol className="small od-steps">
+      <ol className="small od-steps">
         <li>Sign in at <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a> with the office's Dropbox account and press <b>Create app</b>.</li>
         <li>Choose <b>Scoped access</b>, then <b>App folder</b>, give a name (e.g. MAM Office Backup) and create it.</li>
         <li>On the <b>Permissions</b> tab tick <b>files.content.write</b> and <b>files.content.read</b>, then press <b>Submit</b>.</li>
         <li>On the <b>Settings</b> tab, under Redirect URIs, add <code data-notr>{D.redirect}</code> and press Add.</li>
         <li>Copy the <b>App key</b> from the Settings tab, paste it below and press <b>Connect Dropbox</b>.</li>
-      </ol>}
+      </ol>
       <div className="row6 od-wr"><input type="text" value={key} onChange={e => setKey(e.target.value.trim())} placeholder="Dropbox app key" aria-label="Dropbox app key" data-notr />
         <button className="btn sm pri" disabled={!key} onClick={async () => { const r = await act("dropbox.connect", { appKey: key }, { quiet: true }); if (r?.url) location.href = r.url; }}><LuCloud /> Connect Dropbox</button></div>
     </>}
