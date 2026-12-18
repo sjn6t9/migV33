@@ -12,12 +12,12 @@ import { xlsx, drawSalary, salaryPng, salaryPdf, salaryPdfBlob, salaryUrl, month
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const key = () => Math.random().toString(36).slice(2);
-const way = (m, c) => { const x = String(c || "").replace(/\s*\(.*\)\s*$/, "") || String(m || "").split("·").pop().trim().replace(/\s*\(.*\)\s*$/, ""); return (x || "Cash").toUpperCase(); };
+export const way = (m, c) => { const x = String(c || "").replace(/\s*\(.*\)\s*$/, "") || String(m || "").split("·").pop().trim().replace(/\s*\(.*\)\s*$/, ""); return (x || "Cash").toUpperCase(); };
 const fdt = iso => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /* method select used by both forms: Cash, mobile banking services, banks, cheque, and (main account only) the MD / Directors / Chairman */
 const LEAD0 = [{ k: "md", name: "Sujon Islam", title: "Managing Director" }, { k: "director", name: "Masud Rana", title: "Director" }, { k: "chairman", name: "Md. Al Mamun Khan", title: "Chairman" }];
-const leadersList = () => store.S.office?.leaders || (store.S.myMoney?.me ? [store.S.myMoney.me] : LEAD0);
+export const leadersList = () => store.S.office?.leaders || (store.S.myMoney?.me ? [store.S.myMoney.me] : LEAD0);
 function Ways() { return <><option>Cash</option>
   <optgroup label="Mobile banking">{MFS.map(x => <option key={x} value={`Mobile banking · ${x}`}>{x}</option>)}</optgroup>
   <optgroup label="Bank">{BANKS.map(x => <option key={x} value={`Bank transfer · ${x}`}>{x}</option>)}</optgroup><option value="Cheque">Cheque</option></>; }
@@ -49,18 +49,18 @@ export function holderOf(method) {
 }
 /* "Main account · Cash in office" or "Sujon Islam · Managing Director's account · Sonali Bank PLC" */
 export const whereWords = method => { const h = holderOf(method); return h.kind === "person" ? `${personName(h.k)} (boss account) · ${h.via}` : `Main account · ${h.name}`; };
-const personName = k => { const l = leadersList().find(x => x.k === k) || LEAD0.find(x => x.k === k); return l ? `${l.name} · ${l.title}` : "Director"; };
+export const personName = k => { const l = leadersList().find(x => x.k === k) || LEAD0.find(x => x.k === k); return l ? `${l.name} · ${l.title}` : "Director"; };
 /* a boss's account (MD / Director / Chairman) is one running balance with the office:
    below 0 = the boss gave the office more than the office money they hold (the office owes them — an advance);
    above 0 = they hold office money (e.g. agents paid them). Agent money paid to a boss first pays back the office's debt to them. */
 export const bossWord = (b, you) => (b < -0.004 ? (you ? "The office owes you (your advance)" : "Advance to the office · office owes") : b > 0.004 ? (you ? "Office money with you" : "Office money with them") : "Settled");
 const bossCls = b => (b < -0.004 ? "adv" : b > 0.004 ? "with" : ""); // green: the office owes them; red: they hold office money
-const holderName = h => (h.kind === "person" ? personName(h.k) : h.name);
+export const holderName = h => (h.kind === "person" ? personName(h.k) : h.name);
 const methodText = m => { const P = splitP(m); return P ? `${personName(P.k)} (${holderOf(m).via})` : m || "Cash"; };
-const okEntry = e => (e.status || "accepted") === "accepted";
+export const okEntry = e => (e.status || "accepted") === "accepted";
 /* the money movements each entry makes (+ in, − out) */
 const moves = e => e.type === "transfer" ? [{ h: holderOf(e.from), amount: -e.amount }, { h: holderOf(e.to), amount: e.amount }] : [{ h: holderOf(e.method), amount: e.type === "out" ? -e.amount : e.amount }];
-function holdings(list) {
+export function holdings(list) {
   const map = new Map();
   for (const e of list) for (const m of moves(e)) {
     const x = map.get(m.h.key) || { ...m.h, in: 0, out: 0, n: 0, vias: {} }; delete x.via;
@@ -71,7 +71,7 @@ function holdings(list) {
   return [...map.values()].map(x => ({ ...x, bal: x.in - x.out }));
 }
 /* statement rows as seen from one holder (or the whole office when key is empty) */
-function officeRows(list, key, pendingToo) {
+export function officeRows(list, key, pendingToo) {
   const out = [];
   for (const e of list) {
     const pend = e.status === "pending", sub = e.auto ? `Added automatically · ${AUTO[e.auto]}` : [e.by && `Entered by ${e.by}`, pend && "Waiting for confirmation", e.status === "rejected" && `Not confirmed by ${e.rejected?.by || "director"}${e.rejected?.text ? `: ${e.rejected.text}` : ""}`].filter(Boolean).join(" · ");
@@ -177,17 +177,21 @@ function LeaderIds({ L }) {
 /* in the ID of the MD / a Director / the Chairman: money the office says is with them */
 /* Payments & receipts › Transaction history: every movement of money, day by day — what agents gave to the office
    (cash, bank, wallet) or to the MD / Director / Chairman, main account money in and out, transfers. Print / Excel. */
-export function TransactionHistory() {
-  const O = store.S.office || { entries: [], auto: [] };
-  const today = dhakaToday(), [day, setDay] = React.useState(today), [full, setFull] = React.useState(false);
+/* the Transaction history rows: every entry of the main account (not rejected) and the automatic ones, oldest first */
+export function txRows(O) {
   const lab = m => { const h = holderOf(m); return h.kind === "person" ? `${personName(h.k)} · ${h.via}` : h.kind === "cash" ? "Office cash" : h.name; };
   const all = [...O.entries.filter(e => e.status !== "rejected"), ...O.auto];
-  const boss = holdings([...O.entries, ...O.auto].filter(okEntry).filter(e => full || String(e.date) <= day)); // each boss's account up to the day shown
-  const rows = all.map(e => {
+  return all.map(e => {
     const wait = e.status === "pending" ? " (waiting for confirmation)" : "";
     if (e.type === "transfer") return { id: e.id, date: e.date, at: e.at, details: `${e.desc || "Transfer"} — ${tk(e.amount)} BDT: ${lab(e.from)} → ${lab(e.to)}${wait}`, rate: "TRANSFER", debit: 0, credit: 0, e };
     return { id: e.id, date: e.date, at: e.at, details: `${e.desc}${wait}`, rate: lab(e.method).toUpperCase(), debit: e.type === "in" ? e.amount : 0, credit: e.type === "out" ? e.amount : 0, e };
   }).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.at || "").localeCompare(String(b.at || "")));
+}
+export function TransactionHistory() {
+  const O = store.S.office || { entries: [], auto: [] };
+  const today = dhakaToday(), [day, setDay] = React.useState(today), [full, setFull] = React.useState(false);
+  const rows = txRows(O);
+  const boss = holdings([...O.entries, ...O.auto].filter(okEntry).filter(e => full || String(e.date) <= day)); // each boss's account up to the day shown
   // the day's (or every day's) money in, by who holds it, and money out
   const inView = rows.filter(r => full || r.date === day), sum = {}; let out = 0, agents = 0;
   for (const r of inView) { if (r.e.type === "out") { out += r.credit; continue; } if (r.e.type !== "in") continue;
@@ -217,7 +221,7 @@ export function TransactionHistory() {
 }
 /* Payments & receipts › Passport Delivery List: the files whose clearance card was sent, by day or by month,
    with Name, Passport Number, Country, IC Number, Agent Name and Card fee, and the total at the bottom. Print / Excel. */
-const dhakaDay = iso => new Date(Date.parse(iso) + 6 * 3600e3).toISOString().slice(0, 10);
+export const dhakaDay = iso => new Date(Date.parse(iso) + 6 * 3600e3).toISOString().slice(0, 10);
 export function PassportDelivery() {
   const today = dhakaToday(), [mode, setMode] = React.useState("day"), [day, setDay] = React.useState(today), [month, setMonth] = React.useState(today.slice(0, 7));
   const all = (store.S.clearances || []).filter(c => c.card?.sentAt).map(c => { const p = clPerson(c);
@@ -409,15 +413,15 @@ function OfficeForm() {
 }
 
 /* ---------------- Salary accounts ---------------- */
-const SAL = () => store.S.salary || { profiles: {}, pays: [] };
+export const SAL = () => store.S.salary || { profiles: {}, pays: [] };
 const allPays = () => { const a = store.S.salary?.pays || [], b = store.S.mySalary?.pays || []; return [...a, ...b.filter(x => !a.some(y => y.id === x.id))]; };
-const done = p => !p.void && p.status === "received";
+export const done = p => !p.void && p.status === "received";
 export function SalaryStatus({ p }) {
   return p.void ? <span className="ec-badge s-rejected">Cancelled</span> : p.status === "received" ? <span className="ec-badge s-approved"><LuCheck /> Received</span>
     : p.status === "problem" ? <span className="ec-badge s-rejected">Not received</span> : <span className="ec-badge mr-wait">Waiting for confirmation</span>;
 }
-const team = () => store.S.users.filter(u => (u.role === "admin" || u.role === "staff") && u.status !== "deleted");
-const titleOf = u => { const m = u.memberId && (store.S.team || []).find(t => t.id === u.memberId); return m?.title || (u.role === "admin" ? "Admin" : "Staff"); };
+export const team = () => store.S.users.filter(u => (u.role === "admin" || u.role === "staff") && u.status !== "deleted");
+export const titleOf = u => { const m = u.memberId && (store.S.team || []).find(t => t.id === u.memberId); return m?.title || (u.role === "admin" ? "Admin" : "Staff"); };
 const live = l => l.filter(done);
 export function SalaryAdmin() {
   const ui = store.ui; const [sel, setSel] = React.useState(ui.salaryUid || null);

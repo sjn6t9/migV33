@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server/server.js",
     "postinstall": "node scripts/ocr-setup.cjs; node scripts/site-setup.cjs",
-    "build": "esbuild src/main.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --external:/fonts/* --outdir=build --target=es2019 && node scripts/assemble.mjs",
+    "build": "esbuild src/main.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --external:/fonts/* --outdir=build --target=es2019 && esbuild src/backup.js --bundle --minify --platform=node --format=esm --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --external:/fonts/* --outfile=server/backup-sheets.mjs && node scripts/assemble.mjs",
     "dev": "npm run build && node server/server.js"
   },
   "dependencies": {

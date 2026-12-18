@@ -4211,37 +4211,22 @@ async function dropboxBackup() {
       if (D.done[x.ref.id] === p) continue; const fp = path.join(DATA_DIR, "files", x.ref.id); if (!fs.existsSync(fp)) continue;
       if (await put(p, fs.readFileSync(fp))) D.done[x.ref.id] = p;
     }
-    // 2. Payments & receipts: every section as a list (CSV, opens in Excel) in a folder for the day, the full data (JSON),
-    //    and every attached file (proofs, slips, signatures) once. Old days stay in Dropbox, so nothing is lost.
+    // 2. Payments & receipts: every section as an Excel workbook laid out as the website shows it (the same lists, columns and
+    //    payment histories, built by the site's own code), in a folder for the day; the full data (JSON); and every attached
+    //    file (proofs, slips, signatures) once. BMET clearance cards are not saved. Old days stay in Dropbox, so nothing is lost.
     const M = db.mr || { receipts: [], accounts: [], charges: [] }, R = `/Payments & receipts`, Dd = `${R}/${day}`;
-    const flat = (o, pre = "", out = {}) => { for (const [k, v] of Object.entries(o || {})) { const key = pre ? `${pre}.${k}` : k;
-        if (v && typeof v === "object" && !Array.isArray(v)) { if (typeof v.id === "string" && db.files[v.id]) out[key] = v.name || v.id; else if (pre.split(".").length < 2) flat(v, key, out); else out[key] = JSON.stringify(v); }
-        else out[key] = Array.isArray(v) ? v.map(x => (x && typeof x === "object" ? x.name || x.no || x.id || JSON.stringify(x) : x)).join("; ") : v; } return out; };
-    const table = rows => { const F = rows.map(r => flat(r)), keys = [...new Set(F.flatMap(Object.keys))]; return Buffer.from(csv(keys, F.map(r => keys.map(k => r[k] ?? "")))); };
-    const agName = id => { const x = user(id); return x ? agentName(x) : ""; };
-    const person = c => { const w = db.workers.find(x => x.id === c.workerId) || {}; return { name: w.name || c.name || "", passport: String(w.passport || c.passport || "").toUpperCase() }; };
-    const officeAll = [...(db.office?.entries || []), ...officeAuto()];
-    const sections = [
-      ["Money receipts", M.receipts.map(r => ({ no: r.no, date: r.date, payer: r.payer?.name, mobile: r.payer?.mobile, passport: r.payer?.passport, agent: r.payer?.agent, amount: r.amount, method: r.method, bankOrService: r.channel, reference: r.ref, purpose: r.purpose, status: r.status, receivedBy: r.received?.name || "", note: r.note, created: r.created }))],
-      ["Money receipts - payer accounts", M.accounts], ["Money receipts - charges", M.charges || []],
-      ["Agent accounts", (db.ledger || []).map(l => ({ agent: agName(l.agentId), ...l }))],
-      ["Main account", db.office?.entries || []],
-      ["Transaction history", officeAll.slice().sort((a, b) => String(a.date || a.at || "").localeCompare(String(b.date || b.at || "")))],
-      ["Other accounts", db.khata || []],
-      ["Passport Delivery List", (db.clearances || []).filter(c => c.card?.sentAt).map(c => ({ sent: c.card.sentAt, ...person(c), country: c.country || "", icNo: c.icNo || c.ref || "", agent: c.agentId ? agName(c.agentId) : c.agentName || "", cardFee: c.card.fee || 0 }))],
-      ["Due Amount List", db.dueReceipts?.list || []],
-      ["Salary accounts - payments", db.salary?.pays || []], ["Salary accounts - staff", Object.entries(db.salary?.profiles || {}).map(([uid, p]) => ({ staff: user(uid)?.name || uid, ...p }))],
-      ["Statements", db.statements?.list || []],
-      ["Personal account", db.personal?.entries || []],
-    ];
-    for (const [name, rows] of sections) await put(`${Dd}/${name}.csv`, table(rows)); // every list, even an empty one
-    await put(`${Dd}/All data.json`, Buffer.from(JSON.stringify({ savedAt: now(), moneyReceipts: M, agentAccounts: db.ledger || [], mainAccount: db.office || null, mainAccountAuto: officeAuto(),
-      otherAccounts: db.khata || [], dueReceipts: db.dueReceipts || null, salary: db.salary || null, statements: db.statements || null, personal: db.personal || null,
-      passportDelivery: sections.find(x => x[0] === "Passport Delivery List")[1] }, null, 1)));
+    const boss = db.users.find(x => x.role === "admin" && x.status !== "deleted" && x.id === D.by) || db.users.find(x => x.role === "admin" && x.status !== "deleted");
+    must(boss, "No admin ID found for the backup.");
+    const { buildBackup } = await import("./backup-sheets.mjs");
+    const books = await buildBackup(JSON.parse(JSON.stringify(viewFor(boss))), { day, statements: (db.statements?.list || []).map(x => { const o = { ...x }; delete o.token; return o; }) });
+    for (const [name, buf] of books) await put(`${Dd}/${name}`, Buffer.from(buf));
+    await put(`${Dd}/All data.json`, Buffer.from(JSON.stringify({ savedAt: now(), moneyReceipts: M, agentAccounts: db.ledger || [], agentBook: db.agentBook || null, mainAccount: db.office || null, mainAccountAuto: officeAuto(),
+      otherAccounts: db.khata || [], dueReceipts: db.dueReceipts || null, salary: db.salary || null, statements: db.statements || null, personal: db.personal || null }, null, 1)));
+    const cardFiles = new Set(), mark = o => { if (!o || typeof o !== "object") return; if (Array.isArray(o)) return o.forEach(mark); if (typeof o.id === "string" && db.files[o.id]) cardFiles.add(o.id); for (const v of Object.values(o)) if (v && typeof v === "object") mark(v); };
+    for (const c of db.clearances || []) mark(c.card); // BMET clearance cards: not saved
     const refs = new Map(), walk = o => { if (!o || typeof o !== "object") return; if (Array.isArray(o)) return o.forEach(walk);
-      if (typeof o.id === "string" && db.files[o.id] && !db.files[o.id].docs) refs.set(o.id, o); for (const v of Object.values(o)) if (v && typeof v === "object") walk(v); };
+      if (typeof o.id === "string" && db.files[o.id] && !db.files[o.id].docs && !cardFiles.has(o.id)) refs.set(o.id, o); for (const v of Object.values(o)) if (v && typeof v === "object") walk(v); };
     [M, db.ledger, db.office, db.khata, db.dueReceipts, db.salary, db.statements, db.personal].forEach(walk);
-    for (const c of db.clearances || []) if (c.card?.sentAt) walk(c.card);
     for (const [fid] of refs) { const f = db.files[fid], p = `${R}/Files/${fid}-${dbxName(f.name)}`; if (D.done[fid] === p) continue;
       const fp = path.join(DATA_DIR, "files", fid); if (fs.existsSync(fp) && await put(p, fs.readFileSync(fp))) D.done[fid] = p; }
     D.last = { at: now(), day, ok: !errs.length, n, msg: errs.length ? `${errs.length} file(s) failed: ${errs[0]}` : `${n} file(s) saved.` };

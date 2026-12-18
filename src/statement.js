@@ -152,13 +152,14 @@ export async function statementPrint(st) {
 }
 const fileName = st => `payment-history-${String(st.title).replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "account"}`;
 
-export function statementXlsx(st) {
+export function statementXlsx(st) { const sh = statementSheet(st); xlsx(sh.name, sh.rows, sh.widths, `${fileName(st)}.xlsx`); }
+export function statementSheet(st, name = "Payment history") {
   const { rows, debit, credit, balance } = st.calc;
-  xlsx("Payment history", [
+  return { name, rows: [
     [{ v: OFFICE.name, s: 3 }], [TAGLINE], [], [{ v: `${st.kind || "Payment history"}: ${st.title}`, s: 1 }], st.sub ? [st.sub] : [],
     [`Period: ${st.from ? sdate(st.from) : "start"} to ${sdate(st.to || localDay())}`], [],
     ["DATE", "Details", st.rateHead || "RATE", st.heads?.[0] || "Debit", st.heads?.[1] || "Credit", "Balance"].map(v => ({ v, s: 1 })),
     ...rows.map(r => [sdate(r.date) + (st.times && r.at && !r.opening ? " " + stime(r.at) : ""), r.details + (r.pending ? " (pending)" : ""), r.rate, r.debit ? { v: r.debit, s: 2 } : "", r.credit ? { v: r.credit, s: 2 } : "", r.balance == null ? "" : { v: r.balance, s: 2 }]),
     [], ["", { v: "Total", s: 1 }, "", { v: debit, s: 4 }, { v: credit, s: 4 }, { v: balance, s: 4 }], ["", { v: st.plain ? "Balance" : st.balText ? st.balText(balance) : balWord(balance, st.cash), s: 1 }, "", "", "", { v: (st.cash && !st.balText) || st.plain ? balance : Math.abs(balance), s: 4 }]
-  ], [11, 46, 14, 14, 14, 14], `${fileName(st)}.xlsx`);
+  ], widths: [11, 46, 14, 14, 14, 14] };
 }

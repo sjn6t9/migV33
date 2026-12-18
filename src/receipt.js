@@ -201,22 +201,30 @@ export function zip(files, type = "application/vnd.openxmlformats-officedocument
 const x = s => String(s ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 const col = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 /** rows: arrays of cells; a cell is a string, a number, or { v, s } with style 1 = bold, 2 = money, 3 = bold title, 4 = bold money */
-export function xlsx(sheetName, rows, widths = [], filename = "export.xlsx") {
+const sheetXml = (rows, widths = []) => {
   const body = rows.map((row, ri) => `<row r="${ri + 1}">${row.map((cell, ci) => {
     if (cell === null || cell === undefined || cell === "") return "";
     const c = typeof cell === "object" ? cell : { v: cell }, ref = col(ci) + (ri + 1), st = c.s ? ` s="${c.s}"` : "";
     return typeof c.v === "number" ? `<c r="${ref}"${st}><v>${c.v}</v></c>` : `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${x(c.v)}</t></is></c>`;
   }).join("")}</row>`).join("");
   const cols = widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
-  save(zip([
-    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${body}</sheetData></worksheet>`;
+};
+/** a workbook of one or more sheets: [{ name, rows, widths }] → Blob (.xlsx). Sheet names are made unique and at most 31 characters. */
+export function book(sheets) {
+  const used = new Set(), names = sheets.map(sh => { const b = String(sh.name || "Sheet").replace(/[\\/?*:[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 31) || "Sheet"; let n = b, k = 2;
+    while (used.has(n.toLowerCase())) n = `${b.slice(0, 31 - String(k).length - 1)} ${k++}`; used.add(n.toLowerCase()); return n; });
+  const N = sheets.length, seq = Array.from({ length: N }, (_, i) => i + 1);
+  return zip([
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${seq.map(i => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
     ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${x(sheetName.slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${seq.map(i => `<sheet name="${x(names[i - 1])}" sheetId="${i}" r:id="rId${i}"/>`).join("")}</sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${seq.map(i => `<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`).join("")}<Relationship Id="rId${N + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="15"/><color rgb="FF006A4E"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
-    ["xl/worksheets/sheet1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${body}</sheetData></worksheet>`]
-  ]), filename);
+    ...sheets.map((sh, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sh.rows, sh.widths)])
+  ]);
 }
+export function xlsx(sheetName, rows, widths = [], filename = "export.xlsx") { save(book([{ name: sheetName, rows, widths }]), filename); }
 
 const signer = s => s ? s.name + (s.title ? `, ${s.title}` : "") : "";
 export function receiptXlsx(r, settings = {}) {
@@ -234,13 +242,14 @@ export function receiptXlsx(r, settings = {}) {
 }
 
 /** A list of receipts (e.g. the current search) as one Excel sheet. */
-export function receiptsXlsx(list, title = "Money receipts") {
+export function receiptsXlsx(list, title = "Money receipts") { const sh = receiptsSheet(list, title); xlsx(sh.name, sh.rows, sh.widths, `money-receipts-${new Date().toISOString().slice(0, 10)}.xlsx`); }
+export function receiptsSheet(list, title = "Money receipts") {
   const head = ["Receipt No.", "Date", "Name", "Passport No.", "Mobile", "Email", "Agent", "Purpose", "Method", "Bank / service", "Ref No.", "Amount (BDT)", "Due after (BDT)", "Received by", "Approved by", "Status"].map(v => ({ v, s: 1 }));
   const live = list.filter(r => !r.void && r.status === "approved");
-  xlsx("Receipts", [[{ v: `${OFFICE.name} · ${title}`, s: 3 }], [], head,
+  return { name: "Receipts", rows: [[{ v: `${OFFICE.name} · ${title}`, s: 3 }], [], head,
     ...list.map(r => [r.no, r.date, r.payer?.name, r.payer?.passport, r.payer?.mobile, r.payer?.email, r.payer?.agent, r.purpose, r.method, r.channel, r.ref, { v: r.amount, s: 2 }, r.balance ? { v: r.balance.after, s: 2 } : "", signer(r.received), signer(r.approved), r.void ? "Cancelled" : r.status === "approved" ? "Approved" : "Waiting for approval"]),
     [], ["", "", "", "", "", "", "", "", "", "", { v: "Total approved", s: 1 }, { v: live.reduce((s, r) => s + r.amount, 0), s: 4 }]
-  ], [15, 12, 24, 15, 15, 24, 20, 24, 14, 22, 16, 15, 15, 22, 22, 18], `money-receipts-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  ], widths: [15, 12, 24, 15, 15, 24, 20, 24, 14, 22, 16, 15, 15, 22, 22, 18] };
 }
 
 /* ---------------- salary payment receipt (A5 landscape, like the money receipt) ---------------- */
