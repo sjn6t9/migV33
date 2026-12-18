@@ -2,7 +2,7 @@
    downloaded and sent to a colleague; the admin connects the office's Dropbox, where these and Payments & receipts
    are saved every day. */
 import React from "react";
-import { LuFolderLock, LuFolder, LuFolderPlus, LuUpload, LuDownload, LuEye, LuSend, LuTrash2, LuLock, LuKeyRound, LuInbox, LuSearch, LuPencil, LuFolderInput, LuCloud, LuCloudOff, LuRefreshCw, LuX, LuFileText, LuFileImage, LuFileSpreadsheet, LuFile, LuMail, LuFileBadge as LuFileStamp, LuFileUser, LuSignature, LuFolderOpen } from "react-icons/lu";
+import { LuFolderLock, LuFolder, LuFolderPlus, LuUpload, LuDownload, LuEye, LuSend, LuTrash2, LuLock, LuKeyRound, LuInbox, LuSearch, LuPencil, LuFolderInput, LuCloud, LuCloudOff, LuRefreshCw, LuX, LuFileText, LuFileImage, LuFileSpreadsheet, LuFile, LuMail, LuFileBadge as LuFileStamp, LuFileUser, LuSignature, LuFolderOpen, LuLockOpen, LuChevronRight } from "react-icons/lu";
 import { store, commit, me, fdate } from "../store.js";
 import { act, toast, confirmBox, readAsDataUrl, openModal } from "../actions.js";
 import { passports, hasContract } from "./Passports.jsx";
@@ -79,21 +79,30 @@ function ContractTool() {
 
 export function OfficeDocs({ tools } = {}) {
   const S = store.S, D = S.docs || {}, u = me(), admin = u?.role === "admin", ui = store.ui;
-  const [q, setQ] = React.useState(""), [send, setSend] = React.useState(null), [busy, setBusy] = React.useState(false), [chPin, setChPin] = React.useState(false), [, tick] = React.useState(0);
+  const [q, setQ] = React.useState(""), [send, setSend] = React.useState(null), [busy, setBusy] = React.useState(false), [chPin, setChPin] = React.useState(false), [, tick] = React.useState(0), [lockFor, setLockFor] = React.useState(null), [open0, setOpen0] = React.useState({});
   React.useEffect(() => { const m = new URLSearchParams(location.search).get("dbx"); if (m) { toast(m); history.replaceState(null, "", location.pathname + location.hash); } }, []);
   React.useEffect(() => { if (!D.until) return; const t = setInterval(() => { if (Date.parse(D.until) < Date.now()) { act("docs.lock", {}, { quiet: true }); } tick(x => x + 1); }, 30000); return () => clearInterval(t); }, [D.until]);
   if (!D.hasPin) return <><h2>Office documents</h2><PinBox setup admin={admin} /></>;
   if (!D.open) return <><h2>Office documents</h2><PinBox /></>;
   const folders = D.folders || [], files = D.files || [], uid = S.session, tool = tools && ["bhc", "stamp", "noc", "contract"].includes(ui.docTool) ? ui.docTool : "files";
-  const sel = ui.docFolder === "received" || folders.some(f => f.id === ui.docFolder) ? ui.docFolder : folders[0]?.id || "";
+  const sel = ui.docFolder === "received" || folders.some(f => f.id === ui.docFolder) ? ui.docFolder : folders.find(f => !f.parent)?.id || "";
+  const byId = id => folders.find(f => f.id === id), pathOf = f => { const out = []; let x = f, n = 0; while (x && n++ < 30) { out.unshift(x); x = x.parent ? byId(x.parent) : null; } return out; };
+  const kids = id => folders.filter(f => (f.parent || "") === (id || "")).sort((a, b) => a.name.localeCompare(b.name));
+  const expanded = id => open0[id] ?? (sel && sel !== "received" && pathOf(byId(sel)).some(x => x.id === id));
   const setSel = id => { ui.docFolder = id; commit(); };
   const received = files.filter(x => (x.sentTo || []).some(s => s.uid === uid));
   const ql = q.trim().toLowerCase(), list = (ql ? files.filter(x => `${x.ref.name} ${x.note} ${x.byName}`.toLowerCase().includes(ql)) : sel === "received" ? received : files.filter(x => x.folder === sel));
-  const cur = folders.find(f => f.id === sel);
+  const cur = folders.find(f => f.id === sel), curLocked = !!cur?.locked;
   const upload = async e => { const F = [...(e.target.files || [])]; e.target.value = ""; if (!F.length || !cur) return;
     const big = F.find(f => f.size > 20 * 1048576); if (big) return toast(`${big.name} is larger than 20 MB.`);
     setBusy(true); try { for (const f of F) await act("docs.file", { op: "add", folder: cur.id, files: [{ name: f.name, data: await readAsDataUrl(f) }] }, { quiet: F.length > 1 }); if (F.length > 1) toast(`${F.length} files saved in "${cur.name}".`); } finally { setBusy(false); } };
-  const newFolder = () => { const n = prompt("Name of the new folder"); if (n && n.trim()) act("docs.folder", { op: "add", name: n.trim() }).then(r => { if (r) { const f = (store.S.docs?.folders || []).find(x => x.name === n.trim()); if (f) setSel(f.id); } }); };
+  const newFolder = parent => { const n = prompt(parent ? `Name of the new folder inside "${parent.name}"` : "Name of the new folder"); if (n && n.trim()) act("docs.folder", { op: "add", name: n.trim(), parent: parent?.id || "" }).then(r => { if (r?.id) setSel(r.id); }); };
+  const tree = (pid, depth) => kids(pid).map(f => { const sub = kids(f.id).length > 0, ex = expanded(f.id);
+    return <React.Fragment key={f.id}>
+      <div className={`od-f${sel === f.id && !ql ? " on" : ""}`} style={{ paddingLeft: 8 + depth * 14 }}>
+        <button type="button" className="od-tw" aria-label={ex ? "Close" : "Open"} onClick={() => setOpen0({ ...open0, [f.id]: !ex })} style={{ visibility: sub ? "visible" : "hidden" }}><LuChevronRight style={{ transform: ex ? "rotate(90deg)" : "" }} /></button>
+        <button type="button" className="od-fn" onClick={() => setSel(f.id)} data-notr>{f.hasPin ? (f.locked ? <LuLock className="od-lk" /> : <LuLockOpen className="od-lk" />) : <LuFolder />} <span>{f.name}</span>{!f.locked && <i>{f.n}</i>}</button></div>
+      {sub && ex && tree(f.id, depth + 1)}</React.Fragment>; });
   const left = Math.max(0, Math.round((Date.parse(D.until) - Date.now()) / 60000));
   return <div className="od">
     <div className="row between od-wr"><h2 className="row6"><LuFolderLock /> Office documents</h2>
@@ -107,21 +116,29 @@ export function OfficeDocs({ tools } = {}) {
     {admin && D.dropbox && <Dropbox D={D.dropbox} />}
     <div className="od-grid">
       <aside className="od-side">
-        <button className="btn sm pri od-new" onClick={newFolder}><LuFolderPlus /> New folder</button>
+        <button className="btn sm pri od-new" onClick={() => newFolder(null)}><LuFolderPlus /> New folder</button>
         <button className={`od-f${sel === "received" && !ql ? " on" : ""}`} onClick={() => setSel("received")}><LuInbox /> <span>Received</span>{received.length > 0 && <i>{received.length}</i>}</button>
-        {folders.map(f => <button key={f.id} className={`od-f${sel === f.id && !ql ? " on" : ""}`} onClick={() => setSel(f.id)} data-notr><LuFolder /> <span>{f.name}</span><i>{f.n}</i></button>)}
+        {tree("", 0)}
         {!folders.length && <p className="muted small">No folder yet. Make one with "New folder".</p>}
       </aside>
       <section className="od-main">
         <div className="row between od-wr od-bar">
-          <b data-notr>{ql ? `Search: ${q}` : sel === "received" ? "Received" : cur?.name || ""}</b>
+          <b data-notr className="od-crumb">{ql ? `Search: ${q}` : sel === "received" ? "Received" : cur ? pathOf(cur).map((x, i, a) => <React.Fragment key={x.id}>{i > 0 && <LuChevronRight />}<button type="button" className={i === a.length - 1 ? "on" : ""} onClick={() => setSel(x.id)}>{x.name}</button></React.Fragment>) : ""}</b>
           <div className="row6 od-wr">
             <label className="od-search"><LuSearch /><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search all files" /></label>
-            {cur && !ql && <>
+            {cur && !ql && !curLocked && <>
+              <button className="btn sm" onClick={() => newFolder(cur)}><LuFolderPlus /> Folder inside</button>
+              {cur.hasPin ? <><button className="btn sm" onClick={() => act("docs.folder", { op: "close", id: cur.id }, { quiet: true })}><LuLock /> Lock now</button>
+                  {(admin || cur.by === uid) && <button className="btn sm" onClick={() => setLockFor(cur.id)}><LuKeyRound /> Change PIN</button>}
+                  {(admin || cur.by === uid) && <button className="btn sm link" onClick={() => confirmBox(`Remove the PIN of "${cur.name}"? Everyone who opens Office documents can then open it.`, () => act("docs.folder", { op: "unlockpin", id: cur.id }), "Remove")}><LuLockOpen /> Remove lock</button>}</>
+                : (admin || cur.by === uid) && <button className="btn sm" onClick={() => setLockFor(cur.id)}><LuLock /> Lock with PIN</button>}
               <button className="btn sm" onClick={() => { const n = prompt("New name of the folder", cur.name); if (n && n.trim() && n.trim() !== cur.name) act("docs.folder", { op: "rename", id: cur.id, name: n.trim() }); }}><LuPencil /> Rename</button>
               {(admin || cur.by === uid) && <button className="btn sm link danger" onClick={() => confirmBox(`Delete the folder "${cur.name}"? It must be empty.`, () => act("docs.folder", { op: "delete", id: cur.id }), "Delete")}><LuTrash2 /></button>}
               <label className={`btn sm pri${busy ? " disabled" : ""}`}><LuUpload /> {busy ? "Uploading…" : "Upload files"}<input type="file" multiple hidden disabled={busy} onChange={upload} /></label></>}
           </div></div>
+        {lockFor && cur && lockFor === cur.id && !curLocked && <FolderPinSet f={cur} onDone={() => setLockFor(null)} />}
+        {cur && !ql && curLocked ? <FolderOpen f={cur} /> : <>
+        {cur && !ql && kids(cur.id).length > 0 && <div className="od-subs">{kids(cur.id).map(f => <button key={f.id} className="od-sub" onClick={() => setSel(f.id)} data-notr>{f.hasPin ? (f.locked ? <LuLock /> : <LuLockOpen />) : <LuFolder />} <span>{f.name}</span>{!f.locked && <i>{f.n}</i>}</button>)}</div>}
         {list.length ? <div className="od-list">{list.map(x => { const I = iconOf(x.ref.name), f = folders.find(y => y.id === x.folder), mine = (x.sentTo || []).filter(s => s.uid === uid);
           return <div key={x.id} className="od-item">
             <span className="od-ico"><I /></span>
@@ -137,11 +154,11 @@ export function OfficeDocs({ tools } = {}) {
               <button className="btn sm" title="Rename" aria-label="Rename" onClick={() => { const ext = (/\.[a-z0-9]{1,6}$/i.exec(x.ref.name) || [""])[0], base = ext ? x.ref.name.slice(0, -ext.length) : x.ref.name;
                 const n = prompt("New name of the document", base); if (n && n.trim() && n.trim() !== base) act("docs.file", { op: "rename", id: x.id, name: n.trim() + (ext && !n.trim().toLowerCase().endsWith(ext.toLowerCase()) ? ext : "") }); }}><LuPencil /></button>
               <select className="od-move" value="" onChange={e => e.target.value && act("docs.file", { op: "move", id: x.id, folder: e.target.value })} aria-label="Move to folder" title="Move to folder">
-                <option value="">Move…</option>{folders.filter(y => y.id !== x.folder).map(y => <option key={y.id} value={y.id}>{y.name}</option>)}</select>
+                <option value="">Move…</option>{folders.filter(y => y.id !== x.folder && !y.locked).map(y => <option key={y.id} value={y.id}>{pathOf(y).map(z => z.name).join(" › ")}</option>)}</select>
               {(admin || x.by === uid) && <button className="btn sm link danger" onClick={() => confirmBox(`Delete "${x.ref.name}"?`, () => act("docs.file", { op: "delete", id: x.id }), "Delete")} aria-label="Delete"><LuTrash2 /></button>}
             </div>
           </div>; })}</div>
-          : <Empty>{ql ? "No file matches." : sel === "received" ? "Nothing has been sent to you yet." : folders.length ? "No files in this folder. Press Upload files." : "Make a folder first."}</Empty>}
+          : <Empty>{ql ? "No file matches." : sel === "received" ? "Nothing has been sent to you yet." : folders.length ? "No files in this folder. Press Upload files." : "Make a folder first."}</Empty>}</>}
       </section>
     </div></>}
   </div>;
@@ -153,5 +170,24 @@ function ChangePin({ onDone }) {
     <input type="password" inputMode="numeric" maxLength={8} value={old} onChange={e => setOld(e.target.value.replace(/\D/g, ""))} placeholder="Current PIN" aria-label="Current PIN" />
     <input type="password" inputMode="numeric" maxLength={8} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ""))} placeholder="New PIN (4–8 digits)" aria-label="New PIN" />
     <button className="btn sm pri" disabled={old.length < 4 || pin.length < 4}>Save PIN</button><button type="button" className="btn sm" onClick={onDone}><LuX /></button>
+  </form>;
+}
+
+/* a locked folder: its own PIN opens it (for 30 minutes on this account) */
+function FolderOpen({ f }) {
+  const [pin, setPin] = React.useState(""), [busy, setBusy] = React.useState(false);
+  return <form className="card od-pin od-fpin" onSubmit={async e => { e.preventDefault(); setBusy(true); const r = await act("docs.folder", { op: "open", id: f.id, pin }); setBusy(false); if (!r) setPin(""); }}>
+    <LuLock className="od-big" /><h3 data-notr>{f.name}</h3><p className="muted small">This folder is locked. Enter its PIN.</p>
+    <input className="od-pinin" type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={pin} autoFocus onChange={e => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" aria-label="Folder PIN" />
+    <button className="btn pri" disabled={busy || pin.length < 4}><LuLockOpen /> {busy ? "…" : "Open folder"}</button>
+  </form>;
+}
+function FolderPinSet({ f, onDone }) {
+  const [a, setA] = React.useState(""), [b, setB] = React.useState("");
+  return <form className="card row6 od-wr od-chpin" onSubmit={async e => { e.preventDefault(); if (a !== b) return toast("The two PINs are not the same."); if (await act("docs.folder", { op: "lock", id: f.id, pin: a })) onDone(); }}>
+    <b data-notr>PIN for "{f.name}"</b>
+    <input type="password" inputMode="numeric" maxLength={8} value={a} onChange={e => setA(e.target.value.replace(/\D/g, ""))} placeholder="PIN (4–8 digits)" aria-label="Folder PIN" />
+    <input type="password" inputMode="numeric" maxLength={8} value={b} onChange={e => setB(e.target.value.replace(/\D/g, ""))} placeholder="Again" aria-label="Folder PIN again" />
+    <button className="btn sm pri" disabled={a.length < 4}><LuLock /> Lock folder</button><button type="button" className="btn sm" onClick={onDone}><LuX /></button>
   </form>;
 }

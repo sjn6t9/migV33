@@ -189,7 +189,7 @@ function dropFile(ref) { if (!ref?.id || !db.files[ref.id]) return; delete db.fi
 /* who may open a stored file */
 function mayRead(u, f) {
   if (f.public) return true; if (!u) return false;
-  if (f.docs) return docsOpen(u); // office documents: only while opened with the PIN
+  if (f.docs) { if (!docsOpen(u)) return false; const x = db.docs.files.find(y => y.ref.id === f.id); return !x || fileOk(u, x); } // office documents: only while opened with the PIN (and the folder's own PIN)
   if (u.role === "admin" || u.role === "staff") return true;
   if (f.owner === u.id) return true;
   // an agent / job seeker reads the files of their own clearance files (the card above all), whoever uploaded them:
@@ -4068,13 +4068,20 @@ const DOCS_MAX = 20 * 1048576, DOCS_OPEN_MS = 30 * 60e3;
 const docsOpen = u => !!u && isStaffRole(u) && (docsOpenUntil.get(u.id) || 0) > Date.now();
 const needDocs = u => { must(isStaffRole(u), "Only the admin and staff can open office documents.", 403); must(db.docs.pin, "The admin has not set the PIN for office documents yet.", 403); must(docsOpen(u), "Enter the PIN to open office documents.", 401); docsOpenUntil.set(u.id, Date.now() + DOCS_OPEN_MS); };
 const docsFolder = id => db.docs.folders.find(f => f.id === id);
+/* a folder can have its own PIN: it (and what is inside it) opens for 30 minutes on that account */
+const folderOpen = new Map(); // user id -> Map(folder id -> ms)
+const fOpen = (u, f) => (folderOpen.get(u?.id)?.get(f.id) || 0) > Date.now();
+const folderChain = f => { const out = []; let x = f, n = 0; while (x && n++ < 30) { out.push(x); x = x.parent ? docsFolder(x.parent) : null; } return out; };
+const folderLocked = (u, f) => folderChain(f).some(x => x.pin && !fOpen(u, x));
+const folderPath = f => folderChain(f).reverse().map(x => x.name);
+const fileOk = (u, x) => { const f = docsFolder(x.folder); return !f || !folderLocked(u, f) || (x.sentTo || []).some(s => s.uid === u?.id); };
 function docsView(u) {
   const base = { hasPin: !!db.docs.pin, open: docsOpen(u) };
   if (!base.open) return base;
   const nm = id => user(id)?.name || "";
   return { ...base, until: new Date(docsOpenUntil.get(u.id)).toISOString(),
-    folders: db.docs.folders.map(f => ({ ...f, byName: nm(f.by), n: db.docs.files.filter(x => x.folder === f.id).length })),
-    files: db.docs.files.map(x => ({ ...x, ref: fileRef(x.ref), byName: nm(x.by), sentTo: (x.sentTo || []).map(s => ({ ...s, name: nm(s.uid), fromName: nm(s.from) })) })),
+    folders: db.docs.folders.map(F => { const { pin, ...f } = F; return { ...f, hasPin: !!pin, locked: folderLocked(u, F), byName: nm(f.by), n: db.docs.files.filter(x => x.folder === f.id).length }; }),
+    files: db.docs.files.filter(x => fileOk(u, x)).map(x => ({ ...x, ref: fileRef(x.ref), byName: nm(x.by), sentTo: (x.sentTo || []).map(s => ({ ...s, name: nm(s.uid), fromName: nm(s.from) })) })),
     people: db.users.filter(x => isStaffRole(x) && x.status !== "suspended").map(x => ({ id: x.id, name: x.name, title: x.role === "admin" ? "Admin" : x.title || "Staff" })),
     ...(u.role === "admin" ? { dropbox: dropboxView() } : {}) };
 }
@@ -4095,27 +4102,42 @@ A["docs.unlock"] = async (d, u, ctx) => {
 A["docs.lock"] = async (d, u) => { docsOpenUntil.delete(u?.id); return { ok: true }; };
 A["docs.folder"] = async (d, u) => {
   needDocs(u);
+  const same = (name, parent, not) => db.docs.folders.some(f => f !== not && (f.parent || "") === (parent || "") && f.name.toLowerCase() === name.toLowerCase());
   if (d.op === "add") { const name = str(d.name, 80); must(name.length >= 1, "Give the folder a name.");
-    must(!db.docs.folders.some(f => f.name.toLowerCase() === name.toLowerCase()), "A folder with this name already exists.");
-    db.docs.folders.push({ id: id("df"), name, by: u.id, at: now() }); return { msg: `Folder "${name}" made.` }; }
+    const par = d.parent ? docsFolder(d.parent) : null; must(!d.parent || par, "Folder not found."); must(!par || !folderLocked(u, par), "Open the folder with its PIN first.");
+    must(!par || folderChain(par).length < 8, "Folders can go 8 deep at most.");
+    must(!same(name, par?.id), "A folder with this name is already there.");
+    const nf = { id: id("df"), name, by: u.id, at: now(), ...(par ? { parent: par.id } : {}) }; db.docs.folders.push(nf); return { msg: `Folder "${name}" made.`, id: nf.id }; }
   const f = docsFolder(d.id); must(f, "Folder not found.");
-  if (d.op === "rename") { const name = str(d.name, 80); must(name, "Give the folder a name."); must(!db.docs.folders.some(x => x !== f && x.name.toLowerCase() === name.toLowerCase()), "A folder with this name already exists.");
-    f.name = name; return { msg: "Folder renamed." }; }
+  if (d.op === "open") { // the folder's own PIN
+    must(f.pin, "This folder has no PIN."); limit(u.id, "docfpin", 8, 15 * 60e3); must(checkPass(String(d.pin || ""), f.pin), "Wrong PIN for this folder.");
+    if (!folderOpen.has(u.id)) folderOpen.set(u.id, new Map()); folderOpen.get(u.id).set(f.id, Date.now() + DOCS_OPEN_MS); return { ok: true }; }
+  if (d.op === "close") { folderOpen.get(u.id)?.delete(f.id); return { ok: true }; }
+  if (d.op === "lock") { // set or change the folder's PIN (admin, or whoever made the folder)
+    must(u.role === "admin" || f.by === u.id, "Only the admin or the person who made the folder can lock it.", 403); must(!folderLocked(u, f), "Open the folder with its PIN first.");
+    const pin = String(d.pin || ""); must(/^\d{4,8}$/.test(pin), "The PIN must be 4 to 8 digits.");
+    f.pin = hashPass(pin); for (const m of folderOpen.values()) m.delete(f.id); if (!folderOpen.has(u.id)) folderOpen.set(u.id, new Map()); folderOpen.get(u.id).set(f.id, Date.now() + DOCS_OPEN_MS);
+    return { msg: `Folder "${f.name}" is locked with a PIN.` }; }
+  if (d.op === "unlockpin") { must(u.role === "admin" || f.by === u.id, "Only the admin or the person who made the folder can remove its lock.", 403);
+    must(u.role === "admin" || fOpen(u, f), "Open the folder with its PIN first."); delete f.pin; return { msg: `The lock of "${f.name}" is removed.` }; }
+  must(!folderLocked(u, f), "Open the folder with its PIN first.");
+  if (d.op === "rename") { const name = str(d.name, 80); must(name, "Give the folder a name.");
+    must(!same(name, f.parent, f), "A folder with this name is already there."); f.name = name; return { msg: "Folder renamed." }; }
   if (d.op === "delete") { must(u.role === "admin" || f.by === u.id, "Only the admin or the person who made the folder can delete it.", 403);
-    must(!db.docs.files.some(x => x.folder === f.id), "Move or delete the files in this folder first.");
+    must(!db.docs.files.some(x => x.folder === f.id), "Move or delete the files in this folder first."); must(!db.docs.folders.some(x => x.parent === f.id), "Delete the folders inside it first.");
     db.docs.folders = db.docs.folders.filter(x => x !== f); return { msg: "Folder deleted." }; }
   throw new Fail("Unknown action.");
 };
 A["docs.file"] = async (d, u) => {
   needDocs(u);
   if (d.op === "add") {
-    const f = docsFolder(d.folder); must(f, "Choose a folder."); const F = (Array.isArray(d.files) ? d.files : []).slice(0, 10); must(F.length, "Choose the files.");
+    const f = docsFolder(d.folder); must(f, "Choose a folder."); must(!folderLocked(u, f), "Open the folder with its PIN first."); const F = (Array.isArray(d.files) ? d.files : []).slice(0, 10); must(F.length, "Choose the files.");
     for (const x of F) { const ref = storeFile(x, u.id, { any: true, maxSize: DOCS_MAX }); db.files[ref.id].docs = 1;
       db.docs.files.unshift({ id: id("dd"), folder: f.id, ref, note: str(d.note, 300), by: u.id, at: now() }); }
     return { msg: `${F.length} file(s) saved in "${f.name}".` };
   }
-  const x = db.docs.files.find(y => y.id === d.id); must(x, "File not found.");
-  if (d.op === "move") { const f = docsFolder(d.folder); must(f, "Folder not found."); x.folder = f.id; return { msg: `Moved to "${f.name}".` }; }
+  const x = db.docs.files.find(y => y.id === d.id); must(x && fileOk(u, x), "File not found.");
+  if (d.op === "move") { const f = docsFolder(d.folder); must(f, "Folder not found."); must(!folderLocked(u, f) && !folderLocked(u, docsFolder(x.folder) || f), "Open the folder with its PIN first."); x.folder = f.id; return { msg: `Moved to "${f.name}".` }; }
   if (d.op === "rename") { const n = str(d.name, 120).replace(/[^\w.\- ()]+/g, "_"); must(n, "Give the file a name."); x.ref = { ...x.ref, name: n }; if (db.files[x.ref.id]) db.files[x.ref.id].name = n; return { msg: "File renamed." }; }
   if (d.op === "delete") { must(u.role === "admin" || x.by === u.id, "Only the admin or the person who saved the file can delete it.", 403);
     dropFile(x.ref); db.docs.files = db.docs.files.filter(y => y !== x); return { msg: "File deleted." }; }
@@ -4185,7 +4207,7 @@ async function dropboxBackup() {
     const put = async (p, buf) => { try { await dbxUpload(tok, p, buf); n++; return true; } catch (e) { errs.push(e.message); return false; } };
     // 1. office documents, each file once (again if it moved or was renamed)
     for (const x of db.docs.files) {
-      const f = docsFolder(x.folder), p = `/Office documents/${dbxName(f?.name || "Other")}/${dbxName(x.ref.name)}`;
+      const f = docsFolder(x.folder), p = `/Office documents/${(f ? folderPath(f) : ["Other"]).map(dbxName).join("/")}/${dbxName(x.ref.name)}`;
       if (D.done[x.ref.id] === p) continue; const fp = path.join(DATA_DIR, "files", x.ref.id); if (!fs.existsSync(fp)) continue;
       if (await put(p, fs.readFileSync(fp))) D.done[x.ref.id] = p;
     }
