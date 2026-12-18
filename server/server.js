@@ -189,6 +189,7 @@ function dropFile(ref) { if (!ref?.id || !db.files[ref.id]) return; delete db.fi
 /* who may open a stored file */
 function mayRead(u, f) {
   if (f.public) return true; if (!u) return false;
+  if (f.docs) return docsOpen(u); // office documents: only while opened with the PIN
   if (u.role === "admin" || u.role === "staff") return true;
   if (f.owner === u.id) return true;
   // an agent / job seeker reads the files of their own clearance files (the card above all), whoever uploaded them:
@@ -260,6 +261,7 @@ function viewFor(u) {
   pub.users = pub.users.filter(x => x.id !== u.id); addUsers([u]);
   if (u.role === "agent") { const dd = bdDay(); if (!(u.xpDays ||= []).includes(dd)) { u.xpDays.push(dd); if (u.xpDays.length > 3000) u.xpDays.splice(0, u.xpDays.length - 3000); agXpMemo.key = ""; save(); } } // a day in the panel: +50 XP
   if (u.role === "agent") pub.agBook = db.agBooks?.[u.id] || { people: [], entries: [] }; // the agent's own accounts: only they see them
+  if (isStaffRole(u)) pub.docs = docsView(u);
   if (isStaffRole(u) || u.role === "agent") { pub.myJamaat = effJamaat(u); // prayer times: this person's mosque (office: the admin's)
     const dd = bdDay(), yd = new Date(Date.parse(dd + "T00:00:00Z") - 864e5).toISOString().slice(0, 10), mine = (db.salah || []).filter(e => e.uid === u.id);
     pub.mySalah = mine.filter(e => e.day === dd).map(e => e.slot); // prayers already answered today (any device)
@@ -2790,6 +2792,7 @@ async function handleApi(req, res, url) {
   }
   if (url.pathname.startsWith("/api/chat")) return chatApi(req, res, url, u, zone);
   if (url.pathname.startsWith("/api/team")) return teamApi(req, res, url, u);
+  if (url.pathname === "/api/dropbox/callback") return dropboxCallback(req, res, url);
   if (url.pathname === "/api/health") return send(res, 200, { ok: true, ...(url.searchParams.get("probe") && hostZone(req) === "employer" ? { probe: EMP_PROBE } : {}) });
   return send(res, 404, { error: "Not found." });
 }
@@ -4057,6 +4060,156 @@ A["admin.statement"] = async (d, u) => {
 /* ======================= passport entry (BMET Clearance) ======================= */
 // The office keeps a list of passports (name, number, country, gender, reference). It is used when making money receipts,
 // account entries and BMET clearance applications. A reference that is one of our agents lets that agent use the passport too.
+/* ===== Office documents: the office's important papers, in folders, behind a PIN (admin and staff only) =====
+   The admin sets the PIN; it opens the documents for 30 minutes on that account. Files can be sent to a colleague. */
+if (!db.docs) db.docs = { pin: "", folders: [], files: [] };
+const docsOpenUntil = new Map(); // user id -> ms
+const DOCS_MAX = 20 * 1048576, DOCS_OPEN_MS = 30 * 60e3;
+const docsOpen = u => !!u && isStaffRole(u) && (docsOpenUntil.get(u.id) || 0) > Date.now();
+const needDocs = u => { must(isStaffRole(u), "Only the admin and staff can open office documents.", 403); must(db.docs.pin, "The admin has not set the PIN for office documents yet.", 403); must(docsOpen(u), "Enter the PIN to open office documents.", 401); docsOpenUntil.set(u.id, Date.now() + DOCS_OPEN_MS); };
+const docsFolder = id => db.docs.folders.find(f => f.id === id);
+function docsView(u) {
+  const base = { hasPin: !!db.docs.pin, open: docsOpen(u) };
+  if (!base.open) return base;
+  const nm = id => user(id)?.name || "";
+  return { ...base, until: new Date(docsOpenUntil.get(u.id)).toISOString(),
+    folders: db.docs.folders.map(f => ({ ...f, byName: nm(f.by), n: db.docs.files.filter(x => x.folder === f.id).length })),
+    files: db.docs.files.map(x => ({ ...x, ref: fileRef(x.ref), byName: nm(x.by), sentTo: (x.sentTo || []).map(s => ({ ...s, name: nm(s.uid), fromName: nm(s.from) })) })),
+    people: db.users.filter(x => isStaffRole(x) && x.status !== "suspended").map(x => ({ id: x.id, name: x.name, title: x.role === "admin" ? "Admin" : x.title || "Staff" })),
+    ...(u.role === "admin" ? { dropbox: dropboxView() } : {}) };
+}
+A["docs.pin"] = async (d, u, ctx) => { // the admin sets or changes the PIN
+  must(u?.role === "admin", "Only the admin can set the PIN.", 403);
+  const pin = String(d.pin || ""); must(/^\d{4,8}$/.test(pin), "The PIN must be 4 to 8 digits.");
+  if (db.docs.pin) { limit(ctx.ip, "docspin", 8, 15 * 60e3); must(checkPass(String(d.old || ""), db.docs.pin), "The current PIN is wrong."); }
+  db.docs.pin = hashPass(pin); docsOpenUntil.clear(); docsOpenUntil.set(u.id, Date.now() + DOCS_OPEN_MS);
+  notifyAdmins(`The PIN for office documents was ${d.old ? "changed" : "set"} by ${u.name}.`, "users");
+  return { msg: "PIN saved. Office documents are open for 30 minutes." };
+};
+A["docs.unlock"] = async (d, u, ctx) => {
+  must(isStaffRole(u), "Only the admin and staff can open office documents.", 403); must(db.docs.pin, "The admin has not set the PIN yet.");
+  limit(ctx.ip, "docspin", 8, 15 * 60e3); limit(u.id, "docspinU", 8, 15 * 60e3);
+  must(checkPass(String(d.pin || ""), db.docs.pin), "Wrong PIN.");
+  docsOpenUntil.set(u.id, Date.now() + DOCS_OPEN_MS); return { ok: true };
+};
+A["docs.lock"] = async (d, u) => { docsOpenUntil.delete(u?.id); return { ok: true }; };
+A["docs.folder"] = async (d, u) => {
+  needDocs(u);
+  if (d.op === "add") { const name = str(d.name, 80); must(name.length >= 1, "Give the folder a name.");
+    must(!db.docs.folders.some(f => f.name.toLowerCase() === name.toLowerCase()), "A folder with this name already exists.");
+    db.docs.folders.push({ id: id("df"), name, by: u.id, at: now() }); return { msg: `Folder "${name}" made.` }; }
+  const f = docsFolder(d.id); must(f, "Folder not found.");
+  if (d.op === "rename") { const name = str(d.name, 80); must(name, "Give the folder a name."); must(!db.docs.folders.some(x => x !== f && x.name.toLowerCase() === name.toLowerCase()), "A folder with this name already exists.");
+    f.name = name; return { msg: "Folder renamed." }; }
+  if (d.op === "delete") { must(u.role === "admin" || f.by === u.id, "Only the admin or the person who made the folder can delete it.", 403);
+    must(!db.docs.files.some(x => x.folder === f.id), "Move or delete the files in this folder first.");
+    db.docs.folders = db.docs.folders.filter(x => x !== f); return { msg: "Folder deleted." }; }
+  throw new Fail("Unknown action.");
+};
+A["docs.file"] = async (d, u) => {
+  needDocs(u);
+  if (d.op === "add") {
+    const f = docsFolder(d.folder); must(f, "Choose a folder."); const F = (Array.isArray(d.files) ? d.files : []).slice(0, 10); must(F.length, "Choose the files.");
+    for (const x of F) { const ref = storeFile(x, u.id, { any: true, maxSize: DOCS_MAX }); db.files[ref.id].docs = 1;
+      db.docs.files.unshift({ id: id("dd"), folder: f.id, ref, note: str(d.note, 300), by: u.id, at: now() }); }
+    return { msg: `${F.length} file(s) saved in "${f.name}".` };
+  }
+  const x = db.docs.files.find(y => y.id === d.id); must(x, "File not found.");
+  if (d.op === "move") { const f = docsFolder(d.folder); must(f, "Folder not found."); x.folder = f.id; return { msg: `Moved to "${f.name}".` }; }
+  if (d.op === "rename") { const n = str(d.name, 120).replace(/[^\w.\- ()]+/g, "_"); must(n, "Give the file a name."); x.ref = { ...x.ref, name: n }; if (db.files[x.ref.id]) db.files[x.ref.id].name = n; return { msg: "File renamed." }; }
+  if (d.op === "delete") { must(u.role === "admin" || x.by === u.id, "Only the admin or the person who saved the file can delete it.", 403);
+    dropFile(x.ref); db.docs.files = db.docs.files.filter(y => y !== x); return { msg: "File deleted." }; }
+  if (d.op === "send") { // give a document to colleagues: it shows under "Received" for them, with a notification
+    const to = [...new Set((Array.isArray(d.to) ? d.to : []).filter(t => t !== u.id && isStaffRole(user(t))))]; must(to.length, "Choose who gets it.");
+    const note = str(d.note, 300); x.sentTo = [...(x.sentTo || []), ...to.map(t => ({ uid: t, from: u.id, at: now(), note }))];
+    for (const t of to) notify(t, `${u.name} sent you an office document: ${x.ref.name}${note ? ` (${note})` : ""}. Open Office documents › Received.`, true);
+    return { msg: `Sent to ${to.length} person(s).` };
+  }
+  throw new Fail("Unknown action.");
+};
+
+/* ===== Dropbox: every day the office documents and everything in Payments & receipts are saved in the office's Dropbox =====
+   The admin gives the Dropbox app key (an app made at dropbox.com/developers, "App folder" access) and signs in to Dropbox;
+   the sign-in is kept (refresh token) and the backup runs each night, or at once with "Back up now". */
+if (!db.dropbox) db.dropbox = { appKey: "", refresh: "", account: null, last: null, done: {} };
+const dbxPending = new Map(); // state -> { verifier, uid, redirect, exp }
+const dbxRedirect = () => `${ADMIN_HOST ? `https://${ADMIN_HOST}` : mainUrl()}/api/dropbox/callback`;
+function dropboxView() { const D = db.dropbox; return { appKey: D.appKey, connected: !!D.refresh, account: D.account, last: D.last, redirect: dbxRedirect(), running: dbxRunning }; }
+async function dbxToken() {
+  const D = db.dropbox; must(D.refresh && D.appKey, "Dropbox is not connected.");
+  const r = await fetch("https://api.dropboxapi.com/oauth2/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: D.refresh, client_id: D.appKey }), signal: AbortSignal.timeout(20000) });
+  const j = await r.json().catch(() => ({})); must(r.ok && j.access_token, `Dropbox sign-in has expired (${j.error_description || j.error || r.status}). Connect Dropbox again.`); return j.access_token;
+}
+async function dbxUpload(tok, p, buf) {
+  const r = await fetch("https://content.dropboxapi.com/2/files/upload", { method: "POST", signal: AbortSignal.timeout(120000),
+    headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/octet-stream",
+      "Dropbox-API-Arg": JSON.stringify({ path: p, mode: "overwrite", mute: true }).replace(/[\u007f-\uffff]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) }, body: buf });
+  if (!r.ok) throw new Error(`${p}: ${(await r.text().catch(() => "")).slice(0, 200) || r.status}`);
+}
+A["dropbox.connect"] = async (d, u) => {
+  must(u?.role === "admin", "Only the admin can connect Dropbox.", 403);
+  const key = str(d.appKey, 40).trim(); must(/^[a-z0-9]{8,40}$/i.test(key), "Enter the Dropbox app key (from the app's Settings page at dropbox.com/developers).");
+  db.dropbox.appKey = key;
+  const verifier = crypto.randomBytes(48).toString("base64url"), challenge = crypto.createHash("sha256").update(verifier).digest("base64url"), state = crypto.randomBytes(16).toString("hex");
+  dbxPending.set(state, { verifier, uid: u.id, redirect: dbxRedirect(), exp: Date.now() + 15 * 60e3 });
+  const url = `https://www.dropbox.com/oauth2/authorize?${new URLSearchParams({ client_id: key, response_type: "code", code_challenge: challenge, code_challenge_method: "S256", token_access_type: "offline", redirect_uri: dbxRedirect(), state })}`;
+  return { url };
+};
+A["dropbox.disconnect"] = async (d, u) => { must(u?.role === "admin", "Only the admin can do this.", 403); Object.assign(db.dropbox, { refresh: "", account: null }); return { msg: "Dropbox disconnected. Nothing in Dropbox was deleted." }; };
+A["dropbox.backup"] = async (d, u) => { must(u?.role === "admin", "Only the admin can do this.", 403); must(db.dropbox.refresh, "Connect Dropbox first."); must(!dbxRunning, "A backup is already running.");
+  dropboxBackup().catch(() => {}); return { msg: "Backup started. It takes a few minutes; the result shows here." }; };
+async function dropboxCallback(req, res, url) {
+  const st = dbxPending.get(url.searchParams.get("state") || ""); dbxPending.delete(url.searchParams.get("state") || "");
+  const back = msg => { res.writeHead(302, { Location: `/?dbx=${encodeURIComponent(msg)}#dashboard` }); res.end(); };
+  if (!st || st.exp < Date.now()) return back("The Dropbox sign-in link expired. Try again.");
+  if (!url.searchParams.get("code")) return back(`Dropbox: ${url.searchParams.get("error_description") || "sign-in was cancelled."}`);
+  try {
+    const r = await fetch("https://api.dropboxapi.com/oauth2/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(20000),
+      body: new URLSearchParams({ code: url.searchParams.get("code"), grant_type: "authorization_code", code_verifier: st.verifier, client_id: db.dropbox.appKey, redirect_uri: st.redirect }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok || !j.refresh_token) return back(`Dropbox did not connect: ${j.error_description || j.error || r.status}`);
+    db.dropbox.refresh = j.refresh_token; db.dropbox.done = {};
+    try { const a = await (await fetch("https://api.dropboxapi.com/2/users/get_current_account", { method: "POST", headers: { Authorization: `Bearer ${j.access_token}` }, signal: AbortSignal.timeout(15000) })).json();
+      db.dropbox.account = { name: a.name?.display_name || "", email: a.email || "" }; } catch { db.dropbox.account = { name: "", email: "" }; }
+    save(); dropboxBackup().catch(() => {}); return back("Dropbox connected. The first backup has started.");
+  } catch (e) { return back(`Dropbox did not connect: ${e.message}`); }
+}
+let dbxRunning = false;
+const csvCell = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csv = (head, rows) => "\ufeff" + [head, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
+const dbxName = s => String(s || "").replace(/[\\/:*?"<>|]+/g, "_").trim().slice(0, 120) || "file";
+async function dropboxBackup() {
+  if (dbxRunning || !db.dropbox.refresh) return; dbxRunning = true; const D = db.dropbox; let n = 0; const errs = [];
+  try {
+    const tok = await dbxToken(), day = bdDay();
+    const put = async (p, buf) => { try { await dbxUpload(tok, p, buf); n++; return true; } catch (e) { errs.push(e.message); return false; } };
+    // 1. office documents, each file once (again if it moved or was renamed)
+    for (const x of db.docs.files) {
+      const f = docsFolder(x.folder), p = `/Office documents/${dbxName(f?.name || "Other")}/${dbxName(x.ref.name)}`;
+      if (D.done[x.ref.id] === p) continue; const fp = path.join(DATA_DIR, "files", x.ref.id); if (!fs.existsSync(fp)) continue;
+      if (await put(p, fs.readFileSync(fp))) D.done[x.ref.id] = p;
+    }
+    // 2. Payments & receipts: today's lists (CSV) and the full data, plus every attached file (proofs, slips) once
+    const M = db.mr || { receipts: [], accounts: [], charges: [] }, R = `/Payments & receipts`;
+    await put(`${R}/${day}/Money receipts.csv`, Buffer.from(csv(["No.", "Date", "Payer", "Mobile", "Passport", "Agent", "Amount (BDT)", "Method", "Bank / service", "Reference", "Purpose", "Status", "Received by", "Note"],
+      M.receipts.map(r => [r.no, r.date, r.payer?.name, r.payer?.mobile, r.payer?.passport, r.payer?.agent, r.amount, r.method, r.channel, r.ref, r.purpose, r.status, r.received?.name || "", r.note]))));
+    await put(`${R}/${day}/Payer accounts.csv`, Buffer.from(csv(["Name", "Mobile", "Passport", "Agent", "Price", "Created"], M.accounts.map(a => [a.name, a.mobile, a.passport, a.agent, a.price ?? "", a.created]))));
+    const dr = db.dueReceipts?.list || [];
+    if (dr.length) await put(`${R}/${day}/Due receipts.csv`, Buffer.from(csv(["No.", "Date", "Agent", "Amount (BDT)", "Note"], dr.map(r => [r.no, r.date || r.at, r.agentName || r.agent || "", r.amount ?? r.total ?? "", r.note || ""]))));
+    await put(`${R}/${day}/All data.json`, Buffer.from(JSON.stringify({ moneyReceipts: M, dueReceipts: db.dueReceipts || null, statements: db.statements || null, savedAt: now() }, null, 1)));
+    const refs = new Map(), walk = o => { if (!o || typeof o !== "object") return; if (Array.isArray(o)) return o.forEach(walk);
+      if (typeof o.id === "string" && db.files[o.id] && !db.files[o.id].docs) refs.set(o.id, o); for (const v of Object.values(o)) if (v && typeof v === "object") walk(v); };
+    walk(M); walk(db.dueReceipts); walk(db.statements);
+    for (const [fid] of refs) { const f = db.files[fid], p = `${R}/Files/${fid}-${dbxName(f.name)}`; if (D.done[fid] === p) continue;
+      const fp = path.join(DATA_DIR, "files", fid); if (fs.existsSync(fp) && await put(p, fs.readFileSync(fp))) D.done[fid] = p; }
+    D.last = { at: now(), day, ok: !errs.length, n, msg: errs.length ? `${errs.length} file(s) failed: ${errs[0]}` : `${n} file(s) saved.` };
+  } catch (e) { D.last = { at: now(), day: bdDay(), ok: false, n, msg: e.message }; }
+  finally { dbxRunning = false; save(); if (!D.last?.ok) notifyAdmins(`Dropbox backup failed: ${D.last?.msg || ""}`, "users"); }
+}
+// once a day, after 2 am in Bangladesh
+setInterval(() => { const D = db.dropbox; if (!D?.refresh || dbxRunning) return; const h = new Date(Date.now() + 6 * 3600e3).getUTCHours();
+  if (h >= 2 && D.last?.day !== bdDay()) dropboxBackup().catch(() => {}); }, 20 * 60e3).unref?.();
+
 if (!db.passports) db.passports = [];
 /* ---------- Visa applications › KSA visa › HR files ---------- */
 if (!db.visa) db.visa = { files: [], seq: 0 };

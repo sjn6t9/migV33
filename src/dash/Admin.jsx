@@ -1,4 +1,6 @@
 import { RaimsIds } from "./RaimsIds.jsx";
+import { OfficeDocs } from "./OfficeDocs.jsx";
+import { LuFolderLock } from "react-icons/lu";
 import React from "react";
 import { NocMaker } from "./Noc.jsx";
 import { PrayerTimes, PrayerAlarm } from "./Prayer.jsx";
@@ -54,14 +56,14 @@ const PAY_SUB = [["receipts", "Money receipts", LuReceipt], ["ledger", "Agent ac
 const WEB_SUB = [["content", "Website content", LuImage], ["headlines", "Headlines", LuMegaphone], ["about", "About page", LuInfo], ["slides", "Home slideshow", LuGalleryHorizontal], ["blog", "Blog", LuNewspaper], ["seo", "SEO", LuSearch], ["settings", "Site settings", LuSettings], ["staff", "Staff & permissions", LuUserCog], ["staffhist", "Staff history", LuHistory], ["raimsids", "RAIMS IDs", LuKeyRound]];
 const TABS = [
   ["overview", "Overview", LuLayoutDashboard], ["users", "Accounts", LuUsers], ["jobs", "Job moderation", LuBriefcase], ["apps", "Applications", LuFileText],
-  ["clearance", "BMET clearance", LuStamp], ["passports", "Passport Entry", LuBookUser], ["agents", "Agents", LuContact], ["visa", "Visa applications", LuPlaneTakeoff], ["tickets", "Air tickets", LuTicket], ["pay", "Payments & receipts", LuReceipt], ["mail", "Mail", LuMailBhc], ["myaccounts", "My Accounts", LuWallet], ["approvals", "Approvals", LuBadgeCheckA], ["attendance", "Office attendance", LuCalendarCheck], ["prayer", "Prayer times", LuMoonStar],
+  ["clearance", "BMET clearance", LuStamp], ["passports", "Passport Entry", LuBookUser], ["agents", "Agents", LuContact], ["visa", "Visa applications", LuPlaneTakeoff], ["tickets", "Air tickets", LuTicket], ["pay", "Payments & receipts", LuReceipt], ["docs", "Office documents", LuFolderLock], ["mail", "Mail", LuMailBhc], ["myaccounts", "My Accounts", LuWallet], ["approvals", "Approvals", LuBadgeCheckA], ["attendance", "Office attendance", LuCalendarCheck], ["prayer", "Prayer times", LuMoonStar],
   ["chat", "Live chat", LuMessagesSquare], ["messages", "Messages", LuMessageSquare], ["web", "Website", LuGlobe]
 ];
 
 export function Admin({ u }) {
   const S = store.S; const R = u.role; const isAdmin = R === "admin";
   const chatUnread = useInboxUnread(isAdmin || !!u.perms?.includes("chat"));
-  const can0 = k => k === "agents" ? ["clearance", "receipts", "ledger", "office", "visa"].some(can0) : k === "passports" ? can0("clearance") || can0("visa") : k === "approvals" ? !!S.bossApprovals?.length : k === "myaccounts" ? true : k === "mail" || k === "prayer" ? true : k === "overview" || k === "mysalary" || k === "attendance" || k === "mysettings" || isAdmin || (k !== "staff" && k !== "staffhist" && u.perms?.includes(k === "slides" || k === "about" ? "content" : k));
+  const can0 = k => k === "agents" ? ["clearance", "receipts", "ledger", "office", "visa"].some(can0) : k === "passports" ? can0("clearance") || can0("visa") : k === "approvals" ? !!S.bossApprovals?.length : k === "myaccounts" ? true : k === "mail" || k === "prayer" || k === "docs" ? true : k === "overview" || k === "mysalary" || k === "attendance" || k === "mysettings" || isAdmin || (k !== "staff" && k !== "staffhist" && u.perms?.includes(k === "slides" || k === "about" ? "content" : k));
   // employer packages only matter when paid job posting is on (or orders are still open)
   const paySubs = PAY_SUB.filter(([k]) => (k === "statements" ? ["ledger", "receipts", "salary", "office"].some(can0) : k === "txhist" || k === "khata" ? ["office", "ledger", "receipts"].some(can0) : k === "delivery" ? ["office", "ledger", "receipts", "clearance"].some(can0) : k === "duelist" ? ["ledger", "receipts"].some(can0) : can0(k)) && (k !== "packages" || S.settings.paidPosting || S.orders.some(o => o.status === "pending")));
   const webSubs = WEB_SUB.filter(([k]) => can0(k));
@@ -70,6 +72,7 @@ export function Admin({ u }) {
   if (WEB_SUB.some(x => x[0] === ui.tab[R])) { ui.webSub = ui.tab[R]; ui.tab[R] = "web"; }
   // My salary, Money with me (and the personal account) now live inside My Accounts
   if (ui.tab[R] === "mysalary" || ui.tab[R] === "mymoney" || ui.tab[R] === "personal") { ui.myAcc = ui.tab[R]; ui.tab[R] = "myaccounts"; }
+  if (/[?&]dbx=/.test(location.search) && !ui.dbxSeen) { ui.dbxSeen = 1; ui.tab[R] = "docs"; } // back from the Dropbox sign-in
   if (!can(ui.tab[R])) ui.tab[R] = "overview";
   if (ui.tab[R] === "pay" && !paySubs.some(x => x[0] === ui.paySub)) ui.paySub = paySubs[0]?.[0];
   if (ui.tab[R] === "web" && !webSubs.some(x => x[0] === ui.webSub)) ui.webSub = webSubs[0]?.[0];
@@ -448,6 +451,7 @@ export function Admin({ u }) {
     </>;
   }
   if (t === "approvals") body = <BossApprovals />;
+  if (t === "docs") body = <OfficeDocs />;
   if (t === "mysettings") body = <MySettings />;
   if (t === "headlines") body = <HeadlinesAdmin />;
   if (t === "attendance") body = <Attendance />;
