@@ -4671,7 +4671,7 @@ A["pp.readCopy"] = async (d, u) => {
   if (/pdf/i.test(m[1])) { must(/^%PDF/.test(buf.subarray(0, 5).toString("latin1")), "This is not a PDF file."); pages = pdfJpegs(buf); must(pages.length, "There is no scanned page in this PDF. Upload a scan or a photo of the passport."); }
   else { must(/^image\//i.test(m[1]), "Upload the passport copy as a PDF or a photo."); pages = [await imagePage(buf).catch(() => { throw new Fail("This photo could not be opened."); })]; }
   const r = await readPassportBio(pages.slice(0, 4)); if (r.error) console.error("Passport copy reading:", r.error);
-  const x = Object.fromEntries(["name", "surname", "given", "passport", "nationality", "dob", "sex", "expiry", "issueDate", "birthPlace", "authority", "fatherName", "motherName", "address", "personalNo"].map(k => [k, r[k] || ""]).filter(([, v]) => v));
+  const x = Object.fromEntries(["name", "surname", "given", "passport", "nationality", "dob", "sex", "expiry", "issueDate", "birthPlace", "authority", "fatherName", "motherName", "spouseName", "address", "personalNo"].map(k => [k, r[k] || ""]).filter(([, v]) => v));
   must(Object.keys(x).length, "Nothing could be read from this copy. A clear, straight photo of the passport's data page reads best. Fill the entry by hand.");
   return { pp: x };
 };

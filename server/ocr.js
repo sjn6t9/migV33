@@ -97,22 +97,30 @@ const isoDay = (y, m, d) => (y && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}
 const yymmdd = (t, past) => { const v = String(t).replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5").replace(/B/g, "8"); if (!/^\d{6}$/.test(v)) return "";
   const yy = +v.slice(0, 2), now = new Date().getUTCFullYear() % 100, y = past ? (yy > now ? 1900 + yy : 2000 + yy) : 2000 + yy; return isoDay(y, +v.slice(2, 4), +v.slice(4, 6)); };
 const printedDay = t => { const m = /(\d{1,2})\s*[ /.-]?\s*([A-Z]{3})[A-Z]*\s*[ /.-]?\s*((?:19|20)\d{2})/i.exec(String(t)); return m && MON[m[2].toUpperCase()] ? isoDay(+m[3], MON[m[2].toUpperCase()], +m[1]) : ""; };
+// words → rows (words whose middles are on one level), left to right
+const toRows = W => { const rows = [];
+  for (const w of [...W].sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2))) { const m = w.y + w.h / 2, r = rows.find(r => Math.abs(r.m - m) < Math.max(r.h, w.h) * 0.55);
+    if (r) { r.w.push(w); r.h = Math.max(r.h, w.h); } else rows.push({ m, h: w.h, w: [w] }); }
+  for (const r of rows) { r.w.sort((a, b) => a.x - b.x); r.y = Math.min(...r.w.map(w => w.y)); r.t = r.w.map(w => w.t).join(" "); }
+  return rows.sort((a, b) => a.y - b.y); };
+// the MRZ name line: "<" is often read as K, so "ISLAMK<SUJON<<<KKK" → surname ISLAM, given names SUJON
+const mrzName = l1 => { let r = l1.slice(5); const kk = r.search(/K<(?!<)/), dd = r.indexOf("<<"); if (kk >= 0 && (dd < 0 || kk < dd)) r = r.slice(0, kk) + "<<" + r.slice(kk + 2);
+  const i = r.indexOf("<<"), sur = i < 0 ? r : r.slice(0, i), giv = i < 0 ? "" : r.slice(i + 2).replace(/<[<K\s]*$/, "").replace(/[<K]{3,}.*$/, "");
+  const clean = t => t.replace(/<+/g, " ").replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim(); return { surname: clean(sur), given: clean(giv) }; };
 export async function readPassportBio(pages) {
   const out = {};
   for (const p of pages) {
-    const f = tmp("jpg", p.jpg), g = f.replace(/\.jpg$/, ".png");
+    const f = tmp("jpg", p.jpg), g = f.replace(/\.jpg$/, ".png"), g2 = f.replace(/\.jpg$/, "-b.png");
     try {
       await magick([f, "-auto-orient", "-resize", p.w * p.h > 6e6 ? "100%" : "200%", "-colorspace", "Gray", "-normalize", g]);
-      const W = await words(g, "eng", 11);
-      const L = Object.values(W.reduce((m, x) => ((m[x.line] ||= []).push(x), m), {})).map(l => { l.sort((a, b) => a.x - b.x); return { t: l.map(x => x.t).join(" "), x: l[0].x, y: Math.min(...l.map(x => x.y)), h: Math.max(...l.map(x => x.h)) }; }).sort((a, b) => a.y - b.y || a.x - b.x);
-      // the MRZ: two lines of 44 characters; OCR may split a line into pieces, so the pieces on one row are joined
-      const rows = []; for (const l of L) { const r = rows.find(r => Math.abs(r.y - l.y) < l.h * 0.6); if (r) { r.parts.push(l); } else rows.push({ y: l.y, parts: [l] }); }
-      const flat = rows.map(r => r.parts.sort((a, b) => a.x - b.x).map(x => x.t).join("").replace(/\s+/g, "").toUpperCase().replace(/[«‹]/g, "<"));
-      const i1 = flat.findIndex(t => /^P[<K]?[A-Z]{3}[A-Z<]{5,}/.test(t) && t.includes("<<"));
-      if (i1 >= 0 && !out.passport) {
-        const l1 = flat[i1].replace(/^PK/, "P<"), l2 = (flat.slice(i1 + 1).find(t => /^[A-Z0-9<]{9}[0-9O<][A-Z<]{3}[0-9OIS]{6}/.test(t)) || "");
-        const [sur = "", given = ""] = l1.slice(5).split(/<<+/), clean = t => t.replace(/<+/g, " ").replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim();
-        out.surname = clean(sur); out.given = clean(given); out.name = `${out.given} ${out.surname}`.trim();
+      const R = toRows(await words(g, "eng", 11));
+      // the MRZ: two lines of 44 characters at the foot of the data page (a visa's MRZ starts with V and is skipped)
+      const flat = R.map(r => r.t.replace(/\s+/g, "").toUpperCase().replace(/[«‹]/g, "<"));
+      const i1 = flat.findIndex(t => /^P[<K]?[A-Z]{3}[A-Z<]{4,}/.test(t) && /<|KK/.test(t.slice(5)));
+      const mrz = i1 >= 0 && !out.passport;
+      if (mrz) {
+        const l1 = flat[i1].replace(/^PK/, "P<"), l2 = flat.slice(i1 + 1).find(t => /^[A-Z0-9<]{9}[0-9O<][A-Z<]{3}[0-9OIS]{6}/.test(t)) || "";
+        const nm = mrzName(l1); out.surname = nm.surname; out.given = nm.given; out.mrzName = `${nm.given} ${nm.surname}`.trim();
         if (l2) {
           out.passport = l2.slice(0, 9).replace(/<+$/, "");
           const nat = l2.slice(10, 13); out.nationalityCode = nat; if (nat === "BGD") out.nationality = "BANGLADESHI";
@@ -120,24 +128,36 @@ export async function readPassportBio(pages) {
           const pn = l2.slice(28, 42).replace(/<+/g, ""); if (/^\d{10,17}$/.test(pn)) out.personalNo = pn;
         }
       }
-      // the printed fields: the value is on the line under the label (bilingual labels: "জন্মস্থান/Place of Birth")
-      const below = re => { const i = L.findIndex(l => re.test(l.t)); if (i < 0) return "";
-        const lb = L[i], inline = lb.t.replace(re, "").replace(/^[\s:/.-]+/, "").trim(); if (/[A-Z0-9]{3,}/.test(inline) && !/[a-z]{3,}/.test(inline)) return inline;
-        const nx = L.filter(l => l.y > lb.y + lb.h * 0.5 && l.y < lb.y + lb.h * 3.5 && Math.abs(l.x - lb.x) < lb.h * 8).sort((a, b) => a.y - b.y || Math.abs(a.x - lb.x) - Math.abs(b.x - lb.x))[0];
-        return nx ? nx.t.trim() : ""; };
-      const up = t => t.replace(/[^A-Za-z0-9 ,./()-]/g, " ").replace(/\s+/g, " ").trim().toUpperCase();
-      const birth = up(below(/Place\s*of\s*Birth/i)); if (birth && !out.birthPlace && !/DATE|ISSU/.test(birth)) out.birthPlace = birth.replace(/[^A-Z ,-]/g, "").trim();
-      const issue = printedDay(below(/Date\s*of\s*Issue/i)); if (issue && !out.issueDate) out.issueDate = issue;
-      const auth = up(below(/Issuing\s*Authority|Authority/i)); if (auth && !out.authority && !/DATE/.test(auth)) out.authority = auth;
-      const fa = up(below(/Father'?s?\s*Name/i)); if (fa && !out.fatherName && !/MOTHER|NAME/.test(fa)) out.fatherName = fa.replace(/[^A-Z .]/g, "").trim();
-      const mo = up(below(/Mother'?s?\s*Name/i)); if (mo && !out.motherName && !/SPOUSE|NAME/.test(mo)) out.motherName = mo.replace(/[^A-Z .]/g, "").trim();
-      const ad = up(below(/Permanent\s*Address/i)); if (ad && !out.address && ad.length > 6) out.address = ad;
-      if (!out.dob) { const d = printedDay(below(/Date\s*of\s*Birth/i)); if (d) out.dob = d; }
-      if (!out.expiry) { const d = printedDay(below(/Date\s*of\s*Expiry/i)); if (d) out.expiry = d; }
+      // the personal data page (label on the left, value on its right): Name, Father's Name, Mother's Name, Spouse's Name, Permanent Address
+      const LABELS = [["name", /^Name\b/i], ["fatherName", /Father['’]?s?\s*Name/i], ["motherName", /Mother['’]?s?\s*Name/i], ["spouseName", /Spouse['’]?s?\s*Name/i], ["address", /Permanent\s*Address/i]];
+      const isLabel = r => /Name|Address|Contact|Relationship|Telephone|Emergency/i.test(r.w[0]?.t || "") || /^(Father|Mother|Spouse|Permanent|Emergency|Telephone|Relationship)/i.test(r.t);
+      const val = (re, k) => { const i = R.findIndex(r => re.test(r.t) || re.test(r.w.slice(0, 3).map(w => w.t).join(" "))); if (i < 0) return "";
+        const r = R[i], cap = t => /^[A-Z0-9][A-Z0-9,./()+-]+$/.test(t) && /[A-Z0-9]{2}/.test(t), k0 = r.w.findIndex(w => cap(w.t)), lw = k0 < 0 ? r.w : r.w.slice(0, k0), lx = Math.max(...(lw.length ? lw : r.w.slice(0, 1)).map(w => w.x + w.w));
+        let v = r.w.filter(w => w.x > lx && /^[A-Z0-9,./()+-]+:?$/.test(w.t = w.t.replace(/!/g, "I"))).map(w => w.t).join(" "), vx = (r.w.find(w => w.x > lx) || {}).x;
+        if (!v) { const nx = R.find((x, j) => j > i && j < i + 3 && x.y < r.y + r.h * 1.6 && !isLabel(x)); if (nx) { v = nx.t; vx = nx.w[0].x; } }
+        if (k === "address" && v && vx) for (const x of R.slice(i + 1, i + 3)) { if (isLabel(x) || Math.abs(x.w[0].x - vx) > r.h * 1.5 || x.y > r.y + r.h * 5) break; v += ", " + x.t; }
+        return v.replace(/\s+/g, " ").replace(/[^A-Z0-9 ,./()+-]/g, "").replace(/^[\s:,.-]+|[\s:,.-]+$/g, "").trim(); };
+      for (const [k, re] of LABELS) if (!out[k]) { const v = val(re, k); if (v && v.length >= 3 && (k === "address" || /^[A-Z. ]+$/.test(v))) out[k] = v; }
+      // the data page's printed fields (small print on a coloured background): read again with more contrast, then pick by pattern
+      if (mrz) {
+        await magick([f, "-auto-orient", "-resize", p.w * p.h > 6e6 ? "125%" : "250%", "-colorspace", "Gray", "-level", "20%,70%", g2]);
+        const R2 = toRows(await words(g2, "eng", 11)), T = R2.map(r => r.t).join("\n");
+        const days = [...T.matchAll(/(\d{1,2})\s?([A-Z]{3})\s?((?:19|20)\d{2})/g)].map(m => printedDay(m[0])).filter(Boolean);
+        const iss = days.filter(d => d !== out.dob && d !== out.expiry && (!out.dob || d > out.dob)).sort().pop(); if (iss) out.issueDate = iss;
+        const au = [...T.matchAll(/\b((?:DIP|RPO|BMRP|DPO|MRP|BHC|BDE)\s?\/\s?[A-Z]{2,}(?: [A-Z]{2,4}\b)?|[A-Z]{2,5}\/[A-Z]{3,})/g)].map(m => m[1].replace(/\s*\/\s*/, "/")).filter(t => !/^P\/|BGD/.test(t)).sort((a, b) => b.length - a.length)[0];
+        if (au) out.authority = au.replace(/^(\S+\/)(DH)\s?(AKA)$/, "$1DHAKA").replace(/ (?!AKA$)\S+$/, "").replace(/\/DH(?:A|AK)?$/, "/DHAKA");
+        // place of birth: on the sex row ("M  MANIKGANJ  DIP/DHAKA"), the word(s) after the single letter
+        const sr = R2.find(r => /^[MF]$/.test(r.w[0]?.t || "") && r.w.length > 1 && /^[A-Z]{3,}/.test(r.w[1].t));
+        if (sr) { const bp = sr.w.slice(1).map(w => w.t).filter(t => /^[A-Z][A-Z-]{2,}$/.test(t) && !(out.authority || "").includes(t)).join(" "); if (bp) out.birthPlace = bp; }
+        if (!out.dob) { const d = days.sort()[0]; if (d) out.dob = d; }
+      }
     } catch (e) { out.error = String(e.message || e).slice(0, 200); }
-    finally { fs.rmSync(f, { force: true }); fs.rmSync(g, { force: true }); }
-    if (out.passport && out.issueDate) break;
+    finally { for (const x of [f, g, g2]) fs.rmSync(x, { force: true }); }
+    if (out.passport && out.fatherName) break;
   }
+  // the name as printed on the personal data page; otherwise from the MRZ
+  if (!out.name || !/^[A-Z][A-Z. ]{2,}$/.test(out.name)) out.name = out.mrzName || out.name || "";
+  delete out.mrzName;
   return out;
 }
 
