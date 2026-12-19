@@ -316,7 +316,7 @@ function viewFor(u) {
     { const ks = personalKeysOf(u); if (ks.length) pub.personal = leaders().filter(x => ks.includes(x.k)).map(x => ({ k: x.k, name: x.name, title: x.title, rows: personalRows(x.k) })); }
     if (can(u, "office")) pub.office = { entries: db.office.entries, auto: officeAuto(), leaders: leaders(), from: db.office.from || "",
       people: { staff: db.users.filter(x => isStaffRole(x) && x.status !== "deleted").map(x => ({ id: x.id, name: x.name })), agents: db.users.filter(x => x.role === "agent" && x.status !== "deleted").map(x => ({ id: x.id, name: agentName(x) })), book: (db.agentBook || []).map(b => ({ id: b.id, name: b.name })) } };
-    { const me = leaders().find(x => x.uid === u.id); if (isStaffRole(u)) { const ow = me ? me.k : `u:${u.id}`; pub.myKhata = db.khata.filter(x => x.owner === ow); } if (me) pub.myMoney = { entries: [...db.office.entries.filter(e => e.people?.includes(me.k)), ...officeAuto().filter(e => personOf(e.method) === me.k)], me, delegates: delegatesOf(me.k),
+    { const me = leaders().find(x => x.uid === u.id); if (isStaffRole(u)) { const ow = me ? me.k : `u:${u.id}`; pub.myKhata = db.khata.filter(x => x.owner === ow); } if (me) pub.myMoney = { entries: [...db.office.entries.filter(e => e.people?.includes(me.k) || e.give?.via?.k === me.k), ...officeAuto().filter(e => personOf(e.method) === me.k)], me, delegates: delegatesOf(me.k),
       staff: db.users.filter(y => isStaffRole(y) && y.id !== u.id && y.status === "active").map(y => ({ id: y.id, name: y.name, title: idCard(y)?.title || "" })) };
       // the approvals a boss let this staff member make for them
       if (isStaffRole(u)) { const on = bossKeysOf(u).filter(x => !x.self); if (on.length) pub.bossApprovals = on.map(x => ({ k: x.k, name: x.name, title: x.title, pending: db.office.entries.filter(e => e.status === "pending" && e.people?.includes(x.k) && !e.accepted?.includes(x.k)) })); } }
@@ -3840,8 +3840,8 @@ function syncGives() {
   }
 }
 /* loans and payments the office gave a person (and loans paid back), for their own view */
-const loanRows = (kind, wid) => db.office.entries.filter(e => (e.status || "accepted") === "accepted" && ((e.give && e.give.kind === kind && e.give.id === wid && !(kind === "boss" && e.give.via)) || (kind === "boss" && e.give?.via?.k === wid) || (e.back && e.back.kind === kind && e.back.id === wid)))
-  .map(e => ({ id: e.id, date: e.date, at: e.at, desc: e.give?.via?.k === wid && kind === "boss" ? `এজেন্ট ${e.give.name}-কে দেওয়ার জন্য লোন · ${e.desc}` : e.desc, amount: e.amount, ref: e.ref, method: e.method, kind: e.give ? (e.give.loan ? "loan" : "payment") : "back", by: e.by }));
+const loanRows = (kind, wid) => db.office.entries.filter(e => (e.status || "accepted") === "accepted" && ((e.give && e.give.kind === kind && e.give.id === wid) || (e.back && e.back.kind === kind && e.back.id === wid)))
+  .map(e => ({ id: e.id, date: e.date, at: e.at, desc: e.desc, amount: e.amount, ref: e.ref, method: e.method, kind: e.give ? (e.give.loan ? "loan" : "payment") : "back", by: e.by }));
 /* the Managing Director, a Director or the Chairman confirms (or refuses) money entered as being with them */
 /* the MD / a Director / the Chairman, from their own admin ID: give money to the office (it goes into the main account) */
 /* Payments & receipts › Other accounts: an account by name, kept only for the record (not in the main account, not in the bosses' accounts) */

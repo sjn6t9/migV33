@@ -40,7 +40,7 @@ export function PaidBy({ value, onChange, people }) {
 /* where a sum of money is held: office cash, a bank, a mobile wallet or a person (MD / Director / Chairman, and which of their accounts) */
 export function holderOf(method) {
   const m = String(method || "Cash").trim(), P = splitP(m);
-  if (P) { const via = holderOf(P.via); return { key: `p:${P.k}`, kind: "person", k: P.k, via: via.kind === "cash" ? "Cash in hand" : via.name }; }
+  if (P) { if (P.via === "Loan for agents") return { key: `p:${P.k}`, kind: "person", k: P.k, via: P.via }; const via = holderOf(P.via); return { key: `p:${P.k}`, kind: "person", k: P.k, via: via.kind === "cash" ? "Cash in hand" : via.name }; }
   const name = m.split("·").slice(1).join("·").replace(/\s*\(.*\)\s*$/, "").trim();
   if (m.startsWith("Mobile banking")) return { key: `w:${name || "Mobile banking"}`, kind: "wallet", name: name || "Mobile banking" };
   if (m.startsWith("Bank transfer")) return { key: `b:${name || "Bank"}`, kind: "bank", name: name || "Bank (not named)" };
@@ -59,7 +59,10 @@ export const holderName = h => (h.kind === "person" ? personName(h.k) : h.name);
 const methodText = m => { const P = splitP(m); return P ? `${personName(P.k)} (${holderOf(m).via})` : m || "Cash"; };
 export const okEntry = e => (e.status || "accepted") === "accepted";
 /* the money movements each entry makes (+ in, − out) */
-const moves = e => e.type === "transfer" ? [{ h: holderOf(e.from), amount: -e.amount }, { h: holderOf(e.to), amount: e.amount }] : [{ h: holderOf(e.method), amount: e.type === "out" ? -e.amount : e.amount }];
+/* a loan to an agent through a boss: the money leaves the Main account and the boss owes it to the office (it counts with the boss) */
+const VIA = "Loan for agents";
+const viaHolder = e => holderOf(`Person · ${e.give.via.k} | ${VIA}`);
+const moves = e => e.type === "transfer" ? [{ h: holderOf(e.from), amount: -e.amount }, { h: holderOf(e.to), amount: e.amount }] : [{ h: holderOf(e.method), amount: e.type === "out" ? -e.amount : e.amount }, ...(e.give?.via ? [{ h: viaHolder(e), amount: e.amount }] : [])];
 export function holdings(list) {
   const map = new Map();
   for (const e of list) for (const m of moves(e)) {
@@ -89,6 +92,10 @@ export function officeRows(list, key, pendingToo) {
       }
       const m = moves(e).find(x => x.h.key === key); if (!m) continue;
       out.push({ id: e.id, date: e.date, details: `${e.desc} — moved ${m.amount > 0 ? `from ${methodText(e.from)}` : `to ${methodText(e.to)}`}`, ref: e.ref, at: e.at, rate: m.h.via ? m.h.via.toUpperCase() : "TRANSFER", debit: m.amount > 0 ? e.amount : 0, credit: m.amount < 0 ? e.amount : 0, manual: !e.auto, pending: pend || e.status === "rejected", sub, e });
+      continue;
+    }
+    if (key && e.give?.via && viaHolder(e).key === key) { // the boss's own account: the loan the boss took for the agent (the office gets it back from the boss)
+      out.push({ id: e.id + "~v", date: e.date, at: e.at, ref: e.ref, details: `অফিস থেকে লোন নিয়েছেন — এজেন্ট ${e.give.name}-কে দেওয়ার জন্য · ${e.desc}`, rate: VIA.toUpperCase(), debit: e.amount, credit: 0, manual: false, pending: pend || e.status === "rejected", sub: `এজেন্ট ${e.give.name}-কে লোন দেওয়া হয়েছে · টাকা অফিস পাবে আপনার কাছ থেকে, আপনি পাবেন এজেন্টের কাছ থেকে`, e });
       continue;
     }
     const h = holderOf(e.method); if (key && h.key !== key) continue;
@@ -361,7 +368,8 @@ function LoansGiven({ entries }) {
   const [open, setOpen] = React.useState(false);
   const map = new Map();
   for (const e of entries) { if ((e.status || "accepted") !== "accepted") continue; const g = e.give || e.back; if (!g) continue;
-    const t = e.give?.via ? { kind: "boss", id: e.give.via.k, name: e.give.via.name } : g; // a loan to an agent through a boss: the boss owes it
+    if (e.give?.via) continue; // a loan to an agent through a boss counts in the boss's account with the office
+    const t = g;
     const k = t.kind + ":" + t.id, x = map.get(k) || { ...t, loan: 0, pay: 0, back: 0, list: [] };
     if (e.give) e.give.loan ? (x.loan += e.amount) : (x.pay += e.amount); else x.back += e.amount; x.list.push(e); map.set(k, x); }
   const L = [...map.values()].sort((a, b) => (b.loan - b.back) - (a.loan - a.back));
