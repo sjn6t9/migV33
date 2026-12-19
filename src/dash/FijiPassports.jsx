@@ -12,12 +12,13 @@ import { AgentDatalist, VStatusCell, vsRow, AgentInput } from "./AgentBook.jsx";
 
 const agentsList = () => store.S.users.filter(u => u.role === "agent").map(u => ({ id: u.id, name: u.agent?.business || u.name })).sort((a, b) => a.name.localeCompare(b.name));
 const DOCS = [["photo", "Photo"], ["police", "Police clearance"], ["medical", "Medical report"]];
-const blank = () => ({ name: "", passport: "", ref: "", agentId: "", mobile: "", fiji: { profession: "", experience: "", returnee: "no", prevCountry: "", submitted: "original", docs: [], note: "" } });
+const PI = ["fatherName", "motherName", "dob", "birthPlace", "address", "issuePlace", "issueDate", "expiryDate"];
+const blank = () => ({ name: "", passport: "", ref: "", agentId: "", mobile: "", gender: "", info: {}, fiji: { profession: "", experience: "", returnee: "no", prevCountry: "", submitted: "original", docs: [], note: "" } });
 const day = iso => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
 
 export function FijiPassportEntry() {
   const [f, setF] = React.useState(blank), [edit, setEdit] = React.useState(null), [busy, setBusy] = React.useState(false), [q, setQ] = React.useState("");
-  const set = v => setF(o => ({ ...o, ...v })), setJ = v => setF(o => ({ ...o, fiji: { ...o.fiji, ...v } })), J = f.fiji;
+  const set = v => setF(o => ({ ...o, ...v })), setI = v => setF(o => ({ ...o, info: { ...o.info, ...v } })), setJ = v => setF(o => ({ ...o, fiji: { ...o.fiji, ...v } })), J = f.fiji;
   const ags = agentsList(), refAgent = f.agentId && ags.find(a => a.id === f.agentId);
   const all = passports().filter(p => p.fiji && inList("fiji")(p)), s0 = q.trim().toLowerCase();
   const list = all.filter(p => !s0 || [p.name, p.passport, p.ref, p.fiji.profession, p.fiji.prevCountry].some(v => (v || "").toLowerCase().includes(s0)));
@@ -25,10 +26,10 @@ export function FijiPassportEntry() {
   const known = !edit && findPP(f.passport, "visa");
   const save = async e => {
     e.preventDefault(); setBusy(true);
-    const r = await act("admin.passport", { op: "fiji", id: edit, name: f.name, passport: f.passport, ref: f.ref, agentId: f.agentId, mobile: f.agentId || f.ref.trim() ? "" : f.mobile, fiji: { ...J, experience: Number(J.experience) || 0 }, ...(f.ppCopy?.data ? { ppCopy: f.ppCopy } : {}) }); setBusy(false);
+    const r = await act("admin.passport", { op: "fiji", id: edit, name: f.name, passport: f.passport, ref: f.ref, agentId: f.agentId, mobile: f.agentId || f.ref.trim() ? "" : f.mobile, fiji: { ...J, experience: Number(J.experience) || 0 }, gender: f.gender, info: Object.fromEntries(PI.map(k => [k, f.info[k] || ""])), ...(f.ppCopy?.data ? { ppCopy: f.ppCopy } : {}) }); setBusy(false);
     if (r) { setF(blank()); setEdit(null); }
   };
-  const start = p => { setEdit(p.id); setF({ name: p.name, passport: p.passport, ref: p.ref || "", agentId: p.agentId || "", mobile: p.mobile || "", fiji: { ...blank().fiji, ...p.fiji, experience: String(p.fiji.experience ?? "") }, ppCopy: p.ppCopy || undefined }); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
+  const start = p => { setEdit(p.id); setF({ name: p.name, passport: p.passport, ref: p.ref || "", agentId: p.agentId || "", mobile: p.mobile || "", fiji: { ...blank().fiji, ...p.fiji, experience: String(p.fiji.experience ?? "") }, ppCopy: p.ppCopy || undefined, gender: p.gender || "", info: Object.fromEntries(PI.map(k => [k, p.info?.[k] || ""])) }); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
   const docsText = p => DOCS.filter(([k]) => p.fiji.docs?.includes(k)).map(([, l]) => l);
   const excel = () => xlsx("Fiji passports", [["SL", "Full name", "Passport No.", "Profession", "Experience (years)", "Returnee", "Came back from", "Ref. / Agent", "Passport handed in", "Photo", "Police clearance", "Medical report", "Note", "Added"].map(v => ({ v, s: 1 })),
     ...list.map((p, i) => [i + 1, p.name, p.passport, p.fiji.profession, p.fiji.experience, p.fiji.returnee === "yes" ? "Yes" : "No", p.fiji.prevCountry, p.ref, p.fiji.submitted === "photocopy" ? "Photocopy" : "Original", ...DOCS.map(([k]) => (p.fiji.docs?.includes(k) ? "Yes" : "No")), p.fiji.note, day(p.fiji.at || p.at)])],
@@ -37,15 +38,29 @@ export function FijiPassportEntry() {
     <div className="ec-head"><div><h2>Fiji Passport Entry</h2><p className="muted small">Passports for Fiji: trade, experience, whether the person worked abroad before, who referred them, and what was handed in with the passport.</p></div></div>
     <form className="card" onSubmit={save} noValidate>
       {edit && <p className="small"><span className="ec-badge">{`Editing ${f.passport}`}</span><button type="button" className="btn sm link" onClick={() => { setEdit(null); setF(blank()); }}><LuX /> Cancel</button></p>}
-      <PpCopyRead value={f.ppCopy} onFile={v => set({ ppCopy: v })} onRead={x => { const top = {}, done = [];
+      <PpCopyRead value={f.ppCopy} onFile={v => set({ ppCopy: v })} onRead={x => { const top = {}, info = {}, done = [];
         if (x.name && !f.name.trim()) { top.name = x.name; done.push(PP_LABEL.name); } if (x.passport && !f.passport.trim()) { top.passport = x.passport; done.push(PP_LABEL.passport); }
-        set(top); return done; }} />
+        if (x.sex && !f.gender) { top.gender = x.sex; done.push(PP_LABEL.sex); }
+        for (const [k, from] of [["fatherName", "fatherName"], ["motherName", "motherName"], ["address", "address"], ["dob", "dob"], ["birthPlace", "birthPlace"], ["issueDate", "issueDate"], ["expiryDate", "expiry"], ["issuePlace", "authority"]])
+          if (x[from] && !String(f.info[k] || "").trim()) { info[k] = x[from]; done.push(PP_LABEL[from]); }
+        setF(o => ({ ...o, ...top, info: { ...o.info, ...info } })); return done; }} />
       <div className="fgrid">
         <Field label={<span>Full name<span className="req"> *</span></span>}><input type="text" value={f.name} onChange={e => set({ name: e.target.value })} maxLength={120} placeholder="As in the passport" /></Field>
         <Field label={<span>Passport number<span className="req"> *</span></span>} hint={known ? `Already in the passport list (${known.name}); the Fiji details are added to it.` : ""}>
           <input type="text" value={f.passport} onChange={e => { const v = e.target.value.toUpperCase(); const k = !edit && (findPP(v, "visa") || findOther(v, "visa"));
             if (k && k.id !== f.from) { setF(o => ({ ...o, passport: v, from: k.id, name: k.name || o.name, ref: k.ref || "", agentId: k.agentId || "", mobile: k.mobile || o.mobile, fiji: { ...o.fiji, ...(k.fiji || {}), ...(!k.fiji?.profession && k.bmet?.profession ? { profession: k.bmet.profession } : {}), experience: String(k.fiji?.experience ?? o.fiji.experience ?? "") } })); toast("Filled from the passport list. Check and change anything you need."); }
             else set({ passport: v, ...(!k && f.from ? { from: "" } : {}) }); }} maxLength={20} placeholder="A01234567" autoComplete="off" /></Field>
+        <div className="full fj-pp"><b className="small">Passport details <span className="muted">(optional · filled from the passport copy; Pre EC Check shows what differs)</span></b></div>
+        <Field label="Father's name"><input type="text" value={f.info.fatherName || ""} onChange={e => setI({ fatherName: e.target.value })} maxLength={160} /></Field>
+        <Field label="Mother's name"><input type="text" value={f.info.motherName || ""} onChange={e => setI({ motherName: e.target.value })} maxLength={160} /></Field>
+        <Field label="Home address" full><input type="text" value={f.info.address || ""} onChange={e => setI({ address: e.target.value })} maxLength={1000} /></Field>
+        <Field label="Sex"><select value={f.gender} onChange={e => set({ gender: e.target.value })}><option value="">Select</option><option>Male</option><option>Female</option></select></Field>
+        <Field label="Date of birth"><input type="date" value={f.info.dob || ""} onChange={e => setI({ dob: e.target.value })} /></Field>
+        <Field label="Birth place"><input type="text" value={f.info.birthPlace || ""} onChange={e => setI({ birthPlace: e.target.value })} maxLength={160} /></Field>
+        <Field label="Issue date"><input type="date" value={f.info.issueDate || ""} onChange={e => setI({ issueDate: e.target.value })} /></Field>
+        <Field label="Expiry date"><input type="date" value={f.info.expiryDate || ""} onChange={e => setI({ expiryDate: e.target.value })} /></Field>
+        <Field label="Issue place"><input type="text" value={f.info.issuePlace || ""} onChange={e => setI({ issuePlace: e.target.value })} maxLength={160} placeholder="DIP/DHAKA" /></Field>
+        <div className="full fj-pp"><b className="small">Work details</b></div>
         <Field label={<span>Profession<span className="req"> *</span></span>}><input type="text" value={J.profession} onChange={e => setJ({ profession: e.target.value })} maxLength={80} placeholder="e.g. Carpenter, Mason, Driver" /></Field>
         <Field label="Work experience (years)"><input type="number" min="0" max="50" step="1" inputMode="numeric" value={J.experience} onChange={e => setJ({ experience: e.target.value })} placeholder="0" /></Field>
         <Field label="Worked abroad before?"><div className="seg2" role="radiogroup" aria-label="Worked abroad before">{[["yes", "Returnee"], ["no", "Not a returnee"]].map(([k, l]) =>

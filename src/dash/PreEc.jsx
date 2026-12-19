@@ -80,6 +80,37 @@ function ApplyClearance({ res, onDone }) {
   </form>;
 }
 
+/* Pre EC Check against the passport's Visa applications entry (Fiji / KSA): empty details are filled from RAIMS;
+   details that differ are listed side by side, with Update (one) and Update all. The same details: nothing to do. */
+const isoD = v => { const x = String(v || "").trim(), m = /^(\d{2})[-/.](\d{2})[-/.](\d{4})$/.exec(x); return m ? `${m[3]}-${m[2]}-${m[1]}` : /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : x; };
+const showD = v => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split("-").reverse().join("-") : v);
+const same = (a, b) => String(a || "").toUpperCase().replace(/[^A-Z0-9]/g, "") === String(b || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function PreEcCompare({ res }) {
+  const L = (store.S.passports || []).filter(p => p.passport === res.passport && (p.lists || []).some(l => l === "fiji" || l === "ksa"));
+  const filled = React.useRef({});
+  const b = res.entry?.bmet || {}, pre = { name: entryName(res), gender: res.entry?.gender || "", fatherName: b.father, motherName: b.mother, dob: isoD(b.dob), address: b.address, issueDate: isoD(b.issueDate), expiryDate: isoD(b.expiryDate) };
+  const F = [["name", "Full name"], ["gender", "Sex"], ["fatherName", "Father's name"], ["motherName", "Mother's name"], ["dob", "Date of birth"], ["address", "Home address"], ["issueDate", "Issue date"], ["expiryDate", "Expiry date"]];
+  const mine = (p, k) => (k === "name" ? p.name : k === "gender" ? p.gender : p.info?.[k]) || "";
+  React.useEffect(() => { for (const p of L) { if (filled.current[p.id]) continue; filled.current[p.id] = 1;
+    const set = Object.fromEntries(F.map(([k]) => [k, pre[k]]).filter(([k, v]) => v && !mine(p, k) && (k !== "name" || /[A-Za-z]/.test(v))));
+    if (Object.keys(set).length) act("admin.passport", { op: "preEcSync", id: p.id, set }, { quiet: true }); } }, [res.passport]);
+  if (!L.length) return null;
+  return <>{L.map(p => {
+    const diff = F.filter(([k]) => pre[k] && mine(p, k) && !same(mine(p, k), pre[k]) && (k !== "name" || /[A-Za-z]/.test(pre[k])));
+    const where = (p.lists || []).filter(l => l === "fiji" || l === "ksa").map(l => (l === "fiji" ? "Fiji" : "KSA")).join(" / ");
+    const up = set => act("admin.passport", { op: "preEcSync", id: p.id, set });
+    return <div key={p.id} className={`preec-cmp${diff.length ? " bad" : " ok"}`}>
+      <b>{diff.length ? <LuTriangleAlert /> : <LuCircleCheck />} {`Visa applications entry (${where}) · ${p.name}`}</b>
+      {!diff.length ? <p className="small muted">The entry's details are the same as in Pre EC Check. Nothing to update.</p> : <>
+        <p className="small">{`${diff.length} detail${diff.length > 1 ? "s differ" : " differs"} from Pre EC Check:`}</p>
+        <div className="tbl"><table><thead><tr><th>Detail</th><th>In the entry</th><th>Pre EC Check</th><th /></tr></thead><tbody>
+          {diff.map(([k, l]) => <tr key={k}><td className="b">{l}</td><td className="preec-old" data-notr>{showD(mine(p, k))}</td><td className="preec-new" data-notr>{showD(pre[k])}</td>
+            <td><button type="button" className="btn sm" onClick={() => up({ [k]: pre[k] })}>Update</button></td></tr>)}
+        </tbody></table></div>
+        {diff.length > 1 && <button type="button" className="btn sm pri mt8" onClick={() => up(Object.fromEntries(diff.map(([k]) => [k, pre[k]])))}>Update all</button>}</>}
+    </div>; })}</>;
+}
+
 // one rule for everyone (admin, staff and agents): a field is red only where RAIMS shows it red — BIO Finger and
 // Availability (an older non-exact answer: any field that reads bad)
 const colored = (res, k) => !res.exact || /^(BIO Finger|Availability)$/.test(k);
@@ -109,6 +140,7 @@ export function PreEcCheck({ onClose, onManual }) {
       <h4 className="mt14 mb6">Employee information</h4>
       {res.alerts.map((a, i) => { const m = /^(alert|warning|notice)\s*:\s*/i.exec(a); return <div key={i} className="preec-alert" role="alert"><LuTriangleAlert /> <span data-notr>{m ? <><b>{m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()}:</b> {a.slice(m[0].length)}</> : a}</span></div>; })}
       {me?.role === "agent" && res.fields.every(([k, v]) => !redField(res, k, v)) && !res.alerts.length && <ApplyClearance res={res} onDone={() => setRes(null)} />}
+      {canAdd && <PreEcCompare res={res} />}
       {canAdd && entryName(res) && <AddToEntry res={{ ...res, entry: { ...(res.entry || {}), name: entryName(res), bmet: res.entry?.bmet || {} } }} />}
       {res.exact && <div className="preec-photo">{res.photo ? <><span>Photo</span><img src={res.photo} alt="Employee Photo" width="100" height="100" /></> : <div className="preec-nophoto">Employee Photo Not Found</div>}</div>}
       <div className="preec-grid">{res.fields.map(([k, v], i) => { const col = colored(res, k); return <div key={i} className={`preec-f${col && good(v) ? " ok" : col && bad(v) ? " bad" : ""}`}><span>{k}</span><b data-notr dir="auto">{col && good(v) ? <LuCircleCheck /> : col && bad(v) ? <LuCircleX /> : null}{v || "—"}</b></div>; })}</div>

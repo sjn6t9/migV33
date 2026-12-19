@@ -4984,6 +4984,15 @@ A["admin.passport"] = async (d, u) => {
     p.vstatus[d.list] = { s: t, at: now(), by: u.name }; p.vhist = [...(p.vhist || []), { list: d.list, s: t, at: now(), by: u.name }].slice(-50);
     return { msg: `Status: ${t}` };
   }
+  /* Pre EC Check → the Visa applications entry (KSA / Fiji): the details that differ from RAIMS, one by one or all at once */
+  if (d.op === "preEcSync") {
+    const p = db.passports.find(x => x.id === d.id); must(p, "Passport not found."); const x = d.set || {}, n = [];
+    if (x.name !== undefined) { const v = str(x.name, 120); must(v.length >= 2, "The name is too short."); p.name = v; n.push("name"); }
+    if (["Male", "Female"].includes(x.gender)) { p.gender = x.gender; n.push("sex"); }
+    p.info = p.info || {};
+    for (const k of ["fatherName", "motherName", "dob", "address", "issueDate", "expiryDate"]) if (x[k] !== undefined) { const v = VISA_DATES.includes(k) ? okDay(x[k]) : str(x[k], k === "address" ? 1000 : 160); if (v) { p.info[k] = v; n.push(k); } }
+    must(n.length, "Nothing to update."); p.updated = now(); return { msg: `Passport ${p.passport} updated from Pre EC Check.` };
+  }
   /* Fiji passports: once the visa is issued, the visa copy (the agent sees and downloads it) and the contract (office only) */
   if (d.op === "fijiFile") {
     const p = db.passports.find(x => x.id === d.id); must(p && ppLists(p).includes("fiji"), "Passport not found."); const k = d.kind === "contract" ? "fijiContract" : d.kind === "visa" ? "fijiVisa" : ""; must(k, "Unknown document.");
@@ -5002,6 +5011,9 @@ A["admin.passport"] = async (d, u) => {
     const fiji = { profession: str(x.profession, 80), experience: Math.max(0, Math.min(50, Number(x.experience) || 0)), returnee, prevCountry: returnee === "yes" ? str(x.prevCountry, 80) : "",
       submitted: x.submitted === "photocopy" ? "photocopy" : "original", docs: ["photo", "police", "medical"].filter(k => (x.docs || []).includes(k)), note: str(x.note, 1000), at: now(), by: u.name };
     const ppCopy = d.ppCopy?.data ? storeFile(d.ppCopy, u.id, { images: true, pdf: true }) : undefined; // the passport copy (optional)
+    // the passport details (optional, from the passport copy or typed): kept with the passport like the KSA entry's
+    const pinfo = d.info && typeof d.info === "object" ? Object.fromEntries(["fatherName", "motherName", "dob", "birthPlace", "address", "issuePlace", "issueDate", "expiryDate"].map(k => [k, VISA_DATES.includes(k) ? okDay(d.info[k]) : str(d.info[k], k === "address" ? 1000 : 160)])) : null;
+    const gender = ["Male", "Female"].includes(d.gender) ? d.gender : undefined;
     must(fiji.profession, "Enter the profession."); must(returnee === "no" || fiji.prevCountry, "Enter the country the person came back from.");
     const self = !ag && isSelf(d.ref);
     const ref = ag ? agentName(ag) : self ? name : str(d.ref, 120), mobile = ag || (ref && !self) ? "" : ppMobile(d.mobile);
@@ -5010,10 +5022,11 @@ A["admin.passport"] = async (d, u) => {
     if (old) {
       must(!db.passports.some(p => p !== old && p.passport === passport && ppSide(p) === "visa"), `Passport ${passport} is already in the list.`);
       if (ppCopy && old.ppCopy?.id) dropFile(old.ppCopy);
-      Object.assign(old, { name, passport, ref, agentId: ag ? ag.id : null, mobile, fiji, lists: [...new Set([...ppLists(old), "fiji"])], updated: now(), ...(ppCopy ? { ppCopy } : {}) }); if (!old.country) old.country = "Fiji";
+      Object.assign(old, { name, passport, ref, agentId: ag ? ag.id : null, mobile, fiji, lists: [...new Set([...ppLists(old), "fiji"])], updated: now(), ...(ppCopy ? { ppCopy } : {}), ...(gender ? { gender } : {}) }); if (!old.country) old.country = "Fiji";
+      if (pinfo) { old.info = { ...(old.info || {}), ...pinfo }; for (const k of Object.keys(old.info)) if (!old.info[k]) delete old.info[k]; }
       return { msg: d.id ? "Passport updated." : `Fiji details added to passport ${passport}.` };
     }
-    db.passports.unshift({ id: id("pp"), name, passport, country: "Fiji", gender: "", ref, agentId: ag ? ag.id : null, mobile, fiji, lists: ["fiji"], by: u.name, at: now(), ...(ppCopy ? { ppCopy } : {}) });
+    db.passports.unshift({ id: id("pp"), name, passport, country: "Fiji", gender: "", ref, agentId: ag ? ag.id : null, mobile, fiji, lists: ["fiji"], by: u.name, at: now(), ...(ppCopy ? { ppCopy } : {}), ...(gender ? { gender } : {}), ...(pinfo ? { info: Object.fromEntries(Object.entries(pinfo).filter(([, v]) => v)) } : {}) });
     return { msg: `Passport ${passport} added.` };
   }
   must(false, "Unknown request.");
