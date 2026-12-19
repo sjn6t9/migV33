@@ -728,6 +728,15 @@ A["admin.aiKey"] = async (d, u) => {
 A["admin.profPhoto"] = async (d, u) => {
   needPerm(u, "jobs");
   if (d.op === "remove") { const k = profKey(d.name); if (db.profAI[k]) { dropFile(db.profAI[k]); delete db.profAI[k]; } return { msg: "Picture removed." }; }
+  if (d.op === "upload") { // the office's own photo for this profession (already cut square in the browser)
+    const k = profKey(d.name); must(k.length >= 2, "Unknown job.");
+    const f = storeFile(d.file, u.id, { pdf: false, isPublic: true, maxSize: 8 * 1048576 });
+    if (db.profAI[k]?.id) dropFile(db.profAI[k]);
+    for (const t of db.jobTemplates || []) if (t.name.toLowerCase() === k && t.photo?.id) { dropFile(t.photo); delete t.photo; }
+    db.profAI[k] = { ...f, at: now(), by: u.name, title: str(d.name, 60), own: true };
+    for (const x of db.jobs) if (profKey(x.title) === k) x.updatedAt = now();
+    return { msg: "Photo saved. It is on this job's photocard and posters now." };
+  }
   const f = await profMake(str(d.name, 60), str(d.category, 60), u.name); return { msg: "The picture is ready.", fileId: f.id };
 };
 /* job posters: many jobs on one picture, made in the admin panel and kept here to share again (public link) */

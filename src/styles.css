@@ -2106,3 +2106,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .prof-it{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:10px;border:1px solid var(--line,#e2e6e4);border-radius:14px}
 .prof-it img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#eef3f0}
 .prof-it .btn{width:100%;justify-content:center;white-space:normal;text-align:center}
+.prof-ph{position:relative;display:block;width:100%;cursor:pointer;border-radius:12px;overflow:hidden}
+.prof-ph img{display:block}
+.prof-up{position:absolute;left:8px;right:8px;bottom:8px;display:flex;align-items:center;justify-content:center;gap:6px;padding:5px 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:600}
+.prof-ph:hover .prof-up{background:rgba(0,106,78,.9)}

@@ -1,7 +1,7 @@
 // Admin panel › Job circulars: tick jobs → Generate poster (all the jobs on one picture, each with the profession's
 // picture and the country's flag) → Save; saved posters stay below the list to download or share again.
 import React from "react";
-import { LuImage, LuDownload, LuShare2, LuSave, LuTrash2, LuLink, LuLoaderCircle, LuX, LuSparkles, LuKeyRound, LuRefreshCw } from "react-icons/lu";
+import { LuImage, LuDownload, LuShare2, LuSave, LuTrash2, LuLink, LuLoaderCircle, LuX, LuSparkles, LuKeyRound, LuRefreshCw, LuCamera } from "react-icons/lu";
 import { store } from "../store.js";
 import { act, toast, confirmBox, readAsDataUrl } from "../actions.js";
 import { ModalFrame } from "../ui.jsx";
@@ -73,6 +73,14 @@ export function ProfPictures() {
   const [key, setKey] = React.useState(""), [busy, setBusy] = React.useState({}), [open, setOpen] = React.useState(false), [drawn, setDrawn] = React.useState({});
   const titles = [...new Map((S.jobs || []).map(j => [String(j.title || "").trim().toLowerCase().replace(/\s+/g, " "), j])).values()].filter(j => j.title);
   React.useEffect(() => { const m = {}; for (const j of titles) { const k = j.title.trim().toLowerCase(); if (!drawn[k]) try { m[k] = tradeUrl(j); } catch {} } if (Object.keys(m).length) setDrawn(d => ({ ...d, ...m })); }, [titles.length]);
+  /* a photo picked on the phone or computer: cut to a square from the middle (1024 × 1024) and saved for this job */
+  const upload = async (j, file) => { if (!file) return; const k = j.title.trim().toLowerCase(); setBusy(b => ({ ...b, [k]: 1 }));
+    try { const url = URL.createObjectURL(file), img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("This photo could not be opened.")); i.src = url; });
+      const S2 = 1024, c = document.createElement("canvas"); c.width = c.height = S2; const g = c.getContext("2d"), m = Math.min(img.naturalWidth, img.naturalHeight);
+      g.drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, S2, S2); URL.revokeObjectURL(url);
+      await act("admin.profPhoto", { op: "upload", name: j.title, file: { name: `${k.replace(/[^a-z0-9]+/g, "-")}.jpg`, data: c.toDataURL("image/jpeg", 0.9) } });
+    } catch (e) { toast(e.message); }
+    setBusy(b => ({ ...b, [k]: 0 })); };
   const make = async j => { const k = j.title.trim().toLowerCase(); setBusy(b => ({ ...b, [k]: 1 })); await act("admin.profPhoto", { name: j.title, category: j.category }); setBusy(b => ({ ...b, [k]: 0 })); };
   return <div className="card mt16">
     <div className="row between"><h3 className="m0"><LuSparkles /> Profession pictures (ChatGPT)</h3>
@@ -85,7 +93,10 @@ export function ProfPictures() {
         <button type="button" className="btn pri" disabled={!key.trim()} onClick={async () => { if (await act("admin.aiKey", { key: key.trim() })) { setKey(""); setOpen(false); } }}><LuKeyRound /> Save key</button>
         {open && <button type="button" className="btn link" onClick={() => setOpen(false)}>Cancel</button>}</div>)}
     {titles.length > 0 && <div className="prof-grid">{titles.map(j => { const k = j.title.trim().toLowerCase(), id = P[k], b = busy[k] || (AI.busy || []).includes(k.replace(/\s+/g, " "));
-      return <div key={k} className="prof-it"><img src={id ? `/api/files/${id}` : drawn[k] || ""} alt="" className={id ? "" : "drawn"} />
+      return <div key={k} className="prof-it"><label className="prof-ph" title="Click to upload this job's photo">
+          <img src={id ? `/api/files/${id}` : drawn[k] || ""} alt="" className={id ? "" : "drawn"} />
+          <span className="prof-up">{b ? <LuLoaderCircle className="spin" /> : <LuCamera />} {b ? "…" : "Upload photo"}</span>
+          <input type="file" accept="image/*" hidden disabled={!!b} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; upload(j, f); }} /></label>
         <b className="small" data-notr>{j.title}</b><span className="muted tiny-d">{id ? "Photo" : "Drawn picture"}</span>
         {AI.on && <button type="button" className="btn sm" disabled={!!b} onClick={() => make(j)}>{b ? <><LuLoaderCircle className="spin" /> Making…</> : id ? <><LuRefreshCw /> Make again</> : <><LuSparkles /> Make with ChatGPT</>}</button>}
       </div>; })}</div>}
