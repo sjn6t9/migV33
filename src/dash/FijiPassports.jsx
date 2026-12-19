@@ -8,6 +8,7 @@ import { Empty } from "../ui.jsx";
 import { passports, inList, CountrySelect, findPP, findOther } from "./Passports.jsx";
 import { xlsx } from "../receipt.js";
 import { PpCopyRead, PP_LABEL } from "./PpCopy.jsx";
+import { ModalFrame } from "../ui.jsx";
 import { AgentDatalist, VStatusCell, vsRow, AgentInput } from "./AgentBook.jsx";
 
 const agentsList = () => store.S.users.filter(u => u.role === "agent").map(u => ({ id: u.id, name: u.agent?.business || u.name })).sort((a, b) => a.name.localeCompare(b.name));
@@ -86,7 +87,7 @@ export function FijiPassportEntry() {
           <td className="num">{list.length - i}</td><td className="b" data-notr>{p.name}</td><td className="num" data-notr>{p.passport}</td><td>{p.fiji.profession}</td><td className="num">{`${p.fiji.experience || 0} yr`}</td>
           <td>{p.fiji.returnee === "yes" ? <span className="vf-pill info">{`Yes · ${p.fiji.prevCountry}`}</span> : <span className="muted">No</span>}</td>
           <td data-notr>{p.ref || (p.mobile ? <span>{"Passenger · "}{p.mobile}</span> : <span className="muted">Office</span>)}</td>
-          <td><VStatusCell p={p} list="fiji" /><FijiDocs p={p} /></td>
+          <td><VStatusCell p={p} list="fiji" noDate /><FijiDocs p={p} /></td>
           <td><span className={`vf-pill ${p.fiji.submitted === "photocopy" ? "wait" : "ok"}`}>{p.fiji.submitted === "photocopy" ? "Photocopy" : "Original"}</span></td>
           <td>{docsText(p).length ? docsText(p).join(", ") : <span className="muted">—</span>}</td>
           <td className="fj-note">{p.fiji.note || <span className="muted">—</span>}</td>
@@ -101,20 +102,29 @@ export function FijiPassportEntry() {
 /* under the status: once the visa is issued, Visa upload (the agent sees and downloads it) and Contract upload, both optional */
 const issued = p => /visa\s*issued/i.test(p.vstatus?.fiji?.s || "");
 function FijiDocs({ p }) {
-  const [busy, setBusy] = React.useState("");
+  const [open, setOpen] = React.useState(false);
   if (!issued(p) && !p.fijiVisa && !p.fijiContract) return null;
+  const n = [p.fijiVisa, p.fijiContract].filter(Boolean).length;
+  return <>
+    <button type="button" className={`fj-upbar${n ? " has" : ""}`} onClick={() => setOpen(true)} title="Visa and Contract upload">
+      {n ? <LuCheck /> : <LuUpload />} {n ? `${[p.fijiVisa && "Visa", p.fijiContract && "Contract"].filter(Boolean).join(" · ")}` : "Upload"}</button>
+    {open && <ModalFrame onClose={() => setOpen(false)}><FijiDocsBox p={p} onClose={() => setOpen(false)} /></ModalFrame>}
+  </>;
+}
+function FijiDocsBox({ p: p0, onClose }) {
+  const p = (store.S.passports || []).find(x => x.id === p0.id) || p0, [busy, setBusy] = React.useState("");
   const up = kind => async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; setBusy(kind);
     try { await act("admin.passport", { op: "fijiFile", id: p.id, kind, file: await readUpload(f, { imageMax: 2200, pdfMaxMB: 10 }) }); } catch (err) { toast(err.message); } setBusy(""); };
   const Row = ({ kind, label, file, hint }) => <div className="fj-doc">
-    <span className="small b">{label} <span className="muted">(Optional)</span></span>
-    {file ? <span className="row6 nowrap"><a className="btn sm" href={`/api/files/${file.id}`} target="_blank" rel="noopener"><LuEye /> View</a>
-      <label className="btn sm link">{busy === kind ? "Uploading…" : "Change"}<input type="file" accept="application/pdf,image/*" hidden onChange={up(kind)} /></label>
-      <button className="btn sm link danger" aria-label={`Remove ${label}`} onClick={() => confirmBox(`Remove the ${label.toLowerCase()} of ${p.passport}?`, () => act("admin.passport", { op: "fijiFile", id: p.id, kind, file: null }), "Remove")}><LuTrash2 /></button></span>
-      : <label className="btn sm" title={hint}><LuUpload /> {busy === kind ? "Uploading…" : "Upload"}<input type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={up(kind)} /></label>}
+    <div><b>{label}</b> <span className="muted small">(Optional)</span><div className="muted small">{hint}</div></div>
+    <span className="row6 nowrap">{file && <a className="btn sm" href={`/api/files/${file.id}`} target="_blank" rel="noopener"><LuEye /> View</a>}
+      <label className={`btn sm${file ? "" : " pri"}`}><LuUpload /> {busy === kind ? "Uploading…" : file ? "Change" : "Upload"}<input type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={up(kind)} /></label>
+      {file && <button type="button" className="btn sm link danger" aria-label={`Remove ${label}`} onClick={() => act("admin.passport", { op: "fijiFile", id: p.id, kind, file: null })}><LuTrash2 /></button>}</span>
   </div>;
-  return <div className="fj-docs-up mt6">
-    <Row kind="visa" label="Visa" file={p.fijiVisa} hint="The agent can see and download the visa" />
+  return <div className="fj-docs-box">
+    <h3 className="m0">{`Visa and Contract · ${p.name}`}</h3><p className="muted small" data-notr>{p.passport}</p>
+    <Row kind="visa" label="Visa" file={p.fijiVisa} hint={p.agentId ? "The agent can see and download it" : "Kept with the passport"} />
     <Row kind="contract" label="Contract" file={p.fijiContract} hint="Kept by the office" />
-    {p.fijiVisa && p.agentId && <div className="muted tiny-d">The agent can see the visa</div>}
+    <div className="row mt12" style={{ justifyContent: "flex-end" }}><button type="button" className="btn pri" onClick={onClose}><LuCheck /> Done</button></div>
   </div>;
 }
