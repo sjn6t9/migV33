@@ -27,6 +27,11 @@ export const jamaatOf = (k, T, j = J()) => (k === "maghrib" && (j.maghribAuto !=
 const XPS = { fajr: 1500, dhuhr: 500, asr: 500, maghrib: 500, isha: 1000 };
 const xpOf = k => (store.S.salahXps || XPS)[k === "jumuah" ? "dhuhr" : k] || 500;
 const bnN2 = n => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+const ORDER = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+/* the XP a prayer earns now: double when the prayer before it (Fajr's: last night's Isha) was prayed */
+const prevDone = k => { const i = ORDER.indexOf(k === "jumuah" ? "dhuhr" : k); return i === 0 ? !!store.S.myIshaY : i > 0 && (store.S.mySalah || []).includes(ORDER[i - 1]); };
+const xpNow = k => xpOf(k) * (prevDone(k) ? 2 : 1);
+const isOffice = () => ["admin", "staff"].includes((store.S.users || []).find(x => x.id === store.S.session)?.role);
 const ackKey = (uid, day, p) => `mam.salah.${uid}.${day}.${p}`;
 const acked = (uid, day, p) => { try { return !!localStorage.getItem(ackKey(uid, day, p)); } catch { return false; } };
 const doAck = (uid, day, p) => { try { localStorage.setItem(ackKey(uid, day, p), "1"); } catch {} };
@@ -56,7 +61,7 @@ export function PrayerAlarm() {
   if (!due && !no) return null;
   const hadith = store.S.salahText?.popup || "", xp = !!store.S.users?.find(x => x.id === uid)?.idc || store.S.users?.find(x => x.id === uid)?.role === "agent";
   const yes = () => { doAck(uid, due.day, due.key); last.current = 0; tick(x => x + 1); act("prayer.go", { p: due.key, until: Math.round(due.until) }); };
-  const nope = () => { doAck(uid, due.day, due.key); last.current = 0; setNo(true); setTimeout(() => setNo(false), 4500); };
+  const nope = () => { doAck(uid, due.day, due.key); last.current = 0; setNo(true); setTimeout(() => setNo(false), 4500); if (isOffice()) act("prayer.no", { p: due.key }, { quiet: true }); };
   return <div className="sp-bg" role="presentation" data-notr>
     <div className="sp-win" role="alertdialog" aria-modal="true" aria-labelledby="sp-h">
       {no ? <div className="sp-dua"><LuMoonStar /><b>আল্লাহ আপনাকে হেদায়েত দান করুক ----আমীন</b></div> : <>
@@ -64,8 +69,8 @@ export function PrayerAlarm() {
           <span className="small">{due.left > 0 ? `আর ${bnN2(due.left)} মিনিট বাকি` : "জামাত শুরু হয়েছে"}</span></div></div>
         {hadith && <div className="sp-text">{hadith}</div>}
         <div className="sp-btns">
-          <button type="button" className="btn sp-no" onClick={nope}><LuX /> আমি নামাজ পড়বো না</button>
-          <button type="button" className="btn pri sp-yes" onClick={yes}><LuCheck /> <span>আমি নামাজ পড়বো{xp && <small className="sp-xp">+{xpOf(due.key)} XP</small>}</span></button>
+          <button type="button" className="btn sp-no" onClick={nope}><LuX /> <span>আমি নামাজ পড়বো না{xp && isOffice() && <small className="sp-xp minus">−{bnN2(xpOf(due.key))} XP</small>}</span></button>
+          <button type="button" className="btn pri sp-yes" onClick={yes}><LuCheck /> <span>আমি নামাজ পড়বো{xp && <small className="sp-xp">+{xpNow(due.key)} XP{prevDone(due.key) ? " · ডাবল" : ""}</small>}</span></button>
         </div></>}
     </div>
   </div>;
@@ -131,10 +136,10 @@ export function PrayerTimes() {
 /* "আজ কোন ওয়াক্ত পড়েছি": each prayer of today with its state. A prayer said at home (Fajr / Isha …) is marked here by hand
    once its time has started (last night's Isha until today's Fajr); a hand mark can be taken back, a jamaat one cannot. */
 const PICON = { fajr: LuSunrise, dhuhr: LuSun, asr: LuSunDim, maghrib: LuSunset, isha: LuMoonStar };
-function MySalah({ T }) {
+function MySalah({ T, onDone }) {
   const S = store.S, [, tick] = React.useState(0), [busy, setBusy] = React.useState("");
   React.useEffect(() => { const i = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(i); }, []);
-  const n = bdNow(), j = J(), done = new Set(S.mySalah || []), man = new Set(S.mySalahManual || []), xp = !!(S.users || []).find(x => x.id === S.session)?.idc || S.users?.find(x => x.id === S.session)?.role === "agent";
+  const n = bdNow(), j = J(), done = new Set(S.mySalah || []), man = new Set(S.mySalahManual || []), said = new Set(S.mySalahNo || []), xp = !!(S.users || []).find(x => x.id === S.session)?.idc || S.users?.find(x => x.id === S.session)?.role === "agent";
   const ends = { fajr: T.sunrise, dhuhr: T.asr, asr: T.maghrib, maghrib: T.isha, isha: T.fajr + 1440 }, night = n.min < T.fajr;
   const mark = async (k, on, y) => { setBusy(k); await act("prayer.mark", { p: k, on, yesterday: !!y }); setBusy(""); };
   const rows = PRAYERS.map(([k, name]) => {
@@ -147,7 +152,7 @@ function MySalah({ T }) {
   return <div className="card ms" data-notr>
     <div className="row between wrap ms-head"><h3 className="row6"><LuCircleCheck /> আজ কোন ওয়াক্ত পড়েছি</h3>
       <span className="ms-count"><b className="num">{bnN(cnt)}</b>/{bnN(5)} ওয়াক্ত</span></div>
-    <p className="muted small">বাসায় বা অন্য কোথাও পড়লে (যেমন ফজর/এশা) ওয়াক্ত শুরু হওয়ার পর এখানে "পড়েছি" চাপুন{xp ? ` (ফজর +${bnN2(xpOf("fajr"))}, এশা +${bnN2(xpOf("isha"))}, যোহর/আসর/মাগরিব +${bnN2(xpOf("dhuhr"))} XP)` : ""}। ভুল হলে নিজের দেওয়া চিহ্ন আবার চেপে তুলে দিতে পারবেন।</p>
+    <p className="muted small">বাসায় বা অন্য কোথাও পড়লে (যেমন ফজর/এশা) ওয়াক্ত শুরু হওয়ার পর এখানে "পড়েছি" চাপুন{xp ? ` (ফজর +${bnN2(xpOf("fajr"))}, এশা +${bnN2(xpOf("isha"))}, যোহর/আসর/মাগরিব +${bnN2(xpOf("dhuhr"))} XP; আগের ওয়াক্ত পড়া থাকলে ডাবল XP)` : ""}। ভুল হলে নিজের দেওয়া চিহ্ন আবার চেপে তুলে দিতে পারবেন।</p>
     <ul className="ms-list">{rows.map(r => { const I = PICON[r.k]; return <li key={r.k} className={`ms-row ${r.state}`}>
       <span className={`ms-ico ${r.k}`}><I /></span>
       <span className="ms-name"><b>{r.nm}</b><small className="num">{r.y ? "ফজরের আগ পর্যন্ত" : hm(r.at)}</small></span>
@@ -155,8 +160,9 @@ function MySalah({ T }) {
         : r.state === "manual" ? <button type="button" className="ms-chip ok" disabled={busy === r.k} title="চিহ্ন তুলে দিতে চাপুন"
             onClick={() => confirmBox(`${r.nm}-এর "পড়েছি" চিহ্ন তুলে দেবেন?${xp ? ` এর ${bnN2(xpOf(r.k))} XP-ও বাদ যাবে।` : ""}`, () => mark(r.k, false, r.y), "তুলে দিন")}><LuHouse /> পড়েছি</button>
         : r.state === "later" ? <span className="ms-chip wait"><LuHourglass /> আসছে</span>
-        : <button type="button" className={`ms-chip mark${r.state === "late" ? " late" : ""}`} disabled={busy === r.k} onClick={() => mark(r.k, true, r.y)}>{busy === r.k ? "…" : <><LuCheck /> পড়েছি</>}</button>}
-      {r.state === "late" && <small className="ms-miss">পড়া হয়নি?</small>}
+        : <button type="button" className={`ms-chip mark${r.state === "late" ? " late" : ""}`} disabled={busy === r.k} onClick={() => mark(r.k, true, r.y)}>{busy === r.k ? "…" : <><LuCheck /> পড়েছি{xp && !r.y ? <small className="ms-xp">{`+${bnN2(xpNow(r.k))}${prevDone(r.k) ? " ডাবল" : ""}`}</small> : null}</>}</button>}
+      {r.state === "late" && !said.has(r.k) && <small className="ms-miss">পড়া হয়নি?</small>}
+      {said.has(r.k) && !r.y && r.state !== "jamaat" && r.state !== "manual" && xp && <small className="ms-miss">{`"পড়বো না" · −${bnN2(xpOf(r.k))} XP`}</small>}
     </li>; })}</ul>
   </div>;
 }
@@ -299,5 +305,25 @@ function SalahTexts() {
       </div>
       <button type="button" className="btn pri mt10" disabled={busy} onClick={save}><LuSave /> {busy ? "…" : "সেভ করুন"}</button>
     </>}
+  </div>;
+}
+
+/* admin / staff: when a prayer's time starts, today's prayer chart opens by itself (once per prayer), to tick what was prayed */
+export function PrayerChart() {
+  const uid = store.S.session, [, tick] = React.useState(0), [shut, setShut] = React.useState("");
+  React.useEffect(() => { const t = setInterval(() => tick(x => x + 1), 20000); return () => clearInterval(t); }, []);
+  if (!uid || !isOffice() || dueJamaat(uid)) return null;
+  const n = bdNow(), { T } = todayTimes(J().city);
+  const k = [...ORDER].reverse().find(x => T[x] != null && n.min >= T[x] && n.min < T[x] + 60); if (!k) return null;
+  const key = `mam.salahChart.${uid}.${n.day}.${k}`; let seen = shut === key; try { seen = seen || !!localStorage.getItem(key); } catch {}
+  if (seen) return null;
+  const close = () => { try { localStorage.setItem(key, "1"); } catch {} setShut(key); };
+  return <div className="sp-bg" role="presentation" data-notr onClick={e => { if (e.target === e.currentTarget) close(); }}>
+    <div className="sp-win sp-chart" role="dialog" aria-modal="true" aria-label="আজ কোন ওয়াক্ত পড়েছি">
+      <div className="row between"><b className="sp-chart-h">{`${ofBn(NAMES[k])} ওয়াক্ত শুরু হয়েছে`}</b><button type="button" className="btn sm link" onClick={close} aria-label="বন্ধ করুন"><LuX /></button></div>
+      <p className="small muted">যে ওয়াক্তগুলো পড়েছেন সেগুলোতে "পড়েছি" চাপুন। এক ওয়াক্ত পড়লে পরের ওয়াক্তে ডাবল XP।</p>
+      <MySalah T={T} />
+      <div className="row mt10" style={{ justifyContent: "flex-end" }}><button type="button" className="btn pri" onClick={close}><LuCheck /> ঠিক আছে</button></div>
+    </div>
   </div>;
 }

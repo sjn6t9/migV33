@@ -2084,3 +2084,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .preec-cmp .preec-old{color:#b42318;text-decoration:line-through}
 .preec-cmp .preec-new{color:#027a48;font-weight:600}
 .susp-note{margin-top:6px;max-width:320px;padding:6px 8px;border-radius:8px;background:#fdecee;color:#8a1c1c;line-height:1.35}
+.sp-chart{max-width:560px;width:calc(100% - 24px);max-height:90vh;overflow:auto;text-align:left}
+.sp-chart .card.ms{box-shadow:none;border:0;padding:0;margin:8px 0 0}
+.sp-chart-h{font-size:1.15rem}
+.ms-xp{margin-left:6px;font-size:.72em;font-weight:700;opacity:.85}
+.sp-xp.minus{background:rgba(180,35,24,.12);color:#b42318}

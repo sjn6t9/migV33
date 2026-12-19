@@ -3,7 +3,7 @@ import { OfficeDocs } from "./OfficeDocs.jsx";
 import { LuFolderLock } from "react-icons/lu";
 import React from "react";
 import { NocMaker } from "./Noc.jsx";
-import { PrayerTimes, PrayerAlarm } from "./Prayer.jsx";
+import { PrayerTimes, PrayerAlarm, PrayerChart } from "./Prayer.jsx";
 import {
   LuLayoutDashboard, LuSend, LuHistory, LuChevronLeft, LuChevronRight, LuUsers, LuBriefcase, LuFileText, LuStamp, LuWallet, LuPackage, LuNewspaper, LuSearch, LuSettings, LuMessageSquare,
   LuCheck, LuX, LuTrash2, LuPencil, LuEye, LuEyeOff, LuBadgeCheck, LuRotateCcw, LuBan, LuTicket, LuUpload, LuImage, LuUserCog, LuImagePlus, LuQuote, LuGalleryHorizontal, LuArrowUp, LuArrowDown, LuTimer, LuPlus, LuDownload, LuMessagesSquare, LuInfo, LuFileUser, LuMoonStar, LuUndo2 } from "react-icons/lu";
@@ -471,7 +471,7 @@ export function Admin({ u }) {
 
   return (
     <div className="wrap dash">
-      {can0("clearance") && <ClearanceSounds />}<PrayerAlarm />
+      {can0("clearance") && <ClearanceSounds />}<PrayerAlarm /><PrayerChart />
       <Rail role={R} items={TABS.filter(([k]) => can(k)).map(([k, l, I]) => [k, l, I, { users: pendU, jobs: pendJ, apps: pendA, clearance: pendC, tickets: pendT, mail: mailUnread(true), approvals: (S.bossApprovals || []).reduce((t, b) => t + b.pending.length, 0), mysalary: (S.mySalary?.pays || []).filter(p => !p.void && p.status === "pending").length, mymoney: (S.myMoney?.entries || []).filter(e => e.status === "pending" && !e.accepted?.includes(S.myMoney.me?.k)).length, attendance: S.attendance && !S.attendance.marks?.[u.id]?.[S.attendance.today] && new Date(S.attendance.today + "T00:00:00Z").getUTCDay() !== 5 && !(S.attendance.holidays || []).some(h => h.date === S.attendance.today) ? 1 : 0, pay: (can("ledger") ? pendP : 0) + (can("packages") ? pendO : 0) + (can("receipts") ? pendR : 0), messages: newMsg, chat: chatUnread }[k]])}
         foot={[["mysettings", "Settings", LuSettings2], ["logout", "Log out", LuLogOut, 0, signOut]]} />
       <div className="panel">{top === "pay" && <nav className="pay-tabs" aria-label="Payments & receipts">
