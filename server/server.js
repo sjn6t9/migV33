@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { pdfLines, qatarVisa, pdfTextLines, maldivesVisa } from "./pdftext.js";
 import { profilePage } from "./profile.js";
-import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs, readNidFront, readNidBack, bnTessdata } from "./ocr.js";
+import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs, readNidFront, readNidBack, bnTessdata, readPassportBio } from "./ocr.js";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { COUNTRIES, HOURLY, STAGES, CL_STAGES, STAFF_PERMS, LABEL, INITIAL, TEAM_DEPTS, VISA_FIELDS, VISA_DATES, clCountryOk, CL_REGIONS } from "../src/constants.js";
@@ -199,6 +199,7 @@ function mayRead(u, f) {
     const ids = c => [c.card?.id, c.payment?.file?.id, c.files?.passport?.id, c.files?.visa?.id, c.files?.contract?.id, ...(c.files?.others || []).map(x => x?.id)];
     if (db.clearances.some(c => mine(c) && ids(c).includes(f.id))) return true;
     if (u.role === "agent" && f.mail && (db.mail || []).some(m => m.agentId === u.id && m.id === f.mail)) return true;
+    if (u.role === "agent" && db.passports.some(p => p.agentId === u.id && p.fijiVisa?.id === f.id)) return true; // the Fiji visa copy of the agent's worker
   }
   if (u.role === "employer") { // CV/photo/passport of candidates who applied to this employer's jobs
     const mine = new Set(db.jobs.filter(j => j.employerId === u.id).map(j => j.id));
@@ -297,7 +298,7 @@ function viewFor(u) {
     pub.myVisa = (db.visa?.files || []).filter(f => f.agentId === u.id).map(f => ({ id: f.id, name: f.name, passport: f.passport, country: f.country || "KSA", profession: f.professionEn || f.mofaProfession || "", medical: f.medicalResult || "", mofaStatus: f.mofaStatus || "", visaStatus: f.visaStatus || "", visaNo: f.visaNo || "", visaDate: f.visaDate || "", expiry: f.expiryDate || "", created: f.created }));
     // Account › Invoice Lists: the agent's approved money receipts (signatures through each receipt's own link)
     pub.myReceipts = (db.mr?.receipts || []).filter(r => r.agentId === u.id && r.status === "approved").map(r => ({ ...mrOut(r, true), id: r.id }));
-    pub.passports = db.passports.filter(p => p.agentId === u.id).map(({ by, ...p }) => p); // passports the office entered with this agent as reference
+    pub.passports = db.passports.filter(p => p.agentId === u.id).map(({ by, fijiContract, ...p }) => ({ ...p, ...(p.fijiVisa ? { fijiVisa: fileRef(p.fijiVisa) } : {}) })); // passports the office entered with this agent as reference
     { // the agent's workers in the office's Mail to BHC letters: the date the letter was mailed (the letter itself stays with the office)
       const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase(), mine = new Set([...db.workers.filter(w => w.agentId === u.id).map(w => nP(w.passport)), ...pub.passports.filter(p => ppLists(p).includes("bmet")).map(p => nP(p.passport))]), sent = {}; // only the BMET entries: a passport this agent brought for a visa may be another agent's in BMET
       for (const L of db.bhc?.letters || []) for (const it of L.items || []) if ((it.agentId === u.id || mine.has(nP(it.passport))) && (!sent[it.passport] || String(L.date) > String(sent[it.passport].date))) sent[it.passport] = { date: L.date, name: it.name, country: "Fiji" };
@@ -4660,6 +4661,20 @@ A["noc.readNid"] = async (d, u) => {
     const r = await readNidFront(buf, DATA_DIR); return { nid: r.nid };
   } catch (e) { console.error("NID reading:", e.message); must(false, d.side === "back" ? "The address could not be read from this photo. Enter it by hand." : "The NID number could not be read from this photo. Enter it by hand."); }
 };
+/* Visa applications entry: the passport copy (scan PDF or photo) → name, passport number, birth date, sex, expiry … (OCR) */
+A["pp.readCopy"] = async (d, u) => {
+  must(PP_PERMS.some(k => can(u, k)), "You do not have permission for this.", 403); limit(u.id, "ppocr", 200, 3600e3);
+  const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || "")); must(m, "Choose the passport copy.");
+  const buf = Buffer.from(m[2], "base64"); must(buf.length < 25e6, "The file is too large.");
+  must(await ocrReady(), "The server cannot read scanned pages yet: its reading tool (Tesseract) is still being installed. Fill the entry by hand.");
+  let pages;
+  if (/pdf/i.test(m[1])) { must(/^%PDF/.test(buf.subarray(0, 5).toString("latin1")), "This is not a PDF file."); pages = pdfJpegs(buf); must(pages.length, "There is no scanned page in this PDF. Upload a scan or a photo of the passport."); }
+  else { must(/^image\//i.test(m[1]), "Upload the passport copy as a PDF or a photo."); pages = [await imagePage(buf).catch(() => { throw new Fail("This photo could not be opened."); })]; }
+  const r = await readPassportBio(pages.slice(0, 4)); if (r.error) console.error("Passport copy reading:", r.error);
+  const x = Object.fromEntries(["name", "surname", "given", "passport", "nationality", "dob", "sex", "expiry", "issueDate", "birthPlace", "authority", "fatherName", "motherName", "address", "personalNo"].map(k => [k, r[k] || ""]).filter(([, v]) => v));
+  must(Object.keys(x).length, "Nothing could be read from this copy. A clear, straight photo of the passport's data page reads best. Fill the entry by hand.");
+  return { pp: x };
+};
 A["kw.readDocs"] = async (d, u) => {
   must(can(u, "clearance") || can(u, "visa"), "You do not have permission for this.", 403); limit(u.id, "kwocr", 60, 3600e3);
   const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || "")); must(m && /pdf/i.test(m[1]), "Choose the passport and visa PDF.");
@@ -4969,6 +4984,15 @@ A["admin.passport"] = async (d, u) => {
     p.vstatus[d.list] = { s: t, at: now(), by: u.name }; p.vhist = [...(p.vhist || []), { list: d.list, s: t, at: now(), by: u.name }].slice(-50);
     return { msg: `Status: ${t}` };
   }
+  /* Fiji passports: once the visa is issued, the visa copy (the agent sees and downloads it) and the contract (office only) */
+  if (d.op === "fijiFile") {
+    const p = db.passports.find(x => x.id === d.id); must(p && ppLists(p).includes("fiji"), "Passport not found."); const k = d.kind === "contract" ? "fijiContract" : d.kind === "visa" ? "fijiVisa" : ""; must(k, "Unknown document.");
+    if (d.file === null) { if (p[k]?.id) dropFile(p[k]); delete p[k]; return { msg: k === "fijiVisa" ? "Visa copy removed." : "Contract removed." }; }
+    const f = storeFile(d.file, u.id, { images: true, pdf: true }); if (p[k]?.id) dropFile(p[k]);
+    p[k] = { ...f, at: now(), by: u.name };
+    if (k === "fijiVisa" && p.agentId) notify(p.agentId, `Fiji visa issued: ${p.name} (${p.passport}). The visa copy is in My workers.`, "visa");
+    return { msg: k === "fijiVisa" ? `Visa copy saved${p.agentId ? ". The agent can see and download it" : ""}.` : "Contract saved." };
+  }
   /* Fiji Passport Entry: work details and what was handed in with the passport; an existing passport gets these added */
   if (d.op === "fiji") {
     const name = str(d.name, 120), passport = ppNorm(d.passport).slice(0, 20), x = d.fiji || {};
@@ -4977,6 +5001,7 @@ A["admin.passport"] = async (d, u) => {
     const returnee = x.returnee === "yes" ? "yes" : "no";
     const fiji = { profession: str(x.profession, 80), experience: Math.max(0, Math.min(50, Number(x.experience) || 0)), returnee, prevCountry: returnee === "yes" ? str(x.prevCountry, 80) : "",
       submitted: x.submitted === "photocopy" ? "photocopy" : "original", docs: ["photo", "police", "medical"].filter(k => (x.docs || []).includes(k)), note: str(x.note, 1000), at: now(), by: u.name };
+    const ppCopy = d.ppCopy?.data ? storeFile(d.ppCopy, u.id, { images: true, pdf: true }) : undefined; // the passport copy (optional)
     must(fiji.profession, "Enter the profession."); must(returnee === "no" || fiji.prevCountry, "Enter the country the person came back from.");
     const self = !ag && isSelf(d.ref);
     const ref = ag ? agentName(ag) : self ? name : str(d.ref, 120), mobile = ag || (ref && !self) ? "" : ppMobile(d.mobile);
@@ -4984,10 +5009,11 @@ A["admin.passport"] = async (d, u) => {
     must(!d.id || old, "Passport not found.");
     if (old) {
       must(!db.passports.some(p => p !== old && p.passport === passport && ppSide(p) === "visa"), `Passport ${passport} is already in the list.`);
-      Object.assign(old, { name, passport, ref, agentId: ag ? ag.id : null, mobile, fiji, lists: [...new Set([...ppLists(old), "fiji"])], updated: now() }); if (!old.country) old.country = "Fiji";
+      if (ppCopy && old.ppCopy?.id) dropFile(old.ppCopy);
+      Object.assign(old, { name, passport, ref, agentId: ag ? ag.id : null, mobile, fiji, lists: [...new Set([...ppLists(old), "fiji"])], updated: now(), ...(ppCopy ? { ppCopy } : {}) }); if (!old.country) old.country = "Fiji";
       return { msg: d.id ? "Passport updated." : `Fiji details added to passport ${passport}.` };
     }
-    db.passports.unshift({ id: id("pp"), name, passport, country: "Fiji", gender: "", ref, agentId: ag ? ag.id : null, mobile, fiji, lists: ["fiji"], by: u.name, at: now() });
+    db.passports.unshift({ id: id("pp"), name, passport, country: "Fiji", gender: "", ref, agentId: ag ? ag.id : null, mobile, fiji, lists: ["fiji"], by: u.name, at: now(), ...(ppCopy ? { ppCopy } : {}) });
     return { msg: `Passport ${passport} added.` };
   }
   must(false, "Unknown request.");

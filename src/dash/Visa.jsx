@@ -7,6 +7,7 @@ import { store, commit } from "../store.js";
 import { act, openModal, closeModal, confirmBox, toast } from "../actions.js";
 import { Field } from "./shared.jsx";
 import { Empty, useDayView } from "../ui.jsx";
+import { PpCopyRead, PP_LABEL } from "./PpCopy.jsx";
 import { PassportPick, passports, inList, findPP, findOther, fillKsaFrom, ppListNames, ppNo } from "./Passports.jsx";
 import { xlsx } from "../receipt.js";
 import { AgentDatalist, VStatusCell, vsRow, AgentInput } from "./AgentBook.jsx";
@@ -44,6 +45,17 @@ export function VisaAdmin() {
 
 /* Visa applications › Passport Entry: the Personal and Passport Information of the client file, entered once; Fetch in Quick Import fills them in */
 const PP_BLANK = { name: "", passport: "", gender: "", agentId: "", ref: "", mobile: "", info: { prevNationality: "BANGLADESH", nationality: "BANGLADESH", religion: "Muslim", issuePlace: "DHAKA" } };
+/* the passport copy's details into the empty fields of the KSA entry; returns what was filled */
+function fillKsaCopy(f, x, setF) {
+  const top = {}, info = {}, done = [], I = f.info || {};
+  if (x.name && !f.name.trim()) { top.name = x.name; done.push(PP_LABEL.name); }
+  if (x.passport && !f.passport.trim()) { top.passport = x.passport; done.push(PP_LABEL.passport); }
+  if (x.sex && !f.gender) { top.gender = x.sex; done.push(PP_LABEL.sex); }
+  for (const [k, from] of [["dob", "dob"], ["birthPlace", "birthPlace"], ["issueDate", "issueDate"], ["expiryDate", "expiry"], ["fatherName", "fatherName"], ["motherName", "motherName"], ["address", "address"]])
+    if (x[from] && !String(I[k] || "").trim()) { info[k] = x[from]; done.push(PP_LABEL[from]); }
+  if (x.authority && (!I.issuePlace || I.issuePlace === PP_BLANK.info.issuePlace)) { info.issuePlace = x.authority; done.push(PP_LABEL.authority); }
+  setF(o => ({ ...o, ...top, info: { ...o.info, ...info } })); return done;
+}
 export function VisaPassportEntry() {
   const [f, setF] = React.useState(PP_BLANK), [edit, setEdit] = React.useState(null), [busy, setBusy] = React.useState(false), [q, setQ] = React.useState("");
   const set = v => setF(o => ({ ...o, ...v })), setI = v => setF(o => ({ ...o, info: { ...o.info, ...v } }));
@@ -51,16 +63,18 @@ export function VisaPassportEntry() {
   const SI = (k, opts) => <select value={f.info[k] || ""} onChange={e => setI({ [k]: e.target.value })}><option value="">Select</option>{opts.map(x => <option key={x}>{x}</option>)}</select>;
   const save = async e => {
     e.preventDefault(); setBusy(true);
-    const row = { name: f.name, passport: f.passport, gender: f.gender, agentId: f.agentId, ref: f.agentId ? "" : f.ref, mobile: f.agentId || f.ref.trim() ? "" : f.mobile, country: f.country || "Saudi Arabia", info: f.info };
+    const row = { name: f.name, passport: f.passport, gender: f.gender, agentId: f.agentId, ref: f.agentId ? "" : f.ref, mobile: f.agentId || f.ref.trim() ? "" : f.mobile, country: f.country || "Saudi Arabia", info: f.info, ...(f.ppCopy?.data ? { ppCopy: f.ppCopy } : f.ppCopy === null ? { ppCopy: null } : {}) };
     const r = await act("admin.passport", edit ? { op: "update", id: edit, ...row } : { op: "add", list: "ksa", rows: [row] }); setBusy(false);
     if (r) { setF(PP_BLANK); setEdit(null); }
   };
-  const start = p => { setEdit(p.id); setF({ name: p.name, passport: p.passport, gender: p.gender, agentId: p.agentId || "", ref: p.ref || "", mobile: p.mobile || "", country: p.country, info: { ...(p.info || {}) } }); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
+  const start = p => { setEdit(p.id); setF({ name: p.name, passport: p.passport, gender: p.gender, agentId: p.agentId || "", ref: p.ref || "", mobile: p.mobile || "", country: p.country, info: { ...(p.info || {}) }, ppCopy: p.ppCopy || undefined }); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
   const s0 = q.trim().toLowerCase(), list = passports().filter(inList("ksa")).filter(p => !s0 || [p.name, p.passport, p.info?.fatherName, p.ref, p.info?.mofaId].some(v => (v || "").toLowerCase().includes(s0)));
+  const dv = useDayView(list, p => p.at, { min: 30, off: !!s0, label: "passports" }), shown = dv.list; // day by day; a search looks through every day
   return <>
     <div className="ec-head"><div><h2>KSA Passport Entry</h2><p className="muted small">Enter the passport once. In Create Client File, Fetch with the passport number fills in the Personal and Passport Information.</p></div></div>
     <form className="vf-form" onSubmit={save} noValidate>
       {edit && <p className="small"><span className="ec-badge">{`Editing ${f.passport}`}</span><button type="button" className="btn sm link" onClick={() => { setEdit(null); setF(PP_BLANK); }}><LuX /> Cancel</button></p>}
+      <PpCopyRead value={f.ppCopy} onFile={v => set({ ppCopy: v })} onRead={x => fillKsaCopy(f, x, setF)} />
       <Sec n="1" title="Personal Information" sub="Basic identity of the applicant">
         <div className="fgrid">
           <Field label={<span>Full name<span className="req"> *</span></span>}><input type="text" value={f.name} onChange={e => set({ name: e.target.value })} maxLength={120} /></Field>
@@ -99,7 +113,7 @@ export function VisaPassportEntry() {
       <div className="vf-tools"><label className="ec-search mr-search"><input type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, passport, father's name, MOFA ID" aria-label="Search passports" /><LuSearch /></label></div>
       {dv.bar}
       {shown.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Name</th><th>Passport</th><th>Father's name</th><th>Date of birth</th><th>Sex</th><th>Expiry date</th><th>MOFA ID</th><th>Agent</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-        {list.map((p, i) => <tr key={p.id} {...vsRow(p, "ksa")}><td className="num">{list.length - i}</td><td className="b">{p.name}</td><td className="num">{p.passport}</td><td>{p.info?.fatherName || "—"}</td><td className="nowrap">{day(p.info?.dob)}</td><td>{p.gender}</td><td className="nowrap">{day(p.info?.expiryDate)}</td><td className="num">{p.info?.mofaId || "—"}</td><td>{p.ref || (p.mobile ? <span>{"Passenger · "}<span data-notr>{p.mobile}</span></span> : <span className="muted">Office</span>)}</td><td><VStatusCell p={p} list="ksa" /></td>
+        {shown.map((p, i) => <tr key={p.id} {...vsRow(p, "ksa")}><td className="num">{shown.length - i}</td><td className="b">{p.name}</td><td className="num">{p.passport}</td><td>{p.info?.fatherName || "—"}</td><td className="nowrap">{day(p.info?.dob)}</td><td>{p.gender}</td><td className="nowrap">{day(p.info?.expiryDate)}</td><td className="num">{p.info?.mofaId || "—"}</td><td>{p.ref || (p.mobile ? <span>{"Passenger · "}<span data-notr>{p.mobile}</span></span> : <span className="muted">Office</span>)}</td><td><VStatusCell p={p} list="ksa" /></td>
           <td className="nowrap"><button className="btn sm" title="Money receipt for this worker" onClick={() => openModal("mrEntry", { pp: p.id })}><LuReceipt /> Receipt</button><button className="btn sm" onClick={() => start(p)}><LuPencil /> Edit</button><button className="btn sm link danger" aria-label={`Delete ${p.passport}`} onClick={() => confirmBox(`Delete passport ${p.passport}?`, () => act("admin.passport", { op: "delete", id: p.id, list: "ksa" }), "Delete")}><LuTrash2 /></button></td></tr>)}
       </tbody></table></div> : <Empty>{q ? "No passports match." : "No passports yet."}</Empty>}
     </div>

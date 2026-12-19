@@ -2072,3 +2072,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .od-sub:hover{border-color:var(--brand,#0b5d3a)}
 .od-fpin{margin-top:10px}
 @media (max-width:760px){.od-side .od-f{flex:1 1 100%}}
+.fj-docs-up{display:flex;flex-direction:column;gap:6px;padding:6px 8px;border:1px dashed var(--line,#d6dbd8);border-radius:10px;min-width:170px}
+.fj-doc{display:flex;flex-direction:column;gap:3px}
+.pp-copy{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px dashed var(--line,#cfd8d3);border-radius:12px;background:var(--tint,#f4f8f5);margin-bottom:14px}
+.pp-copy img{width:84px;height:58px;object-fit:cover;border-radius:6px;border:1px solid var(--line,#ddd)}
+.pp-copy .grow{flex:1;min-width:180px}

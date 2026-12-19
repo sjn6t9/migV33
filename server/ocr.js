@@ -89,6 +89,58 @@ export async function readScanPages(pages) {
   return out;
 }
 
+/* ---------- a passport copy (the data page, a scan or a photo): the MRZ gives the name, passport number, nationality,
+   date of birth, sex and expiry; the printed labels give place of birth, issue date, issuing authority and, on the older
+   passports, the father's and mother's names and the address. Whatever cannot be read stays empty. ---------- */
+const MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
+const isoDay = (y, m, d) => (y && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "");
+const yymmdd = (t, past) => { const v = String(t).replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5").replace(/B/g, "8"); if (!/^\d{6}$/.test(v)) return "";
+  const yy = +v.slice(0, 2), now = new Date().getUTCFullYear() % 100, y = past ? (yy > now ? 1900 + yy : 2000 + yy) : 2000 + yy; return isoDay(y, +v.slice(2, 4), +v.slice(4, 6)); };
+const printedDay = t => { const m = /(\d{1,2})\s*[ /.-]?\s*([A-Z]{3})[A-Z]*\s*[ /.-]?\s*((?:19|20)\d{2})/i.exec(String(t)); return m && MON[m[2].toUpperCase()] ? isoDay(+m[3], MON[m[2].toUpperCase()], +m[1]) : ""; };
+export async function readPassportBio(pages) {
+  const out = {};
+  for (const p of pages) {
+    const f = tmp("jpg", p.jpg), g = f.replace(/\.jpg$/, ".png");
+    try {
+      await magick([f, "-auto-orient", "-resize", p.w * p.h > 6e6 ? "100%" : "200%", "-colorspace", "Gray", "-normalize", g]);
+      const W = await words(g, "eng", 11);
+      const L = Object.values(W.reduce((m, x) => ((m[x.line] ||= []).push(x), m), {})).map(l => { l.sort((a, b) => a.x - b.x); return { t: l.map(x => x.t).join(" "), x: l[0].x, y: Math.min(...l.map(x => x.y)), h: Math.max(...l.map(x => x.h)) }; }).sort((a, b) => a.y - b.y || a.x - b.x);
+      // the MRZ: two lines of 44 characters; OCR may split a line into pieces, so the pieces on one row are joined
+      const rows = []; for (const l of L) { const r = rows.find(r => Math.abs(r.y - l.y) < l.h * 0.6); if (r) { r.parts.push(l); } else rows.push({ y: l.y, parts: [l] }); }
+      const flat = rows.map(r => r.parts.sort((a, b) => a.x - b.x).map(x => x.t).join("").replace(/\s+/g, "").toUpperCase().replace(/[«‹]/g, "<"));
+      const i1 = flat.findIndex(t => /^P[<K]?[A-Z]{3}[A-Z<]{5,}/.test(t) && t.includes("<<"));
+      if (i1 >= 0 && !out.passport) {
+        const l1 = flat[i1].replace(/^PK/, "P<"), l2 = (flat.slice(i1 + 1).find(t => /^[A-Z0-9<]{9}[0-9O<][A-Z<]{3}[0-9OIS]{6}/.test(t)) || "");
+        const [sur = "", given = ""] = l1.slice(5).split(/<<+/), clean = t => t.replace(/<+/g, " ").replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim();
+        out.surname = clean(sur); out.given = clean(given); out.name = `${out.given} ${out.surname}`.trim();
+        if (l2) {
+          out.passport = l2.slice(0, 9).replace(/<+$/, "");
+          const nat = l2.slice(10, 13); out.nationalityCode = nat; if (nat === "BGD") out.nationality = "BANGLADESHI";
+          out.dob = yymmdd(l2.slice(13, 19), true); out.sex = { M: "Male", F: "Female" }[l2[20]] || ""; out.expiry = yymmdd(l2.slice(21, 27), false);
+          const pn = l2.slice(28, 42).replace(/<+/g, ""); if (/^\d{10,17}$/.test(pn)) out.personalNo = pn;
+        }
+      }
+      // the printed fields: the value is on the line under the label (bilingual labels: "জন্মস্থান/Place of Birth")
+      const below = re => { const i = L.findIndex(l => re.test(l.t)); if (i < 0) return "";
+        const lb = L[i], inline = lb.t.replace(re, "").replace(/^[\s:/.-]+/, "").trim(); if (/[A-Z0-9]{3,}/.test(inline) && !/[a-z]{3,}/.test(inline)) return inline;
+        const nx = L.filter(l => l.y > lb.y + lb.h * 0.5 && l.y < lb.y + lb.h * 3.5 && Math.abs(l.x - lb.x) < lb.h * 8).sort((a, b) => a.y - b.y || Math.abs(a.x - lb.x) - Math.abs(b.x - lb.x))[0];
+        return nx ? nx.t.trim() : ""; };
+      const up = t => t.replace(/[^A-Za-z0-9 ,./()-]/g, " ").replace(/\s+/g, " ").trim().toUpperCase();
+      const birth = up(below(/Place\s*of\s*Birth/i)); if (birth && !out.birthPlace && !/DATE|ISSU/.test(birth)) out.birthPlace = birth.replace(/[^A-Z ,-]/g, "").trim();
+      const issue = printedDay(below(/Date\s*of\s*Issue/i)); if (issue && !out.issueDate) out.issueDate = issue;
+      const auth = up(below(/Issuing\s*Authority|Authority/i)); if (auth && !out.authority && !/DATE/.test(auth)) out.authority = auth;
+      const fa = up(below(/Father'?s?\s*Name/i)); if (fa && !out.fatherName && !/MOTHER|NAME/.test(fa)) out.fatherName = fa.replace(/[^A-Z .]/g, "").trim();
+      const mo = up(below(/Mother'?s?\s*Name/i)); if (mo && !out.motherName && !/SPOUSE|NAME/.test(mo)) out.motherName = mo.replace(/[^A-Z .]/g, "").trim();
+      const ad = up(below(/Permanent\s*Address/i)); if (ad && !out.address && ad.length > 6) out.address = ad;
+      if (!out.dob) { const d = printedDay(below(/Date\s*of\s*Birth/i)); if (d) out.dob = d; }
+      if (!out.expiry) { const d = printedDay(below(/Date\s*of\s*Expiry/i)); if (d) out.expiry = d; }
+    } catch (e) { out.error = String(e.message || e).slice(0, 200); }
+    finally { fs.rmSync(f, { force: true }); fs.rmSync(g, { force: true }); }
+    if (out.passport && out.issueDate) break;
+  }
+  return out;
+}
+
 /* ---------- Bangladesh NID card: the NID number (front) and the address (back) ----------
    The Bangla address needs Tesseract's Bangla data ("ben"). The server's packages have English and Arabic only, and the
    app cannot install packages, so the Bangla data is fetched once into the app's own folder (with a copy of the English data:

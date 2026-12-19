@@ -1,12 +1,13 @@
 // Passport Entry › Fiji Passport Entry: trade, experience, returnee, reference, and what was handed in with the passport
 import React from "react";
-import { LuCheck, LuSearch, LuPencil, LuTrash2, LuX, LuFileSpreadsheet, LuReceipt } from "react-icons/lu";
+import { LuCheck, LuSearch, LuPencil, LuTrash2, LuX, LuFileSpreadsheet, LuReceipt, LuUpload, LuEye, LuScanLine } from "react-icons/lu";
 import { store } from "../store.js";
-import { act, confirmBox, openModal, toast } from "../actions.js";
+import { act, confirmBox, openModal, toast, readUpload } from "../actions.js";
 import { Field } from "./shared.jsx";
 import { Empty } from "../ui.jsx";
 import { passports, inList, CountrySelect, findPP, findOther } from "./Passports.jsx";
 import { xlsx } from "../receipt.js";
+import { PpCopyRead, PP_LABEL } from "./PpCopy.jsx";
 import { AgentDatalist, VStatusCell, vsRow, AgentInput } from "./AgentBook.jsx";
 
 const agentsList = () => store.S.users.filter(u => u.role === "agent").map(u => ({ id: u.id, name: u.agent?.business || u.name })).sort((a, b) => a.name.localeCompare(b.name));
@@ -24,10 +25,10 @@ export function FijiPassportEntry() {
   const known = !edit && findPP(f.passport, "visa");
   const save = async e => {
     e.preventDefault(); setBusy(true);
-    const r = await act("admin.passport", { op: "fiji", id: edit, name: f.name, passport: f.passport, ref: f.ref, agentId: f.agentId, mobile: f.agentId || f.ref.trim() ? "" : f.mobile, fiji: { ...J, experience: Number(J.experience) || 0 } }); setBusy(false);
+    const r = await act("admin.passport", { op: "fiji", id: edit, name: f.name, passport: f.passport, ref: f.ref, agentId: f.agentId, mobile: f.agentId || f.ref.trim() ? "" : f.mobile, fiji: { ...J, experience: Number(J.experience) || 0 }, ...(f.ppCopy?.data ? { ppCopy: f.ppCopy } : {}) }); setBusy(false);
     if (r) { setF(blank()); setEdit(null); }
   };
-  const start = p => { setEdit(p.id); setF({ name: p.name, passport: p.passport, ref: p.ref || "", agentId: p.agentId || "", mobile: p.mobile || "", fiji: { ...blank().fiji, ...p.fiji, experience: String(p.fiji.experience ?? "") } }); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
+  const start = p => { setEdit(p.id); setF({ name: p.name, passport: p.passport, ref: p.ref || "", agentId: p.agentId || "", mobile: p.mobile || "", fiji: { ...blank().fiji, ...p.fiji, experience: String(p.fiji.experience ?? "") }, ppCopy: p.ppCopy || undefined }); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
   const docsText = p => DOCS.filter(([k]) => p.fiji.docs?.includes(k)).map(([, l]) => l);
   const excel = () => xlsx("Fiji passports", [["SL", "Full name", "Passport No.", "Profession", "Experience (years)", "Returnee", "Came back from", "Ref. / Agent", "Passport handed in", "Photo", "Police clearance", "Medical report", "Note", "Added"].map(v => ({ v, s: 1 })),
     ...list.map((p, i) => [i + 1, p.name, p.passport, p.fiji.profession, p.fiji.experience, p.fiji.returnee === "yes" ? "Yes" : "No", p.fiji.prevCountry, p.ref, p.fiji.submitted === "photocopy" ? "Photocopy" : "Original", ...DOCS.map(([k]) => (p.fiji.docs?.includes(k) ? "Yes" : "No")), p.fiji.note, day(p.fiji.at || p.at)])],
@@ -36,6 +37,9 @@ export function FijiPassportEntry() {
     <div className="ec-head"><div><h2>Fiji Passport Entry</h2><p className="muted small">Passports for Fiji: trade, experience, whether the person worked abroad before, who referred them, and what was handed in with the passport.</p></div></div>
     <form className="card" onSubmit={save} noValidate>
       {edit && <p className="small"><span className="ec-badge">{`Editing ${f.passport}`}</span><button type="button" className="btn sm link" onClick={() => { setEdit(null); setF(blank()); }}><LuX /> Cancel</button></p>}
+      <PpCopyRead value={f.ppCopy} onFile={v => set({ ppCopy: v })} onRead={x => { const top = {}, done = [];
+        if (x.name && !f.name.trim()) { top.name = x.name; done.push(PP_LABEL.name); } if (x.passport && !f.passport.trim()) { top.passport = x.passport; done.push(PP_LABEL.passport); }
+        set(top); return done; }} />
       <div className="fgrid">
         <Field label={<span>Full name<span className="req"> *</span></span>}><input type="text" value={f.name} onChange={e => set({ name: e.target.value })} maxLength={120} placeholder="As in the passport" /></Field>
         <Field label={<span>Passport number<span className="req"> *</span></span>} hint={known ? `Already in the passport list (${known.name}); the Fiji details are added to it.` : ""}>
@@ -67,7 +71,7 @@ export function FijiPassportEntry() {
           <td className="num">{list.length - i}</td><td className="b" data-notr>{p.name}</td><td className="num" data-notr>{p.passport}</td><td>{p.fiji.profession}</td><td className="num">{`${p.fiji.experience || 0} yr`}</td>
           <td>{p.fiji.returnee === "yes" ? <span className="vf-pill info">{`Yes · ${p.fiji.prevCountry}`}</span> : <span className="muted">No</span>}</td>
           <td data-notr>{p.ref || (p.mobile ? <span>{"Passenger · "}{p.mobile}</span> : <span className="muted">Office</span>)}</td>
-          <td><VStatusCell p={p} list="fiji" /></td>
+          <td><VStatusCell p={p} list="fiji" /><FijiDocs p={p} /></td>
           <td><span className={`vf-pill ${p.fiji.submitted === "photocopy" ? "wait" : "ok"}`}>{p.fiji.submitted === "photocopy" ? "Photocopy" : "Original"}</span></td>
           <td>{docsText(p).length ? docsText(p).join(", ") : <span className="muted">—</span>}</td>
           <td className="fj-note">{p.fiji.note || <span className="muted">—</span>}</td>
@@ -77,4 +81,25 @@ export function FijiPassportEntry() {
       </tbody></table></div> : <Empty>{q ? "No passports match." : "No Fiji passports yet. Add the first one above."}</Empty>}
     </div>
   </>;
+}
+
+/* under the status: once the visa is issued, Visa upload (the agent sees and downloads it) and Contract upload, both optional */
+const issued = p => /visa\s*issued/i.test(p.vstatus?.fiji?.s || "");
+function FijiDocs({ p }) {
+  const [busy, setBusy] = React.useState("");
+  if (!issued(p) && !p.fijiVisa && !p.fijiContract) return null;
+  const up = kind => async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; setBusy(kind);
+    try { await act("admin.passport", { op: "fijiFile", id: p.id, kind, file: await readUpload(f, { imageMax: 2200, pdfMaxMB: 10 }) }); } catch (err) { toast(err.message); } setBusy(""); };
+  const Row = ({ kind, label, file, hint }) => <div className="fj-doc">
+    <span className="small b">{label} <span className="muted">(Optional)</span></span>
+    {file ? <span className="row6 nowrap"><a className="btn sm" href={`/api/files/${file.id}`} target="_blank" rel="noopener"><LuEye /> View</a>
+      <label className="btn sm link">{busy === kind ? "Uploading…" : "Change"}<input type="file" accept="application/pdf,image/*" hidden onChange={up(kind)} /></label>
+      <button className="btn sm link danger" aria-label={`Remove ${label}`} onClick={() => confirmBox(`Remove the ${label.toLowerCase()} of ${p.passport}?`, () => act("admin.passport", { op: "fijiFile", id: p.id, kind, file: null }), "Remove")}><LuTrash2 /></button></span>
+      : <label className="btn sm" title={hint}><LuUpload /> {busy === kind ? "Uploading…" : "Upload"}<input type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={up(kind)} /></label>}
+  </div>;
+  return <div className="fj-docs-up mt6">
+    <Row kind="visa" label="Visa" file={p.fijiVisa} hint="The agent can see and download the visa" />
+    <Row kind="contract" label="Contract" file={p.fijiContract} hint="Kept by the office" />
+    {p.fijiVisa && p.agentId && <div className="muted tiny-d">The agent can see the visa</div>}
+  </div>;
 }

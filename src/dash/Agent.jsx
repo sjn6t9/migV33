@@ -95,7 +95,7 @@ export function Agent({ u }) {
     // the agent's workers the office entered in Passport Entry › Visa applications entry (KSA / Fiji), and in the KSA HR files
     const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase();
     const lists = p => p.lists || [p.fiji && "fiji", p.info && "ksa", !p.fiji && !p.info && "bmet"].filter(Boolean);
-    const pp = (S.passports || []).filter(p => lists(p).some(l => l === "ksa" || l === "fiji")).map(p => ({ k: "p" + p.id, name: p.name, passport: p.passport, country: p.country || (lists(p).includes("fiji") ? "Fiji" : "Saudi Arabia"), profession: p.fiji?.profession || p.info?.profession || "", status: <PpStatus p={p} />, at: p.at || p.created || "" }));
+    const pp = (S.passports || []).filter(p => lists(p).some(l => l === "ksa" || l === "fiji")).map(p => ({ k: "p" + p.id, name: p.name, passport: p.passport, country: p.country || (lists(p).includes("fiji") ? "Fiji" : "Saudi Arabia"), profession: p.fiji?.profession || p.info?.profession || "", status: <PpStatus p={p} />, visa: p.fijiVisa || null, at: p.at || p.created || "" }));
     const seen = new Set(pp.map(x => nP(x.passport)));
     const vb = s => (s === "Stamped" || s === "Issued" ? "s-approved" : s === "Rejected" || s === "Cancelled" ? "s-rejected" : "pay-pending");
     const hr = (S.myVisa || []).filter(v => !seen.has(nP(v.passport))).map(v => ({ k: "v" + v.id, name: v.name, passport: v.passport, country: v.country === "KSA" ? "Saudi Arabia" : v.country, profession: v.profession, status: <><span className={`ec-badge ${vb(v.visaStatus)}`}>{`Visa ${v.visaStatus || "Pending"}`}</span>{v.visaNo ? <div className="muted small num" data-notr>{v.visaNo}</div> : null}{v.mofaStatus ? <div className="muted small">{`MOFA: ${v.mofaStatus}`}</div> : null}</>, at: v.created || "" }));
@@ -104,9 +104,10 @@ export function Agent({ u }) {
     body = <>
       <h2>My workers</h2>
       <p className="muted">Your workers entered by the agency in Visa applications, with their status.</p>
-      {V.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>Country</th><th>Profession</th><th>Status</th><th>Added</th></tr></thead><tbody>
+      {V.length ? <div className="tbl ec-tbl grid"><table><thead><tr><th>SL</th><th>Worker name</th><th>Passport No</th><th>Country</th><th>Profession</th><th>Status</th><th>Visa</th><th>Added</th></tr></thead><tbody>
         {V.map((v, i) => { const c = clOf(v.passport); return <tr key={v.k}><td>{i + 1}</td><td data-notr><b>{v.name}</b></td><td className="num" data-notr>{v.passport}</td><td>{v.country || "—"}</td><td>{v.profession || "—"}</td>
           <td>{c ? <><span className={`ec-badge ${ecStatus(c)[1]}`}>{ecStatus(c)[0]}</span><div className="muted small">BMET clearance</div></> : v.status}</td>
+          <td>{v.visa ? <span className="row6 nowrap"><a className="btn sm" href={v.visa.data} target="_blank" rel="noopener"><LuEye /> View</a><a className="btn sm pri" href={v.visa.data} download={`Visa ${v.passport}${/\.pdf$/i.test(v.visa.name || "") ? ".pdf" : ""}`}><LuDownload /> Download</a></span> : <span className="muted">—</span>}</td>
           <td className="num">{v.at ? fdate(v.at) : "—"}</td></tr>; })}
       </tbody></table></div> : <Empty>No workers yet. Workers appear here when the agency enters them in Visa applications.</Empty>}
     </>;
