@@ -2099,6 +2099,10 @@ A["raims.preEc"] = async (d, u, ctx) => { // uses the admin's RAIMS sign-in
     const nf = r.notFound || /did not show a result|not found/i.test(r.problem || "");
     return { ok: false, passport: r.passport, canManual: !nf, problem: nf ? "No information on BMET for this passport. Check the passport number." : "BMET could not be checked right now. Please try again in a few minutes." };
   }
+  if (u.role !== "admin" && !r.ok) { // RAIMS' own red message as it is, without what the agency's RAIMS session read (that is for the admin only)
+    const nf = /not\s*found/i.test(r.problem || "");
+    return { ok: false, passport: r.passport, red: true, canManual: r.canManual, problem: nf ? "Not Found! This passport has no information on BMET (RAIMS). Check the passport number, or the worker has to register with BMET first." : r.problem };
+  }
   return r;
 };
 A["admin.raims"] = async (d, u) => {

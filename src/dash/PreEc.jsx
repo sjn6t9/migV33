@@ -146,7 +146,7 @@ export function PreEcCheck({ onClose, onManual }) {
       <div className="preec-grid">{res.fields.map(([k, v], i) => { const col = colored(res, k); return <div key={i} className={`preec-f${col && good(v) ? " ok" : col && bad(v) ? " bad" : ""}`}><span>{k}</span><b data-notr dir="auto">{col && good(v) ? <LuCircleCheck /> : col && bad(v) ? <LuCircleX /> : null}{v || "—"}</b></div>; })}</div>
       {store.S.users?.find(x => x.id === store.S.session)?.role === "admin" && <button type="button" className="btn sm link mt8" onClick={rawDl}><LuDownload /> RAIMS data (for checking)</button>}
     </div> : <div className="mt10"><p className="vf-err small">{res.problem}</p>
-      {(res.page || res.tried) && <details className="vf-det small" open><summary>What RAIMS showed</summary>{(res.tried || []).map((t, i) => <p key={i} className="muted" data-notr>{t}</p>)}<p className="muted" data-notr>{res.page}</p></details>}</div>)}
+      {me?.role === "admin" && (res.page || res.tried) && <details className="vf-det small" open><summary>What RAIMS showed</summary>{(res.tried || []).map((t, i) => <p key={i} className="muted" data-notr>{t}</p>)}<p className="muted" data-notr>{res.page}</p></details>}</div>)}
     {/* agents: when BMET (RAIMS) cannot be checked or reached, they apply by hand */}
     {onManual && me?.role === "agent" && (!ready || failed || (res && !res.ok && res.canManual)) && <div className="preec-manual mt10">
       {failed && <p className="vf-err small">BMET could not be checked right now. Please try again in a few minutes.</p>}
