@@ -2083,3 +2083,4 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .preec-cmp>b{display:flex;align-items:center;gap:6px}
 .preec-cmp .preec-old{color:#b42318;text-decoration:line-through}
 .preec-cmp .preec-new{color:#027a48;font-weight:600}
+.susp-note{margin-top:6px;max-width:320px;padding:6px 8px;border-radius:8px;background:#fdecee;color:#8a1c1c;line-height:1.35}

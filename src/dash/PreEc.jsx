@@ -126,6 +126,7 @@ export function PreEcCheck({ onClose, onManual }) {
     if (f.returnee === "other" && f.other.replace(/\s+/g, "").length < 6) return toast("Enter the returnee's other passport number.");
     setBusy(true); setRes(null); setFailed(false); const r = await act("raims.preEc", { passport: pp, returnee: f.returnee, otherPassport: f.other.replace(/\s+/g, "").toUpperCase() }, { quiet: true }); setBusy(false);
     if (r) setRes(r); else setFailed(true);
+    if (r?.suspended) setTimeout(() => location.reload(), 6000); // the agent ID was suspended: signed out
   };
   return <div className="card preec">
     <div className="row between"><h3 className="bulk-h"><LuShieldCheck /> {me?.role === "agent" ? "Check & Application" : "Pre EC Check"}</h3>{onClose && <button type="button" className="btn sm link" onClick={onClose} aria-label="Close"><LuX /></button>}</div>
@@ -136,6 +137,7 @@ export function PreEcCheck({ onClose, onManual }) {
         <button className="btn pri" disabled={busy}><LuSearch /> {busy ? "Checking…" : "Search"}</button></div></Field>
     </form>}
     <Wait ready={!(busy)} className="mt12">{null}</Wait>
+    {me?.role === "agent" && res && !res.suspended && res.left != null && res.left <= 5 && <div className="notice warn-y mt10" role="alert">{`⚠ ${res.left} more passport check${res.left > 1 ? "s" : ""} without submitting an application will suspend your agent ID. Submitting one application starts the count again.`}</div>}
     {res && (res.ok ? <div className="preec-res">
       <h4 className="mt14 mb6">Employee information</h4>
       {res.alerts.map((a, i) => { const m = /^(alert|warning|notice)\s*:\s*/i.exec(a); return <div key={i} className="preec-alert" role="alert"><LuTriangleAlert /> <span data-notr>{m ? <><b>{m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()}:</b> {a.slice(m[0].length)}</> : a}</span></div>; })}

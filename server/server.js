@@ -322,6 +322,7 @@ function viewFor(u) {
       if (isStaffRole(u)) { const on = bossKeysOf(u).filter(x => !x.self); if (on.length) pub.bossApprovals = on.map(x => ({ k: x.k, name: x.name, title: x.title, pending: db.office.entries.filter(e => e.status === "pending" && e.people?.includes(x.k) && !e.accepted?.includes(x.k)) })); } }
     if (can(u, "ledger") || can(u, "office") || can(u, "receipts")) pub.leaders = leaders().map(({ k, name, title }) => ({ k, name, title }));
     if (can(u, "clearance") || u.role === "agent") pub.raimsReady = !!db.raims?.pass;
+    if (u.role === "admin") pub.suspendNotes = db.suspendNotes || {}; // why an agent was suspended automatically (admin only)
     if (can(u, "tickets")) { pub.wftt = db.wftt ? { ...(u.role === "admin" ? { email: db.wftt.email } : {}), since: db.wftt.since || null, ready: !!db.wftt.token, markup: Number(db.settings.ticketMarkup || 0) } : null; pub.flightsReady = !!db.wftt?.token; }
     if (u.role === "admin") pub.raimsIds = { main: db.raims ? { email: db.raims.email, auto: db.raims.auto !== false, since: db.raims.since || null, last: db.raims.last ? { at: db.raims.last.at, ok: db.raims.last.ok, rows: db.raims.last.rows, updated: db.raims.last.updated?.length || 0, error: db.raims.last.error || "" } : null } : null,
       list: (db.raimsAccounts || []).map(a => ({ id: a.id, email: a.email, label: a.label || "", auto: a.auto !== false, since: a.since || null, added: a.added, last: a.last ? { at: a.last.at, ok: a.last.ok, rows: a.last.rows, matched: a.last.matched, updated: a.last.updated?.length || 0, error: a.last.error || "" } : null })) };
@@ -812,6 +813,7 @@ A["agent.clearance"] = async (d, u) => {
   if (fee > 0) db.ledger.push(clCharge(u.id, db.clearances[db.clearances.length - 1], "BMET clearance processing", fee));
   notifyAdmins(`New BMET clearance application: ${w.name} (${d.country}) from ${agentName(u)}. See Applications › Clearance applications.`, "clearance");
   if (d.myAgent != null) try { agPassport(u, { name: w.name, passport: w.passport, country: d.country, mobile: w.phone, agent: d.myAgent, rate: d.myRate, clId: db.clearances[db.clearances.length - 1].id }); } catch { /* the application is in; the list entry can be made by hand */ }
+  if (db.preEcWatch) delete db.preEcWatch[u.id]; // an application: the Pre EC Check count starts again
   return { msg: "Clearance application submitted." };
 };
 /* the agency creates a clearance file itself: for a registered agent (the agent sees it in their portal) or for a custom agent / reference name typed in */
@@ -1088,7 +1090,7 @@ A["admin.smtpTest"] = async (_, u) => {
 A["admin.userState"] = async ({ id: xid, status }, u) => {
   needPerm(u, "users"); const x = user(xid); must(x && x.id !== u.id, "Not allowed."); must(["active", "suspended"].includes(status), "Unknown status.");
   must(u.role === "admin" || !["admin", "staff"].includes(x.role), "Only the admin can change admin or staff accounts.", 403);
-  x.status = status; if (status === "active") notify(x.id, "Your account has been approved.");
+  x.status = status; if (status === "active") { notify(x.id, "Your account has been approved."); if (db.suspendNotes?.[x.id]) delete db.suspendNotes[x.id]; if (db.preEcWatch?.[x.id]) delete db.preEcWatch[x.id]; }
   if (status === "suspended") for (const [t, s] of Object.entries(db.sessions)) if (s.uid === x.id) delete db.sessions[t];
   // an approved agent who was already in the Agents list (same name, mobile or email): the earlier records join the account
   const linked = status === "active" && x.role === "agent" ? linkAgentAccount(x) : [];
@@ -2095,16 +2097,32 @@ A["raims.preEc"] = async (d, u, ctx) => { // uses the admin's RAIMS sign-in
   must(u && (u.role === "agent" ? u.status === "active" : can(u, "clearance")), "You do not have permission for this.", 403);
   limit(u.id, "preec", u.role === "agent" ? 40 : 200, 3600e3);
   const r = await preEcCheck(d);
+  // agents: 10 passports checked without one application → the agent ID is suspended (the admin sees which passports)
+  let watch = null;
+  if (u.role === "agent") {
+    const W = (db.preEcWatch ||= {}), L = (W[u.id] ||= []), pp = ppNorm(d.passport).slice(0, 20);
+    if (pp && !L.some(x => x.pp === pp)) L.push({ pp, at: now() });
+    const left = PREEC_FREE - L.length;
+    if (left <= 0) {
+      u.status = "suspended"; for (const [t, s] of Object.entries(db.sessions)) if (s.uid === u.id) delete db.sessions[t];
+      (db.suspendNotes ||= {})[u.id] = { at: now(), passports: L.map(x => x.pp), text: `Suspended automatically: ${L.length} passports checked in Check & Application without submitting any application.` };
+      delete W[u.id];
+      notifyAdmins(`Agent ${agentName(u)} was suspended: ${L.length} Pre EC checks without an application (${(db.suspendNotes[u.id].passports).join(", ")}).`);
+      watch = { suspended: true };
+    } else watch = { left };
+  }
+  if (watch?.suspended) return { ok: false, passport: r.passport, suspended: true, problem: "Your agent ID has been suspended: 10 passports were checked without submitting an application. Contact the agency." };
   if (u.role !== "admin" && !r.ok && !r.red) { // agents and staff see a plain message, not what the agency's RAIMS session read (RAIMS' own red message for the passport they see as it is, like the admin)
     const nf = r.notFound || /did not show a result|not found/i.test(r.problem || "");
-    return { ok: false, passport: r.passport, canManual: !nf, problem: nf ? "No information on BMET for this passport. Check the passport number." : "BMET could not be checked right now. Please try again in a few minutes." };
+    return { ok: false, passport: r.passport, canManual: !nf, left: watch?.left, problem: nf ? "No information on BMET for this passport. Check the passport number." : "BMET could not be checked right now. Please try again in a few minutes." };
   }
   if (u.role !== "admin" && !r.ok) { // RAIMS' own red message as it is, without what the agency's RAIMS session read (that is for the admin only)
     const nf = /not\s*found/i.test(r.problem || "");
-    return { ok: false, passport: r.passport, red: true, canManual: r.canManual, problem: nf ? "Not Found! This passport has no information on BMET (RAIMS). Check the passport number, or the worker has to register with BMET first." : r.problem };
+    return { ok: false, passport: r.passport, red: true, canManual: r.canManual, left: watch?.left, problem: nf ? "Not Found! This passport has no information on BMET (RAIMS). Check the passport number, or the worker has to register with BMET first." : r.problem };
   }
-  return r;
+  return watch ? { ...r, left: watch.left } : r;
 };
+const PREEC_FREE = 10; // passports an agent may check in Check & Application before one application has to be submitted
 A["admin.raims"] = async (d, u) => {
   needPerm(u, "clearance");
   if (d.op === "save") {
