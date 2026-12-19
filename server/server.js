@@ -3667,6 +3667,9 @@ const personalRows = k => {
   for (const b of db.agentBook || []) for (const e of b.entries || []) if (e.type === "payment" && e.personal?.k === k)
     out.push({ id: "e-" + e.id, auto: true, date: e.date, type: "in", amount: e.personal.amount, desc: `Agent payment · ${b.name}${e.desc ? " · " + e.desc : ""}`, method: e.method || "Cash", of: Number(e.amount), at: e.at });
   for (const e of db.personal.entries) if (e.k === k) out.push({ ...e });
+  for (const e of db.office.entries) if ((e.status || "accepted") === "accepted" && e.give?.via?.k === k) { // a loan to an agent through this boss
+    out.push({ id: "o-" + e.id, auto: true, date: e.date, type: "in", amount: e.amount, desc: `অফিসের Main account থেকে লোন নেওয়া হয়েছে (এজেন্ট ${e.give.name}-এর জন্য) · ${e.desc}`, method: e.method, at: e.at });
+    out.push({ id: "o-" + e.id + "~a", auto: true, date: e.date, type: "out", amount: e.amount, desc: `এজেন্ট ${e.give.name}-কে লোন দেওয়া হয়েছে (টাকা এজেন্টের কাছ থেকে পাবেন) · ${e.desc}`, method: "Loan to agent", at: e.at }); }
   for (const e of db.office.entries) if ((e.status || "accepted") === "accepted" && ((e.give?.kind === "boss" && e.give.id === k) || (e.back?.kind === "boss" && e.back.id === k)))
     out.push({ id: "o-" + e.id, auto: true, date: e.date, type: e.give ? "in" : "out", amount: e.amount, desc: `${e.give ? (e.give.loan ? "Loan from the Main account" : "Payment from the Main account") : "Loan paid back to the Main account"} · ${e.desc}`, method: e.method, at: e.at });
   return out.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.at || "").localeCompare(String(b.at || "")));
@@ -3785,6 +3788,9 @@ A["admin.office"] = async (d, u) => {
       if (x.type === "give" || x.type === "back") { // a loan / payment from the Main account to a boss, a staff member or an agent, or a loan paid back
         const g = giveTarget(x.to || x.who, at); must(x.type === "give" || g.kind === "boss" || g.kind === "staff", `An agent pays back as an agent payment${at}.`);
         e.type = x.type === "give" ? "out" : "in"; e[x.type] = { ...g, ...(x.type === "give" ? { loan: x.loan !== false } : {}) };
+        // a loan to an agent through a boss: the boss takes the loan from the Main account (the office gets it back from the
+        // boss) and gives it to the agent (the boss gets it back from the agent)
+        if (x.type === "give" && x.via && (g.kind === "agent" || g.kind === "book")) { const B = leaders().find(y => y.k === String(x.via)); must(B, `Choose the boss${at}.`); must(x.loan !== false, `Only a loan can go through a boss${at}.`); e.give.via = { k: B.k, name: `${B.name} (${B.title})` }; }
       }
       const people = [...new Set([e.method, e.from, e.to].map(personOf).filter(Boolean))];
       for (const p of people) must(lead(p), `Choose a Managing Director, Director or Chairman${at}.`);
@@ -3821,7 +3827,7 @@ function giveTarget(w, at = "") {
 function syncGives() {
   const want = new Map();
   for (const e of db.office.entries) if (e.give && (e.give.kind === "agent" || e.give.kind === "book") && (e.status || "accepted") === "accepted") want.set(e.id, e);
-  const desc = e => `${e.give.loan ? "Loan" : "Payment"} from the office · ${e.desc}`;
+  const desc = e => (e.give.via ? `Loan through ${e.give.via.name} (pay it back to them) · ${e.desc}` : `${e.give.loan ? "Loan" : "Payment"} from the office · ${e.desc}`);
   db.ledger = db.ledger.filter(l => !l.office || (want.has(l.office) && want.get(l.office).give.kind === "agent" && want.get(l.office).give.id === l.agentId));
   for (const b of db.agentBook || []) if (b.entries?.some(x => x.office)) b.entries = b.entries.filter(x => !x.office || (want.has(x.office) && want.get(x.office).give.kind === "book" && want.get(x.office).give.id === b.id));
   for (const e of want.values()) {
@@ -3834,8 +3840,8 @@ function syncGives() {
   }
 }
 /* loans and payments the office gave a person (and loans paid back), for their own view */
-const loanRows = (kind, wid) => db.office.entries.filter(e => (e.status || "accepted") === "accepted" && ((e.give && e.give.kind === kind && e.give.id === wid) || (e.back && e.back.kind === kind && e.back.id === wid)))
-  .map(e => ({ id: e.id, date: e.date, at: e.at, desc: e.desc, amount: e.amount, ref: e.ref, method: e.method, kind: e.give ? (e.give.loan ? "loan" : "payment") : "back", by: e.by }));
+const loanRows = (kind, wid) => db.office.entries.filter(e => (e.status || "accepted") === "accepted" && ((e.give && e.give.kind === kind && e.give.id === wid && !(kind === "boss" && e.give.via)) || (kind === "boss" && e.give?.via?.k === wid) || (e.back && e.back.kind === kind && e.back.id === wid)))
+  .map(e => ({ id: e.id, date: e.date, at: e.at, desc: e.give?.via?.k === wid && kind === "boss" ? `এজেন্ট ${e.give.name}-কে দেওয়ার জন্য লোন · ${e.desc}` : e.desc, amount: e.amount, ref: e.ref, method: e.method, kind: e.give ? (e.give.loan ? "loan" : "payment") : "back", by: e.by }));
 /* the Managing Director, a Director or the Chairman confirms (or refuses) money entered as being with them */
 /* the MD / a Director / the Chairman, from their own admin ID: give money to the office (it goes into the main account) */
 /* Payments & receipts › Other accounts: an account by name, kept only for the record (not in the main account, not in the bosses' accounts) */

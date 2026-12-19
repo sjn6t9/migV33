@@ -71,6 +71,10 @@ export function holdings(list) {
   return [...map.values()].map(x => ({ ...x, bal: x.in - x.out }));
 }
 /* statement rows as seen from one holder (or the whole office when key is empty) */
+/* what a Main account entry says: loans / payments with who got them. A loan to an agent through a boss reads in Bangla:
+   the boss took the loan, and under it (small) which agent it was given to */
+export const entryText = e => e.give ? (e.give.via ? `লোন: ${e.give.via.name} অফিস থেকে লোন নিয়েছেন · ${e.desc}` : `${e.give.loan ? "Loan" : "Payment"} to ${e.give.name} · ${e.desc}`) : e.back ? `Loan paid back by ${e.back.name} · ${e.desc}` : e.desc;
+const viaSub = e => (e.give?.via ? `এজেন্ট ${e.give.name}-কে লোন দেওয়া হয়েছে` : "");
 export function officeRows(list, key, pendingToo) {
   const out = [];
   for (const e of list) {
@@ -89,14 +93,14 @@ export function officeRows(list, key, pendingToo) {
     }
     const h = holderOf(e.method); if (key && h.key !== key) continue;
     if (!key && h.kind === "person") { // money a boss took (or paid) himself: the Main account shows it and, on the next line, that it stayed with the boss — it does not count here
-      const who = personName(h.k), desc = e.give ? `${e.give.loan ? "Loan" : "Payment"} to ${e.give.name} · ${e.desc}` : e.back ? `Loan paid back by ${e.back.name} · ${e.desc}` : e.desc, inn = e.type === "in";
+      const who = personName(h.k), desc = entryText(e), inn = e.type === "in";
       const base = { date: e.date, at: e.at, ref: e.ref, rate: h.via ? h.via.toUpperCase() : "", manual: false, auto: e.auto, pending: pend || e.status === "rejected", e };
-      out.push({ ...base, id: e.id, manual: !e.auto, details: desc, debit: inn ? e.amount : 0, credit: inn ? 0 : e.amount, sub: [inn ? `Received by ${who}` : `Paid by ${who}`, sub].filter(Boolean).join(" · ") });
+      out.push({ ...base, id: e.id, manual: !e.auto, details: desc, debit: inn ? e.amount : 0, credit: inn ? 0 : e.amount, sub: [viaSub(e), inn ? `Received by ${who}` : `Paid by ${who}`, sub].filter(Boolean).join(" · ") });
       out.push({ ...base, id: e.id + "~b", details: inn ? `Kept by ${who} — in the boss's account, not in the Main account` : `Paid by ${who} from the boss's account — not from the Main account`, debit: inn ? 0 : e.amount, credit: inn ? e.amount : 0, sub: "Boss's account", boss: true });
       continue;
     }
-    out.push({ id: e.id, date: e.date, at: e.at, details: e.give ? `${e.give.loan ? "Loan" : "Payment"} to ${e.give.name} · ${e.desc}` : e.back ? `Loan paid back by ${e.back.name} · ${e.desc}` : e.desc, ref: e.ref, rate: h.kind === "person" ? h.via.toUpperCase() : way(e.method), debit: e.type === "in" ? e.amount : 0, credit: e.type === "out" ? e.amount : 0, manual: !e.auto, auto: e.auto, pending: pend || e.status === "rejected",
-      sub: [h.kind === "person" && !key && `With ${personName(h.k)}`, sub].filter(Boolean).join(" · "), e });
+    out.push({ id: e.id, date: e.date, at: e.at, details: entryText(e), ref: e.ref, rate: h.kind === "person" ? h.via.toUpperCase() : way(e.method), debit: e.type === "in" ? e.amount : 0, credit: e.type === "out" ? e.amount : 0, manual: !e.auto, auto: e.auto, pending: pend || e.status === "rejected",
+      sub: [viaSub(e), h.kind === "person" && !key && `With ${personName(h.k)}`, sub].filter(Boolean).join(" · "), e });
   }
   return out;
 }
@@ -184,7 +188,7 @@ export function txRows(O) {
   return all.map(e => {
     const wait = e.status === "pending" ? " (waiting for confirmation)" : "";
     if (e.type === "transfer") return { id: e.id, date: e.date, at: e.at, details: `${e.desc || "Transfer"} — ${tk(e.amount)} BDT: ${lab(e.from)} → ${lab(e.to)}${wait}`, rate: "TRANSFER", debit: 0, credit: 0, e };
-    return { id: e.id, date: e.date, at: e.at, details: `${e.desc}${wait}`, rate: lab(e.method).toUpperCase(), debit: e.type === "in" ? e.amount : 0, credit: e.type === "out" ? e.amount : 0, e };
+    return { id: e.id, date: e.date, at: e.at, details: `${e.auto ? e.desc : entryText(e)}${wait}`, sub: viaSub(e) || undefined, rate: lab(e.method).toUpperCase(), debit: e.type === "in" ? e.amount : 0, credit: e.type === "out" ? e.amount : 0, e };
   }).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.at || "").localeCompare(String(b.at || "")));
 }
 export function TransactionHistory() {
@@ -357,7 +361,8 @@ function LoansGiven({ entries }) {
   const [open, setOpen] = React.useState(false);
   const map = new Map();
   for (const e of entries) { if ((e.status || "accepted") !== "accepted") continue; const g = e.give || e.back; if (!g) continue;
-    const k = g.kind + ":" + g.id, x = map.get(k) || { ...g, loan: 0, pay: 0, back: 0, list: [] };
+    const t = e.give?.via ? { kind: "boss", id: e.give.via.k, name: e.give.via.name } : g; // a loan to an agent through a boss: the boss owes it
+    const k = t.kind + ":" + t.id, x = map.get(k) || { ...t, loan: 0, pay: 0, back: 0, list: [] };
     if (e.give) e.give.loan ? (x.loan += e.amount) : (x.pay += e.amount); else x.back += e.amount; x.list.push(e); map.set(k, x); }
   const L = [...map.values()].sort((a, b) => (b.loan - b.back) - (a.loan - a.back));
   if (!L.length) return null;
@@ -373,7 +378,7 @@ function LoansGiven({ entries }) {
   </div>;
 }
 function OfficeForm() {
-  const blank = (type = "in", date = today()) => ({ k: key(), type, date, amount: "", method: "Cash", from: "Cash", to: "Bank transfer · " + BANK0, ref: "", desc: "", who: { kind: type === "back" ? "staff" : "staff", id: "" }, loan: true });
+  const blank = (type = "in", date = today()) => ({ k: key(), type, date, amount: "", method: "Cash", from: "Cash", to: "Bank transfer · " + BANK0, ref: "", desc: "", who: { kind: type === "back" ? "staff" : "staff", id: "" }, loan: true, via: "" });
   const [rows, setRows] = React.useState(() => [blank()]); const [busy, setBusy] = React.useState(false);
   const set = (i, v) => setRows(rows.map((r, j) => (j === i ? { ...r, ...v } : r)));
   const sum = rows.reduce((t, r) => t + (r.type === "in" || r.type === "back" ? 1 : r.type === "out" || r.type === "give" ? -1 : 0) * (Number(r.amount) || 0), 0);
@@ -386,7 +391,7 @@ function OfficeForm() {
       if (r.type === "transfer" && r.from === r.to) { toast(`From and To must be different${at}.`); return; }
       if ((r.type === "give" || r.type === "back") && !r.who.id) { toast(`Choose who gets the money${at}.`); return; }
     }
-    setBusy(true); const res = await act("admin.office", { op: "add", rows: rows.map(({ k, who, loan, ...r }) => r.type === "transfer" ? { ...r, method: "" } : { ...r, from: "", to: "", ...(r.type === "give" || r.type === "back" ? { who, loan } : {}) }) }); setBusy(false);
+    setBusy(true); const res = await act("admin.office", { op: "add", rows: rows.map(({ k, who, loan, via, ...r }) => r.type === "transfer" ? { ...r, method: "" } : { ...r, from: "", to: "", ...(r.type === "give" || r.type === "back" ? { who, loan, ...(r.type === "give" && loan && via && (who.kind === "agent" || who.kind === "book") ? { via } : {}) } : {}) }) }); setBusy(false);
     if (res) { const l = rows[rows.length - 1]; setRows([blank(l.type, l.date)]); }
   };
   return <form className="divider ledger-add" onSubmit={add} noValidate>
@@ -401,6 +406,8 @@ function OfficeForm() {
         <Field label="To"><PaidBy people value={r.to} onChange={v => set(i, { to: v })} /></Field>
       </> : <Field label={r.type === "in" || r.type === "back" ? "Received by / into" : "Paid by / from"}><PaidBy people value={r.method} onChange={v => set(i, { method: v })} /></Field>}
       {(r.type === "give" || r.type === "back") && <WhoPick back={r.type === "back"} value={r.who} onChange={who => set(i, { who })} />}
+      {r.type === "give" && r.loan && (r.who.kind === "agent" || r.who.kind === "book") && <Field label="Through">
+        <select value={r.via || ""} onChange={e => set(i, { via: e.target.value })}><option value="">The office gives it directly</option>{leadersList().map(x => <option key={x.k} value={x.k} data-notr>{`Through ${x.name} · ${x.title} (the boss takes the loan)`}</option>)}</select></Field>}
       {r.type === "give" && <Field label="Loan or payment"><select value={r.loan ? "loan" : "pay"} onChange={e => set(i, { loan: e.target.value === "loan" })}><option value="loan">Loan (to be paid back)</option><option value="pay">Payment (not paid back)</option></select></Field>}
       <Field label="Reference no."><input type="text" value={r.ref} onChange={e => set(i, { ref: e.target.value })} maxLength={80} placeholder="Optional" /></Field>
       <Field label={<span className="field-head">Details<PassportPick onPick={pp => set(i, { desc: ppLine(pp) })} /></span>} full><input type="text" value={r.desc} onChange={e => set(i, { desc: e.target.value })} maxLength={200} placeholder={r.type === "give" ? "e.g. Loan for house rent" : r.type === "back" ? "e.g. Loan paid back, first part" : r.type === "in" ? "e.g. Service charge, Fiji visa (5 workers)" : r.type === "out" ? "e.g. Office rent, November" : "e.g. Cash deposited to the bank"} /></Field>
