@@ -2,8 +2,6 @@
 // profession's picture (the photo the office uploaded for that job in the job list, or a drawn picture of the trade).
 // renderJobPoster draws one poster with every chosen job, for Facebook / WhatsApp.
 import React from "react";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import { LuWrench, LuHardHat, LuPaintRoller, LuHammer, LuZap, LuFlame, LuTractor, LuTruck, LuCar, LuChefHat, LuUtensils, LuSparkles, LuShieldCheck, LuScissors, LuShirt, LuStethoscope, LuBrickWall, LuGrid3X3, LuSprout, LuForklift, LuPackage, LuShoppingCart, LuHotel, LuDroplet, LuClipboardList, LuBriefcase, LuDrill, LuBus, LuFactory, LuWheat, LuWarehouse } from "react-icons/lu";
 import { COUNTRIES, HOURS_PER_MONTH } from "./constants.js";
 
@@ -37,10 +35,13 @@ const TRADES = [[/plumb|pipe/i, LuDroplet], [/mason|brick|block/i, LuBrickWall],
   [/sales|shop|cashier/i, LuShoppingCart], [/hotel|reception/i, LuHotel], [/construct|build|civil/i, LuHardHat]];
 const CAT = { Construction: LuHardHat, Agriculture: LuSprout, "Driving & Transport": LuTruck };
 const tradeIcon = j => (TRADES.find(([re]) => re.test(j.title || "")) || [])[1] || CAT[j.category] || LuBriefcase;
-// the icon's SVG markup (drawn once into a detached element)
-const markup = el => { const d = document.createElement("div"), r = createRoot(d); flushSync(() => r.render(el)); const h = d.innerHTML; r.unmount(); return h; };
+// the icon's SVG markup, read from the react-icons element tree (no rendering needed)
+const kebab = k => k.replace(/[A-Z]/g, m => "-" + m.toLowerCase());
+const attrs = o => Object.entries(o || {}).filter(([k, v]) => k !== "children" && k !== "key" && v != null && typeof v !== "object").map(([k, v]) => ` ${k === "className" ? "class" : /^(viewBox)$/.test(k) ? k : kebab(k)}="${String(v).replace(/"/g, "&quot;")}"`).join("");
+const node = e => (!e || typeof e !== "object") ? "" : Array.isArray(e) ? e.map(node).join("") : `<${e.type}${attrs(e.props)}>${node(e.props?.children)}</${e.type}>`;
+const markup = C => { const e = C({}), a = { ...(e.props.attr || {}), stroke: "#ffffff", strokeWidth: 1.6, color: "#ffffff" }; return `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"${attrs(a)}>${node(e.props.children)}</svg>`; };
 export function tradeUrl(j) {
-  const icon = markup(React.createElement(tradeIcon(j), { size: 120, color: "#ffffff", strokeWidth: 1.6 })).replace("<svg ", '<svg x="40" y="40" ');
+  const icon = markup(tradeIcon(j)).replace("<svg ", '<svg x="40" y="40" ');
   return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00916b"/><stop offset="1" stop-color="#004d38"/></linearGradient></defs><rect width="200" height="200" rx="36" fill="url(#g)"/><circle cx="160" cy="40" r="60" fill="#ffffff" opacity=".07"/>${icon}</svg>`);
 }
 /* the photo the office uploaded for this profession (Job list), else the drawn picture */

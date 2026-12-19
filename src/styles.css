@@ -2102,3 +2102,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .poster-th img{width:100%;height:100%;object-fit:cover;object-position:top}
 .poster-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tpl-ph{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ddd)}
+.prof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+.prof-it{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:10px;border:1px solid var(--line,#e2e6e4);border-radius:14px}
+.prof-it img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#eef3f0}
+.prof-it .btn{width:100%;justify-content:center;white-space:normal;text-align:center}

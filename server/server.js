@@ -250,7 +250,7 @@ function viewFor(u) {
   const live = db.jobs.filter(j => j.status === "active");
   const pub = { build: BUILD,
     headlines: (db.headlines || []).filter(h => h.active && (!h.until || h.until >= bdDay())).map(h => ({ id: h.id, text: h.text, link: h.link, hot: !!h.hot })),
-    v: db.v, session: u?.id || null, settings: { ...db.settings }, profPhotos: Object.fromEntries((db.jobTemplates || []).filter(t => t.photo?.id).map(t => [t.name.toLowerCase(), t.photo.id])), captchaSite: captchaOn() ? db.recaptcha.site : "", ...(u?.role === "admin" ? { captchaAdmin: { site: db.recaptcha?.site || "", secret: !!db.recaptcha?.secret, on: !!db.recaptcha?.on } } : {}), needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
+    v: db.v, session: u?.id || null, settings: { ...db.settings }, profPhotos: { ...Object.fromEntries(Object.entries(db.profAI || {}).map(([k, f]) => [k, f.id])), ...Object.fromEntries((db.jobTemplates || []).filter(t => t.photo?.id).map(t => [t.name.toLowerCase(), t.photo.id])) }, captchaSite: captchaOn() ? db.recaptcha.site : "", ...(u?.role === "admin" ? { captchaAdmin: { site: db.recaptcha?.site || "", secret: !!db.recaptcha?.secret, on: !!db.recaptcha?.on } } : {}), needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
     testimonials: db.testimonials, team: [...db.team].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(m => ({ ...m, photo: m.photo ? { ...m.photo, data: `/api/files/${m.photo.id}` } : null })), gallery: db.gallery.map(g => ({ ...g, src: `/api/files/${g.fileId}` })), scenery: sceneryView(u), about: aboutView(),
     stats: { employers: db.users.filter(x => x.role === "employer" && x.status === "active").length, hired: db.applications.filter(a => a.status === "hired").length },
     jobs: live, applications: [], notifications: [], orders: [], messages: [], workers: [], clearances: [], ledger: [], tickets: [],
@@ -309,7 +309,7 @@ function viewFor(u) {
       jobs: db.jobs, applications: db.applications, orders: db.orders, messages: can(u, "messages") ? db.messages : [], workers: db.workers,
       clearances: db.clearances.map(cleanCl), ledger: db.ledger, tickets: db.tickets, users: db.users.map(x => cleanUser(x, true))
     });
-    if (can(u, "jobs")) { pub.jobTemplates = db.jobTemplates; pub.posters = db.posters || []; }
+    if (can(u, "jobs")) { pub.jobTemplates = db.jobTemplates; pub.posters = db.posters || []; pub.ai = { on: !!db.ai?.key, ...(u.role === "admin" && db.ai?.key ? { key: `${db.ai.key.slice(0, 6)}…${db.ai.key.slice(-4)}`, at: db.ai.at } : {}), err: db.ai?.lastError || null, busy: [...profBusy.keys()] }; }
     if (isStaffRole(u)) pub.mail = db.mail.map(mailView); // every admin / staff member shares the office mailbox
     if (isStaffRole(u)) { const since = new Date(Date.now() - 14 * 864e5).toISOString(); pub.touch = Object.fromEntries(Object.entries(db.touch || {}).map(([k, L]) => [k, L.filter(x => x[0] >= since)]).filter(([, L]) => L.length)); }
     if (isStaffRole(u)) { const L = [...loanRows("staff", u.id), ...personalKeysOf(u).flatMap(k => loanRows("boss", k))]; if (L.length) pub.myLoans = L; }
@@ -683,9 +683,52 @@ A["emp.jobSave"] = async (d, u) => {
   if (db.settings.paidPosting) must((u.credits || 0) >= 1, "No job post credits left.");
   const docs = jobDocsIn(d, u); if (db.settings.paidPosting) u.credits--;
   const nj = { id: id("j"), employerId: u.id, ...data, docs, featured: false, status: "pending", created: now() };
-  db.jobs.push(nj); if (!db.settings.moderation) publishJob(nj);
+  db.jobs.push(nj); profAuto(nj); if (!db.settings.moderation) publishJob(nj);
   notifyAdmins(`New job submitted for review: ${nj.title} by ${u.company.name}.`, "jobs");
   return { msg: db.settings.moderation ? "Job submitted. It goes live after the agency approves it." : "Job is live." };
+};
+/* ---------- profession pictures made by ChatGPT (OpenAI Images API, the admin's own API key) ----------
+   When a job is posted and its profession has no picture yet, one is made in the background and used on the job
+   photocard and the job posters. The key stays on the server; it is never sent to a browser. */
+if (!db.ai) db.ai = {}; if (!db.profAI) db.profAI = {};
+const profKey = t => String(t || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 60);
+const profHas = t => { const k = profKey(t); return !!db.profAI[k] || (db.jobTemplates || []).some(x => x.photo?.id && x.name.toLowerCase() === k); };
+const profBusy = new Map();
+function profPrompt(title, category) {
+  return `A realistic, high quality professional photograph of ${/^[aeiou]/i.test(title) ? "an" : "a"} ${title} at work${category ? ` (${category})` : ""}. A South Asian man in clean work clothes with the right safety gear for the job, ` +
+    `using the typical tools of the trade at a real work site, bright natural daylight, friendly and confident, sharp focus, square composition with the subject in the centre. No text, no letters, no logos, no watermark.`;
+}
+async function profMake(title, category, byName = "") {
+  const k = profKey(title); must(k.length >= 2, "Enter the job name.");
+  must(db.ai.key, "Add the OpenAI (ChatGPT) API key first: Job moderation › ChatGPT pictures.");
+  if (profBusy.has(k)) return profBusy.get(k);
+  const run = (async () => {
+    const r = await fetch("https://api.openai.com/v1/images/generations", { method: "POST", signal: AbortSignal.timeout(180000),
+      headers: { Authorization: `Bearer ${db.ai.key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: db.ai.model || "gpt-image-1", prompt: profPrompt(title, category), size: "1024x1024", quality: "medium", n: 1 }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const m = j?.error?.message || `HTTP ${r.status}`; db.ai.lastError = { at: now(), text: str(m, 300) }; throw new Fail(`ChatGPT could not make the picture: ${m}`); }
+    const b64 = j?.data?.[0]?.b64_json; must(b64, "ChatGPT sent no picture.");
+    const f = storeFile({ name: `${k.replace(/[^a-z0-9]+/g, "-")}.png`, data: `data:image/png;base64,${b64}` }, "ai", { pdf: false, isPublic: true, maxSize: 12 * 1048576 });
+    if (db.profAI[k]?.id) dropFile(db.profAI[k]);
+    db.profAI[k] = { ...f, at: now(), by: byName, title: str(title, 60) }; delete db.ai.lastError;
+    for (const x of db.jobs) if (profKey(x.title) === k) x.updatedAt = now(); // the photocards are drawn again with the picture
+    save(); return f;
+  })();
+  profBusy.set(k, run); try { return await run; } finally { profBusy.delete(k); }
+}
+const profAuto = j => { if (db.ai.key && j?.title && !profHas(j.title)) profMake(j.title, j.category, "auto").catch(e => { console.error("Profession picture:", e.message); notifyAdmins(`The picture for “${j.title}” could not be made by ChatGPT: ${String(e.message).slice(0, 160)}`, "jobs"); }); };
+A["admin.aiKey"] = async (d, u) => {
+  must(u?.role === "admin", "Only the admin can do this.", 403);
+  if (d.op === "remove") { db.ai = {}; return { msg: "The ChatGPT key was removed." }; }
+  const key = str(d.key, 300).trim(); must(/^sk-[A-Za-z0-9_\-]{20,}$/.test(key), "Paste the OpenAI API key (it starts with sk-).");
+  db.ai = { key, model: "gpt-image-1", at: now(), by: u.name };
+  return { msg: "Saved. New jobs get a ChatGPT picture of their profession by themselves." };
+};
+A["admin.profPhoto"] = async (d, u) => {
+  needPerm(u, "jobs");
+  if (d.op === "remove") { const k = profKey(d.name); if (db.profAI[k]) { dropFile(db.profAI[k]); delete db.profAI[k]; } return { msg: "Picture removed." }; }
+  const f = await profMake(str(d.name, 60), str(d.category, 60), u.name); return { msg: "The picture is ready.", fileId: f.id };
 };
 /* job posters: many jobs on one picture, made in the admin panel and kept here to share again (public link) */
 A["admin.poster"] = async (d, u) => {
@@ -726,12 +769,13 @@ A["admin.jobSave"] = async (d, u) => {
   else employerName = str(d.employerName, 120);
   if (d.id) {
     const j = job(d.id); must(j, "Job not found.");
-    const before = j.employerId; Object.assign(j, data, { employerId, employerName, featured: !!d.featured, updatedAt: now() });
+    const before = j.employerId; Object.assign(j, data, { employerId, employerName, featured: !!d.featured, updatedAt: now() }); profAuto(j);
     if (before && before === employerId) notify(before, `The agency updated your job “${j.title}”.`);
     return { msg: "Changes saved.", jobId: j.id };
   }
   const nj = { id: id("j"), employerId, employerName, ...data, featured: !!d.featured, status: "pending", created: now(), postedBy: u.id };
   db.jobs.push(nj);
+  profAuto(nj);
   if (d.publish) { publishJob(nj); return { msg: "Job is live.", jobId: nj.id }; }
   nj.status = "paused"; return { msg: "Job saved as unpublished. Publish it from the list when ready.", jobId: nj.id };
 };

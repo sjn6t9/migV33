@@ -1,11 +1,11 @@
 // Admin panel › Job circulars: tick jobs → Generate poster (all the jobs on one picture, each with the profession's
 // picture and the country's flag) → Save; saved posters stay below the list to download or share again.
 import React from "react";
-import { LuImage, LuDownload, LuShare2, LuSave, LuTrash2, LuLink, LuLoaderCircle, LuX } from "react-icons/lu";
+import { LuImage, LuDownload, LuShare2, LuSave, LuTrash2, LuLink, LuLoaderCircle, LuX, LuSparkles, LuKeyRound, LuRefreshCw } from "react-icons/lu";
 import { store } from "../store.js";
 import { act, toast, confirmBox, readAsDataUrl } from "../actions.js";
 import { ModalFrame } from "../ui.jsx";
-import { renderJobPoster } from "../poster.js";
+import { renderJobPoster, tradeUrl } from "../poster.js";
 
 const fdate = iso => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fname = t => `${String(t || "job-poster").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60) || "job-poster"}.jpg`;
@@ -64,5 +64,30 @@ export function SavedPosters() {
       </div>; })}</div>
     {view && <ModalFrame wide onClose={() => setView(null)}><div className="poster-prev"><img src={`/api/files/${view.file.id}`} alt={view.title} /></div>
       <div className="row6 mt12"><button className="btn pri" onClick={() => shareFile(`/api/files/${view.file.id}`, view.file.name, view.title)}><LuShare2 /> Share</button><button className="btn" onClick={() => download(`/api/files/${view.file.id}`, view.file.name)}><LuDownload /> Download</button></div></ModalFrame>}
+  </div>;
+}
+
+/* the profession pictures: ChatGPT makes one for each job title that has none (the admin's OpenAI key) */
+export function ProfPictures() {
+  const S = store.S, AI = S.ai || {}, admin = (S.users || []).find(x => x.id === S.session)?.role === "admin", P = S.profPhotos || {};
+  const [key, setKey] = React.useState(""), [busy, setBusy] = React.useState({}), [open, setOpen] = React.useState(false), [drawn, setDrawn] = React.useState({});
+  const titles = [...new Map((S.jobs || []).map(j => [String(j.title || "").trim().toLowerCase().replace(/\s+/g, " "), j])).values()].filter(j => j.title);
+  React.useEffect(() => { const m = {}; for (const j of titles) { const k = j.title.trim().toLowerCase(); if (!drawn[k]) try { m[k] = tradeUrl(j); } catch {} } if (Object.keys(m).length) setDrawn(d => ({ ...d, ...m })); }, [titles.length]);
+  const make = async j => { const k = j.title.trim().toLowerCase(); setBusy(b => ({ ...b, [k]: 1 })); await act("admin.profPhoto", { name: j.title, category: j.category }); setBusy(b => ({ ...b, [k]: 0 })); };
+  return <div className="card mt16">
+    <div className="row between"><h3 className="m0"><LuSparkles /> Profession pictures (ChatGPT)</h3>
+      <span className={`pill ${AI.on ? "ok" : ""}`}>{AI.on ? "On" : "Off"}</span></div>
+    <p className="muted small">{AI.on ? "When a job is posted and its profession has no picture yet, ChatGPT makes one by itself (about a minute). The picture goes on the job's photocard and on job posters." : "Add the office's OpenAI (ChatGPT) API key: then every new profession gets its picture made by itself."}</p>
+    {AI.err && <p className="err-txt small">{`Last error: ${AI.err.text}`}</p>}
+    {admin && (AI.on && !open ? <div className="row6 small"><LuKeyRound /> <span data-notr>{AI.key}</span><button type="button" className="btn sm link" onClick={() => setOpen(true)}>Change key</button>
+        <button type="button" className="btn sm link danger" onClick={() => confirmBox("Remove the ChatGPT key? New jobs will use the drawn pictures.", () => act("admin.aiKey", { op: "remove" }), "Remove")}>Remove</button></div>
+      : <div className="row6 wrap-r"><input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder="sk-… (platform.openai.com › API keys)" style={{ flex: 1, minWidth: 220 }} />
+        <button type="button" className="btn pri" disabled={!key.trim()} onClick={async () => { if (await act("admin.aiKey", { key: key.trim() })) { setKey(""); setOpen(false); } }}><LuKeyRound /> Save key</button>
+        {open && <button type="button" className="btn link" onClick={() => setOpen(false)}>Cancel</button>}</div>)}
+    {titles.length > 0 && <div className="prof-grid">{titles.map(j => { const k = j.title.trim().toLowerCase(), id = P[k], b = busy[k] || (AI.busy || []).includes(k.replace(/\s+/g, " "));
+      return <div key={k} className="prof-it"><img src={id ? `/api/files/${id}` : drawn[k] || ""} alt="" className={id ? "" : "drawn"} />
+        <b className="small" data-notr>{j.title}</b><span className="muted tiny-d">{id ? "Photo" : "Drawn picture"}</span>
+        {AI.on && <button type="button" className="btn sm" disabled={!!b} onClick={() => make(j)}>{b ? <><LuLoaderCircle className="spin" /> Making…</> : id ? <><LuRefreshCw /> Make again</> : <><LuSparkles /> Make with ChatGPT</>}</button>}
+      </div>; })}</div>}
   </div>;
 }

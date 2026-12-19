@@ -4,7 +4,7 @@ import { LuFolderLock } from "react-icons/lu";
 import React from "react";
 import { NocMaker } from "./Noc.jsx";
 import { PrayerTimes, PrayerAlarm, PrayerChart } from "./Prayer.jsx";
-import { PosterMaker, SavedPosters } from "./JobPoster.jsx";
+import { PosterMaker, SavedPosters, ProfPictures } from "./JobPoster.jsx";
 import {
   LuLayoutDashboard, LuSend, LuHistory, LuChevronLeft, LuChevronRight, LuUsers, LuBriefcase, LuFileText, LuStamp, LuWallet, LuPackage, LuNewspaper, LuSearch, LuSettings, LuMessageSquare,
   LuCheck, LuX, LuTrash2, LuPencil, LuEye, LuEyeOff, LuBadgeCheck, LuRotateCcw, LuBan, LuTicket, LuUpload, LuImage, LuUserCog, LuImagePlus, LuQuote, LuGalleryHorizontal, LuArrowUp, LuArrowDown, LuTimer, LuPlus, LuDownload, LuMessagesSquare, LuInfo, LuFileUser, LuMoonStar, LuUndo2 } from "react-icons/lu";
@@ -278,6 +278,7 @@ export function Admin({ u }) {
         )) : <tr><td colSpan={7}><Empty>No jobs in this list.</Empty></td></tr>}
       </tbody></table></div>
       <SavedPosters />
+      <ProfPictures />
     </>;
   }
 
