@@ -16,11 +16,11 @@ function canStoreCard(j) {
   return u.role === "employer" && j.employerId === u.id;
 }
 // cards made before the agency logo was added (CARD_DESIGN) are redrawn once
-const CARD_DESIGN = "2026-11-18T08:10:00Z";
+const CARD_DESIGN = "2026-12-20T00:00:00Z"; // the profession picture and the flag were added
 const cardOutdated = j => !j.card || !j.cardAt || j.cardAt < CARD_DESIGN || (j.updatedAt && j.updatedAt > j.cardAt);
 
 export async function makeCard(j) {
-  return renderJobCard(j, { company: company(j), settings: store.S.settings, link: shareLink(j) });
+  return renderJobCard(j, { company: company(j), settings: store.S.settings, link: shareLink(j), photos: store.S.profPhotos || {} });
 }
 /* Make the card and save it on the server; used after a job is approved and when its owner opens Share */
 export async function storeCard(j) {

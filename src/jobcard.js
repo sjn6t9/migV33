@@ -1,5 +1,6 @@
 // Draws a 1080×1350 PNG "photocard" for a job post (Facebook / Instagram portrait size), in the site's colours.
 import { COUNTRIES, HOURS_PER_DAY, WORK_DAYS_PER_MONTH, HOURS_PER_MONTH } from "./constants.js";
+import { jobPics, drawCover, drawFlag } from "./poster.js";
 
 const W = 1080, H = 1350;
 const GREEN = "#006a4e", GREEN_DEEP = "#004d38", RED = "#d01c32", INK = "#0f241d", MUTED = "#55695f", SOFT = "#e2f0ea", LINE = "#d5e3dc";
@@ -34,10 +35,10 @@ async function fontsReady() {
  * @param opts     { company, settings, link } — link is the public share URL shown on the card
  * @returns Promise<Blob> PNG
  */
-export async function renderJobCard(job, { company = "", settings = {}, link = "" } = {}) {
+export async function renderJobCard(job, { company = "", settings = {}, link = "", photos = {} } = {}) {
   await fontsReady();
   const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const logo = await loadImage("/brand/logo-w320.webp?v=2");
+  const logo = await loadImage("/brand/logo-w320.webp?v=2"), P = await jobPics(job, photos).catch(() => ({}));
   const g = c.getContext("2d"); g.textBaseline = "alphabetic";
 
   /* background */
@@ -62,10 +63,12 @@ export async function renderJobCard(job, { company = "", settings = {}, link = "
   const X = 48, Y = 300, CW = W - 96; let y = Y + 70;
   roundRect(g, X, Y, CW, 830, 28); g.fillStyle = "#ffffff"; g.fill(); g.strokeStyle = LINE; g.lineWidth = 2; g.stroke();
   const inX = X + 48, inW = CW - 96;
-  // country + city
-  g.fillStyle = RED; g.font = `700 30px ${BODY}`; g.fillText(`${(job.country || "").toUpperCase()}  ·  ${job.city || ""}`, inX, y); y += 26;
+  // the profession's picture (top right) and the country's flag before the country
+  const PS = 190; if (P.prof) drawCover(g, P.prof, X + CW - 40 - PS, Y + 36, PS, PS, 28);
+  let fx = inX; if (P.flag) fx += drawFlag(g, P.flag, inX, y - 30, 38) + 14;
+  g.fillStyle = RED; g.font = `700 30px ${BODY}`; g.fillText(`${(job.country || "").toUpperCase()}  ·  ${job.city || ""}`, fx, y); y += 26;
   // title
-  const t = fitText(g, job.title, 800, DISPLAY, 84, 52, inW, 2);
+  const t = fitText(g, job.title, 800, DISPLAY, 84, 52, P.prof ? inW - PS - 30 : inW, 2);
   g.fillStyle = INK; t.lines.forEach(l => { y += t.size * 1.08; g.fillText(l, inX, y); });
   if (company) { y += 46; g.font = `500 30px ${BODY}`; g.fillStyle = MUTED; g.fillText(lines(g, company, inW, 1)[0], inX, y); }
   // salary

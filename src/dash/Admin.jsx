@@ -4,6 +4,7 @@ import { LuFolderLock } from "react-icons/lu";
 import React from "react";
 import { NocMaker } from "./Noc.jsx";
 import { PrayerTimes, PrayerAlarm, PrayerChart } from "./Prayer.jsx";
+import { PosterMaker, SavedPosters } from "./JobPoster.jsx";
 import {
   LuLayoutDashboard, LuSend, LuHistory, LuChevronLeft, LuChevronRight, LuUsers, LuBriefcase, LuFileText, LuStamp, LuWallet, LuPackage, LuNewspaper, LuSearch, LuSettings, LuMessageSquare,
   LuCheck, LuX, LuTrash2, LuPencil, LuEye, LuEyeOff, LuBadgeCheck, LuRotateCcw, LuBan, LuTicket, LuUpload, LuImage, LuUserCog, LuImagePlus, LuQuote, LuGalleryHorizontal, LuArrowUp, LuArrowDown, LuTimer, LuPlus, LuDownload, LuMessagesSquare, LuInfo, LuFileUser, LuMoonStar, LuUndo2 } from "react-icons/lu";
@@ -11,7 +12,7 @@ import { FaWhatsapp, FaFacebookF, FaYoutube, FaLinkedinIn, FaTiktok } from "reac
 import { me, clStage, STAFF_PERMS, TEAM_DEPTS, store, commit, user, job, worker, company, live, money, num, fdate, bdtFmt, balanceOf, candOf, clPerson, clOpen, cardPending, now, COUNTRIES, STAGES, CL_STAGES, CL_DOCS, PAY_METHODS, PAGES, LABEL } from "../store.js";
 import { toast, formData, setTab, openModal, closeModal, confirmBox, deleteUser, act, readUpload, compressImage } from "../actions.js";
 import { downloadFile as dlFile } from "../actions.js";
-import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges, FreshNum, SeenTab, XpDayBtn, useDayView, Loader, Wait } from "../ui.jsx";
+import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges, FreshNum, SeenTab, XpDayBtn, useDayView, Loader, Wait, ModalFrame } from "../ui.jsx";
 import { StatusSelect, Field, Options, JobFields, blankJob } from "./shared.jsx";
 import { setClStatus, signOut } from "../actions.js";
 import { ReceiptsAdmin, SignatureBox, DueList, mailReceipt } from "./Receipts.jsx";
@@ -252,15 +253,19 @@ export function Admin({ u }) {
   else if (t === "jobs") {
     const f = ui.jobFilter;
     const L = S.jobs.filter(j => f === "all" || j.status === f).sort((a, b) => (a.status === "pending" ? -1 : 0) - (b.status === "pending" ? -1 : 0));
+    const sel = (ui.posterSel || []).filter(id => S.jobs.some(j => j.id === id)), tick = (id, on) => { ui.posterSel = on ? [...new Set([...sel, id])] : sel.filter(x => x !== id); commit(); };
     const pub = async j => { const r = await act("admin.job", { id: j.id, op: "publish" }); if (r) { const fresh = job(j.id); if (fresh) storeCard(fresh); } };
     const reject = j => act("admin.job", { id: j.id, op: "reject" });
     const del = j => confirmBox("Delete this job and its applications?", () => act("admin.job", { id: j.id, op: "delete" }), "Delete");
     body = <>
-      <div className="row between"><h2>Job circulars</h2><button className="btn pri" onClick={() => { ui.adminJob = "new"; commit(); }}><LuPlus /> Post a job</button></div>
+      <div className="row between"><h2>Job circulars</h2><div className="row6">
+        <button className="btn" disabled={!sel.length} onClick={() => { ui.posterOpen = true; commit(); }} title="Tick the jobs in the list, then make one poster with all of them"><LuImage /> {`Generate poster${sel.length ? ` (${sel.length})` : ""}`}</button>
+        <button className="btn pri" onClick={() => { ui.adminJob = "new"; commit(); }}><LuPlus /> Post a job</button></div></div>
+      {ui.posterOpen && sel.length > 0 && <ModalFrame wide onClose={() => { ui.posterOpen = false; commit(); }}><PosterMaker ids={sel} onClose={() => { ui.posterOpen = false; commit(); }} onSaved={() => { ui.posterSel = []; commit(); }} /></ModalFrame>}
       <FilterButtons cur={f} onPick={k => { ui.jobFilter = k; commit(); }} items={["all", "pending", "active", "paused", "closed", "rejected"].map(k => [k, k[0].toUpperCase() + k.slice(1), k === "all" ? S.jobs.length : S.jobs.filter(j => j.status === k).length])} />
-      <div className="tbl"><table><thead><tr><th>Job</th><th>Employer</th><th>Salary</th><th>Status</th><th>Featured</th><th>Actions</th></tr></thead><tbody>
+      <div className="tbl"><table><thead><tr><th className="sel-col"><input type="checkbox" aria-label="Choose every job in this list for the poster" checked={L.length > 0 && L.every(j => sel.includes(j.id))} onChange={e => { ui.posterSel = e.target.checked ? [...new Set([...sel, ...L.map(j => j.id)])] : sel.filter(x => !L.some(j => j.id === x)); commit(); }} /></th><th>Job</th><th>Employer</th><th>Salary</th><th>Status</th><th>Featured</th><th>Actions</th></tr></thead><tbody>
         {L.length ? L.map(j => (
-          <tr key={j.id}><td><a href={`#job-${j.id}`}>{j.title}</a><div className="muted small">{j.city}, {j.country} · {fdate(j.created)}</div></td><td>{company(j) || "—"}{j.docs && <div className="jd-links">{[["demand", "Demand letter"], ["poa", "Power of attorney"], ["agreement", "Agreement"]].map(([k, l]) => j.docs[k] && <a key={k} className="small" href={j.docs[k].data} target="_blank" rel="noopener">{l}</a>)}</div>}</td><td className="num">{money(j.salaryMin, j.currency)}{j.period === "hour" ? " /hr" : ""}</td><td><Pill s={j.status} /></td>
+          <tr key={j.id}><td className="sel-col"><input type="checkbox" aria-label={`Put ${j.title} on the poster`} checked={sel.includes(j.id)} onChange={e => tick(j.id, e.target.checked)} /></td><td><a href={`#job-${j.id}`}>{j.title}</a><div className="muted small">{j.city}, {j.country} · {fdate(j.created)}</div></td><td>{company(j) || "—"}{j.docs && <div className="jd-links">{[["demand", "Demand letter"], ["poa", "Power of attorney"], ["agreement", "Agreement"]].map(([k, l]) => j.docs[k] && <a key={k} className="small" href={j.docs[k].data} target="_blank" rel="noopener">{l}</a>)}</div>}</td><td className="num">{money(j.salaryMin, j.currency)}{j.period === "hour" ? " /hr" : ""}</td><td><Pill s={j.status} /></td>
             <td><label className="check"><input type="checkbox" checked={j.featured} onChange={e => act("admin.job", { id: j.id, op: "feature", v: e.target.checked })} /> <span className="small">Featured</span></label></td>
             <td><div className="row tight nowrap">
               {j.status === "pending" && <><button className="btn sm pri" onClick={() => pub(j)}><LuCheck /> Approve</button><button className="btn sm danger" onClick={() => reject(j)}><LuX /> Reject</button></>}
@@ -270,8 +275,9 @@ export function Admin({ u }) {
               {["paused", "rejected", "closed"].includes(j.status) && <button className="btn sm" onClick={() => pub(j)}><LuEye /> Publish</button>}
               <button className="btn sm danger" onClick={() => del(j)} aria-label="Delete job"><LuTrash2 /></button>
             </div></td></tr>
-        )) : <tr><td colSpan={6}><Empty>No jobs in this list.</Empty></td></tr>}
+        )) : <tr><td colSpan={7}><Empty>No jobs in this list.</Empty></td></tr>}
       </tbody></table></div>
+      <SavedPosters />
     </>;
   }
 

@@ -250,7 +250,7 @@ function viewFor(u) {
   const live = db.jobs.filter(j => j.status === "active");
   const pub = { build: BUILD,
     headlines: (db.headlines || []).filter(h => h.active && (!h.until || h.until >= bdDay())).map(h => ({ id: h.id, text: h.text, link: h.link, hot: !!h.hot })),
-    v: db.v, session: u?.id || null, settings: { ...db.settings }, captchaSite: captchaOn() ? db.recaptcha.site : "", ...(u?.role === "admin" ? { captchaAdmin: { site: db.recaptcha?.site || "", secret: !!db.recaptcha?.secret, on: !!db.recaptcha?.on } } : {}), needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
+    v: db.v, session: u?.id || null, settings: { ...db.settings }, profPhotos: Object.fromEntries((db.jobTemplates || []).filter(t => t.photo?.id).map(t => [t.name.toLowerCase(), t.photo.id])), captchaSite: captchaOn() ? db.recaptcha.site : "", ...(u?.role === "admin" ? { captchaAdmin: { site: db.recaptcha?.site || "", secret: !!db.recaptcha?.secret, on: !!db.recaptcha?.on } } : {}), needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
     testimonials: db.testimonials, team: [...db.team].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(m => ({ ...m, photo: m.photo ? { ...m.photo, data: `/api/files/${m.photo.id}` } : null })), gallery: db.gallery.map(g => ({ ...g, src: `/api/files/${g.fileId}` })), scenery: sceneryView(u), about: aboutView(),
     stats: { employers: db.users.filter(x => x.role === "employer" && x.status === "active").length, hired: db.applications.filter(a => a.status === "hired").length },
     jobs: live, applications: [], notifications: [], orders: [], messages: [], workers: [], clearances: [], ledger: [], tickets: [],
@@ -309,7 +309,7 @@ function viewFor(u) {
       jobs: db.jobs, applications: db.applications, orders: db.orders, messages: can(u, "messages") ? db.messages : [], workers: db.workers,
       clearances: db.clearances.map(cleanCl), ledger: db.ledger, tickets: db.tickets, users: db.users.map(x => cleanUser(x, true))
     });
-    if (can(u, "jobs")) pub.jobTemplates = db.jobTemplates;
+    if (can(u, "jobs")) { pub.jobTemplates = db.jobTemplates; pub.posters = db.posters || []; }
     if (isStaffRole(u)) pub.mail = db.mail.map(mailView); // every admin / staff member shares the office mailbox
     if (isStaffRole(u)) { const since = new Date(Date.now() - 14 * 864e5).toISOString(); pub.touch = Object.fromEntries(Object.entries(db.touch || {}).map(([k, L]) => [k, L.filter(x => x[0] >= since)]).filter(([, L]) => L.length)); }
     if (isStaffRole(u)) { const L = [...loanRows("staff", u.id), ...personalKeysOf(u).flatMap(k => loanRows("boss", k))]; if (L.length) pub.myLoans = L; }
@@ -687,6 +687,17 @@ A["emp.jobSave"] = async (d, u) => {
   notifyAdmins(`New job submitted for review: ${nj.title} by ${u.company.name}.`, "jobs");
   return { msg: db.settings.moderation ? "Job submitted. It goes live after the agency approves it." : "Job is live." };
 };
+/* job posters: many jobs on one picture, made in the admin panel and kept here to share again (public link) */
+A["admin.poster"] = async (d, u) => {
+  needPerm(u, "jobs"); const L = (db.posters ||= []);
+  if (d.op === "delete") { const i = L.findIndex(x => x.id === d.id); must(i >= 0, "Poster not found."); dropFile(L[i].file); L.splice(i, 1); return { msg: "Poster deleted." }; }
+  must(d.op === "save", "Unknown action.");
+  const jobs = (Array.isArray(d.jobs) ? d.jobs : []).filter(j => job(j)).slice(0, 30); must(jobs.length, "Choose the jobs.");
+  const file = storeFile(d.file, u.id, { pdf: false, isPublic: true, maxSize: 12 * 1048576 });
+  const x = { id: id("ps"), file, title: str(d.title, 120) || jobs.map(j => job(j).title).join(", ").slice(0, 120), jobs, by: u.name, at: now() };
+  L.unshift(x); if (L.length > 300) dropFile(L.pop().file);
+  return { msg: "Poster saved. It is in Saved posters.", id: x.id, fileId: file.id };
+};
 /* job post templates: add, update or delete a profession */
 A["admin.jobTemplate"] = async (d, u) => {
   needPerm(u, "jobs");
@@ -698,9 +709,13 @@ A["admin.jobTemplate"] = async (d, u) => {
   must(duties.length, "Write at least one responsibility.");
   must(!L.some(t => t.id !== d.id && t.name.toLowerCase() === name.toLowerCase()), `“${name}” is already in the list.`);
   const data = { name, category: str(d.category, 60) || "Construction", duties, requirements };
-  if (d.op === "update") { const x = L.find(t => t.id === d.id); must(x, "Template not found."); Object.assign(x, data); return { msg: "Template saved.", id: x.id }; }
+  // the profession's photo (shown on the job photocard and the job poster; public, like the cards)
+  const photo = d.photo?.data ? storeFile(d.photo, u.id, { pdf: false, isPublic: true, maxSize: 4 * 1048576 }) : undefined;
+  if (d.op === "update") { const x = L.find(t => t.id === d.id); must(x, "Template not found.");
+    if ((photo || d.photo === null) && x.photo?.id) dropFile(x.photo); if (photo) x.photo = photo; else if (d.photo === null) delete x.photo;
+    Object.assign(x, data); return { msg: "Template saved.", id: x.id }; }
   must(L.length < 200, "Too many templates.");
-  const x = { id: id("jt"), ...data }; L.push(x);
+  const x = { id: id("jt"), ...data, ...(photo ? { photo } : {}) }; L.push(x);
   return { msg: `“${name}” added to the job list.`, id: x.id };
 };
 /* admin / staff with the jobs permission: post a job for any employer or edit any job; goes live without review */

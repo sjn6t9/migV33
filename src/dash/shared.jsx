@@ -1,5 +1,5 @@
 import React from "react";
-import { LuPlus, LuPencil, LuRotateCcw, LuEye, LuCheck, LuX, LuTrash2, LuUpload, LuSend, LuDownload, LuCamera, LuFileText, LuIdCard, LuFileBadge, LuShieldCheck, LuSearch, LuExternalLink } from "react-icons/lu";
+import { LuPlus, LuPencil, LuRotateCcw, LuEye, LuCheck, LuX, LuTrash2, LuUpload, LuSend, LuDownload, LuCamera, LuFileText, LuIdCard, LuFileBadge, LuShieldCheck, LuSearch, LuExternalLink, LuImagePlus } from "react-icons/lu";
 import { store, num, fdate, kb, bdtFmt, candOf, clPerson, job, STAGES, LABEL, CARD_TYPES, COUNTRIES, CATS, TYPES, BENEFITS, HOURLY } from "../store.js";
 import { openModal, setAppStatus, confirmPayment, confirmBox, toast, downloadFile, cardFileName, formData, act } from "../actions.js";
 import { FilePick, Pill, Empty, Avatar } from "../ui.jsx";
@@ -294,7 +294,8 @@ function TemplateEditor({ t, onClose, onSaved }) {
   const [v, setV] = React.useState(() => ({ name: t?.name || "", category: t?.category || "Construction", duties: (t?.duties || []).join("\n"), requirements: (t?.requirements || [PASSPORT_LINE]).join("\n") }));
   const set = k => e => setV({ ...v, [k]: e.target.value });
   const save = async () => {
-    const res = await act("admin.jobTemplate", { op: t ? "update" : "add", id: t?.id, ...v, duties: toLines(v.duties), requirements: toLines(v.requirements) });
+    const { photo, ...rest } = v;
+    const res = await act("admin.jobTemplate", { op: t ? "update" : "add", id: t?.id, ...rest, duties: toLines(v.duties), requirements: toLines(v.requirements), ...(photo?.data ? { photo } : photo === null && t?.photo ? { photo: null } : {}) });
     if (res) onSaved(res.id || t?.id);
   };
   return (
@@ -302,6 +303,10 @@ function TemplateEditor({ t, onClose, onSaved }) {
       <h3 className="full">{t ? `Edit template: ${t.name}` : "Add a new job"}</h3>
       <Field label="Job name"><input type="text" value={v.name} onChange={set("name")} placeholder="e.g. Electrician" maxLength={60} /></Field>
       <Field label="Industry"><select value={v.category} onChange={set("category")}><Options list={CATS} /></select></Field>
+      <Field label="Profession photo" hint="Shown on the job photocard and the job poster (optional). Without it, a drawn picture of the trade is used." full>
+        <div className="row6">{(v.photo?.data || (v.photo !== null && t?.photo)) && <img className="tpl-ph" src={v.photo?.data || `/api/files/${t.photo.id}`} alt="" />}
+          <label className="btn sm"><LuImagePlus /> {v.photo?.data || (v.photo !== null && t?.photo) ? "Change photo" : "Upload photo"}<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const up = await readUpload(f, { imageMax: 900 }); setV(o => ({ ...o, photo: up })); } catch (err) { toast(err.message); } }} /></label>
+          {(v.photo?.data || (v.photo !== null && t?.photo)) && <button type="button" className="btn sm link danger" onClick={() => setV(o => ({ ...o, photo: null }))}>Remove</button>}</div></Field>
       <Field label="Responsibilities" hint="One per line" full><textarea rows={4} value={v.duties} onChange={set("duties")} placeholder="Installation and repair of electrical wiring and fittings." /></Field>
       <Field label="Requirements" hint="One per line" full><textarea rows={4} value={v.requirements} onChange={set("requirements")} /></Field>
       <p className="muted small full">{`Working hours (${HOURS_PER_DAY} hours per day) and the benefits for the chosen country are added by themselves.`}</p>
