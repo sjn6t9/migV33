@@ -11,6 +11,8 @@ LOG=/var/log/mam-site-aho-portal-accounts.log; touch "$LOG"; chmod 644 "$LOG"; e
 say() { echo "[$(date '+%F %T')] $*"; }
 fail() { say "FAILED: $*"; exit 1; }
 AENV=/etc/aho-portal.env; MENV=/etc/mam-overseas.env
+# started in the same pass as deploy/aho-portal.sh: wait for it (up to 20 minutes)
+for i in $(seq 1 120); do systemctl is-active -q mam-site-aho-portal || break; sleep 10; done
 systemctl is-active -q mam-site-aho-portal && fail "the panels setup (deploy/aho-portal.sh) is still running; will try again on the next update"
 [ -f "$AENV" ] && [ -d /opt/aho-portal ] || fail "AL-HAQQ panels not installed yet (deploy/aho-portal.sh); will try again on the next update"
 ADATA=$(grep '^DATA_DIR=' "$AENV" | cut -d= -f2); ADATA=${ADATA:-/var/lib/aho-portal}
