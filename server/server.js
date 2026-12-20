@@ -72,6 +72,8 @@ function publishBrand(withLogo) {
   if (withLogo) try { fs.copyFileSync(path.join(STATIC_DIR, "brand", "logo-w320.webp"), path.join(SHARED_DIR, `brand-${AGENCY}.webp`)); } catch (e) { console.warn("[shared] logo not copied:", e.message); }
   db.brands ||= {};
   const b = { ...OWN_BRAND, address: db.settings?.address || "", phone: db.settings?.phone || "", email: db.settings?.email || OWN_BRAND.email, logo: `/api/brand-logo/${AGENCY}` };
+  // each admin/staff ID's designation here, so a receipt of this agency approved in the other program still shows it
+  b.titles = {}; for (const u of db.users || []) if (u.role === "admin" || u.role === "staff") { const m = u.memberId && (db.team || []).find(x => x.id === u.memberId); b.titles[u.id] = m?.title || u.title || ""; }
   if (JSON.stringify(db.brands[AGENCY]) !== JSON.stringify(b)) db.brands[AGENCY] = b;
 }
 
@@ -3256,6 +3258,9 @@ for (const r of db.mr.receipts) { // receipts made before approval existed wait 
   if (!r.status) { r.status = "pending"; r.received = { uid: null, name: r.by || "Office", title: "", sig: null }; }
 }
 // who signs: name, designation (from the Expert Team member, if linked) and the signature file at that moment
+/* the signer of a receipt of the other agency carries the designation that agency gives the same ID */
+const signerFor = (u, r) => { const s = mrSigner(u), ag = r?.agency || (SH ? "mam" : AGENCY), T = ag !== AGENCY && db.brands?.[ag]?.titles;
+  if (T && u.id in T) s.title = T[u.id] || (u.role === "admin" ? "Admin" : "Staff"); return s; };
 const mrSigner = u => { const m = u.memberId && db.team.find(x => x.id === u.memberId); return { uid: u.id, name: u.name || "Office", title: m?.title || u.title || "", sig: u.signature?.id || null, at: now() }; };
 // what the browser gets: signature pictures as links (staff: stored files; public page: through the receipt's own link)
 // an advance on a money receipt paid back later: main account entries (money out) that name the receipt
@@ -3347,7 +3352,7 @@ A["admin.mr"] = async (d, u) => {
     const r = M.receipts.find(x => x.id === d.id); must(r, "Receipt not found."); must(r.status === "pending" && !r.void, "This payment is not waiting for approval.");
     must(u.role === "admin" || r.received?.uid !== u.id, "Another admin or staff member must approve a payment you entered.");
     must(u.signature?.id && db.files[u.signature.id], "Upload your signature first (Money receipts › My signature).");
-    r.approved = mrSigner(u); r.status = "approved"; r.token = crypto.randomBytes(12).toString("hex");
+    r.approved = signerFor(u, r); r.status = "approved"; r.token = crypto.randomBytes(12).toString("hex");
     // balance at approval: an agent's account (due / advance), or the payer's set price (due)
     const ag = r.agentId && user(r.agentId), acc = M.accounts.find(a => a.id === r.accountId);
     if (ag) {

@@ -21,6 +21,19 @@ export const SHARED_KEYS = ["clearances", "workers", "ledger", "passports", "vis
   "officeJamaat", "xpCarry", "manualWork", "clSeq", "clDescFix", "preEcWatch", "suspendNotes", "files", "brands"];
 // users: these roles are shared (one login for both agencies); job seekers and employers stay with their website
 export const SHARED_ROLES = new Set(["admin", "staff", "agent"]);
+// fields of a shared ID that stay with each agency: the link to that agency's Expert Team profile (name photo and
+// designation shown on cards, receipts and slips) and the plain title. In the book they live in user.local[agency].
+const LOCAL_USER_KEYS = ["memberId", "title"];
+function toShared(u, ag) {
+  const c = { ...u }, L = {};
+  for (const k of LOCAL_USER_KEYS) if (k in c) { L[k] = c[k]; delete c[k]; }
+  c.local = { ...(isObj(u.local) ? u.local : {}), [ag]: L };
+  return c;
+}
+function fromShared(u, ag) {
+  const L = isObj(u.local) && isObj(u.local[ag]) ? u.local[ag] : {};
+  for (const k of LOCAL_USER_KEYS) { if (L[k] !== undefined && L[k] !== null) u[k] = L[k]; else delete u[k]; }
+}
 // office: these parts are shared; the rest (the agency's own leaders) is not
 export const OFFICE_KEYS = ["entries", "delegates", "from"];
 
@@ -74,7 +87,7 @@ export function createShared({ dir, agency, getDb, bump, log = console }) {
   function part(db) {
     const S = {};
     for (const k of SHARED_KEYS) if (db[k] !== undefined) S[k] = db[k];
-    S.users = (db.users || []).filter(u => SHARED_ROLES.has(u.role));
+    S.users = (db.users || []).filter(u => SHARED_ROLES.has(u.role)).map(u => toShared(u, agency));
     S.office = {}; for (const k of OFFICE_KEYS) if (db.office?.[k] !== undefined) S.office[k] = db.office[k];
     return S;
   }
@@ -83,6 +96,7 @@ export function createShared({ dir, agency, getDb, bump, log = console }) {
     const local = (db.users || []).filter(u => !SHARED_ROLES.has(u.role));
     const ids = new Set((S.users || []).map(u => u.id));
     db.users = syncInto(db.users || [], [...(S.users || []), ...local.filter(u => !ids.has(u.id))]);
+    for (const u of db.users) if (ids.has(u.id)) fromShared(u, agency);
     if (!db.office) db.office = {};
     for (const k of OFFICE_KEYS) { if (S.office?.[k] !== undefined) db.office[k] = db.office[k] !== undefined ? syncInto(db.office[k], S.office[k]) : S.office[k]; else delete db.office[k]; }
   }
@@ -144,6 +158,7 @@ export function initialShared(mamDb, ahoDb) {
   const pick = db => { const S = {}; for (const k of SHARED_KEYS) if (db[k] !== undefined) S[k] = db[k];
     S.users = (db.users || []).filter(u => SHARED_ROLES.has(u.role)); S.office = {}; for (const k of OFFICE_KEYS) if (db.office?.[k] !== undefined) S.office[k] = db.office[k]; return S; };
   const M = JSON.parse(JSON.stringify(pick(holder(mamDb)))), A = JSON.parse(JSON.stringify(pick(holder(ahoDb))));
+  M.users = M.users.map(u => toShared(u, "mam")); A.users = A.users.map(u => toShared(u, "aho")); // each keeps its own title
   const ids = new Set(); const each = (o, fn) => { for (const v of Object.values(o)) { if (Array.isArray(v)) v.forEach(fn); else if (isObj(v)) for (const w of Object.values(v)) if (Array.isArray(w)) w.forEach(fn); } };
   each(M, x => { if (isObj(x) && x.id) ids.add(x.id); });
   const nos = new Set(); each(M, x => { if (isObj(x) && typeof x.no === "string") nos.add(x.no); });
