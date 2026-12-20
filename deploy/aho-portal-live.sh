@@ -49,6 +49,7 @@ awk '
   hdr && /^admin\.aho\.bd \{$/ {take=1; hdr=0; print "# aho.bd old PHP admin (deploy/aho-portal-live.sh)"; print "oldadmin.aho.bd {"; next}
   hdr {hdr=0}
   take { print; if ($0 ~ /^}$/) take=0 }' "$CF.bak.live" \
+  | awk '/^[[:space:]]*route @to_(admin|agent|employer|candidate) \{$/ {skip=1; next} skip { if ($0 ~ /^[[:space:]]*}$/) skip=0; next } {print}' \
   | sed -E -e '/@to_(admin|agent|employer|candidate) path/d' -e '/redir @to_/d' -e '/links to another panel/d' \
            -e 's#https://admin\.aho\.bd/#https://oldadmin.aho.bd/#g' > /tmp/aho-oldadmin.caddy
 # drop the PHP panel blocks, the review block and any earlier copy of this script's blocks
