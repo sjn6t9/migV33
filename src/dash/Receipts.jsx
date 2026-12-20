@@ -19,6 +19,12 @@ const PAYER = [["name", "Name", "text", "Full name"], ["mobile", "Mobile number"
 const MR = () => store.S.mr || { accounts: [], receipts: [] };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const hay = o => [o.name, o.mobile, o.passport, o.email, o.agent].join(" ").toLowerCase();
+/** MAM / AHO tag of an entry in the shared back office (shown only when the two agencies share it) */
+export function AgencyTag({ rec }) {
+  const S = store.S; if (!S.brands || Object.keys(S.brands).length < 2) return null;
+  const ag = rec?.agency || S.defaultAgency || S.agency;
+  return <span className={`ag-tag ag-${ag}`} title={S.brands[ag]?.name || ag}>{ag === "aho" ? "AHO" : "MAM"}</span>;
+}
 export function mrMatch(q) {
   const s = q.trim().toLowerCase(); if (!s) return () => true;
   const d = s.replace(/[^\d]/g, "");
@@ -205,7 +211,7 @@ export function ReceiptsAdmin() {
         <td><span className="ec-badge pay-pending">Payment to check</span></td><td className="small muted">Agent, online</td>
         <td><button className="btn sm pri" title="Check the receipt and approve" onClick={() => openModal("clPayCheck", x.open)}><LuCheck /> Check</button></td></tr>; })}
       {R.slice(0, n).map((r, i) => <tr key={r.id} className={r.void ? "mr-void" : ""}>
-        <td>{i + 1}</td><td className="ec-ref" data-notr>{r.no}</td><td className="num">{rDate(r.date)}</td>
+        <td>{i + 1}</td><td className="ec-ref" data-notr>{r.no}<AgencyTag rec={r} /></td><td className="num">{rDate(r.date)}</td>
         <td data-notr>{r.payer.name || "—"}</td><td className="num" data-notr><div className="ec-sub"><span>{r.payer.passport || "—"}</span><span className="muted small">{r.payer.mobile}</span></div></td><td data-notr>{r.payer.agent || "—"}</td>
         <td className="num r"><b>{tk(r.amount)}</b><div className="muted small">{r.method}</div>{r.personal && <div className="small mr-boss">{`${tk(r.personal.amount)} to personal account · ${(store.S.leaders || []).find(x => x.k === r.personal.k)?.name || ""}`}</div>}{(r.refunds || []).length > 0 && <div className="small mr-boss">{"Paid back "}{tk(r.refunds.reduce((t, e) => t + e.amount, 0))}</div>}{r.paidTo && <div className="small mr-boss">{"Given to "}{(store.S.leaders || []).find(x => x.k === r.paidTo)?.title || "director"}</div>}</td>
         <td><StatusBadge r={r} /></td>

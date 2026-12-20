@@ -15,7 +15,7 @@ import { downloadFile as dlFile } from "../actions.js";
 import { FilePick, MeCard, IdName, LevelSet, Rail, Tiles, Pill, Empty, Bars, Stars, Avatar, RoleBadges, FreshNum, SeenTab, XpDayBtn, useDayView, Loader, Wait, ModalFrame } from "../ui.jsx";
 import { StatusSelect, Field, Options, JobFields, blankJob } from "./shared.jsx";
 import { setClStatus, signOut } from "../actions.js";
-import { ReceiptsAdmin, SignatureBox, DueList, mailReceipt } from "./Receipts.jsx";
+import { ReceiptsAdmin, SignatureBox, DueList, mailReceipt, AgencyTag } from "./Receipts.jsx";
 import { VisaAdmin, VisaPassportEntry } from "./Visa.jsx";
 import { FijiPassportEntry } from "./FijiPassports.jsx";
 import { HeadlinesAdmin } from "./Headlines.jsx";
@@ -959,7 +959,7 @@ function RefCell({ c }) {
   if (ed) return (
     <div className="ec-refedit"><input type="text" value={v} onChange={e => setV(e.target.value.toUpperCase())} onKeyDown={e => { if (e.key === "Enter") save(); if (e.key === "Escape") setEd(false); }} autoFocus aria-label="EC Ref No" data-notr />
       <button className="btn sm pri" onClick={save} aria-label="Save"><LuCheck /></button><button className="btn sm" onClick={() => setEd(false)} aria-label="Cancel"><LuX /></button></div>);
-  return <div className="ec-refcell"><span className="ec-ref" data-notr>{c.ref || "—"}</span>
+  return <div className="ec-refcell"><span className="ec-ref" data-notr>{c.ref || "—"}</span><AgencyTag rec={c} />
     {!locked && <button className="btn sm link" title="Change EC Ref No" aria-label="Change EC Ref No" onClick={() => { setV(c.ref || ""); setEd(true); }}><LuPencil /></button>}</div>;
 }
 

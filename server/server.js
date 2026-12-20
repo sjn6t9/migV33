@@ -13,6 +13,7 @@ import { profilePage } from "./profile.js";
 import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs, readNidFront, readNidBack, bnTessdata, readPassportBio } from "./ocr.js";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createShared } from "./shared.js";
 import { COUNTRIES, HOURLY, STAGES, CL_STAGES, STAFF_PERMS, LABEL, INITIAL, TEAM_DEPTS, VISA_FIELDS, VISA_DATES, clCountryOk, CL_REGIONS } from "../src/constants.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -37,6 +38,13 @@ function loadEnv(file) {
 
 /* ======================= storage ======================= */
 fs.mkdirSync(path.join(DATA_DIR, "files"), { recursive: true });
+/* shared back office with AL-HAQQ OVERSEAS' program (see server/shared.js); off unless SHARED_DIR is set */
+const AGENCY = (process.env.AGENCY || "mam").toLowerCase();
+const SHARED_DIR = (process.env.SHARED_DIR || "").trim();
+if (SHARED_DIR) process.umask(0o002);
+const FILES_DIR = SHARED_DIR ? path.join(SHARED_DIR, "files") : path.join(DATA_DIR, "files");
+/** where an uploaded file is: the shared folder, or (older files) this program's own folder */
+const fileP = fid => { const p = path.join(FILES_DIR, fid); if (!SHARED_DIR || fs.existsSync(p)) return p; const q = path.join(DATA_DIR, "files", fid); return fs.existsSync(q) ? q : p; };
 fs.mkdirSync(path.join(DATA_DIR, "backups"), { recursive: true });
 const DB_FILE = path.join(DATA_DIR, "db.json");
 
@@ -54,10 +62,23 @@ try { db = JSON.parse(fs.readFileSync(DB_FILE, "utf8")); } catch (e) {
 }
 for (const [k, v] of Object.entries(freshDb())) if (db[k] === undefined) db[k] = v;
 for (const [k, v] of Object.entries(INITIAL.seo)) if (!db.seo[k]) db.seo[k] = structuredClone(v); // pages added in later versions
+const SH = SHARED_DIR ? createShared({ dir: SHARED_DIR, agency: AGENCY, getDb: () => db, bump: () => { try { REV++; } catch {} } }) : null;
+if (SH) { SH.start(); console.log(`Shared back office: ${SHARED_DIR} (this program: ${AGENCY})`); }
+/* this agency's identity in the shared book, so the other program can print our receipts with our name, licence and logo */
+const OWN_BRAND = { name: "MAM & MAM OVERSEAS LTD.", short: "MAM & MAM", licence: "RL 1217", site: "www.mamandmam.bd", verify: "https://www.mamandmam.bd", email: "info@mamandmam.bd",
+  tagline: "Government Licensed Recruiting Agency • Recruiting Licence Number: RL1217" };
+function publishBrand(withLogo) {
+  if (!SH) return;
+  if (withLogo) try { fs.copyFileSync(path.join(STATIC_DIR, "brand", "logo-w320.webp"), path.join(SHARED_DIR, `brand-${AGENCY}.webp`)); } catch (e) { console.warn("[shared] logo not copied:", e.message); }
+  db.brands ||= {};
+  const b = { ...OWN_BRAND, address: db.settings?.address || "", phone: db.settings?.phone || "", email: db.settings?.email || OWN_BRAND.email, logo: `/api/brand-logo/${AGENCY}` };
+  if (JSON.stringify(db.brands[AGENCY]) !== JSON.stringify(b)) db.brands[AGENCY] = b;
+}
 
 let REV = Date.now(); // goes up on every change; browsers check it each second and reload their data when it moves
 function save() {
   REV++;
+  if (SH) { publishBrand(); SH.persist(); }   // the shared part first (it may bring in the other program's changes)
   const tmp = DB_FILE + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(db));
   fs.renameSync(tmp, DB_FILE);
@@ -101,7 +122,7 @@ try {
     let photo = null;
     if (m.photo && fs.existsSync(path.join(seedDir, m.photo))) {
       const buf = fs.readFileSync(path.join(seedDir, m.photo)); const fid = id("f");
-      fs.writeFileSync(path.join(DATA_DIR, "files", fid), buf);
+      fs.writeFileSync(path.join(FILES_DIR, fid), buf);
       db.files[fid] = { id: fid, owner: "seed", name: m.photo, size: buf.length, mime: "image/jpeg", public: true, at: now() };
       photo = { id: fid, name: m.photo, size: buf.length };
     }
@@ -180,12 +201,12 @@ function storeFile(f, owner, { images = true, pdf = true, word = false, audio = 
   must(sig, "Unsupported file. Upload PDF or JPG.");
   const ok = any || (["jpg", "png", "webp"].includes(sig[0]) && images) || (sig[0] === "pdf" && pdf) || (["doc", "docx"].includes(sig[0]) && word) || (["webm", "ogg", "m4a", "mp3", "wav"].includes(sig[0]) && audio);
   must(ok, images && !pdf ? "Upload a photo (JPG)." : "Upload a PDF or JPG file.");
-  const fid = id("f"); fs.writeFileSync(path.join(DATA_DIR, "files", fid), buf);
+  const fid = id("f"); fs.writeFileSync(path.join(FILES_DIR, fid), buf);
   const name = str(f.name, 120).replace(/[^\w.\- ]+/g, "_") || `file.${sig[0]}`;
   db.files[fid] = { id: fid, owner, name, size: buf.length, mime: sig[1], public: isPublic, at: now(), ...(chat ? { chat } : {}) };
   return { id: fid, name, size: buf.length };
 }
-function dropFile(ref) { if (!ref?.id || !db.files[ref.id]) return; delete db.files[ref.id]; fs.rmSync(path.join(DATA_DIR, "files", ref.id), { force: true }); }
+function dropFile(ref) { if (!ref?.id || !db.files[ref.id]) return; delete db.files[ref.id]; fs.rmSync(fileP(ref.id), { force: true }); }
 /* who may open a stored file */
 function mayRead(u, f) {
   if (f.public) return true; if (!u) return false;
@@ -248,7 +269,7 @@ const cleanCl = c => ({ ...c, ...(clSettled(c) ? { settled: true } : {}), files:
 
 function viewFor(u) {
   const live = db.jobs.filter(j => j.status === "active");
-  const pub = { build: BUILD,
+  const pub = { build: BUILD, agency: AGENCY, defaultAgency: SH ? "mam" : AGENCY, brands: SH ? (db.brands || {}) : {},
     headlines: (db.headlines || []).filter(h => h.active && (!h.until || h.until >= bdDay())).map(h => ({ id: h.id, text: h.text, link: h.link, hot: !!h.hot })),
     v: db.v, session: u?.id || null, settings: { ...db.settings }, profPhotos: { ...Object.fromEntries(Object.entries(db.profAI || {}).map(([k, f]) => [k, f.id])), ...Object.fromEntries((db.jobTemplates || []).filter(t => t.photo?.id).map(t => [t.name.toLowerCase(), t.photo.id])) }, captchaSite: captchaOn() ? db.recaptcha.site : "", ...(u?.role === "admin" ? { captchaAdmin: { site: db.recaptcha?.site || "", secret: !!db.recaptcha?.secret, on: !!db.recaptcha?.on } } : {}), needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
     testimonials: db.testimonials, team: [...db.team].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(m => ({ ...m, photo: m.photo ? { ...m.photo, data: `/api/files/${m.photo.id}` } : null })), gallery: db.gallery.map(g => ({ ...g, src: `/api/files/${g.fileId}` })), scenery: sceneryView(u), about: aboutView(),
@@ -2787,6 +2808,11 @@ async function handleApi(req, res, url) {
   if (u && isStaffRole(u)) { seen.set(u.id, Date.now()); attTouch(u, clientIp(req)); } // online / offline in the team chat; office attendance
   if (u && !zoneAllows(zone, u)) { token = null; u = null; } // a session from the other site does not count here
   if (req.method === "GET" && url.pathname === "/api/state") return send(res, 200, { ...viewFor(u), rev: REV });
+  if (req.method === "GET" && /^\/api\/brand-logo\/[a-z]+$/.test(url.pathname) && SHARED_DIR) {
+    const p = path.join(SHARED_DIR, `brand-${url.pathname.split("/").pop()}.webp`);
+    if (!fs.existsSync(p)) return send(res, 404, { error: "Not found." });
+    res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=3600" }); return fs.createReadStream(p).pipe(res);
+  }
   if (req.method === "GET" && url.pathname === "/api/rev") return send(res, 200, { rev: REV, me: u?.id || null });
   const stm = req.method === "GET" && /^\/api\/statement\/([a-f0-9]{24})$/.exec(url.pathname);
   if (stm) { const x = db.statements.list.find(y => y.token === stm[1]); return x ? send(res, 200, { statement: stmtOut(x, true) }) : send(res, 404, { error: "Statement not found." }); }
@@ -2796,7 +2822,7 @@ async function handleApi(req, res, url) {
     if (!sm[2]) return send(res, 200, { pay: salaryOut(p, true) });
     const f = db.files[sm[2] === "/rsig" ? p.recv?.sig : p.by?.sig]; if (!f) return send(res, 404, { error: "File not found." });
     res.writeHead(200, { ...baseHeaders, "Content-Type": f.mime, "Content-Length": f.size, "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; sandbox" });
-    return fs.createReadStream(path.join(DATA_DIR, "files", f.id)).pipe(res);
+    return fs.createReadStream(fileP(f.id)).pipe(res);
   }
   const rm = req.method === "GET" && /^\/api\/receipt\/([a-f0-9]{24})(?:\/sig\/([ra]))?$/.exec(url.pathname);
   if (rm) { // money receipt opened from its QR code: anyone with the link may see it
@@ -2805,7 +2831,7 @@ async function handleApi(req, res, url) {
     if (!rm[2]) return send(res, 200, { receipt: mrOut(r, true) });
     const f = db.files[(rm[2] === "r" ? r.received : r.approved)?.sig]; if (!f) return send(res, 404, { error: "File not found." });
     res.writeHead(200, { ...baseHeaders, "Content-Type": f.mime, "Content-Length": f.size, "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; sandbox" });
-    return fs.createReadStream(path.join(DATA_DIR, "files", f.id)).pipe(res);
+    return fs.createReadStream(fileP(f.id)).pipe(res);
   }
   const bm = req.method === "GET" && /^\/api\/(bhc|stamp)\/(letterhead|signature|seal)$/.exec(url.pathname);
   if (bm && !(bm[1] === "bhc" && bm[2] === "seal")) { // the BHC letter's pad and signature, the stamp's signature and seal: for the office only
@@ -2823,12 +2849,12 @@ async function handleApi(req, res, url) {
       const start = range[1] ? Number(range[1]) : Math.max(0, f.size - Number(range[2])), end = range[1] && range[2] ? Math.min(Number(range[2]), f.size - 1) : f.size - 1;
       if (start > end || start >= f.size) { res.writeHead(416, { "Content-Range": `bytes */${f.size}` }); return res.end(); }
       res.writeHead(206, { ...baseHeaders, "Content-Type": f.mime, "Content-Length": end - start + 1, "Content-Range": `bytes ${start}-${end}/${f.size}`, "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=300" });
-      return fs.createReadStream(path.join(DATA_DIR, "files", f.id), { start, end }).pipe(res);
+      return fs.createReadStream(fileP(f.id), { start, end }).pipe(res);
     }
     const inline = f.mime.startsWith("image/") || f.mime.startsWith("audio/") || url.searchParams.get("inline") === "1";
     res.writeHead(200, { ...baseHeaders, "Content-Type": f.mime, "Content-Length": f.size, "Cache-Control": f.public ? "public, max-age=86400" : "private, max-age=300",
       "Accept-Ranges": f.mime.startsWith("audio/") ? "bytes" : "none", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${f.name.replace(/"/g, "")}"`, "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
-    return fs.createReadStream(path.join(DATA_DIR, "files", f.id)).pipe(res);
+    return fs.createReadStream(fileP(f.id)).pipe(res);
   }
   if (req.method === "POST" && url.pathname === "/api/clientError") { // a page error seen in someone's browser, kept for fixing
     try { const b = JSON.parse(await readBody(req)); const L = db.clientErrors || (db.clientErrors = []); L.push({ at: now(), uid: u?.id || "", msg: String(b.msg || "").slice(0, 500), stack: String(b.stack || "").slice(0, 1500), url: String(b.url || "").slice(0, 300) }); if (L.length > 50) L.splice(0, L.length - 50); console.error("Client error:", b.msg); save(); } catch {}
@@ -2965,6 +2991,7 @@ function serveStatic(req, res, url) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (SH && req.url.startsWith("/api/")) { try { SH.refresh(); } catch (e) { console.warn("[shared] reload failed:", e.message); } }
   const url = new URL(req.url, "http://localhost");
   try {
     if (url.pathname.startsWith("/api/")) return await handleApi(req, res, url);
@@ -2983,6 +3010,7 @@ const server = http.createServer(async (req, res) => {
     return serveStatic(req, res, url);
   } catch (e) { console.error(e); if (!res.headersSent) send(res, 500, { error: "Server error." }); }
 });
+if (SH) { publishBrand(true); save(); }
 server.listen(PORT, HOST, () => console.log(`MAM & MAM portal running on http://${HOST}:${PORT} (data: ${DATA_DIR})`));
 export { server };
 
@@ -3234,7 +3262,7 @@ const mrSigner = u => { const m = u.memberId && db.team.find(x => x.id === u.mem
 const mrRefunds = r => db.office.entries.filter(e => e.mr?.rid === r.id && e.status !== "rejected");
 const mrOut = (r, pub) => {
   const sig = (s, k) => s ? { name: s.name, title: s.title, at: s.at, sigUrl: s.sig && db.files[s.sig] ? (pub ? `/api/receipt/${r.token}/sig/${k}` : `/api/files/${s.sig}`) : "" } : null;
-  const x = { id: r.id, no: r.no, accountId: r.accountId, payer: r.payer, agentId: r.agentId || null, amount: r.amount, method: r.method, channel: r.channel || "", paidTo: r.paidTo || "", personal: r.personal || null, balance: r.balance || null, mailed: r.mailed || null, ref: r.ref, purpose: r.purpose, note: r.note, date: r.date, created: r.created,
+  const x = { id: r.id, no: r.no, agency: r.agency || "", accountId: r.accountId, payer: r.payer, agentId: r.agentId || null, amount: r.amount, method: r.method, channel: r.channel || "", paidTo: r.paidTo || "", personal: r.personal || null, balance: r.balance || null, mailed: r.mailed || null, ref: r.ref, purpose: r.purpose, note: r.note, date: r.date, created: r.created,
     status: r.status, token: r.status === "approved" ? r.token : "", received: sig(r.received, "r"), approved: sig(r.approved, "a"), void: r.void || null, refunds: mrRefunds(r).map(e => ({ amount: e.amount, date: e.date, status: e.status || "accepted", method: e.method })) };
   if (pub) { delete x.accountId; delete x.id; delete x.mailed; delete x.agentId; delete x.paidTo; delete x.personal; if (x.payer) x.payer = { ...x.payer, email: x.payer.email ? x.payer.email.replace(/^(.).*(@.*)$/, "$1***$2") : "" }; }
   return x;
@@ -3670,7 +3698,7 @@ async function mailOffice(m, ag) { // a copy of the agent's mail to the office m
   const t = await getMailer(); if (!t) return false;
   try {
     const big = (m.files || []).reduce((n, f) => n + (f.size || 0), 0) > 15 * 1048576;
-    const files = big ? [] : (m.files || []).map(f => db.files[f.id] && { filename: db.files[f.id].name, path: path.join(DATA_DIR, "files", f.id) }).filter(Boolean);
+    const files = big ? [] : (m.files || []).map(f => db.files[f.id] && { filename: db.files[f.id].name, path: fileP(f.id) }).filter(Boolean);
     await t.sendMail({ from: `"${agentName(ag).replace(/"/g, "")} (agent)" <${mailFrom()}>`, to: OFFICE_EMAIL(), replyTo: ag.email || undefined, subject: `[Agent mail] ${m.subject}`,
       text: `${m.body}\n\n— ${agentName(ag)}${ag.email ? ` <${ag.email}>` : ""}, agent\n\nAnswer from the admin panel (Mail): ${ADMIN_HOST ? `https://${ADMIN_HOST}` : mainUrl()}/#dashboard/mail${big ? "\nThe attachments are in the admin panel (too large for email)." : ""}`, attachments: files });
     return true;
@@ -3679,7 +3707,7 @@ async function mailOffice(m, ag) { // a copy of the agent's mail to the office m
 async function mailEmail(m, ag) { // the agent also gets the office's mail by email, with the attachments
   const t = await getMailer(); if (!t || !ag?.email) return false;
   try {
-    const files = (m.files || []).map(f => db.files[f.id] && { filename: db.files[f.id].name, path: path.join(DATA_DIR, "files", f.id) }).filter(Boolean);
+    const files = (m.files || []).map(f => db.files[f.id] && { filename: db.files[f.id].name, path: fileP(f.id) }).filter(Boolean);
     const big = (m.files || []).reduce((n, f) => n + (f.size || 0), 0) > 15 * 1048576;
     await t.sendMail({ from: `"Mam & Mam Overseas Ltd." <${officeFrom()}>`, to: ag.email, subject: m.subject, replyTo: OFFICE_EMAIL(),
       text: `${m.body}\n\n— ${m.byName}, Mam & Mam Overseas Ltd. (RL 1217)\n\nReply from your agent panel: ${AGENT_HOST ? `https://${AGENT_HOST}` : mainUrl()}/#dashboard/mail${big ? "\nThe attachments are in your agent panel (too large for email)." : ""}`, attachments: big ? [] : files });
@@ -4315,7 +4343,7 @@ async function dropboxBackup() {
     // 1. office documents, each file once (again if it moved or was renamed)
     for (const x of db.docs.files) {
       const f = docsFolder(x.folder), p = `/Office documents/${(f ? folderPath(f) : ["Other"]).map(dbxName).join("/")}/${dbxName(x.ref.name)}`;
-      if (D.done[x.ref.id] === p) continue; const fp = path.join(DATA_DIR, "files", x.ref.id); if (!fs.existsSync(fp)) continue;
+      if (D.done[x.ref.id] === p) continue; const fp = fileP(x.ref.id); if (!fs.existsSync(fp)) continue;
       if (await put(p, fs.readFileSync(fp))) D.done[x.ref.id] = p;
     }
     // 2. Payments & receipts: every section as an Excel workbook laid out as the website shows it (the same lists, columns and
@@ -4335,7 +4363,7 @@ async function dropboxBackup() {
       if (typeof o.id === "string" && db.files[o.id] && !db.files[o.id].docs && !cardFiles.has(o.id)) refs.set(o.id, o); for (const v of Object.values(o)) if (v && typeof v === "object") walk(v); };
     [M, db.ledger, db.office, db.khata, db.dueReceipts, db.salary, db.statements, db.personal].forEach(walk);
     for (const [fid] of refs) { const f = db.files[fid], p = `${R}/Files/${fid}-${dbxName(f.name)}`; if (D.done[fid] === p) continue;
-      const fp = path.join(DATA_DIR, "files", fid); if (fs.existsSync(fp) && await put(p, fs.readFileSync(fp))) D.done[fid] = p; }
+      const fp = fileP(fid); if (fs.existsSync(fp) && await put(p, fs.readFileSync(fp))) D.done[fid] = p; }
     D.last = { at: now(), day, ok: !errs.length, n, msg: errs.length ? `${errs.length} file(s) failed: ${errs[0]}` : `${n} file(s) saved.` };
   } catch (e) { D.last = { at: now(), day: bdDay(), ok: false, n, msg: e.message }; }
   finally { dbxRunning = false; save(); if (!D.last?.ok) notifyAdmins(`Dropbox backup failed: ${D.last?.msg || ""}`, "users"); }
@@ -4807,7 +4835,7 @@ A["visa.read"] = async (d, u) => {
   must(can(u, "clearance") || can(u, "visa"), "You do not have permission for this.", 403); limit(u.id, "visaread", 300, 3600e3);
   if (d.country === "Kuwait") { // the Kuwait e-visa, a scan or a photo: the occupation and the sponsor (company) in Arabic, read by OCR
     let buf, mime;
-    if (d.id) { const p = db.passports.find(x => x.id === d.id), f = p?.visaCopy && db.files[p.visaCopy.id]; must(f, "This passport has no visa copy."); buf = fs.readFileSync(path.join(DATA_DIR, "files", f.id)); mime = f.mime; }
+    if (d.id) { const p = db.passports.find(x => x.id === d.id), f = p?.visaCopy && db.files[p.visaCopy.id]; must(f, "This passport has no visa copy."); buf = fs.readFileSync(fileP(f.id)); mime = f.mime; }
     else { const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || "")); must(m, "Choose the visa file."); mime = m[1]; buf = Buffer.from(m[2], "base64"); }
     must(buf.length < 25e6, "The file is too large.");
     must(await ocrReady(), "The server cannot read scanned pages yet: its reading tool (Tesseract) is still being installed. Try again in a few minutes.");
@@ -4823,7 +4851,7 @@ A["visa.read"] = async (d, u) => {
   if (d.id) { // the visa copy kept with a passport entry
     const p = db.passports.find(x => x.id === d.id), f = p?.visaCopy && db.files[p.visaCopy.id]; must(f, "This passport has no visa copy.");
     must(/pdf/i.test(f.mime), "The visa copy is a photo, so it cannot be read. Upload the visa PDF from MOI.");
-    buf = fs.readFileSync(path.join(DATA_DIR, "files", f.id));
+    buf = fs.readFileSync(fileP(f.id));
   } else {
     const m = /^data:([^;,]+);base64,(.+)$/.exec(String(d.data || ""));
     must(m, "Choose the visa file."); must(/pdf/i.test(m[1]), "Upload the visa PDF — a photo cannot be read.");

@@ -1,9 +1,17 @@
 // Money receipts: drawn on a canvas (A5 landscape, 1600 × 1131 px) and saved as PNG, PDF or Excel (.xlsx).
 // PDF and Excel files are written here directly, with no extra libraries.
 import { drawQR } from "./qr.js";
+import { store } from "./store.js";
 
 const W = 1600, H = 1131;
-const GREEN = "#006a4e", DEEP = "#004d38", RED = "#d01c32", INK = "#14231d", MUTED = "#5b6b64", LINE = "#cfdad5", TINT = "#eef6f2";
+let GREEN = "#006a4e", DEEP = "#004d38", RED = "#d01c32", INK = "#14231d", MUTED = "#5b6b64", LINE = "#cfdad5", TINT = "#eef6f2";
+/* colours of each agency: a receipt keeps the colours of the agency that issued it, whichever program draws it */
+const PAL = {
+  aho: ["#0e7d8b", "#0b5f68", "#d9822b", "#10222b", "#5f7680", "#cddde2", "#eaf5f7"],
+  mam: ["#006a4e", "#004d38", "#d01c32", "#14231d", "#5b6b64", "#cfdad5", "#eef6f2"],
+};
+function usePal(ag) { const p = PAL[ag]; if (p) [GREEN, DEEP, RED, INK, MUTED, LINE, TINT] = p; }
+
 const F = "Inter, 'Noto Sans Bengali', 'Noto Kufi Arabic', Hind, Arial, sans-serif";
 export const TAGLINE = "Government Licensed Recruiting Agency • Recruiting Licence Number: RL1217";
 export const OFFICE = { name: "MAM & MAM OVERSEAS LTD.", site: "www.mamandmam.bd", email: "info@mamandmam.bd", licence: "RL 1217" };
@@ -49,12 +57,20 @@ async function fontsReady() {
   await Promise.race([Promise.all(["800 40px Inter", "700 30px Inter", "500 30px Inter", "600 30px 'Noto Sans Bengali'"].map(f => document.fonts.load(f, "MAM বাংলা").catch(() => null))), new Promise(r => setTimeout(r, 2000))]);
 }
 
-export const receiptUrl = r => r.token ? `${(window.__SITE__?.main || location.origin).replace(/\/$/, "")}/r/${r.token}` : "";
+/** the agency that made a record (shared back office of MAM and AL-HAQQ): name, licence, contacts, logo, website */
+export function brandOf(rec, settings = {}) {
+  const S = store.S || {}, own = S.agency || "mam", ag = rec?.agency || S.defaultAgency || own, b = ag !== own && S.brands?.[ag];
+  usePal(b ? ag : own);
+  if (!b) return { name: OFFICE.name, tagline: TAGLINE, site: OFFICE.site, email: settings.email || OFFICE.email, address: settings.address || "", phone: settings.phone || "", logo: "/brand/logo-w320.webp?v=2", base: window.__SITE__?.main || location.origin };
+  return { name: b.name, tagline: b.tagline, site: b.site, email: b.email, address: b.address || "", phone: b.phone || "", logo: b.logo, base: b.verify };
+}
+export const receiptUrl = r => r.token ? `${brandOf(r).base.replace(/\/$/, "")}/r/${r.token}` : "";
 /** Draw receipt `r` (from the server) with the office details in `settings`. Returns a canvas. */
 export async function drawReceipt(r, settings = {}) {
+  const B = brandOf(r, settings);
   await fontsReady();
   const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
-  const [logo, sigR, sigA] = await Promise.all([loadImg("/brand/logo-w320.webp?v=2"), r.received?.sigUrl ? loadImg(r.received.sigUrl) : null, r.approved?.sigUrl ? loadImg(r.approved.sigUrl) : null]);
+  const [logo, sigR, sigA] = await Promise.all([loadImg(B.logo), r.received?.sigUrl ? loadImg(r.received.sigUrl) : null, r.approved?.sigUrl ? loadImg(r.approved.sigUrl) : null]);
   g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
 
   // faint logo behind the details
@@ -67,12 +83,12 @@ export async function drawReceipt(r, settings = {}) {
   rr(g, 56, 40, 236, 150, 22); g.fillStyle = "#fff"; g.fill();
   if (logo) { const lh = 136, lw = Math.min(222, lh * logo.width / logo.height); g.drawImage(logo, 56 + (236 - lw) / 2, 47, lw, lh); }
   g.fillStyle = "#fff"; g.textAlign = "left";
-  fitFont(g, OFFICE.name, 820, 52, 800); g.fillText(OFFICE.name, 326, 98);
-  fitFont(g, TAGLINE, 870, 25, 500); g.globalAlpha = .93; g.fillText(TAGLINE, 326, 138); g.globalAlpha = 1;
+  fitFont(g, B.name, 820, 52, 800); g.fillText(B.name, 326, 98);
+  fitFont(g, B.tagline, 870, 25, 500); g.globalAlpha = .93; g.fillText(B.tagline, 326, 138); g.globalAlpha = 1;
   g.font = `500 21px ${F}`; g.globalAlpha = .85;
-  const contact = [settings.address, settings.phone].filter(Boolean).join("  ·  ");
+  const contact = [B.address, B.phone].filter(Boolean).join("  ·  ");
   if (contact) g.fillText(clip(g, contact, 880), 326, 174);
-  g.fillText(`${OFFICE.site}  ·  ${settings.email || OFFICE.email}`, 326, 204); g.globalAlpha = 1;
+  g.fillText(`${B.site}  ·  ${B.email}`, 326, 204); g.globalAlpha = 1;
   // title pill
   rr(g, W - 376, 78, 320, 74, 37); g.fillStyle = "#fff"; g.fill();
   g.fillStyle = RED; g.textAlign = "center"; g.font = `800 32px ${F}`; g.fillText(r.kind === "due" ? "DUE RECEIPT" : "MONEY RECEIPT", W - 216, 127);
@@ -137,7 +153,7 @@ export async function drawReceipt(r, settings = {}) {
   // footer
   g.fillStyle = GREEN; g.fillRect(0, H - 44, W, 44);
   g.fillStyle = "#fff"; g.textAlign = "center"; g.font = `500 19px ${F}`;
-  g.fillText(r.kind === "due" ? `Due receipt · not a payment · ${OFFICE.name} · ${OFFICE.site}` : `Computer generated receipt · ${OFFICE.name} · ${OFFICE.site}`, W / 2, H - 15);
+  g.fillText(r.kind === "due" ? `Due receipt · not a payment · ${B.name} · ${B.site}` : `Computer generated receipt · ${B.name} · ${B.site}`, W / 2, H - 15);
 
   const stamp = r.void ? ["CANCELLED", RED] : r.status !== "approved" ? ["NOT APPROVED YET", "#c98e1e"] : null;
   if (stamp) {
@@ -228,9 +244,10 @@ export function xlsx(sheetName, rows, widths = [], filename = "export.xlsx") { s
 
 const signer = s => s ? s.name + (s.title ? `, ${s.title}` : "") : "";
 export function receiptXlsx(r, settings = {}) {
+  const B = brandOf(r, settings);
   const p = r.payer || {};
   xlsx(r.no, [
-    [{ v: OFFICE.name, s: 3 }], [TAGLINE], [[settings.address, settings.phone, OFFICE.site].filter(Boolean).join(" · ")], [],
+    [{ v: B.name, s: 3 }], [B.tagline], [[B.address, B.phone, B.site].filter(Boolean).join(" · ")], [],
     [{ v: "MONEY RECEIPT", s: 3 }], [{ v: "Receipt No.", s: 1 }, r.no], [{ v: "Date", s: 1 }, rDate(r.date)], [],
     [{ v: "Received with thanks from", s: 1 }, p.name], [{ v: "Passport No.", s: 1 }, p.passport], [{ v: "Mobile", s: 1 }, p.mobile], [{ v: "Email", s: 1 }, p.email], [{ v: "Agent", s: 1 }, p.agent], [],
     [{ v: "Purpose of payment", s: 1 }, r.purpose], [{ v: "Payment method", s: 1 }, r.method], [{ v: r.method === "Mobile banking" ? "Mobile banking service" : "Bank", s: 1 }, r.channel], [{ v: "Transaction / Ref No.", s: 1 }, r.ref],
@@ -253,22 +270,23 @@ export function receiptsSheet(list, title = "Money receipts") {
 }
 
 /* ---------------- salary payment receipt (A5 landscape, like the money receipt) ---------------- */
-export const salaryUrl = p => (p.token ? `${(window.__SITE__?.main || location.origin).replace(/\/$/, "")}/s/${p.token}` : "");
+export const salaryUrl = p => (p.token ? `${brandOf(p).base.replace(/\/$/, "")}/s/${p.token}` : "");
 export const monthName = m => { const [y, mo] = String(m || "").split("-"); return y && mo ? new Date(Date.UTC(+y, +mo - 1, 1)).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : ""; };
 export async function drawSalary(p, settings = {}) {
+  const B = brandOf(p, settings);
   await fontsReady();
   const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
-  const [logo, sig, rsig] = await Promise.all([loadImg("/brand/logo-w320.webp?v=2"), p.by?.sigUrl ? loadImg(p.by.sigUrl) : null, p.recv?.sigUrl ? loadImg(p.recv.sigUrl) : null]);
+  const [logo, sig, rsig] = await Promise.all([loadImg(B.logo), p.by?.sigUrl ? loadImg(p.by.sigUrl) : null, p.recv?.sigUrl ? loadImg(p.recv.sigUrl) : null]);
   g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
   if (logo) { g.globalAlpha = .05; const lw = 640, lh = lw * logo.height / logo.width; g.drawImage(logo, (W - lw) / 2, 330 + (560 - lh) / 2, lw, lh); g.globalAlpha = 1; }
   const hb = g.createLinearGradient(0, 0, W, 230); hb.addColorStop(0, GREEN); hb.addColorStop(1, DEEP); g.fillStyle = hb; g.fillRect(0, 0, W, 230);
   g.fillStyle = RED; g.fillRect(0, 230, W, 8);
   rr(g, 56, 40, 236, 150, 22); g.fillStyle = "#fff"; g.fill();
   if (logo) { const lh = 136, lw = Math.min(222, lh * logo.width / logo.height); g.drawImage(logo, 56 + (236 - lw) / 2, 47, lw, lh); }
-  g.fillStyle = "#fff"; g.textAlign = "left"; fitFont(g, OFFICE.name, 760, 52, 800); g.fillText(OFFICE.name, 326, 98);
-  fitFont(g, TAGLINE, 800, 25, 500); g.globalAlpha = .93; g.fillText(TAGLINE, 326, 138);
-  g.font = `500 21px ${F}`; g.globalAlpha = .85; const contact = [settings.address, settings.phone].filter(Boolean).join("  ·  "); if (contact) g.fillText(clip(g, contact, 800), 326, 174);
-  g.fillText(`${OFFICE.site}  ·  ${settings.email || OFFICE.email}`, 326, 204); g.globalAlpha = 1;
+  g.fillStyle = "#fff"; g.textAlign = "left"; fitFont(g, B.name, 760, 52, 800); g.fillText(B.name, 326, 98);
+  fitFont(g, B.tagline, 800, 25, 500); g.globalAlpha = .93; g.fillText(B.tagline, 326, 138);
+  g.font = `500 21px ${F}`; g.globalAlpha = .85; const contact = [B.address, B.phone].filter(Boolean).join("  ·  "); if (contact) g.fillText(clip(g, contact, 800), 326, 174);
+  g.fillText(`${B.site}  ·  ${B.email}`, 326, 204); g.globalAlpha = 1;
   rr(g, W - 420, 78, 364, 74, 37); g.fillStyle = "#fff"; g.fill(); g.fillStyle = RED; g.textAlign = "center"; g.font = `800 28px ${F}`; g.fillText("SALARY RECEIPT", W - 238, 126);
   // number, month, date
   g.textAlign = "left"; g.fillStyle = MUTED; g.font = `600 22px ${F}`; g.fillText("Receipt No.", 70, 300); g.fillStyle = INK; g.font = `800 34px ${F}`; g.fillText(p.no, 70, 342);
@@ -326,7 +344,7 @@ export async function drawSalary(p, settings = {}) {
   };
   sigLine(L, p.status === "received" ? "Received by" : "Received by (not confirmed yet)", p.name, p.status === "received" ? rsig : null); sigLine(W - 70 - 380, "Authorized signature", p.by ? p.by.name + (p.by.title ? ", " + p.by.title : "") : "", sig);
   g.fillStyle = GREEN; g.fillRect(0, H - 44, W, 44); g.fillStyle = "#fff"; g.textAlign = "center"; g.font = `500 19px ${F}`;
-  g.fillText(`Computer generated salary receipt · ${OFFICE.name} · ${OFFICE.site}`, W / 2, H - 15);
+  g.fillText(`Computer generated salary receipt · ${B.name} · ${B.site}`, W / 2, H - 15);
   const stamp = p.void ? ["CANCELLED", RED, 96] : p.status === "problem" ? ["NOT RECEIVED", RED, 80] : p.status !== "received" ? ["NOT CONFIRMED YET", "#c98e1e", 70] : null;
   if (stamp) { g.save(); g.translate(W / 2, 600); g.rotate(-0.22); g.globalAlpha = .85; g.font = `800 ${stamp[2]}px ${F}`; const tw = g.measureText(stamp[0]).width + 110; g.strokeStyle = stamp[1]; g.lineWidth = 10; rr(g, -tw / 2, -80, tw, 160, 24); g.stroke(); g.fillStyle = stamp[1]; g.textAlign = "center"; g.fillText(stamp[0], 0, stamp[2] * 0.36); g.restore(); }
   return c;

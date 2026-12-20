@@ -1,7 +1,7 @@
 // Payment history (statement of account): Date · Details · Rate · Debit · Credit · Balance, with a running balance.
 // Used for agents (their agent account) and for payers in Money receipts. Saved as PDF (A4) or Excel.
 import { drawQR } from "./qr.js";
-import { TAGLINE, OFFICE, xlsx, pdfFromCanvases, saveBlob, loadImg, rr, fitFont, clip, fontsReady, FONT as F, GREEN, DEEP, RED, INK, MUTED, LINE, TINT } from "./receipt.js";
+import { TAGLINE, OFFICE, brandOf, xlsx, pdfFromCanvases, saveBlob, loadImg, rr, fitFont, clip, fontsReady, FONT as F, GREEN, DEEP, RED, INK, MUTED, LINE, TINT } from "./receipt.js";
 
 const localDay = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 export const sdate = d => { if (!d) return ""; const [y, m, dd] = d.slice(0, 10).split("-"); return `${dd}-${m}-${y.slice(2)}`; };
@@ -60,7 +60,8 @@ const isBad = (b, cash) => (cash ? b < 0 : b > 0); // red: money owed to the off
 const PW = 1240, PH = 1754, M = 40;
 const COLS = [["Date", 112, "l"], ["Details", 452, "l"], ["Rate", 142, "l"], ["Debit", 148, "r"], ["Credit", 148, "r"], ["Balance", 158, "r"]];
 export async function statementCanvases(st) {
-  await fontsReady(); const logo = await loadImg("/brand/logo-w320.webp?v=2");
+  const B = brandOf(st);
+  await fontsReady(); const logo = await loadImg(B.logo);
   const { rows, debit, credit, balance } = st.calc;
   const RH = 36, LH = 21; // a row of one line; each more line of a long detail adds LH
   // long details (and a long rate) go on more lines instead of being cut: each row's lines and height, then the pages
@@ -82,8 +83,8 @@ export async function statementCanvases(st) {
     if (pi === 0) {
       const hb = g.createLinearGradient(0, 0, PW, 180); hb.addColorStop(0, GREEN); hb.addColorStop(1, DEEP); g.fillStyle = hb; g.fillRect(0, 0, PW, 180); g.fillStyle = RED; g.fillRect(0, 180, PW, 6);
       rr(g, M, 28, 190, 124, 18); g.fillStyle = "#fff"; g.fill(); if (logo) { const lh = 112, lw = Math.min(178, lh * logo.width / logo.height); g.drawImage(logo, M + (190 - lw) / 2, 34, lw, lh); }
-      g.fillStyle = "#fff"; g.textAlign = "left"; fitFont(g, OFFICE.name, 640, 40, 800); g.fillText(OFFICE.name, 262, 78);
-      fitFont(g, TAGLINE, 660, 19, 500); g.globalAlpha = .93; g.fillText(TAGLINE, 262, 112); g.font = `500 17px ${F}`; g.globalAlpha = .85; g.fillText(`${OFFICE.site}  ·  ${OFFICE.email}`, 262, 144); g.globalAlpha = 1;
+      g.fillStyle = "#fff"; g.textAlign = "left"; fitFont(g, B.name, 640, 40, 800); g.fillText(B.name, 262, 78);
+      fitFont(g, B.tagline, 660, 19, 500); g.globalAlpha = .93; g.fillText(B.tagline, 262, 112); g.font = `500 17px ${F}`; g.globalAlpha = .85; g.fillText(`${B.site}  ·  ${B.email}`, 262, 144); g.globalAlpha = 1;
       rr(g, PW - M - 230, 62, 230, 56, 28); g.fillStyle = "#fff"; g.fill(); g.fillStyle = RED; g.textAlign = "center"; g.font = `800 21px ${F}`; g.fillText(st.kind || "PAYMENT HISTORY", PW - M - 115, 98);
       g.textAlign = "left"; g.fillStyle = MUTED; g.font = `600 18px ${F}`; g.fillText(st.label || "Statement of", M, 232);
       const tw = st.qrUrl ? 600 : 700;
@@ -102,7 +103,7 @@ export async function statementCanvases(st) {
         g.textAlign = "left"; g.fillStyle = MUTED; g.font = `600 17px ${F}`; g.fillText(l + " (BDT)", x + 18, 362); g.fillStyle = col; g.font = `800 28px ${F}`; g.fillText(v, x + 18, 400); });
       y = 446;
     } else {
-      g.fillStyle = GREEN; g.fillRect(0, 0, PW, 8); g.textAlign = "left"; g.fillStyle = INK; g.font = `700 20px ${F}`; g.fillText(clip(g, `${OFFICE.name} · ${st.title}`, PW - 2 * M - 200), M, 56);
+      g.fillStyle = GREEN; g.fillRect(0, 0, PW, 8); g.textAlign = "left"; g.fillStyle = INK; g.font = `700 20px ${F}`; g.fillText(clip(g, `${B.name} · ${st.title}`, PW - 2 * M - 200), M, 56);
       g.textAlign = "right"; g.fillStyle = MUTED; g.font = `500 17px ${F}`; g.fillText(`Page ${pi + 1} of ${pages.length}`, PW - M, 56); y = 84;
     }
     // table header
@@ -137,7 +138,7 @@ export async function statementCanvases(st) {
       g.fillStyle = st.plain ? INK : isBad(balance, st.cash) ? RED : GREEN; g.fillText(st.cash || st.plain ? amt(balance) : `${amt(Math.abs(balance))} ${balance > 0 ? "Due" : balance < 0 ? "Adv." : ""}`.trim(), PW - M - 10, y + 26);
     }
     g.fillStyle = GREEN; g.fillRect(0, PH - 40, PW, 40); g.fillStyle = "#fff"; g.textAlign = "center"; g.font = `500 16px ${F}`;
-    g.fillText(`Computer generated statement · ${OFFICE.name} · ${OFFICE.site} · Page ${pi + 1} of ${pages.length}`, PW / 2, PH - 14);
+    g.fillText(`Computer generated statement · ${B.name} · ${B.site} · Page ${pi + 1} of ${pages.length}`, PW / 2, PH - 14);
     return c;
   });
   return canvases;
@@ -154,9 +155,10 @@ const fileName = st => `payment-history-${String(st.title).replace(/[^\w]+/g, "-
 
 export function statementXlsx(st) { const sh = statementSheet(st); xlsx(sh.name, sh.rows, sh.widths, `${fileName(st)}.xlsx`); }
 export function statementSheet(st, name = "Payment history") {
+  const B = brandOf(st);
   const { rows, debit, credit, balance } = st.calc;
   return { name, rows: [
-    [{ v: OFFICE.name, s: 3 }], [TAGLINE], [], [{ v: `${st.kind || "Payment history"}: ${st.title}`, s: 1 }], st.sub ? [st.sub] : [],
+    [{ v: B.name, s: 3 }], [B.tagline], [], [{ v: `${st.kind || "Payment history"}: ${st.title}`, s: 1 }], st.sub ? [st.sub] : [],
     [`Period: ${st.from ? sdate(st.from) : "start"} to ${sdate(st.to || localDay())}`], [],
     ["DATE", "Details", st.rateHead || "RATE", st.heads?.[0] || "Debit", st.heads?.[1] || "Credit", "Balance"].map(v => ({ v, s: 1 })),
     ...rows.map(r => [sdate(r.date) + (st.times && r.at && !r.opening ? " " + stime(r.at) : ""), r.details + (r.pending ? " (pending)" : ""), r.rate, r.debit ? { v: r.debit, s: 2 } : "", r.credit ? { v: r.credit, s: 2 } : "", r.balance == null ? "" : { v: r.balance, s: 2 }]),
