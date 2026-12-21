@@ -2,7 +2,7 @@
 // Workers are added by passport number (details from RAIMS Pre EC Check, or typed), each with the work permit number,
 // the company and the agent; the letter is made as a PDF and kept with the day it was mailed.
 import React from "react";
-import { LuMail, LuPlus, LuX, LuSearch, LuShieldCheck, LuRefreshCw, LuFileDown, LuEye, LuSend, LuSettings, LuChevronDown, LuChevronRight, LuTrash2, LuUpload, LuFileSpreadsheet, LuPencil, LuSave, LuFileText, LuPaperclip, LuCheck } from "react-icons/lu";
+import { LuMail, LuPlus, LuX, LuSearch, LuShieldCheck, LuRefreshCw, LuFileDown, LuEye, LuSend, LuSettings, LuChevronDown, LuChevronRight, LuTrash2, LuUpload, LuFileSpreadsheet, LuPencil, LuSave, LuFileText, LuPaperclip, LuCheck, LuListPlus } from "react-icons/lu";
 import { store, fdate } from "../store.js";
 import { act, toast, confirmBox, readUpload, readAsDataUrl } from "../actions.js";
 import { canvasPdf } from "../contract.js";
@@ -55,17 +55,31 @@ function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter alrea
     else if (r) toast(r.note || "Type the workers below."); };
   const ags = agentsList();
   const set = (k, x) => setRows(rs => rs.map(r => r.k === k ? { ...r, ...x } : r));
-  const pre = async r => { // the worker's details from RAIMS Pre EC Check
+  const pre = async (r, many = false) => { // the worker's details from RAIMS Pre EC Check
     const pp = r.passport.replace(/\s+/g, "").toUpperCase(); if (pp.length < 6) return;
-    if (rows.some(x => x.k !== r.k && x.passport.replace(/\s+/g, "").toUpperCase() === pp)) return toast(`Passport ${pp} is in the list already.`);
+    if (!many && rows.some(x => x.k !== r.k && x.passport.replace(/\s+/g, "").toUpperCase() === pp)) return toast(`Passport ${pp} is in the list already.`);
     set(r.k, { pre: "…" });
     const x = await act("raims.preEc", { passport: pp, returnee: "no" }, { quiet: true });
     if (x?.ok && x.entry?.name) set(r.k, { passport: pp, name: x.entry.name, bmet: x.entry.bmet || null, pre: "found" });
     else set(r.k, { passport: pp, bmet: null, pre: "none" });
   };
+  // many workers at once (up to 100 in one letter): passport numbers pasted, one per line or with spaces / commas; each is looked up in Pre EC
+  const MAX = 100, [bulk, setBulk] = React.useState(null);
+  const addMany = async () => {
+    const have = new Set(rows.map(r => r.passport.replace(/\s+/g, "").toUpperCase()).filter(Boolean));
+    const L = [...new Set(String(bulk || "").toUpperCase().split(/[\s,;]+/).map(x => x.replace(/[^A-Z0-9]/g, "")).filter(x => /^[A-Z]{1,2}\d{7,8}$/.test(x) && !have.has(x)))];
+    if (!L.length) return toast("No new passport number found. Write them one per line, like A01234567.");
+    const keep = rows.filter(r => r.passport.trim() || r.name.trim() || r.wp.trim()), room = MAX - keep.length;
+    if (room <= 0) return toast(`A letter holds up to ${MAX} workers.`);
+    const co = keep[keep.length - 1]?.company, add = L.slice(0, room).map(pp => ({ ...newRow(co), passport: pp }));
+    setRows([...keep, ...add]); setBulk(null);
+    if (L.length > room) toast(`Only ${room} added: a letter holds up to ${MAX} workers.`); else toast(`${add.length} passports added. Their names come from Pre EC one by one.`);
+    if (store.S.raimsReady) for (const r of add) await pre(r, true);
+  };
   const ready = rows.filter(r => r.passport.trim() || r.name.trim() || r.wp.trim());
   const check = () => {
     if (!ready.length) { toast("Add at least one worker."); return false; }
+    if (ready.length > MAX) { toast(`A letter holds up to ${MAX} workers: remove ${ready.length - MAX}.`); return false; }
     for (const r of ready) {
       if (r.passport.replace(/\s+/g, "").length < 6) { toast("Check the passport number."); return false; }
       if (r.name.trim().length < 2) { toast(`Enter the name for passport ${r.passport}.`); return false; }
@@ -109,6 +123,12 @@ function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter alrea
       <p className="muted small">The workers are read from a Word or PDF letter. Check each row, add the Agent / Ref. by hand, then Save to list. The work permit number and company may stay empty when the letter has none.</p></div>}
     <div className="row between"><b>{edit ? `Correct letter ${edit.no}` : up ? "Old letter" : "New letter"}</b><label className="row6 small">Date <input type="date" value={date} onChange={e => setDate(e.target.value || today())} /></label></div>
     <p className="muted small">Type the passport number: the name comes from RAIMS Pre EC Check. When it is not there yet, type the name; the details show in the list below once RAIMS has them.</p>
+    {bulk != null && <div className="bhc-bulk">
+      <b className="small">Add many passports (up to {MAX - ready.length} more)</b>
+      <textarea rows={6} value={bulk} onChange={e => setBulk(e.target.value)} placeholder={"A01234567\nA07654321\nB01122334"} autoFocus />
+      <p className="muted small">Paste or type the passport numbers, one per line (or with spaces / commas). Each one is added as a row in this order; the name comes from RAIMS Pre EC Check. Add the work permit and company after.</p>
+      <div className="row6"><button type="button" className="btn sm pri" onClick={addMany}><LuPlus /> Add to the letter</button><button type="button" className="btn sm link" onClick={() => setBulk(null)}>Cancel</button></div>
+    </div>}
     <div className="bhc-rows">
       {rows.map((r, i) => <div key={r.k} className="bhc-row">
         <span className="bhc-sl">{i + 1}.</span>
@@ -123,9 +143,10 @@ function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter alrea
       </div>)}
     </div>
     <div className="row6 wrap mt10">
-      <button type="button" className="btn sm" onClick={() => setRows(rs => [...rs, newRow(rs[rs.length - 1]?.company)])}><LuPlus /> Add worker</button>
+      <button type="button" className="btn sm" disabled={rows.length >= MAX} onClick={() => setRows(rs => [...rs, newRow(rs[rs.length - 1]?.company)])}><LuPlus /> Add worker</button>
+      <button type="button" className="btn sm" disabled={ready.length >= MAX} onClick={() => setBulk(b => (b == null ? "" : null))}><LuListPlus /> Add many passports</button>
       <span className="grow" />
-      <span className="muted small">{`${ready.length} workers`}</span>
+      <span className={`small ${ready.length > MAX ? "bhc-warn" : "muted"}`}>{`${ready.length} / ${MAX} workers`}</span>
       {!up && <><button type="button" className="btn sm" disabled={!!busy} onClick={preview}><LuEye /> {busy === "preview" ? "…" : "Preview"}</button>
       <button type="button" className="btn sm" disabled={!!busy} onClick={download}><LuFileDown /> {busy === "pdf" ? "…" : "Generate letter (PDF)"}</button>
       <button type="button" className="btn sm" disabled={!!busy} onClick={word}><LuFileText /> {busy === "word" ? "…" : "Word (.docx)"}</button>

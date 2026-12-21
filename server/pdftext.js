@@ -74,7 +74,7 @@ export function pdfLines(buf) {
       for (const x of strs) { if (typeof x === "number") { if (x < -200) t += " "; adv -= x / 1000; continue; }
         if (font.two) for (let i = 0; i + 1 < x.length; i += 2) { const c = (x.charCodeAt(i) << 8) | x.charCodeAt(i + 1); t += font.map?.get(c) ?? ""; adv += gw(c); }
         else for (const ch of x) { t += font.map?.get(ch.charCodeAt(0)) ?? ch; adv += gw(ch.charCodeAt(0)); } }
-      const m = mul(tm, ctm), sc = Math.hypot(m[0], m[1]) || 1; if (t.trim()) runs.push({ x: m[4], y: m[5], t, h: size * Math.abs(m[3] || m[0] || 1), w: adv * size * sc, em: size * sc }); };
+      const m = mul(tm, ctm), sc = Math.hypot(m[0], m[1]) || 1; if (t.trim()) runs.push({ x: m[4], y: m[5] - PG * 1e5, t, h: size * Math.abs(m[3] || m[0] || 1), w: adv * size * sc, em: size * sc }); };
     for (const k of T) {
       if (k.op === undefined || k.op === "[" || k.op === "]") { if (k.op === "[") args.push("["); else if (k.op === "]") { const a = []; while (args.length && args[args.length - 1] !== "[") a.unshift(args.pop()); args.pop(); args.push(a); } else args.push(k.v ?? k.s ?? k.n); continue; }
       const op = k.op, A = args; args = [];
@@ -91,8 +91,15 @@ export function pdfLines(buf) {
       else if (op === "Do") { const xo = O.get(fonts.__xo?.[A[0]]); if (xo?.data && /\/Form/.test(xo.dict)) run(xo.data.toString("latin1"), { ...fonts, ...resFonts(xo.dict) }, ctm); }
     }
   }
-  for (const [, o] of O) {
-    if (!/\/Type\s*\/Page\b/.test(o.dict)) continue;
+  // the pages in the document's order (the page tree), not the order of the objects in the file
+  const kids = d => { const m = /\/Kids\s*\[([^\]]*)\]/.exec(d); return m ? [...m[1].matchAll(/(\d+)\s+0\s+R/g)].map(x => +x[1]) : []; };
+  const order = [], seenP = new Set(), walk = n => { if (seenP.has(n)) return; seenP.add(n); const o = O.get(n); if (!o) return;
+    if (/\/Type\s*\/Pages\b/.test(o.dict)) kids(o.dict).forEach(walk); else if (/\/Type\s*\/Page\b/.test(o.dict)) order.push(o); };
+  for (const [, o] of O) if (/\/Type\s*\/Catalog\b/.test(o.dict)) { const pr = ref(o.dict, "Pages"); if (pr) walk(pr); }
+  const PAGES = order.length ? order : [...O.values()].filter(o => /\/Type\s*\/Page\b/.test(o.dict));
+  let PG = -1;
+  for (const o of PAGES) {
+    PG++;
     let resDict = o.dict; const rr = ref(o.dict, "Resources"); if (rr) resDict = O.get(rr)?.dict || "";
     const fonts = resFonts(resDict), xo = /\/XObject\s*<<([\s\S]*?)>>/.exec(resDict); fonts.__xo = {}; if (xo) for (const [, n, r] of xo[1].matchAll(/\/([^\s\/]+)\s+(\d+)\s+0\s+R/g)) fonts.__xo[n] = +r;
     const cs = /\/Contents\s*(\[[^\]]*\]|\d+\s+0\s+R)/.exec(o.dict); if (!cs) continue;

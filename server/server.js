@@ -4989,24 +4989,33 @@ function bhcParse(buf) {
       const cells = (tr.match(/<w:tc>[\s\S]*?<\/w:tc>/g) || []).map(c => txt(c).replace(/\s*\n\s*/g, " ").trim());
       const pi = cells.findIndex(c => PP_RE.test(c.toUpperCase().replace(/\s+/g, ""))); if (pi < 0) continue;
       const passport = PP_RE.exec(cells[pi].toUpperCase().replace(/\s+/g, ""))[1];
+      const sl = +((/^\s*(\d{1,3})\s*[.)]?\s*$/.exec(cells[0] || "") || /^\s*(\d{1,3})\s*[.)]\s/.exec(cells[pi - 1] || "") || [])[1] || 0);
       const name = (cells[pi - 1] || "").replace(/^\d+\.?\s*/, "").trim(), wp = (cells[pi + 1] || "").replace(/\s+/g, "").toUpperCase();
       const rest = cells.slice(pi + 2).join(" "); if (/Company\s*:/i.test(rest)) co = coOf(rest); else if (rest.trim() && !co) co = { name: rest.trim(), address: "", email: "", phone: "" };
-      rows.push({ passport, name, wp: /^[A-Z0-9\-\/]{4,}$/.test(wp) ? wp : "", company: co || { name: "", address: "", email: "", phone: "" } });
+      rows.push({ sl, at: rows.length, passport, name, wp: /^[A-Z0-9\-\/]{4,}$/.test(wp) ? wp : "", company: co || { name: "", address: "", email: "", phone: "" } });
     }
   } else if (/^%PDF/.test(buf.subarray(0, 5).toString("latin1"))) {
     let lines = []; try { lines = pdfTextLines(buf); } catch { throw new Fail("This PDF could not be read. Type the workers below."); }
     let co = null;
+    let prev = "";
     for (const t of lines) { dm(t);
-      const m = PP_RE.exec(t); if (!m) { if (/Company\s*:/i.test(t)) co = coOf(t); continue; }
-      const before = t.slice(0, m.index).replace(/^\s*\d+\.?\s*/, "").trim(), after = t.slice(m.index + m[1].length).trim().split(/\s+/);
+      const m = PP_RE.exec(t); if (!m) { if (/Company\s*:/i.test(t)) co = coOf(t); prev = t; continue; }
+      const head = t.slice(0, m.index), sm = /^\s*(\d{1,3})\s*[.)]?\s/.exec(head + " "), sl = sm ? +sm[1] : 0;
+      let before = head.replace(/^\s*\d+\s*[.)]?\s*/, "").trim();
+      // a long name may be on the line above (the table cell wrapped)
+      if (!before && prev && /^[A-Z][A-Z .'-]{2,}$/i.test(prev.trim()) && !/Name|Passport|Visa|Company|SL\b/i.test(prev)) before = prev.trim();
+      prev = "";
+      const after = t.slice(m.index + m[1].length).trim().split(/\s+/);
       const wp = /^[A-Z0-9\-\/]{4,}$/.test(after[0] || "") ? after[0] : "";
       const rest = after.slice(wp ? 1 : 0).join(" "); if (/Company\s*:/i.test(rest)) co = coOf(rest);
-      rows.push({ passport: m[1], name: before, wp, company: co || { name: "", address: "", email: "", phone: "" } });
+      rows.push({ sl, at: rows.length, passport: m[1], name: before, wp, company: co || { name: "", address: "", email: "", phone: "" } });
     }
   } else return { rows: [], date: "", note: "A picture cannot be read. Type the workers below." };
   // a company written in the middle of its rows (PDF): the rows above it, still without one, take it too
   for (let i = rows.length - 2; i >= 0; i--) if (!rows[i].company.name && rows[i + 1].company.name) rows[i].company = { ...rows[i + 1].company };
-  const seen = new Set(), out = rows.filter(r => !seen.has(r.passport) && seen.add(r.passport));
+  // in the letter's own order: by its SL numbers when the rows have them, else as they stand on the pages
+  if (rows.filter(r => r.sl).length >= rows.length * 0.6) rows.sort((a, b) => (a.sl || 1e9) - (b.sl || 1e9) || a.at - b.at);
+  const seen = new Set(), out = rows.filter(r => !seen.has(r.passport) && seen.add(r.passport)).slice(0, 100).map(({ sl, at, ...r }) => r);
   return { rows: out, date, note: out.length ? "" : "No worker was found in this file. Type the workers below." };
 }
 let bhcFilling = false;
@@ -5035,7 +5044,7 @@ A["bhc"] = async (d, u) => {
   if (d.op === "company") { const co = bhcCo(d.company); must(co.name, "Enter the company name."); const i = B.companies.findIndex(c => c.name.toLowerCase() === co.name.toLowerCase());
     if (i >= 0) B.companies[i] = { ...B.companies[i], ...co }; else B.companies.unshift({ id: id("co"), ...co }); save(); return { ok: true }; }
   if (d.op === "send") { // a letter mailed: keep it with its workers, the day it was sent and the letter itself
-    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 200).map(bhcItem); must(items.length, "Add at least one worker.");
+    must(!Array.isArray(d.items) || d.items.length <= 100, "Up to 100 workers in one letter."); const items = (Array.isArray(d.items) ? d.items : []).map(bhcItem); must(items.length, "Add at least one worker.");
     const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
     for (const it of items) { const c = it.company; if (!B.companies.some(x => x.name.toLowerCase() === c.name.toLowerCase())) B.companies.unshift({ id: id("co"), ...c }); }
     const date = okDay(d.date) || now().slice(0, 10), no = (B.letters.reduce((m, L) => Math.max(m, L.no || 0), 0) || 0) + 1;
@@ -5045,7 +5054,7 @@ A["bhc"] = async (d, u) => {
   }
   if (d.op === "update") { // a letter corrected after it was made: its date, workers and the letter itself
     const L = B.letters.find(x => x.id === d.id); must(L, "Letter not found.");
-    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 300).map(x => bhcItem(x, !!L.manual)); must(items.length, "Add at least one worker.");
+    must(!Array.isArray(d.items) || d.items.length <= 100, "Up to 100 workers in one letter."); const items = (Array.isArray(d.items) ? d.items : []).map(x => bhcItem(x, !!L.manual)); must(items.length, "Add at least one worker.");
     const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
     for (const it of items) { const c = it.company; if (!B.companies.some(x => x.name.toLowerCase() === c.name.toLowerCase())) B.companies.unshift({ id: id("co"), ...c }); }
     const old = new Map(L.items.map(i => [i.passport, i])); // Pre EC details already found stay with their workers
@@ -5060,7 +5069,7 @@ A["bhc"] = async (d, u) => {
     return bhcParse(buf);
   }
   if (d.op === "upload") { // an old letter, made by hand before: kept in the list with its workers (Agent / Ref. typed)
-    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 300).map(x => bhcItem(x, true)); must(items.length, "Add at least one worker.");
+    must(!Array.isArray(d.items) || d.items.length <= 100, "Up to 100 workers in one letter."); const items = (Array.isArray(d.items) ? d.items : []).map(x => bhcItem(x, true)); must(items.length, "Add at least one worker.");
     const dup = items.map(i => i.passport).find((p, i, a) => a.indexOf(p) !== i); must(!dup, `Passport ${dup} is in the list twice.`);
     for (const it of items) { const c = it.company; if (c.name && !B.companies.some(x => x.name.toLowerCase() === c.name.toLowerCase())) B.companies.unshift({ id: id("co"), ...c }); }
     const date = okDay(d.date) || now().slice(0, 10), no = (B.letters.reduce((m, L) => Math.max(m, L.no || 0), 0) || 0) + 1;
