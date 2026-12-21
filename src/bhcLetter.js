@@ -63,18 +63,18 @@ export async function drawBhcLetter({ settings: S = {}, items = [], date = new D
 
   // the table: rows of workers; a company's cell spans its workers (one after another)
   const groups = []; items.forEach((it, i) => { const k = coKey(it.company), gp = groups[groups.length - 1]; if (gp && gp.k === k) gp.rows.push(i); else groups.push({ k, co: it.company || {}, rows: [i] }); });
-  const ROW = 38, HEAD = 40, CF = 24, CLH = 29;
-  g.font = `${CF}px ${SANS}`;
+  const ROW = 34, HEAD = 36, CF = 21, CO = 18, CLH = 22; // compact rows, like the letters typed in Word: about 30 workers on the first page
+  g.font = `${CO}px ${SANS}`;
   const coWidth = COLS[5] - COLS[4] - 16;
   for (const gp of groups) { // the company text and the rows' heights
-    const lines = []; for (const [lab, val] of coLines(gp.co)) { g.font = `bold ${CF}px ${SANS}`; const lw = g.measureText(lab).width; g.font = `${CF}px ${SANS}`;
+    const lines = []; for (const [lab, val] of coLines(gp.co)) { g.font = `bold ${CO}px ${SANS}`; const lw = g.measureText(lab).width; g.font = `${CO}px ${SANS}`;
       wrap(g, val, coWidth - lw).forEach((t, i) => lines.push({ lab: i ? "" : lab, lw, t })); }
-    gp.lines = lines; const need = lines.length * CLH + 14, have = gp.rows.length * ROW;
+    gp.lines = lines; const need = lines.length * CLH + 10, have = gp.rows.length * ROW;
     gp.rowH = Math.max(ROW, Math.ceil(need / gp.rows.length)); gp.h = gp.rowH * gp.rows.length; if (have >= need) gp.rowH = ROW, gp.h = have;
   }
   const head = () => {
     g.fillStyle = "#d9d9d9"; g.fillRect(COLS[0], y, R - L, HEAD); g.fillStyle = "#111"; g.font = `bold ${CF}px ${SANS}`; g.textAlign = "center";
-    ["SL", "Worker Name", "Passport No.", "Visa (WP No.)", "Company Name & Address"].forEach((t, i) => g.fillText(t, (COLS[i] + COLS[i + 1]) / 2, y + 28));
+    ["SL", "Worker Name", "Passport No.", "Visa (WP No.)", "Company Name & Address"].forEach((t, i) => g.fillText(t, (COLS[i] + COLS[i + 1]) / 2, y + 25));
     g.textAlign = "left"; g.strokeStyle = "#222"; g.lineWidth = 1.6; g.strokeRect(L, y, R - L, HEAD); for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(COLS[i], y); g.lineTo(COLS[i], y + HEAD); g.stroke(); }
     y += HEAD;
   };
@@ -82,9 +82,8 @@ export async function drawBhcLetter({ settings: S = {}, items = [], date = new D
   for (const gp of groups) {
     let rows = gp.rows.slice();
     while (rows.length) {
-      // a company's workers stay together on one page when they fit on a page of their own
-      const need = gp.lines.length * CLH + 14, fresh = BOTTOM - TOP - HEAD;
-      if (rows.length * gp.rowH > BOTTOM - y && rows.length * gp.rowH <= fresh && y > TOP + HEAD + 1) { g = page(); y = TOP; head(); continue; }
+      // the page is filled: a company's workers run on to the next page (its name and address repeated there)
+      const need = gp.lines.length * CLH + 10;
       let take = Math.min(rows.length, Math.max(0, Math.floor((BOTTOM - y) / ROW)));
       if (!take) { g = page(); y = TOP; head(); continue; }
       // a part of a company split over pages still has room for the company whole
@@ -93,16 +92,16 @@ export async function drawBhcLetter({ settings: S = {}, items = [], date = new D
       const part = rows.slice(0, take), top = y;
       g.strokeStyle = "#222"; g.lineWidth = 1.6;
       for (const i of part) {
-        const it = items[i]; g.font = `${CF}px ${SANS}`; g.fillText(`${i + 1}.`, COLS[0] + 10, y + gp.rowH / 2 + 8);
+        const it = items[i]; g.font = `${CF}px ${SANS}`; g.fillText(`${i + 1}.`, COLS[0] + 10, y + gp.rowH / 2 + 7);
         g.font = `bold ${CF}px ${SANS}`; const nm = String(it.name || "").toUpperCase(); let z = CF; while (z > 16 && g.measureText(nm).width > COLS[2] - COLS[1] - 16) { z--; g.font = `bold ${z}px ${SANS}`; }
-        g.fillText(nm, COLS[1] + 10, y + gp.rowH / 2 + 8); g.font = `bold ${CF}px ${SANS}`;
-        g.fillText(it.passport || "", COLS[2] + 10, y + gp.rowH / 2 + 8); g.fillText(String(it.wp || "").toUpperCase(), COLS[3] + 10, y + gp.rowH / 2 + 8);
+        g.fillText(nm, COLS[1] + 10, y + gp.rowH / 2 + 7); g.font = `bold ${CF}px ${SANS}`;
+        g.fillText(it.passport || "", COLS[2] + 10, y + gp.rowH / 2 + 7); g.fillText(String(it.wp || "").toUpperCase(), COLS[3] + 10, y + gp.rowH / 2 + 7);
         g.beginPath(); g.moveTo(COLS[0], y + gp.rowH); g.lineTo(COLS[4], y + gp.rowH); g.stroke();
         y += gp.rowH;
       }
       // the company, centred in the rows it spans
-      const ch = y - top, th = gp.lines.length * CLH; let ty = top + (ch - th) / 2 + CLH - 7;
-      for (const ln of gp.lines) { if (ln.lab) { g.font = `bold ${CF}px ${SANS}`; g.fillText(ln.lab, COLS[4] + 10, ty); } g.font = `${CF}px ${SANS}`; g.fillText(ln.t, COLS[4] + 10 + ln.lw, ty); ty += CLH; }
+      const ch = y - top, th = gp.lines.length * CLH; let ty = top + (ch - th) / 2 + CLH - 6;
+      for (const ln of gp.lines) { if (ln.lab) { g.font = `bold ${CO}px ${SANS}`; g.fillText(ln.lab, COLS[4] + 10, ty); } g.font = `${CO}px ${SANS}`; g.fillText(ln.t, COLS[4] + 10 + ln.lw, ty); ty += CLH; }
       g.strokeRect(L, top, R - L, ch); for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(COLS[k], top); g.lineTo(COLS[k], y); g.stroke(); }
       rows = rows.slice(take);
       if (rows.length) { g = page(); y = TOP; head(); }

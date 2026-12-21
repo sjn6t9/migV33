@@ -41,12 +41,12 @@ export async function bhcDocx({ settings: S = {}, items = [], date = new Date() 
   body.push(par(run(`This is for your kind notice that the ${n} (${words(n)}) work permit were issued by Fiji Immigration department for working purposes in Fiji, In order to ensure safe, orderly and regular migration, BMET thinks to be justified those work permit. Solicits your kind cooperation in this regard.`), { jc: "both", ind: '<w:ind w:firstLine="835"/>', after: 160 }));
 
   // the table: a company's cell spans its workers (one after another), as on the PDF
-  const S9 = { sz: 18, font: SANS }, B9 = { ...S9, b: true };
+  const S9 = { sz: 18, font: SANS }, B9 = { ...S9, b: true }, S8 = { sz: 16, font: SANS }, B8 = { ...S8, b: true }; // the company in a smaller size, as in the letters typed by hand
   const head = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${["SL", "Worker Name", "Passport No.", "Visa (WP No.)", "Company Name & Address"].map((t, i) => cell(COLW[i], cpar(run(t, B9), "center"), { shade: "D9D9D9" })).join("")}</w:tr>`;
   const key = c => `${(c?.name || "").trim().toLowerCase()}|${(c?.address || "").trim().toLowerCase()}`;
   const rows = items.map((it, i) => {
     const first = i === 0 || key(items[i - 1].company) !== key(it.company), next = i < n - 1 && key(items[i + 1].company) === key(it.company), c = it.company || {};
-    const co = first ? [["Company: ", c.name], ["Address: ", c.address], ["E-Mail: ", c.email], ["Phone: ", c.phone]].filter(([, v]) => v && String(v).trim()).map(([l, v]) => cpar(run(l, B9) + run(v, S9))).join("") || cpar("") : cpar("");
+    const co = first ? [["Company: ", c.name], ["Address: ", c.address], ["E-Mail: ", c.email], ["Phone: ", c.phone]].filter(([, v]) => v && String(v).trim()).map(([l, v]) => cpar(run(l, B8) + run(v, S8))).join("") || cpar("") : cpar("");
     return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(COLW[0], cpar(run(`${i + 1}.`, S9)))}${cell(COLW[1], cpar(run(String(it.name || "").toUpperCase(), B9)))}${cell(COLW[2], cpar(run(it.passport || "", B9)))}${cell(COLW[3], cpar(run(String(it.wp || "").toUpperCase(), B9)))}${cell(COLW[4], co, { vMerge: first ? (next ? "restart" : "") : "continue" })}</w:tr>`;
   });
   body.push(`<w:tbl><w:tblPr><w:tblW w:w="${TW}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${COLW.map(w => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${head}${rows.join("")}</w:tbl>`);
