@@ -27,7 +27,7 @@ function ClRow({ c }) {
       <ClPipe c={c} />
       {c.card && <div className="mt8"><CardDownload c={c} /></div>}
       {c.status === "approved" && !c.card && <p className="muted small mt6">Approved. The agency will send the clearance card here.</p>}
-      <div className="row between mt6"><span className="muted small">Submitted {fdate(c.created)} · {c.files ? `${c.docs.length} file(s) uploaded` : `${c.docs.length} document(s)`}</span><button className="btn sm link" onClick={() => openModal("clearance", { cid: c.id })}><LuEye /> Details</button></div>
+      <div className="row between mt6"><span className="muted small">Submitted {fdate(c.created)} · {c.files ? `${(c.docs || []).length} file(s) uploaded` : `${(c.docs || []).length} document(s)`}</span><button className="btn sm link" onClick={() => openModal("clearance", { cid: c.id })}><LuEye /> Details</button></div>
     </div>
   );
 }

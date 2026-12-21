@@ -333,6 +333,7 @@ function viewFor(u) {
       jobs: db.jobs, applications: db.applications, orders: db.orders, messages: can(u, "messages") ? db.messages : [], workers: db.workers,
       clearances: db.clearances.map(cleanCl), ledger: db.ledger, tickets: db.tickets, users: db.users.map(x => cleanUser(x, true))
     });
+    if (u.role === "admin") pub.clientErrors = (db.clientErrors || []).slice(-50).reverse().map(e => { const x = db.users.find(y => y.id === e.uid); return { ...e, who: x ? `${x.name} (${x.role})` : "" }; }); // page problems seen in browsers
     if (can(u, "jobs")) { pub.jobTemplates = db.jobTemplates; pub.posters = db.posters || []; pub.ai = { on: !!db.ai?.key, ...(u.role === "admin" && db.ai?.key ? { key: `${db.ai.key.slice(0, 6)}…${db.ai.key.slice(-4)}`, at: db.ai.at } : {}), err: db.ai?.lastError || null, busy: [...profBusy.keys()] }; }
     if (isStaffRole(u)) pub.mail = db.mail.map(mailView); // every admin / staff member shares the office mailbox
     if (can(u, "mail")) pub.omail = { on: !!omConf(), user: db.officeMail?.user || OFFICE_EMAIL(), unread: omUnreadN, newest: db.officeMail?.last || 0, ...(u.role === "admin" ? { host: db.officeMail?.host || `mail.${OM_DOMAIN()}`, port: db.officeMail?.port || 993, smtpHost: db.officeMail?.smtpHost || `mail.${OM_DOMAIN()}`, smtpPort: db.officeMail?.smtpPort || 465, name: db.officeMail?.name || "", hasPass: !!db.officeMail?.pass } : {}) };
@@ -2869,7 +2870,7 @@ async function handleApi(req, res, url) {
     return fs.createReadStream(fileP(f.id)).pipe(res);
   }
   if (req.method === "POST" && url.pathname === "/api/clientError") { // a page error seen in someone's browser, kept for fixing
-    try { const b = JSON.parse(await readBody(req)); const L = db.clientErrors || (db.clientErrors = []); L.push({ at: now(), uid: u?.id || "", msg: String(b.msg || "").slice(0, 500), stack: String(b.stack || "").slice(0, 1500), url: String(b.url || "").slice(0, 300) }); if (L.length > 50) L.splice(0, L.length - 50); console.error("Client error:", b.msg); save(); } catch {}
+    try { const b = JSON.parse(await readBody(req)); const L = db.clientErrors || (db.clientErrors = []); L.push({ at: now(), uid: u?.id || "", msg: String(b.msg || "").slice(0, 500), stack: String(b.stack || "").slice(0, 1500), url: String(b.url || "").slice(0, 300), ua: String(req.headers["user-agent"] || "").slice(0, 200), ...(b.crash ? { crash: true } : {}) }); if (L.length > 50) L.splice(0, L.length - 50); console.error("Client error:", b.msg); save(); } catch {}
     return send(res, 200, { ok: true });
   }
   if (req.method === "POST" && url.pathname === "/api/act") {

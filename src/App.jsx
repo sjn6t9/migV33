@@ -698,8 +698,8 @@ function ClearanceCard({ cid, admin }) {
           {(c.files.others || []).map((f, i) => <ClFile key={i} c={c} f={f} label={`Other document ${i + 1}`} />)}</div></> : null}
       {c.docsPurged && <p className="muted small mt8">Documents deleted from the server 90 days after approval. The Clearance Card is kept. <span data-notr>({fdate(c.docsPurged)})</span></p>}
       {admin && <ClDocUpload c={c} />}
-      <h4 className="mt16 mb6">Documents ({c.docs.length}/{CL_DOCS.length})</h4>
-      <div className="row tight">{CL_DOCS.map(d => <span key={d} className={`chip${c.docs.includes(d) ? "" : " missing"}`}>{c.docs.includes(d) ? "✓ " : ""}{d}</span>)}</div>
+      <h4 className="mt16 mb6">Documents ({(c.docs || []).length}/{CL_DOCS.length})</h4>
+      <div className="row tight">{CL_DOCS.map(d => <span key={d} className={`chip${(c.docs || []).includes(d) ? "" : " missing"}`}>{(c.docs || []).includes(d) ? "✓ " : ""}{d}</span>)}</div>
       <h4 className="mt16 mb6">History</h4>{c.history.map((h, i) => <div key={i} className="small">{fdate(h.at)} — {h.t || LABEL[h.s]}{h.by && h.by !== "RAIMS" && h.t && /^Agent changed/.test(h.t) ? ` · ${h.by}` : ""}</div>)}
       {admin ? <div className="stack mt16">
         <label className="f">Update status</label><StatusCell c={c} wide />

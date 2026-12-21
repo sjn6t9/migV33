@@ -248,7 +248,7 @@ export function Candidate({ u }) {
             <ClPipe c={c} />
             {c.card && <div className="mt8"><CardDownload c={c} /></div>}
             {c.status === "approved" && !c.card && <p className="muted small mt6">Approved. The agency will send your clearance card here.</p>}
-            <div className="row between mt6"><span className="muted small">Submitted {fdate(c.created)} · {c.docs.length} document(s)</span><button className="btn sm link" onClick={() => openModal("clearance", { cid: c.id })}><LuEye /> Details</button></div>
+            <div className="row between mt6"><span className="muted small">Submitted {fdate(c.created)} · {(c.docs || []).length} document(s)</span><button className="btn sm link" onClick={() => openModal("clearance", { cid: c.id })}><LuEye /> Details</button></div>
           </div>)) : <Empty>No clearance applications yet.</Empty>}
       </div>
     </>;

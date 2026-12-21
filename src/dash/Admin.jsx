@@ -435,6 +435,7 @@ export function Admin({ u }) {
       {isAdmin && <CaptchaSettings />}
       {isAdmin && <EmailSettings />}
       {isAdmin && <AttendanceSettings />}
+      {isAdmin && <PageProblems />}
     </>;
   }
 
@@ -1236,4 +1237,15 @@ export function ClReturnForm({ cid }) {
     <div className="cl-quick">{quick.map(t => <button key={t} type="button" className="btn sm soft" onClick={() => setNote(note ? `${note.trim()} ${t}` : t)}>{t}</button>)}</div>
     <div className="row"><button className="btn pri" disabled={busy} onClick={send}><LuUndo2 /> {busy ? "Sending…" : "Send back to the agent"}</button><button className="btn" type="button" onClick={closeModal}>Cancel</button></div>
   </div>;
+}
+
+/* page problems seen in people's browsers (a page error, or the page closed by the browser itself), newest first */
+function PageProblems() {
+  const L = store.S.clientErrors || [];
+  const dev = ua => /iPhone|iPad/.test(ua) ? `iPhone/iPad${(/OS (\d+)_/.exec(ua) || [])[1] ? " iOS " + /OS (\d+)_/.exec(ua)[1] : ""}` : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : ua ? "Other" : "";
+  return <div className="card mt14"><h3>Page problems</h3><p className="muted small">Errors in someone's browser, and pages the browser closed by itself (for example "A problem repeatedly occurred" on iPhone). Newest first.</p>
+    {L.length ? <div className="tbl"><table><thead><tr><th>When</th><th>Who</th><th>Device</th><th>Problem</th></tr></thead><tbody>
+      {L.map((e, i) => <tr key={i}><td className="nowrap">{new Date(e.at).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "short", timeStyle: "short" })}</td><td>{e.who || "—"}</td><td>{dev(e.ua || "")}</td>
+        <td><b className={e.crash ? "danger" : ""}>{e.msg}</b><div className="muted small">{String(e.url || "").replace(/^https?:\/\//, "")}</div>{e.stack && <details><summary className="small">Details</summary><pre className="small" style={{ whiteSpace: "pre-wrap", maxWidth: 520 }}>{e.stack}</pre></details>}</td></tr>)}
+    </tbody></table></div> : <p className="muted small">None.</p>}</div>;
 }

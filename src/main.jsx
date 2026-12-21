@@ -21,6 +21,23 @@ const salary = location.pathname.match(/^\/s\/([a-f0-9]{24})\/?$/i); // salary r
 if (salary) history.replaceState(null, "", `/#salary-${salary[1]}`);
 const stmt = location.pathname.match(/^\/st\/([a-f0-9]{24})\/?$/i); // statement QR codes
 if (stmt) history.replaceState(null, "", `/#statement-${stmt[1]}`);
+/* a page that the browser itself closed (iPhone: "A problem repeatedly occurred", out of memory): each step of the
+   page's start is noted on this device; when the page opens again and the last visit did not end normally, the office is told
+   where it stopped (Admin › Site settings › Page problems), so it can be fixed */
+(() => {
+  const K = "mam.crumb", rd = () => { try { return JSON.parse(localStorage.getItem(K) || "null"); } catch { return null; } };
+  const wr = c => { try { localStorage.setItem(K, JSON.stringify(c)); } catch {} };
+  const prev = rd();
+  if (prev?.open && Date.now() - prev.at < 15 * 60e3) try {
+    fetch("/api/clientError", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ msg: `The page closed by itself (browser crash) at: ${prev.steps[prev.steps.length - 1]?.s || "start"}`, stack: prev.steps.map(x => `${x.s} +${x.t}ms${x.d ? " " + JSON.stringify(x.d) : ""}`).join("\n"), url: prev.url, crash: 1 }) });
+  } catch {}
+  const t0 = Date.now(), c = { open: true, at: t0, url: location.href, steps: [{ s: "start", t: 0 }] }; wr(c);
+  window.__crumb = (s, d) => { c.at = Date.now(); c.url = location.href; c.steps.push({ s: `${s} ${location.hash || ""}`.trim(), t: c.at - t0, ...(d ? { d } : {}) }); if (c.steps.length > 30) c.steps.splice(1, c.steps.length - 30); wr(c); };
+  const end = () => { c.open = false; wr(c); }, back = () => { c.open = true; c.at = Date.now(); wr(c); };
+  addEventListener("pagehide", end); document.addEventListener("visibilitychange", () => (document.hidden ? end() : back()));
+  addEventListener("hashchange", () => window.__crumb("page"));
+  setInterval(() => { if (!document.hidden) { c.at = Date.now(); wr(c); } }, 20000); // still open
+})();
 applyTheme();
 loadState();
 /* a page error shows a short message with Reload instead of a blank white page */
@@ -37,7 +54,7 @@ class Guard extends React.Component {
     </div>;
   }
 }
-initLang().finally(() => createRoot(document.getElementById("root")).render(<Guard><App /></Guard>));
+initLang().finally(() => { window.__crumb?.("draw"); createRoot(document.getElementById("root")).render(<Guard><App /></Guard>); setTimeout(() => window.__crumb?.("shown"), 3000); });
 // keep the page up to date: refresh when the tab comes back and every minute while it is open (unless a form is busy)
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !store.ui.busy) loadState(); });
 // live updates: each second ask the server whether anything changed (a tiny request); if it did, reload the data.

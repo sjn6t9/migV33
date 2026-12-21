@@ -41,7 +41,7 @@ export function setState(next) {
   touch();
 }
 export async function loadState() {
-  try { const r = await fetch("/api/state", { credentials: "same-origin" }); setState(await r.json()); store.loaded = true; store.offline = false; }
+  try { const r = await fetch("/api/state", { credentials: "same-origin" }), t = await r.text(); setState(JSON.parse(t)); store.loaded = true; store.offline = false; window.__crumb?.("data", { kb: Math.round(t.length / 1024), who: store.S.session || "" }); }
   catch { store.offline = true; }
   touch();
 }
