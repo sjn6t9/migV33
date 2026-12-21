@@ -43,6 +43,8 @@ export function officeMail(getConf, onError = () => {}) {
     let cl; try { cl = await conn(); } catch (e) { reset(); throw friendly(e); }
     const L = await cl.list({ statusQuery: { unseen: true, messages: true } }).catch(e => { throw friendly(e); });
     const ORDER = ["\\Inbox", "\\Sent", "\\Drafts", "\\Junk", "\\Trash", "\\Archive"];
+    const ib = await unseen().catch(() => null);
+    for (const f of L) if (f.path === "INBOX" && ib != null && f.status) f.status.unseen = ib;
     return L.filter(f => !f.flags?.has?.("\\Noselect")).map(f => ({ path: f.path, name: f.path === "INBOX" ? "Inbox" : f.name, use: f.path === "INBOX" ? "\\Inbox" : f.specialUse || "", unseen: f.status?.unseen || 0, total: f.status?.messages || 0 }))
       .sort((a, b) => ((ORDER.indexOf(a.use) + 1 || 99) - (ORDER.indexOf(b.use) + 1 || 99)) || a.name.localeCompare(b.name));
   }
@@ -65,7 +67,8 @@ export function officeMail(getConf, onError = () => {}) {
   }
   const cache = new Map(); // the last messages opened, for their attachments
   async function parsed(path, uid) {
-    const k = `${path}\n${uid}`; if (cache.has(k)) return cache.get(k);
+    const k = `${path}\n${uid}`;
+    if (cache.has(k)) { await box(path, cl => cl.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true })).catch(() => {}); return cache.get(k); } // opened again: read
     const m = await box(path, async cl => { const r = await cl.fetchOne(String(uid), { source: true, flags: true }, { uid: true }); if (!r) { const e = new Error("This email is not in the folder any more."); e.code = 404; throw e; }
       await cl.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true }).catch(() => {}); return r; });
     const p = await PARSE(m.source, { skipImageLinks: true });
@@ -116,6 +119,8 @@ export function officeMail(getConf, onError = () => {}) {
       return { next, items: out.slice(-10) };
     });
   }
+  /* how many emails in the Inbox are not read yet (asked of the Inbox itself, not a cached count) */
+  async function unseen() { return box("INBOX", async cl => { await cl.noop().catch(() => {}); return ((await cl.search({ seen: false }, { uid: true })) || []).length; }); }
   async function test() { reset(); const F = await folders(); return F; }
   /* live: a second connection waits on the Inbox (IMAP IDLE); the mail server tells it at once when an email arrives */
   let W = null, wTimer = null, wOn = null, wTries = 0;
@@ -132,5 +137,5 @@ export function officeMail(getConf, onError = () => {}) {
       await cl.connect(); await cl.mailboxOpen("INBOX"); W = cl; wTries = 0; cl.idle().catch(() => {}); // wait for news (imapflow goes back to waiting by itself)
     })().catch(e => { onError(e); again(); });
   }
-  return { folders, list, get, attachment, flag, move, send, fresh, test, reset, watch, stopWatch };
+  return { folders, list, get, attachment, flag, move, send, fresh, test, reset, watch, stopWatch, unseen };
 }

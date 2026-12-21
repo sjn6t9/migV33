@@ -137,7 +137,7 @@ export function OfficeEmail() {
       </div>
     </div>
     <div className="om-folders">{F.map(f => { const I = ICON[f.use] || LuFolder; return <button key={f.path} className={`om-f${f.path === folder ? " on" : ""}`} onClick={() => { setFolder(f.path); setOpen(null); setComp(null); }}>
-      <I /> <span data-notr>{f.name}</span>{f.unseen > 0 && f.use !== "\\Sent" && f.use !== "\\Trash" ? <b className="om-n">{f.unseen}</b> : null}</button>; })}</div>
+      <I /> <span data-notr>{f.name}</span>{(() => { const n = f.use === "\\Inbox" && O.unread != null ? O.unread : f.unseen; return n > 0 && f.use !== "\\Sent" && f.use !== "\\Trash" ? <b className="om-n">{n}</b> : null; })()}</button>; })}</div>
     {comp && <Compose key={JSON.stringify(comp).slice(0, 80)} init={comp} onClose={() => setComp(null)} onSent={() => { loadFolders(); load(false); }} />}
     {!comp && open ? <Reader folder={folder} uid={open} onBack={ch => { setOpen(null); if (ch) { loadFolders(); load(false); } }} onChanged={() => { loadFolders(); setL(o => o && { ...o, items: o.items.map(x => (x.uid === open ? { ...x, seen: true } : x)) }); }} compose={compose} />
       : !comp && <div className="card om-list">

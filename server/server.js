@@ -3786,9 +3786,9 @@ A["omail.conf"] = async (d, u) => {
 };
 A["omail.folders"] = async (d, u) => { omNeed(u); return { folders: await OM.folders() }; };
 A["omail.list"] = async (d, u) => { omNeed(u); return await OM.list(str(d.folder, 200) || "INBOX", { before: Number(d.before) || 0, q: str(d.q, 100) }); };
-A["omail.get"] = async (d, u) => { omNeed(u); const m = await OM.get(str(d.folder, 200) || "INBOX", Number(d.uid)); if (str(d.folder, 200) === "INBOX" || !d.folder) omUnread(); return { mail: m }; };
-A["omail.flag"] = async (d, u) => { omNeed(u); await OM.flag(str(d.folder, 200) || "INBOX", Number(d.uid), { seen: d.seen, flagged: d.flagged }); omUnread(); return {}; };
-A["omail.move"] = async (d, u) => { omNeed(u); const r = await OM.move(str(d.folder, 200) || "INBOX", Number(d.uid), str(d.to, 200)); omUnread();
+A["omail.get"] = async (d, u) => { omNeed(u); const m = await OM.get(str(d.folder, 200) || "INBOX", Number(d.uid)); await omUnread(); return { mail: m }; }; // opened = read: the red numbers go down
+A["omail.flag"] = async (d, u) => { omNeed(u); await OM.flag(str(d.folder, 200) || "INBOX", Number(d.uid), { seen: d.seen, flagged: d.flagged }); await omUnread(); return {}; };
+A["omail.move"] = async (d, u) => { omNeed(u); const r = await OM.move(str(d.folder, 200) || "INBOX", Number(d.uid), str(d.to, 200)); await omUnread();
   return { msg: r === "deleted" ? "Deleted for good." : /trash/i.test(r) ? "Moved to the Trash." : /junk|spam/i.test(r) ? "Moved to Junk." : `Moved to ${r}.` }; };
 A["omail.send"] = async (d, u) => {
   omNeed(u); const c = omConf(); must(c, "The office mailbox is not connected yet.");
@@ -3809,7 +3809,7 @@ A["omail.send"] = async (d, u) => {
 };
 /* new email in the Inbox: the people with "Mail" are told (checked every 2 minutes) */
 let omUnreadN = null;
-async function omUnread() { if (!omConf()) { omUnreadN = null; return; } try { const F = await OM.folders(), n = F.find(f => f.use === "\\Inbox")?.unseen || 0; if (n !== omUnreadN) { omUnreadN = n; REV++; } } catch {} }
+async function omUnread() { if (!omConf()) { omUnreadN = null; return; } try { const n = await OM.unseen(); if (n !== omUnreadN) { omUnreadN = n; REV++; } } catch {} }
 async function omPoll() {
   const c = omConf(); if (!c) return;
   try {
