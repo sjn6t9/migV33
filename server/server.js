@@ -4698,7 +4698,7 @@ A["admin.embassy"] = async (d, u) => {
   if (orig === undefined && x.mofaCopy) { const c = mofaCopies.get(String(x.mofaCopy)); must(c, "The MOFA copy has expired. Get it again."); mofaCopies.delete(String(x.mofaCopy)); orig = keepFile(u, Buffer.from(c.html), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true }); }
   const was = old ? (old.mofaOrig || old.mofa) : null, src = orig === undefined ? was : orig;
   let stamped = undefined;
-  const STAMP_V = 2; // a new way of putting the barcode on: a saved file gets it again on its next SAVE
+  const STAMP_V = 3; // a new way of putting the barcode on: a saved file gets it again on its next SAVE
   if (src && (orig !== undefined || !old?.mofaOrig || old.visaNo !== v.visaNo || old.visaDate !== v.visaDate || old.stampV !== STAMP_V)) {
     const f = db.files[src.id]; must(f, "The MOFA copy file is missing. Upload it again.");
     try { stamped = f.mofaCopy ? keepFile(u, Buffer.from(stampMofaHtml(fileBuf(src).toString(), v.visaNo, v.visaDate)), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true })
