@@ -108,7 +108,8 @@ export function officeMail(getConf, onError = () => {}) {
   /* new mail in the Inbox since the last look (uid above `after`) */
   async function fresh(after) {
     return box("INBOX", async cl => {
-      const next = cl.mailbox.uidNext || 0; if (!after) return { next, items: [] };
+      await cl.noop().catch(() => {}); const all = (await cl.search({ all: true }, { uid: true })) || [];
+      const next = Math.max(cl.mailbox.uidNext || 0, all.length ? Math.max(...all) + 1 : 0); if (!after) return { next, items: [] };
       if (next <= after + 1) return { next, items: [] };
       const out = [];
       for await (const m of cl.fetch(`${after + 1}:*`, { uid: true, envelope: true, flags: true }, { uid: true })) if (m.uid > after && !m.flags?.has("\\Seen")) out.push({ uid: m.uid, subject: m.envelope?.subject || "(no subject)", from: addr(m.envelope?.from)[0] || {} });
@@ -116,5 +117,20 @@ export function officeMail(getConf, onError = () => {}) {
     });
   }
   async function test() { reset(); const F = await folders(); return F; }
-  return { folders, list, get, attachment, flag, move, send, fresh, test, reset };
+  /* live: a second connection waits on the Inbox (IMAP IDLE); the mail server tells it at once when an email arrives */
+  let W = null, wTimer = null, wOn = null, wTries = 0;
+  function stopWatch() { clearTimeout(wTimer); wTimer = null; const w = W; W = null; try { w?.close(); } catch {} }
+  function watch(onNew) {
+    wOn = onNew || wOn; stopWatch();
+    const again = () => { if (W) return; clearTimeout(wTimer); wTimer = setTimeout(() => watch(), Math.min(5 * 60e3, 5e3 * 2 ** Math.min(wTries++, 6))); wTimer.unref?.(); };
+    (async () => {
+      await libs(); const c = getConf(); if (!c?.user || !c?.pass || !c?.host) return;
+      const port = Number(c.port) || 993;
+      const cl = new IF({ host: c.host, port, secure: port !== 143, auth: { user: c.user, pass: c.pass }, logger: false, tls: { rejectUnauthorized: false, servername: c.host }, maxIdleTime: 20 * 60e3 });
+      cl.on("error", e => onError(e)); cl.on("close", () => { if (W === cl) { W = null; again(); } });
+      cl.on("exists", () => { try { wOn?.(); } catch {} });
+      await cl.connect(); await cl.mailboxOpen("INBOX"); W = cl; wTries = 0; cl.idle().catch(() => {}); // wait for news (imapflow goes back to waiting by itself)
+    })().catch(e => { onError(e); again(); });
+  }
+  return { folders, list, get, attachment, flag, move, send, fresh, test, reset, watch, stopWatch };
 }

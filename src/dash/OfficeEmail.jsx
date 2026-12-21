@@ -118,7 +118,10 @@ export function OfficeEmail() {
   }, [folder, q, L]);
   React.useEffect(() => { if (O.on) { loadFolders(); } }, [O.on]);
   React.useEffect(() => { if (O.on) { setL(null); load(false); } }, [O.on, folder]);
-  React.useEffect(() => { if (!O.on) return; const t = setInterval(() => { if (!open && !comp && document.visibilityState === "visible") { loadFolders(); load(false); } }, 90e3); return () => clearInterval(t); }, [O.on, open, comp, folder, q]);
+  // a new email (the server hears it from the mail server at once): the folders and the open list are loaded again
+  const seenNew = React.useRef(`${O.newest}/${O.unread}`);
+  React.useEffect(() => { const k = `${O.newest}/${O.unread}`; if (!O.on || k === seenNew.current) return; seenNew.current = k; loadFolders(); load(false); }, [O.newest, O.unread]);
+  React.useEffect(() => { if (!O.on) return; const t = setInterval(() => { if (!open && !comp && document.visibilityState === "visible") { loadFolders(); load(false); } }, 45e3); return () => clearInterval(t); }, [O.on, open, comp, folder, q]);
   if (!O.on || setup) return admin ? <Connect O={O} onDone={setup ? () => setSetup(false) : null} /> : <Empty>The admin has not connected the office mailbox ({O.user || "info@"}) yet.</Empty>;
   const compose = init => { setComp(init); setOpen(null); };
   const F = folders.length ? folders : [{ path: "INBOX", name: "Inbox", use: "\\Inbox", unseen: O.unread || 0 }];

@@ -335,7 +335,7 @@ function viewFor(u) {
     });
     if (can(u, "jobs")) { pub.jobTemplates = db.jobTemplates; pub.posters = db.posters || []; pub.ai = { on: !!db.ai?.key, ...(u.role === "admin" && db.ai?.key ? { key: `${db.ai.key.slice(0, 6)}…${db.ai.key.slice(-4)}`, at: db.ai.at } : {}), err: db.ai?.lastError || null, busy: [...profBusy.keys()] }; }
     if (isStaffRole(u)) pub.mail = db.mail.map(mailView); // every admin / staff member shares the office mailbox
-    if (can(u, "mail")) pub.omail = { on: !!omConf(), user: db.officeMail?.user || OFFICE_EMAIL(), unread: omUnreadN, ...(u.role === "admin" ? { host: db.officeMail?.host || `mail.${OM_DOMAIN()}`, port: db.officeMail?.port || 993, smtpHost: db.officeMail?.smtpHost || `mail.${OM_DOMAIN()}`, smtpPort: db.officeMail?.smtpPort || 465, name: db.officeMail?.name || "", hasPass: !!db.officeMail?.pass } : {}) };
+    if (can(u, "mail")) pub.omail = { on: !!omConf(), user: db.officeMail?.user || OFFICE_EMAIL(), unread: omUnreadN, newest: db.officeMail?.last || 0, ...(u.role === "admin" ? { host: db.officeMail?.host || `mail.${OM_DOMAIN()}`, port: db.officeMail?.port || 993, smtpHost: db.officeMail?.smtpHost || `mail.${OM_DOMAIN()}`, smtpPort: db.officeMail?.smtpPort || 465, name: db.officeMail?.name || "", hasPass: !!db.officeMail?.pass } : {}) };
     if (isStaffRole(u)) { const since = new Date(Date.now() - 14 * 864e5).toISOString(); pub.touch = Object.fromEntries(Object.entries(db.touch || {}).map(([k, L]) => [k, L.filter(x => x[0] >= since)]).filter(([, L]) => L.length)); }
     if (isStaffRole(u)) { const L = [...loanRows("staff", u.id), ...personalKeysOf(u).flatMap(k => loanRows("boss", k))]; if (L.length) pub.myLoans = L; }
     { const ks = personalKeysOf(u); if (ks.length) pub.personal = leaders().filter(x => ks.includes(x.k)).map(x => ({ k: x.k, name: x.name, title: x.title, rows: personalRows(x.k) })); }
@@ -3774,14 +3774,14 @@ const omHtml = t => `<div style="font-family:Arial,Helvetica,sans-serif;font-siz
 const omAddrs = v => [...new Set(String(v || "").split(/[,;\s]+/).map(x => x.trim()).filter(Boolean))];
 A["omail.conf"] = async (d, u) => {
   must(u?.role === "admin", "Only the admin can connect the office mailbox.", 403);
-  if (d.op === "remove") { delete db.officeMail; OM.reset(); return { msg: "The office mailbox was disconnected from the admin panel." }; }
+  if (d.op === "remove") { delete db.officeMail; OM.reset(); OM.stopWatch(); return { msg: "The office mailbox was disconnected from the admin panel." }; }
   const prev = db.officeMail || {}, user = str(d.user, 200).toLowerCase().trim();
   must(/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(user), "Enter the office email address.");
   const c = { user, pass: d.pass ? String(d.pass).slice(0, 300) : prev.pass || "", host: str(d.host, 200).trim() || `mail.${user.split("@")[1]}`, port: numv(d.port || 993, 1, 65535),
     smtpHost: str(d.smtpHost, 200).trim() || str(d.host, 200).trim() || `mail.${user.split("@")[1]}`, smtpPort: numv(d.smtpPort || 465, 1, 65535), name: str(d.name, 120) || "" };
   must(c.pass, "Enter the mailbox password.");
   const old = db.officeMail; db.officeMail = { ...c, last: prev.last || 0, at: now(), by: u.name };
-  try { const F = await OM.test(); return { msg: `Connected: ${F.length} folders, ${F.find(f => f.use === "\\Inbox")?.unseen || 0} unread in the Inbox.` }; }
+  try { const F = await OM.test(); OM.watch(omPollOnce); return { msg: `Connected: ${F.length} folders, ${F.find(f => f.use === "\\Inbox")?.unseen || 0} unread in the Inbox.` }; }
   catch (e) { if (old) db.officeMail = old; else delete db.officeMail; OM.reset(); throw new Fail(`Not connected: ${e.message}`); }
 };
 A["omail.folders"] = async (d, u) => { omNeed(u); return { folders: await OM.folders() }; };
@@ -3809,7 +3809,7 @@ A["omail.send"] = async (d, u) => {
 };
 /* new email in the Inbox: the people with "Mail" are told (checked every 2 minutes) */
 let omUnreadN = null;
-async function omUnread() { if (!omConf()) { omUnreadN = null; return; } try { const F = await OM.folders(); omUnreadN = F.find(f => f.use === "\\Inbox")?.unseen || 0; } catch {} }
+async function omUnread() { if (!omConf()) { omUnreadN = null; return; } try { const F = await OM.folders(), n = F.find(f => f.use === "\\Inbox")?.unseen || 0; if (n !== omUnreadN) { omUnreadN = n; REV++; } } catch {} }
 async function omPoll() {
   const c = omConf(); if (!c) return;
   try {
@@ -3820,7 +3820,10 @@ async function omPoll() {
     await omUnread();
   } catch (e) { console.warn("Office mailbox check:", e.message); }
 }
-setTimeout(omPoll, 30e3).unref?.(); setInterval(omPoll, 2 * 60e3).unref?.();
+let omPolling = false;
+const omPollOnce = async () => { if (omPolling) return; omPolling = true; try { await omPoll(); } finally { omPolling = false; } };
+setTimeout(() => { omPollOnce(); if (omConf()) OM.watch(omPollOnce); }, 20e3).unref?.(); setInterval(omPollOnce, 60e3).unref?.(); // live (IDLE) and once a minute
+
 function personalPart(P, amount, at = "") {
   if (!P || !P.k) return null;
   must(leaders().some(x => x.k === P.k), "Choose whose personal account.");

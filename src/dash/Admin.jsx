@@ -448,7 +448,7 @@ export function Admin({ u }) {
   if (t === "duelist") body = <DueList />;
   if (t === "salary") body = <SalaryAdmin />;
   if (t === "mail") { const sub = ui.mailSub || (S.omail?.on ? "email" : "agents"), unread = S.omail?.unread || 0;
-    body = <>{S.omail && (S.omail.on || R === "admin") && <nav className="pay-tabs om-tabs"><button className={sub === "email" ? "on" : ""} onClick={() => { ui.mailSub = "email"; commit(); }}><LuMailBhc /> <span data-notr>{S.omail.user}</span>{unread > 0 && <b className="om-n">{unread}</b>}</button>
+    body = <>{S.omail && (S.omail.on || R === "admin") && <nav className="pay-tabs om-tabs"><button className={sub === "email" ? "on" : ""} onClick={() => { ui.mailSub = "email"; commit(); }}><LuMailBhc /> <span>Official Mail</span>{unread > 0 && <b className="om-n">{unread}</b>}</button>
       <button className={sub === "agents" ? "on" : ""} onClick={() => { ui.mailSub = "agents"; commit(); }}><LuUsers /> Agents' mail</button></nav>}
       {sub === "email" && S.omail ? <OfficeEmail /> : <MailBox office />}</>; }
   if (t === "prayer") body = <PrayerTimes />;
