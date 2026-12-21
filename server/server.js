@@ -4974,7 +4974,7 @@ function zipEntry(buf, want) { // one file out of a .docx (zip)
   }
   return null;
 }
-const PP_RE = /\b([A-Z]{1,2}\d{7,10})\b/; // a passport number; one typed with a digit too many in the letter is still read (and marked to check)
+const PP_RE = /\b([A-Z]{1,2}\d{7,8})\b/;
 function bhcParse(buf) {
   const rows = []; let date = "";
   const dm = t => { const m = /Date\s*:?\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/i.exec(t); if (m && !date) date = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; };
@@ -5018,7 +5018,7 @@ function bhcParse(buf) {
   for (let i = rows.length - 2; i >= 0; i--) if (!rows[i].company.name && rows[i + 1].company.name) rows[i].company = { ...rows[i + 1].company };
   // in the letter's own order: by its SL numbers when the rows have them, else as they stand on the pages
   if (rows.filter(r => r.sl).length >= rows.length * 0.6) rows.sort((a, b) => (a.sl || 1e9) - (b.sl || 1e9) || a.at - b.at);
-  const seen = new Set(), out = rows.filter(r => !seen.has(r.passport) && seen.add(r.passport)).slice(0, 100).map(({ sl, at, ...r }) => ({ ...r, ...(/^[A-Z]{1,2}\d{7,8}$/.test(r.passport) ? {} : { ppCheck: true }) }));
+  const seen = new Set(), out = rows.filter(r => !seen.has(r.passport) && seen.add(r.passport)).slice(0, 100).map(({ sl, at, ...r }) => r);
   return { rows: out, date, note: out.length ? "" : "No worker was found in this file. Type the workers below." };
 }
 let bhcFilling = false;

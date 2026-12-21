@@ -132,9 +132,9 @@ function NewLetter({ edit = null, onDone = () => {} }) { // edit: a letter alrea
     <div className="bhc-rows">
       {rows.map((r, i) => <div key={r.k} className="bhc-row">
         <span className="bhc-sl">{i + 1}.</span>
-        <Field label="Passport No."><div className="preec-pp"><input type="text" value={r.passport} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} onChange={e => set(r.k, { passport: e.target.value.toUpperCase(), pre: "", ppCheck: false })} onBlur={() => r.pre === "" && pre(r)} />
+        <Field label="Passport No."><div className="preec-pp"><input type="text" value={r.passport} maxLength={20} placeholder="A01234567" style={{ textTransform: "uppercase" }} onChange={e => set(r.k, { passport: e.target.value.toUpperCase(), pre: "" })} onBlur={() => r.pre === "" && pre(r)} />
           {store.S.raimsReady && <button type="button" className="btn sm" disabled={r.pre === "…"} title="Fill from RAIMS Pre EC Check" onClick={() => pre(r)}><LuShieldCheck /> {r.pre === "…" ? "…" : "Pre EC"}</button>}</div>
-          {r.ppCheck && r.pre !== "found" && <span className="small bhc-warn">This passport number in the letter looks wrong (too many digits): check and correct it</span>}{r.pre === "found" && <span className="small ok-txt">Found in Pre EC</span>}{r.pre === "none" && <span className="small bhc-warn">Not in Pre EC yet — type the name</span>}</Field>
+          {r.pre === "found" && <span className="small ok-txt">Found in Pre EC</span>}{r.pre === "none" && <span className="small bhc-warn">Not in Pre EC yet — type the name</span>}</Field>
         <Field label="Worker Name"><input type="text" value={r.name} maxLength={120} onChange={e => set(r.k, { name: e.target.value.toUpperCase() })} /></Field>
         <Field label="Visa (WP No.)"><input type="text" value={r.wp} maxLength={40} placeholder="PWDS…" style={{ textTransform: "uppercase" }} onChange={e => set(r.k, { wp: e.target.value.toUpperCase() })} /></Field>
         <Field label="Agent / Ref."><AgentInput value={r.ref} maxLength={120} placeholder="Agent or reference" onChange={e => { const a = ags.find(x => x.name === e.target.value); set(r.k, { ref: e.target.value, agentId: a ? a.id : "" }); }} /></Field>
