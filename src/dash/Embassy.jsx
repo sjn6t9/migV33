@@ -115,7 +115,7 @@ function EmbassyForm({ old, onDone }) {
     try { const up = await readUpload(fl, { pdfMaxMB: 15 }); setFiles(x => ({ ...x, [k]: up })); } catch (err) { toast(err.message); } };
   const save = async e => {
     e.preventDefault(); if (busy) return;
-    const need = [["name", "Name"], ["passport", "Passport No"]].filter(([k]) => !String(f[k] || "").trim()); // the visa details may come later: a file can be saved with the MOFA copy only
+    const need = [["name", "Name"], ["passport", "Passport No"], ["visaNo", "Visa No"], ["visaDate", "Visa Date"]].filter(([k]) => !String(f[k] || "").trim()); // the visa barcode needs the visa no. and date; sponsor, profession and Enjaz may stay empty
     if (need.length) return toast(`Fill in: ${need.map(x => x[1]).join(", ")}.`);
     setBusy(true); const r = await act("admin.embassy", { op: "save", id: old?.id, file: { ...f, ...files, ...(copy && files.mofa === undefined ? { mofaCopy: copy.key } : {}), ...(ejCopy && files.enjaz === undefined ? { enjazCopy: ejCopy.key } : {}) } }); setBusy(false);
     if (r?.ok) { toast(old ? "Embassy file updated." : "Embassy file saved."); onDone(); }
@@ -178,10 +178,10 @@ function EmbassyForm({ old, onDone }) {
         <div className="emb-grid emb-two">
           <span>Visa No: <i className="req">*</i></span><input type="text" value={f.visaNo} onChange={set("visaNo")} />
           <span>Visa Date: <i className="req">*</i></span><input type="text" value={f.visaDate} placeholder="1448/06/12" onChange={set("visaDate")} />
-          <span>Sponsor Name: <i className="req">*</i></span><input type="text" value={f.sponsorName} onChange={set("sponsorName")} />
-          <span>Sponsor ID: <i className="req">*</i></span><input type="text" value={f.sponsorId} onChange={set("sponsorId")} />
-          <span>Profession: <i className="req">*</i></span><span className="emb-prof"><input type="text" value={f.profEn} placeholder="English" onChange={set("profEn")} /><input type="text" dir="rtl" lang="ar" value={f.profAr} placeholder="Arabic" onChange={set("profAr")} /></span>
-          <span>MOFA Application ID: <i className="req">*</i></span><input type="text" value={f.appNo} onChange={set("appNo")} />
+          <span>Sponsor Name:</span><input type="text" value={f.sponsorName} onChange={set("sponsorName")} />
+          <span>Sponsor ID:</span><input type="text" value={f.sponsorId} onChange={set("sponsorId")} />
+          <span>Profession:</span><span className="emb-prof"><input type="text" value={f.profEn} placeholder="English" onChange={set("profEn")} /><input type="text" dir="rtl" lang="ar" value={f.profAr} placeholder="Arabic" onChange={set("profAr")} /></span>
+          <span>MOFA Application ID:</span><input type="text" value={f.appNo} onChange={set("appNo")} />
         </div></fieldset>
       <div className="card emb-set">
         {fileRow("mofa", "MOFA copy", "Got with MOFA copy above, or the Applicant Data PDF downloaded from MOFA. On SAVE the visa barcode with Visa No and Visa Date is put at the top left of page 1; PRINT opens it.")}

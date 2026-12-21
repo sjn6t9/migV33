@@ -4701,7 +4701,7 @@ A["admin.embassy"] = async (d, u) => {
     visaNo: str(x.visaNo, 30).replace(/\s+/g, "").toUpperCase(), visaDate: str(x.visaDate, 20), sponsorName: str(x.sponsorName, 160), sponsorId: str(x.sponsorId, 30).replace(/\s+/g, "").toUpperCase(),
     profEn: str(x.profEn, 120), profAr: str(x.profAr, 120), appNo: str(x.appNo, 40).replace(/\s+/g, "").toUpperCase(), mofaId: str(x.mofaId, 40).replace(/\s+/g, "").toUpperCase() };
   must(v.name.length >= 2, "Enter the client's name."); must(/^[A-Z0-9]{6,15}$/.test(v.passport), "Check the passport number.");
-  must(!v.visaNo || /^[\x20-\x7e]+$/.test(v.visaNo), "The visa number takes letters and numbers only."); // a file may be saved with the MOFA copy only; the visa comes later
+  must(v.visaNo, "Enter the Visa No."); must(v.visaDate, "Enter the Visa Date."); must(/^[\x20-\x7e]+$/.test(v.visaNo), "The visa number takes letters and numbers only."); // the visa barcode needs both
   // the MOFA copy as it came (uploaded PDF, or the page from MOFA), and the copy with the visa barcode that PRINT opens
   let orig = up(x.mofa), enjaz = up(x.enjaz);
   if (enjaz === undefined && x.enjazCopy) { const c = mofaCopies.get(String(x.enjazCopy)); must(c, "The Enjaz copy has expired. Get it again."); mofaCopies.delete(String(x.enjazCopy)); enjaz = keepFile(u, Buffer.from(c.html), `Enjaz ${v.visaNo}.html`, "text/html", { mofaCopy: true }); }
