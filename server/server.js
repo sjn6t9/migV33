@@ -4576,6 +4576,11 @@ async function mofaCopy(sess, html, pp, page = MOFA_APPLICANT) {
   const css = [...h.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi)].map(m => m[0]).slice(0, 20);
   for (const tag of css) { const v = (/href=["']([^"']+)["']/i.exec(tag) || [])[1]; const r = v && await get(v).catch(() => null);
     let t = r ? await r.text() : ""; t = t.replace(/url\((['"]?)(?!data:)([^'")]+)\1\)/g, (m, q, u) => { try { return `url(${new URL(u, abs(v)).href})`; } catch { return m; } });
+    // the page's own fonts are put inside the copy (a font from another site does not load in the kept copy), so it prints like MOFA's page
+    const fonts = [...new Set([...t.matchAll(/url\((https?:[^)]+?\.(?:woff2?|ttf|otf)(?:\?[^)]*)?)\)/gi)].map(m => m[1]))].slice(0, 16);
+    for (const fu of fonts) { if (!fu.startsWith(ENJAZ)) continue; const fr = await enjazFetch(sess, fu.slice(ENJAZ.length)).catch(() => null); if (!fr?.ok) continue;
+      const b = Buffer.from(await fr.arrayBuffer()); if (b.length > 2e6) continue; const ext = (/\.(woff2?|ttf|otf)/i.exec(fu) || [])[1].toLowerCase();
+      t = t.split(fu).join(`data:${{ woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf" }[ext]};base64,${b.toString("base64")}`); }
     h = h.replace(tag, r ? `<style>${t.replace(/<\/style/gi, "<\\/style")}</style>` : ""); }
   h = h.replace(/(<(?:script|a|link|iframe)\b[^>]*\b(?:src|href)=["'])(\/[^"']*)/gi, (m, a, v) => a + abs(v)); // the page's scripts and links go to the MOFA site
   h = h.replace(/<form\b[^>]*>/gi, "<form onsubmit=\"return false\">");
@@ -4659,7 +4664,16 @@ async function stampMofaPdf(buf, visaNo, visaDate) {
 }
 function stampMofaHtml(html, visaNo, visaDate) { // the MOFA page kept as HTML: the same barcode at the same place on the printed page (1 pt = 4/3 px)
   const E = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), k = 4 / 3;
-  const box = `<div class="mm-visa-bc" style="position:absolute;left:${BC.x * k}px;top:${BC.top * k}px;z-index:99998;background:#fff;line-height:1.25;font:bold ${9.5 * k}px Helvetica,Arial,sans-serif;color:#000">${code128Svg(visaNo, BC.w * k, BC.h * k)}<div style="padding-left:${11 * k}px">Visa No: ${E(visaNo)}</div>${visaDate ? `<div style="padding-left:${11 * k}px">Visa Date: ${E(visaDate)}</div>` : ""}</div>`;
+  // the place of the barcode is worked out in the page from MOFA's logo (left) and the client's photo, as on MOFA's printed copy;
+  // without them it stays at the measured place
+  const place = `<script>(function(){function go(){var b=document.querySelector(".mm-visa-bc");if(!b)return;var im=[].slice.call(document.images).filter(function(i){var r=i.getBoundingClientRect();return r.width>20&&r.height>20&&r.top+scrollY<600&&!b.contains(i)});
+var ph=im.filter(function(i){var r=i.getBoundingClientRect();return r.height>r.width*1.05}).sort(function(a,c){return a.getBoundingClientRect().left-c.getBoundingClientRect().left})[0];
+var lg=im.filter(function(i){return i!==ph}).sort(function(a,c){return a.getBoundingClientRect().left-c.getBoundingClientRect().left})[0];if(!ph||!lg)return;
+var P=ph.getBoundingClientRect(),L=lg.getBoundingClientRect();if(P.left<=L.left)return;var k=(P.left-L.left)/224;
+b.style.left=(P.left+scrollX-113*k)+"px";b.style.top=(P.top+scrollY-12*k)+"px";b.style.fontSize=(9.5*k)+"px";var s=b.querySelector("svg");s.setAttribute("width",102*k);s.setAttribute("height",24*k);
+[].forEach.call(b.querySelectorAll("div"),function(d){d.style.paddingLeft=(11*k)+"px"});}
+addEventListener("load",go);addEventListener("resize",go);addEventListener("beforeprint",go);setTimeout(go,300);})();</script>`;
+  const box = place + `<div class="mm-visa-bc" style="position:absolute;left:${BC.x * k}px;top:${BC.top * k}px;z-index:99998;background:#fff;line-height:1.25;font:bold ${9.5 * k}px Helvetica,Arial,sans-serif;color:#000">${code128Svg(visaNo, BC.w * k, BC.h * k)}<div style="padding-left:${11 * k}px">Visa No: ${E(visaNo)}</div>${visaDate ? `<div style="padding-left:${11 * k}px">Visa Date: ${E(visaDate)}</div>` : ""}</div>`;
   return /<body\b[^>]*>/i.test(html) ? html.replace(/<body\b[^>]*>/i, m => m + box) : box + html;
 }
 function keepFile(u, buf, name, mime, extra = {}) { const fid = id("f"); fs.writeFileSync(path.join(FILES_DIR, fid), buf); db.files[fid] = { id: fid, owner: u.id, name, size: buf.length, mime, public: false, at: now(), ...extra }; return { id: fid, name, size: buf.length }; }
@@ -4683,7 +4697,8 @@ A["admin.embassy"] = async (d, u) => {
   if (orig === undefined && x.mofaCopy) { const c = mofaCopies.get(String(x.mofaCopy)); must(c, "The MOFA copy has expired. Get it again."); mofaCopies.delete(String(x.mofaCopy)); orig = keepFile(u, Buffer.from(c.html), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true }); }
   const was = old ? (old.mofaOrig || old.mofa) : null, src = orig === undefined ? was : orig;
   let stamped = undefined;
-  if (src && (orig !== undefined || !old?.mofaOrig || old.visaNo !== v.visaNo || old.visaDate !== v.visaDate)) {
+  const STAMP_V = 2; // a new way of putting the barcode on: a saved file gets it again on its next SAVE
+  if (src && (orig !== undefined || !old?.mofaOrig || old.visaNo !== v.visaNo || old.visaDate !== v.visaDate || old.stampV !== STAMP_V)) {
     const f = db.files[src.id]; must(f, "The MOFA copy file is missing. Upload it again.");
     try { stamped = f.mofaCopy ? keepFile(u, Buffer.from(stampMofaHtml(fileBuf(src).toString(), v.visaNo, v.visaDate)), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true })
       : keepFile(u, await stampMofaPdf(fileBuf(src), v.visaNo, v.visaDate), `MOFA ${v.passport}.pdf`, "application/pdf"); }
@@ -4693,6 +4708,7 @@ A["admin.embassy"] = async (d, u) => {
   if (orig !== undefined) { if (old) { dropFile(old.mofa); if (old.mofaOrig) dropFile(old.mofaOrig); } if (orig) { rec.mofaOrig = orig; rec.mofa = stamped; } else { delete rec.mofaOrig; delete rec.mofa; } }
   else if (stamped) { if (rec.mofaOrig) dropFile(rec.mofa); else rec.mofaOrig = rec.mofa; rec.mofa = stamped; }
   if (enjaz !== undefined) { if (old) dropFile(old.enjaz); if (enjaz) rec.enjaz = enjaz; else delete rec.enjaz; }
+  if (stamped) rec.stampV = STAMP_V;
   Object.assign(rec, v, old ? { updated: now(), updatedBy: u.name } : {}); if (!old) L.unshift(rec);
   save(); return { ok: true };
 };

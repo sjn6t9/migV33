@@ -76,7 +76,8 @@ function EmbassyForm({ old, onDone }) {
     if (!r) return;
     if (!r.ok) { setMc({ ...mc, code: "", error: r.problem || "Nothing found in MOFA for this passport.", img: r.img || mc.img, lines: r.lines }); return; }
     const x = r.found || {}, oc = x.occupationAr ? occEn(x.occupationAr) : "";
-    setF(o => ({ ...o, passport: o.passport || mc.pp, ...(x.name && !o.name ? { name: x.name } : {}), ...(x.mofaId ? { appNo: x.mofaId } : {}), ...(x.visaNo && !o.visaNo ? { visaNo: x.visaNo } : {}),
+    if (x.mofaId) setLook(o => ({ ...o, mofaId: x.mofaId })); // MOFA ID: the application number MOFA gave
+    setF(o => ({ ...o, passport: o.passport || mc.pp, ...(x.name && !o.name ? { name: x.name } : {}), ...(x.mofaId ? { appNo: x.mofaId, mofaId: x.mofaId } : {}), ...(x.visaNo && !o.visaNo ? { visaNo: x.visaNo } : {}),
       ...(x.occupationAr && !o.profAr ? { profAr: x.occupationAr } : {}), ...(!o.profEn && (oc || (/^[A-Za-z .,&/-]+$/.test(x.mofaProfession || "") && x.mofaProfession)) ? { profEn: oc || x.mofaProfession } : {}),
       ...(x.sponsorNameAr && !o.sponsorName ? { sponsorName: x.sponsorNameAr } : {}) }));
     setMc(null);
