@@ -2166,3 +2166,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .row6.end{justify-content:flex-end}
 @media (max-width:760px){.emb-fetch,.emb-two{grid-template-columns:auto 1fr}.emb-fetch .btn{justify-self:start}}
 .emb-sub{white-space:normal;max-width:380px;margin-top:4px}
+.emb-print{padding:6px 4px;min-width:280px}.emb-print-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.emb-ag{min-width:120px;max-width:180px;padding:5px 8px;font-size:13px}

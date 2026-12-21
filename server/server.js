@@ -4690,6 +4690,9 @@ const fileBuf = r => fs.readFileSync(fileP(r.id));
 A["admin.embassy"] = async (d, u) => {
   needPerm(u, "visa"); const L = db.embassy || (db.embassy = []);
   if (d.op === "delete") { const i = L.findIndex(e => e.id === d.id); must(i >= 0, "File not found."); for (const k of ["mofa", "mofaOrig", "enjaz"]) dropFile(L[i][k]); L.splice(i, 1); save(); return { ok: true }; }
+  if (d.op === "agent") { // the agent of a saved file, changed from the list
+    const e = L.find(y => y.id === d.id); must(e, "File not found."); const ag = d.agentId ? user(d.agentId) : null; must(!d.agentId || ag?.role === "agent", "Agent not found.");
+    Object.assign(e, { agentId: ag ? ag.id : null, agent: ag ? agentName(ag) : "", updated: now(), updatedBy: u.name }); save(); return { ok: true }; }
   must(d.op === "save", "Unknown action.");
   const x = d.file || {}, old = d.id ? L.find(e => e.id === d.id) : null; must(!d.id || old, "File not found.");
   const ag = x.agentId ? user(x.agentId) : null; must(!x.agentId || ag?.role === "agent", "Agent not found.");
@@ -4697,8 +4700,8 @@ A["admin.embassy"] = async (d, u) => {
   const v = { name: str(x.name, 120), passport: ppNorm(x.passport).slice(0, 20), agentId: ag ? ag.id : null, agent: ag ? agentName(ag) : str(x.agent, 120),
     visaNo: str(x.visaNo, 30).replace(/\s+/g, "").toUpperCase(), visaDate: str(x.visaDate, 20), sponsorName: str(x.sponsorName, 160), sponsorId: str(x.sponsorId, 30).replace(/\s+/g, "").toUpperCase(),
     profEn: str(x.profEn, 120), profAr: str(x.profAr, 120), appNo: str(x.appNo, 40).replace(/\s+/g, "").toUpperCase(), mofaId: str(x.mofaId, 40).replace(/\s+/g, "").toUpperCase() };
-  must(v.name.length >= 2, "Enter the client's name."); must(/^[A-Z0-9]{6,15}$/.test(v.passport), "Check the passport number."); must(v.visaNo, "Enter the visa number.");
-  must(/^[\x20-\x7e]+$/.test(v.visaNo), "The visa number takes letters and numbers only.");
+  must(v.name.length >= 2, "Enter the client's name."); must(/^[A-Z0-9]{6,15}$/.test(v.passport), "Check the passport number.");
+  must(!v.visaNo || /^[\x20-\x7e]+$/.test(v.visaNo), "The visa number takes letters and numbers only."); // a file may be saved with the MOFA copy only; the visa comes later
   // the MOFA copy as it came (uploaded PDF, or the page from MOFA), and the copy with the visa barcode that PRINT opens
   let orig = up(x.mofa), enjaz = up(x.enjaz);
   if (enjaz === undefined && x.enjazCopy) { const c = mofaCopies.get(String(x.enjazCopy)); must(c, "The Enjaz copy has expired. Get it again."); mofaCopies.delete(String(x.enjazCopy)); enjaz = keepFile(u, Buffer.from(c.html), `Enjaz ${v.visaNo}.html`, "text/html", { mofaCopy: true }); }
@@ -4708,7 +4711,8 @@ A["admin.embassy"] = async (d, u) => {
   const STAMP_V = 5; // a new way of putting the barcode on: a saved file gets it again on its next SAVE
   if (src && (orig !== undefined || !old?.mofaOrig || old.visaNo !== v.visaNo || old.visaDate !== v.visaDate || old.stampV !== STAMP_V)) {
     const f = db.files[src.id]; must(f, "The MOFA copy file is missing. Upload it again.");
-    try { stamped = f.mofaCopy ? keepFile(u, Buffer.from(stampMofaHtml(fileBuf(src).toString(), v.visaNo, v.visaDate)), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true })
+    try { stamped = !v.visaNo ? keepFile(u, fileBuf(src), f.name, f.mime, f.mofaCopy ? { mofaCopy: true } : {}) // no visa yet: the copy as it came, the barcode is put on once the visa no. is saved
+      : f.mofaCopy ? keepFile(u, Buffer.from(stampMofaHtml(fileBuf(src).toString(), v.visaNo, v.visaDate)), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true })
       : keepFile(u, await stampMofaPdf(fileBuf(src), v.visaNo, v.visaDate), `MOFA ${v.passport}.pdf`, "application/pdf"); }
     catch (e) { if (e instanceof Fail) throw e; console.error("MOFA barcode:", e.message); must(false, `The barcode could not be put on this MOFA PDF (${e.message}).`); }
   }

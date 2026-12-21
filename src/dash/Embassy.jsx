@@ -4,7 +4,7 @@ import React from "react";
 import { LuFilePlus2, LuSearch, LuPencil, LuTrash2, LuX, LuPrinter, LuFileText, LuExternalLink, LuSparkles, LuRotateCcw, LuSave, LuPaperclip, LuArrowLeft, LuFileSpreadsheet, LuRefreshCw, LuCheck } from "react-icons/lu";
 import { store } from "../store.js";
 import { act, confirmBox, toast, readUpload } from "../actions.js";
-import { Empty } from "../ui.jsx";
+import { Empty, ModalFrame } from "../ui.jsx";
 import { xlsx } from "../receipt.js";
 import { CapInput, workType } from "./Visa.jsx";
 import { occEn } from "../ksaDict.js";
@@ -17,7 +17,7 @@ const BLANK = { name: "", passport: "", agentId: "", agent: "", visaNo: "", visa
 const when = v => (v ? new Date(v).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
 
 export function EmbassyFiles() {
-  const [q, setQ] = React.useState(""), [ed, setEd] = React.useState(null), [n, setN] = React.useState(50);
+  const [q, setQ] = React.useState(""), [ed, setEd] = React.useState(null), [n, setN] = React.useState(50), [pr, setPr] = React.useState(null);
   if (ed) return <EmbassyForm old={ed.id ? embassy().find(e => e.id === ed.id) : null} onDone={() => setEd(null)} />;
   const s = q.trim().toLowerCase(), sn = nP(q);
   const list = embassy().filter(e => !s || [e.name, e.agent, e.sponsorName, e.profEn].some(v => (v || "").toLowerCase().includes(s)) || [e.passport, e.visaNo, e.sponsorId, e.appNo, e.mofaId].some(v => nP(v).includes(sn)));
@@ -32,13 +32,12 @@ export function EmbassyFiles() {
         {q && <button className="btn sm link" onClick={() => setQ("")}><LuX /> Clear</button>}
         <span className="grow" /><button className="btn" disabled={!list.length} onClick={excel}><LuFileSpreadsheet /> Excel</button>
       </div>
-      {list.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Applicant</th><th>Visa No</th><th>MOFA ID</th><th>Agent</th><th>Sponsor ID</th><th>Visa Date</th><th>Profession</th><th>Action</th></tr></thead><tbody>
+      {list.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Applicant</th><th>Passport</th><th>Visa No</th><th>MOFA ID</th><th>Agent</th><th>Sponsor ID</th><th>Visa Date</th><th>Profession</th><th>Action</th></tr></thead><tbody>
         {list.slice(0, n).map((e, i) => <tr key={e.id}>
-          <td className="num">{list.length - i}</td><td><b>{e.name}</b><div className="muted small num">{e.passport}</div></td><td className="num">{e.visaNo}</td><td className="num">{e.appNo || "—"}</td>
-          <td>{e.agent || <span className="muted">Office</span>}</td><td className="num">{e.sponsorId || "—"}</td><td className="num nowrap">{e.visaDate || "—"}</td><td>{e.profEn || e.profAr || "—"}</td>
+          <td className="num">{list.length - i}</td><td><b>{e.name}</b></td><td className="num nowrap">{e.passport}</td><td className="num">{e.visaNo || "—"}</td><td className="num">{e.appNo || "—"}</td>
+          <td><AgentPick e={e} /></td><td className="num">{e.sponsorId || "—"}</td><td className="num nowrap">{e.visaDate || "—"}</td><td>{e.profEn || e.profAr || "—"}</td>
           <td className="nowrap"><div className="row6 nowrap">
-            {e.mofa ? <a className="btn sm pri" href={e.mofa.data + (/\.html$/i.test(e.mofa.name || "") ? "#print" : "")} target="_blank" rel="noopener"><LuPrinter /> PRINT</a> : <span className="muted small">No MOFA copy</span>}
-            {e.enjaz && <a className="btn sm" href={e.enjaz.data} target="_blank" rel="noopener"><LuFileText /> Enjaz</a>}
+            {e.mofa || e.enjaz ? <button className="btn sm pri" onClick={() => setPr(e.id)}><LuPrinter /> PRINT</button> : <span className="muted small">No copy</span>}
             <button className="btn sm" onClick={() => setEd({ id: e.id })}><LuPencil /> Edit</button>
             <button className="btn sm link danger" aria-label={`Delete ${e.name}`} onClick={() => confirmBox(`Delete the embassy file of ${e.name} (${e.passport}) with its PDFs?`, () => act("admin.embassy", { op: "delete", id: e.id }), "Delete")}><LuTrash2 /></button></div>
 </td>
@@ -46,6 +45,7 @@ export function EmbassyFiles() {
       {list.length > n && <div className="mt8"><button className="btn sm" onClick={() => setN(n + 100)}>{`Show more (${list.length - n})`}</button></div>}
       <p className="muted small mt8">{`Showing ${Math.min(n, list.length)} of ${list.length} files`}</p>
     </div>
+    {pr && <PrintPick e={embassy().find(x => x.id === pr)} onClose={() => setPr(null)} />}
   </>;
 }
 
@@ -115,7 +115,7 @@ function EmbassyForm({ old, onDone }) {
     try { const up = await readUpload(fl, { pdfMaxMB: 15 }); setFiles(x => ({ ...x, [k]: up })); } catch (err) { toast(err.message); } };
   const save = async e => {
     e.preventDefault(); if (busy) return;
-    const need = [["name", "Name"], ["passport", "Passport No"], ["visaNo", "Visa No"], ["visaDate", "Visa Date"], ["sponsorName", "Sponsor Name"], ["sponsorId", "Sponsor ID"], ["profEn", "Profession"], ["appNo", "MOFA Application ID"]].filter(([k]) => !String(f[k] || "").trim());
+    const need = [["name", "Name"], ["passport", "Passport No"]].filter(([k]) => !String(f[k] || "").trim()); // the visa details may come later: a file can be saved with the MOFA copy only
     if (need.length) return toast(`Fill in: ${need.map(x => x[1]).join(", ")}.`);
     setBusy(true); const r = await act("admin.embassy", { op: "save", id: old?.id, file: { ...f, ...files, ...(copy && files.mofa === undefined ? { mofaCopy: copy.key } : {}), ...(ejCopy && files.enjaz === undefined ? { enjazCopy: ejCopy.key } : {}) } }); setBusy(false);
     if (r?.ok) { toast(old ? "Embassy file updated." : "Embassy file saved."); onDone(); }
@@ -190,4 +190,24 @@ function EmbassyForm({ old, onDone }) {
       <div className="row6 end mt14"><button type="reset" className="btn danger-btn"><LuRotateCcw /> RESET</button><button type="submit" className="btn dark" disabled={busy}><LuSave /> {busy ? "Saving…" : "SAVE"}</button></div>
     </form>
   </>;
+}
+
+/* PRINT: which copy to print, the MOFA copy (with the visa barcode) or the Enjaz copy; each opens with the print window */
+function PrintPick({ e, onClose }) {
+  if (!e) return null;
+  const href = f => f.data + (/\.html$/i.test(f.name || "") ? "#print" : "");
+  return <ModalFrame onClose={onClose}><div className="emb-print">
+    <h3>{`Print · ${e.name}`}</h3><p className="muted small">{`${e.passport}${e.visaNo ? ` · Visa ${e.visaNo}` : ""}`}</p>
+    <div className="emb-print-btns">
+      {e.mofa ? <a className="btn pri" href={href(e.mofa)} target="_blank" rel="noopener" onClick={onClose}><LuPrinter /> MOFA copy</a> : <span className="muted small">No MOFA copy yet.</span>}
+      {e.enjaz ? <a className="btn pri" href={href(e.enjaz)} target="_blank" rel="noopener" onClick={onClose}><LuPrinter /> Enjaz copy</a> : <span className="muted small">No Enjaz copy yet.</span>}
+    </div>
+    {e.mofa && !e.visaNo && <p className="small mt8 bhc-warn">No visa no. yet: the MOFA copy prints without the visa barcode. Add the visa with Edit.</p>}
+  </div></ModalFrame>;
+}
+/* the agent of a saved file, chosen in the list */
+function AgentPick({ e }) {
+  const v = e.agentId || (e.agent ? "-" : "");
+  return <select className="emb-ag" value={v} aria-label={`Agent of ${e.name}`} onChange={ev => { if (ev.target.value !== "-") act("admin.embassy", { op: "agent", id: e.id, agentId: ev.target.value }); }}>
+    <option value="">Office</option>{agents().map(a => <option key={a.id} value={a.id}>{a.name}</option>)}{e.agent && !e.agentId && <option value="-">{e.agent}</option>}</select>;
 }
