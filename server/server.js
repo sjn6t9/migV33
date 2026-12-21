@@ -4504,10 +4504,10 @@ async function medSubmit(d) {
   return { ok: true, issued, message: msg };
 }
 const optsOf = (html, name) => { const m = new RegExp(`<select\\b[^>]*name="${name}"[^>]*>([\\s\\S]*?)<\\/select>`, "i").exec(html); return m ? [...m[1].matchAll(/<option\b[^>]*value="([^"]*)"[^>]*>([^<]*)</gi)].map(o => ({ value: o[1], text: htmlText(o[2]) })).filter(o => o.value) : []; };
-async function enjazStart(page = ENJAZ_PAGE) {
+async function enjazStart(page = ENJAZ_PAGE, en = false) {
   must(typeof fetch === "function", "The server's Node.js is too old for this.");
   for (const [k, v] of enjazSessions) if (v.t < Date.now() - 10 * 60e3) enjazSessions.delete(k);
-  const sess = { jar: new Map(), t: Date.now(), page }, r = await enjazFetch(sess, page), html = await r.text();
+  const sess = { jar: new Map(en ? [["VisaPortalUICulture", "en-US"]] : []), t: Date.now(), page }, r = await enjazFetch(sess, page), html = await r.text(); // en: the MOFA site in English (the copies for the embassy file)
   if (page === MOFA_APPLICANT) {
     const nat = optsOf(html, "Nationality"), vt = optsOf(html, "VisaType");
     sess.nationality = (nat.find(o => /بنغلاد|بنجلاد|بنقلاد|bangla/i.test(o.text)) || {}).value || "";
@@ -4735,7 +4735,7 @@ A["admin.visa"] = async (d, u) => {
     const K = ["visaNo", "visaDate", "sponsorName", "sponsorId", "issuePlaceEn", "issuePlaceAr", "qualificationEn", "qualificationAr", "professionEn", "professionAr", "travelPurpose", "musaned", "wakala", "enjazProfessionAr", "enjazProfessionEn", "stayEn", "stayAr", "salary", "food"];
     return { msg: `Visa details copied from ${hit.name}'s file (SL ${hit.sl}).`, found: Object.fromEntries(K.filter(k => hit[k]).map(k => [k, hit[k]])) };
   }
-  if (d.op === "mofaStart") { try { return await enjazStart(MOFA_APPLICANT); } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach the MOFA site: ${e.message}`); } }
+  if (d.op === "mofaStart") { try { return await enjazStart(MOFA_APPLICANT, !!d.en); } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach the MOFA site: ${e.message}`); } }
   if (d.op === "medStart") { try { return await enjazStart(MOFA_MEDICAL); } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach the MOFA site: ${e.message}`); } }
   if (d.op === "medSubmit") { try { return await medSubmit(d); } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach the MOFA site: ${e.message}`); } }
   if (d.op === "mofaSubmit") { try { return await mofaSubmit(d); } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach the MOFA site: ${e.message}`); } }
@@ -4750,7 +4750,7 @@ A["admin.visa"] = async (d, u) => {
     for (const f of hit) Object.assign(f, Object.fromEntries(Object.entries(m).filter(([, v]) => v)), { updated: now(), updatedBy: u.name });
     return { msg: hit.length ? `Medical result saved on ${hit.length > 1 ? `${hit.length} client files` : `${hit[0].name}'s client file`}.` : `Medical result saved for passport ${pp}. Fetch will fill it in the client file.` };
   }
-  if (d.op === "enjazStart") { try { return await enjazStart(); } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach the MOFA site: ${e.message}`); } }
+  if (d.op === "enjazStart") { try { return await enjazStart(ENJAZ_PAGE, !!d.en); } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach the MOFA site: ${e.message}`); } }
   if (d.op === "enjazCaptcha") { const sess = enjazSessions.get(d.sid); must(sess, "Press Search again."); try { return { img: await enjazCaptcha(sess, "/Base/GetRandomCaptchaImage/" + Math.floor(Math.random() * 1e9)) }; } catch (e) { must(false, e.message); } }
   if (d.op === "enjazSubmit") { try { return await enjazSubmit(d); } catch (e) { if (e instanceof Fail) throw e; must(false, `Could not reach the MOFA site: ${e.message}`); } }
   if (d.op === "delete") { must(db.visa.files.some(f => f.id === d.id), "File not found."); db.visa.files = db.visa.files.filter(f => f.id !== d.id); return { msg: "Client file deleted." }; }

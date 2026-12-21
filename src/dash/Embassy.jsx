@@ -68,7 +68,7 @@ function EmbassyForm({ old, onDone }) {
   /* Get MOFA copy: the MOFA applicant page for this passport (the office types MOFA's image code); the page, with MOFA's own barcode, is kept as the MOFA copy */
   const [mc, setMc] = React.useState(null), [copy, setCopy] = React.useState(null); // copy: { key, size, appNo }
   const mcStart = async () => { const pp = nP(look.passport || f.passport); if (!pp) return toast("Enter the passport number.");
-    setBusy(true); const m = await act("admin.visa", { op: "mofaStart" }, { quiet: true }); setBusy(false);
+    setBusy(true); const m = await act("admin.visa", { op: "mofaStart", en: true }, { quiet: true }); setBusy(false);
     if (m?.sid) setMc({ sid: m.sid, img: m.img, code: "", pp, visaTypes: m.visaTypes || [], visaType: workType(m.visaTypes || []), nationality: m.nationality || "", natOpts: m.natOpts || [] }); };
   const mcNew = async () => { const r = await act("admin.visa", { op: "enjazCaptcha", sid: mc.sid }, { quiet: true }); if (r?.img) setMc({ ...mc, img: r.img, code: "", error: "" }); };
   const mcGo = async (code = mc.code) => { if (busy) return;
@@ -96,7 +96,7 @@ function EmbassyForm({ old, onDone }) {
   };
   /* Enjaz: visa date, sponsor and occupation from the Enjaz page for this visa; the page itself is kept as the Enjaz copy */
   const [ej, setEj] = React.useState(null), [ejCopy, setEjCopy] = React.useState(null);
-  const ejStart = async () => { setBusy(true); const m = await act("admin.visa", { op: "enjazStart" }, { quiet: true }); setBusy(false);
+  const ejStart = async () => { setBusy(true); const m = await act("admin.visa", { op: "enjazStart", en: true }, { quiet: true }); setBusy(false);
     if (m?.sid) setEj({ sid: m.sid, img: m.img, code: "", visaNo: nP(look.visaNo), sponsorId: nP(look.sponsorId) }); };
   const ejNew = async () => { const r = await act("admin.visa", { op: "enjazCaptcha", sid: ej.sid }, { quiet: true }); if (r?.img) setEj({ ...ej, img: r.img, code: "", error: "" }); };
   const ejGo = async (code = ej.code) => { if (busy) return;
