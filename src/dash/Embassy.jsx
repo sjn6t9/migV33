@@ -37,7 +37,7 @@ export function EmbassyFiles() {
           <td className="num">{list.length - i}</td><td><b>{e.name}</b><div className="muted small num">{e.passport}</div></td><td className="num">{e.visaNo}</td><td className="num">{e.appNo || "—"}</td>
           <td>{e.agent || <span className="muted">Office</span>}</td><td className="num">{e.sponsorId || "—"}</td><td className="num nowrap">{e.visaDate || "—"}</td>
           <td><div className="row6 nowrap">
-            {e.mofa ? <a className="btn sm pri" href={e.mofa.data} target="_blank" rel="noopener"><LuPrinter /> PRINT</a> : <span className="muted small">No MOFA copy</span>}
+            {e.mofa ? <a className="btn sm pri" href={e.mofa.data + (/\.html$/i.test(e.mofa.name || "") ? "#print" : "")} target="_blank" rel="noopener"><LuPrinter /> PRINT</a> : <span className="muted small">No MOFA copy</span>}
             {e.enjaz && <a className="btn sm" href={e.enjaz.data} target="_blank" rel="noopener"><LuFileText /> Enjaz</a>}
             <button className="btn sm" onClick={() => setEd({ id: e.id })}><LuPencil /> Edit</button>
             <button className="btn sm link danger" aria-label={`Delete ${e.name}`} onClick={() => confirmBox(`Delete the embassy file of ${e.name} (${e.passport}) with its PDFs?`, () => act("admin.embassy", { op: "delete", id: e.id }), "Delete")}><LuTrash2 /></button></div>

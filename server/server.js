@@ -4672,7 +4672,8 @@ var lg=im.filter(function(i){return i!==ph}).sort(function(a,c){return a.getBoun
 var P=ph.getBoundingClientRect(),L=lg.getBoundingClientRect();if(P.left<=L.left)return;var k=(P.left-L.left)/224;
 b.style.left=(P.left+scrollX-113*k)+"px";b.style.top=(P.top+scrollY-12*k)+"px";b.style.fontSize=(9.5*k)+"px";var s=b.querySelector("svg");s.setAttribute("width",102*k);s.setAttribute("height",24*k);
 [].forEach.call(b.querySelectorAll("div"),function(d){d.style.paddingLeft=(11*k)+"px"});}
-addEventListener("load",go);addEventListener("resize",go);addEventListener("beforeprint",go);setTimeout(go,300);})();</script>`;
+addEventListener("load",go);addEventListener("resize",go);addEventListener("beforeprint",go);setTimeout(go,300);
+addEventListener("load",function(){if(location.hash==="#print")setTimeout(function(){go();print();},600);});})();</script>`;
   const box = place + `<div class="mm-visa-bc" style="position:absolute;left:${BC.x * k}px;top:${BC.top * k}px;z-index:99998;background:#fff;line-height:1.25;font:bold ${9.5 * k}px Helvetica,Arial,sans-serif;color:#000">${code128Svg(visaNo, BC.w * k, BC.h * k)}<div style="padding-left:${11 * k}px">Visa No: ${E(visaNo)}</div>${visaDate ? `<div style="padding-left:${11 * k}px">Visa Date: ${E(visaDate)}</div>` : ""}</div>`;
   return /<body\b[^>]*>/i.test(html) ? html.replace(/<body\b[^>]*>/i, m => m + box) : box + html;
 }
