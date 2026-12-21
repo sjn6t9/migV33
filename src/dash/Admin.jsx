@@ -5,6 +5,7 @@ import React from "react";
 import { NocMaker } from "./Noc.jsx";
 import { PrayerTimes, PrayerAlarm, PrayerChart } from "./Prayer.jsx";
 import { PosterMaker, SavedPosters, ProfPictures } from "./JobPoster.jsx";
+import { OfficeEmail } from "./OfficeEmail.jsx";
 import {
   LuLayoutDashboard, LuSend, LuHistory, LuChevronLeft, LuChevronRight, LuUsers, LuBriefcase, LuFileText, LuStamp, LuWallet, LuPackage, LuNewspaper, LuSearch, LuSettings, LuMessageSquare,
   LuCheck, LuX, LuTrash2, LuPencil, LuEye, LuEyeOff, LuBadgeCheck, LuRotateCcw, LuBan, LuTicket, LuUpload, LuImage, LuUserCog, LuImagePlus, LuQuote, LuGalleryHorizontal, LuArrowUp, LuArrowDown, LuTimer, LuPlus, LuDownload, LuMessagesSquare, LuInfo, LuFileUser, LuMoonStar, LuUndo2 } from "react-icons/lu";
@@ -446,7 +447,10 @@ export function Admin({ u }) {
   if (t === "delivery") body = <PassportDelivery />;
   if (t === "duelist") body = <DueList />;
   if (t === "salary") body = <SalaryAdmin />;
-  if (t === "mail") body = <MailBox office />;
+  if (t === "mail") { const sub = ui.mailSub || (S.omail?.on ? "email" : "agents"), unread = S.omail?.unread || 0;
+    body = <>{S.omail && (S.omail.on || R === "admin") && <nav className="pay-tabs om-tabs"><button className={sub === "email" ? "on" : ""} onClick={() => { ui.mailSub = "email"; commit(); }}><LuMailBhc /> <span data-notr>{S.omail.user}</span>{unread > 0 && <b className="om-n">{unread}</b>}</button>
+      <button className={sub === "agents" ? "on" : ""} onClick={() => { ui.mailSub = "agents"; commit(); }}><LuUsers /> Agents' mail</button></nav>}
+      {sub === "email" && S.omail ? <OfficeEmail /> : <MailBox office />}</>; }
   if (t === "prayer") body = <PrayerTimes />;
   if (t === "myaccounts") {
     // My Accounts: the boss's Personal account, My salary, Money with me (bosses) and the person's own other accounts

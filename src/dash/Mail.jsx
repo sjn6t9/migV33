@@ -119,4 +119,4 @@ export function MailBox({ office }) {
     </button></li>)}</ul> : <Empty>{threads.length ? "No mail matches." : office ? "No mail yet. Write to an agent with New mail." : "No mail yet. Write to the office with New mail."}</Empty>}
   </>;
 }
-export const mailUnread = office => { const s = new Set(); for (const m of store.S.mail || []) if (office ? !m.readOffice : !m.readAgent) s.add(m.thread); return s.size; };
+export const mailUnread = office => { const s = new Set(); for (const m of store.S.mail || []) if (office ? !m.readOffice : !m.readAgent) s.add(m.thread); return s.size + (office ? Number(store.S.omail?.unread) || 0 : 0); }; // with the unread email in the office mailbox

@@ -14,6 +14,7 @@ import { readPassportVisa, ocrReady, readScanPages, imagePage, pdfJpegs, readNid
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createShared } from "./shared.js";
+import { officeMail } from "./officemail.js";
 import { COUNTRIES, HOURLY, STAGES, CL_STAGES, STAFF_PERMS, LABEL, INITIAL, TEAM_DEPTS, VISA_FIELDS, VISA_DATES, clCountryOk, CL_REGIONS } from "../src/constants.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -334,6 +335,7 @@ function viewFor(u) {
     });
     if (can(u, "jobs")) { pub.jobTemplates = db.jobTemplates; pub.posters = db.posters || []; pub.ai = { on: !!db.ai?.key, ...(u.role === "admin" && db.ai?.key ? { key: `${db.ai.key.slice(0, 6)}…${db.ai.key.slice(-4)}`, at: db.ai.at } : {}), err: db.ai?.lastError || null, busy: [...profBusy.keys()] }; }
     if (isStaffRole(u)) pub.mail = db.mail.map(mailView); // every admin / staff member shares the office mailbox
+    if (can(u, "mail")) pub.omail = { on: !!omConf(), user: db.officeMail?.user || OFFICE_EMAIL(), unread: omUnreadN, ...(u.role === "admin" ? { host: db.officeMail?.host || `mail.${OM_DOMAIN()}`, port: db.officeMail?.port || 993, smtpHost: db.officeMail?.smtpHost || `mail.${OM_DOMAIN()}`, smtpPort: db.officeMail?.smtpPort || 465, name: db.officeMail?.name || "", hasPass: !!db.officeMail?.pass } : {}) };
     if (isStaffRole(u)) { const since = new Date(Date.now() - 14 * 864e5).toISOString(); pub.touch = Object.fromEntries(Object.entries(db.touch || {}).map(([k, L]) => [k, L.filter(x => x[0] >= since)]).filter(([, L]) => L.length)); }
     if (isStaffRole(u)) { const L = [...loanRows("staff", u.id), ...personalKeysOf(u).flatMap(k => loanRows("boss", k))]; if (L.length) pub.myLoans = L; }
     { const ks = personalKeysOf(u); if (ks.length) pub.personal = leaders().filter(x => ks.includes(x.k)).map(x => ({ k: x.k, name: x.name, title: x.title, rows: personalRows(x.k) })); }
@@ -2843,6 +2845,14 @@ async function handleApi(req, res, url) {
     res.writeHead(200, { ...baseHeaders, "Content-Type": bm[2] === "letterhead" ? "image/jpeg" : "image/png", "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "default-src 'none'; sandbox" });
     return fs.createReadStream(fp).pipe(res);
   }
+  if (req.method === "GET" && url.pathname === "/api/omail/att") { // an attachment of an email in the office mailbox
+    if (!can(u, "mail")) return send(res, 404, { error: "File not found." });
+    try { const a = await OM.attachment(url.searchParams.get("f") || "INBOX", Number(url.searchParams.get("u")), Number(url.searchParams.get("i")));
+      const inline = url.searchParams.get("inline") === "1" || /^image\//.test(a.type);
+      res.writeHead(200, { ...baseHeaders, "Content-Type": a.type, "Content-Length": a.data.length, "Cache-Control": "private, max-age=300", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${encodeURIComponent(a.name)}"; filename*=UTF-8''${encodeURIComponent(a.name)}`, "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", "X-Content-Type-Options": "nosniff" });
+      return res.end(a.data);
+    } catch (e) { return send(res, e.code === 404 ? 404 : 502, { error: e.message }); }
+  }
   if (req.method === "GET" && url.pathname.startsWith("/api/files/")) {
     const f = db.files[url.pathname.slice(11)];
     if (!f || !(f.chat ? mayReadChatFile(u, f, url.searchParams.get("k")) : mayRead(u, f))) return send(res, 404, { error: "File not found." });
@@ -3753,6 +3763,64 @@ A["mail.delete"] = async (d, u) => { // the office removes a whole conversation 
   for (const m of gone) for (const f of m.files || []) dropFile(f);
   db.mail = db.mail.filter(m => m.thread !== d.thread); return { msg: "Conversation deleted." };
 };
+/* ---------- the office mailbox (info@<domain>) in the admin panel: read and answer email like a webmail ----------
+   IMAP / SMTP of the agency's own mail server; the password stays on this server. Admin and staff with "Mail". */
+const OM_DOMAIN = () => OFFICE_EMAIL().split("@")[1];
+const omConf = () => db.officeMail?.pass ? db.officeMail : null;
+const OM = officeMail(omConf, e => console.warn("Office mailbox:", String(e?.message || e).slice(0, 160)));
+const omNeed = u => needPerm(u, "mail");
+const omText = s => String(s || "").replace(/\r/g, "");
+const omHtml = t => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1a1a1a">${omText(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/\n/g, "<br>")}</div>`;
+const omAddrs = v => [...new Set(String(v || "").split(/[,;\s]+/).map(x => x.trim()).filter(Boolean))];
+A["omail.conf"] = async (d, u) => {
+  must(u?.role === "admin", "Only the admin can connect the office mailbox.", 403);
+  if (d.op === "remove") { delete db.officeMail; OM.reset(); return { msg: "The office mailbox was disconnected from the admin panel." }; }
+  const prev = db.officeMail || {}, user = str(d.user, 200).toLowerCase().trim();
+  must(/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(user), "Enter the office email address.");
+  const c = { user, pass: d.pass ? String(d.pass).slice(0, 300) : prev.pass || "", host: str(d.host, 200).trim() || `mail.${user.split("@")[1]}`, port: numv(d.port || 993, 1, 65535),
+    smtpHost: str(d.smtpHost, 200).trim() || str(d.host, 200).trim() || `mail.${user.split("@")[1]}`, smtpPort: numv(d.smtpPort || 465, 1, 65535), name: str(d.name, 120) || "" };
+  must(c.pass, "Enter the mailbox password.");
+  const old = db.officeMail; db.officeMail = { ...c, last: prev.last || 0, at: now(), by: u.name };
+  try { const F = await OM.test(); return { msg: `Connected: ${F.length} folders, ${F.find(f => f.use === "\\Inbox")?.unseen || 0} unread in the Inbox.` }; }
+  catch (e) { if (old) db.officeMail = old; else delete db.officeMail; OM.reset(); throw new Fail(`Not connected: ${e.message}`); }
+};
+A["omail.folders"] = async (d, u) => { omNeed(u); return { folders: await OM.folders() }; };
+A["omail.list"] = async (d, u) => { omNeed(u); return await OM.list(str(d.folder, 200) || "INBOX", { before: Number(d.before) || 0, q: str(d.q, 100) }); };
+A["omail.get"] = async (d, u) => { omNeed(u); const m = await OM.get(str(d.folder, 200) || "INBOX", Number(d.uid)); if (str(d.folder, 200) === "INBOX" || !d.folder) omUnread(); return { mail: m }; };
+A["omail.flag"] = async (d, u) => { omNeed(u); await OM.flag(str(d.folder, 200) || "INBOX", Number(d.uid), { seen: d.seen, flagged: d.flagged }); omUnread(); return {}; };
+A["omail.move"] = async (d, u) => { omNeed(u); const r = await OM.move(str(d.folder, 200) || "INBOX", Number(d.uid), str(d.to, 200)); omUnread();
+  return { msg: r === "deleted" ? "Deleted for good." : /trash/i.test(r) ? "Moved to the Trash." : /junk|spam/i.test(r) ? "Moved to Junk." : `Moved to ${r}.` }; };
+A["omail.send"] = async (d, u) => {
+  omNeed(u); const c = omConf(); must(c, "The office mailbox is not connected yet.");
+  const to = omAddrs(d.to), cc = omAddrs(d.cc), bcc = omAddrs(d.bcc), all = [...to, ...cc, ...bcc];
+  must(to.length, "Write who the email is to."); must(all.length <= 50, "Up to 50 addresses in one email.");
+  must(all.every(a => /^[^@\s<>]+@[^@\s<>]+\.[a-z]{2,}$/i.test(a)), `Check the address: ${all.find(a => !/^[^@\s<>]+@[^@\s<>]+\.[a-z]{2,}$/i.test(a))}`);
+  const subject = str(d.subject, 300), body = String(d.body || "").slice(0, 100000); must(subject || body, "Write the subject or the message.");
+  const F = (Array.isArray(d.files) ? d.files : []).slice(0, 10), attachments = [];
+  let total = 0; for (const f of F) { const m = /^data:([^;,]*)(?:;[^,]*)?;base64,(.*)$/s.exec(String(f?.data || "")); must(m, "An attachment could not be read."); const b = Buffer.from(m[2], "base64"); total += b.length; attachments.push({ filename: str(f.name, 200) || "file", content: b, contentType: m[1] || undefined }); }
+  must(total <= 20 * 1048576, "The attachments are more than 20 MB together.");
+  limit(u.id, "omail", 200, 3600e3);
+  const from = { name: c.name || OWN_BRAND.name.replace(/\b([A-Z])([A-Z&.]+)\b/g, (_, a, b) => a + b.toLowerCase()).replace("Ltd.", "Ltd."), address: c.user };
+  const quoted = d.quote ? `\n\n${d.quote}` : "";
+  await OM.send({ from, to, cc: cc.length ? cc : undefined, bcc: bcc.length ? bcc : undefined, subject, text: body + quoted, html: omHtml(body + quoted), attachments,
+    inReplyTo: str(d.inReplyTo, 500) || undefined, references: (Array.isArray(d.references) ? d.references : []).slice(-20).map(x => str(x, 500)).filter(Boolean),
+    answer: d.answer?.uid ? { path: str(d.answer.path, 200) || "INBOX", uid: Number(d.answer.uid) } : undefined });
+  return { msg: `Email sent to ${to.join(", ")}${cc.length ? ` (cc ${cc.length})` : ""}.` };
+};
+/* new email in the Inbox: the people with "Mail" are told (checked every 2 minutes) */
+let omUnreadN = null;
+async function omUnread() { if (!omConf()) { omUnreadN = null; return; } try { const F = await OM.folders(); omUnreadN = F.find(f => f.use === "\\Inbox")?.unseen || 0; } catch {} }
+async function omPoll() {
+  const c = omConf(); if (!c) return;
+  try {
+    const r = await OM.fresh(c.last || 0);
+    if (c.last) for (const m of r.items) { const who = m.from.name || m.from.address || "someone";
+      for (const x of db.users) if (can(x, "mail") && x.status !== "suspended") notify(x.id, `New email to ${c.user} from ${who}: ${String(m.subject).slice(0, 80)}`, "mail"); }
+    if (r.next && r.next - 1 !== c.last) { c.last = r.next - 1; save(); }
+    await omUnread();
+  } catch (e) { console.warn("Office mailbox check:", e.message); }
+}
+setTimeout(omPoll, 30e3).unref?.(); setInterval(omPoll, 2 * 60e3).unref?.();
 function personalPart(P, amount, at = "") {
   if (!P || !P.k) return null;
   must(leaders().some(x => x.k === P.k), "Choose whose personal account.");
