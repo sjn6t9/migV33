@@ -2864,6 +2864,11 @@ async function handleApi(req, res, url) {
       res.writeHead(206, { ...baseHeaders, "Content-Type": f.mime, "Content-Length": end - start + 1, "Content-Range": `bytes ${start}-${end}/${f.size}`, "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=300" });
       return fs.createReadStream(fileP(f.id), { start, end }).pipe(res);
     }
+    if (f.mofaCopy) { // a MOFA page kept as a copy: shown as MOFA made it, in a sandbox (its scripts from the MOFA site only, never with this site's sign-in)
+      res.writeHead(200, { ...baseHeaders, "Content-Type": "text/html; charset=utf-8", "Content-Length": f.size, "Cache-Control": "private, max-age=300", "Content-Disposition": `inline; filename="${f.name.replace(/"/g, "")}"`,
+        "Content-Security-Policy": `sandbox allow-scripts allow-modals; default-src 'none'; script-src ${ENJAZ} 'unsafe-inline' 'unsafe-eval'; style-src ${ENJAZ} 'unsafe-inline'; img-src data: blob: ${ENJAZ}; font-src data: ${ENJAZ}; connect-src 'none'; form-action 'none'` });
+      return fs.createReadStream(fileP(f.id)).pipe(res);
+    }
     const inline = f.mime.startsWith("image/") || f.mime.startsWith("audio/") || url.searchParams.get("inline") === "1";
     res.writeHead(200, { ...baseHeaders, "Content-Type": f.mime, "Content-Length": f.size, "Cache-Control": f.public ? "public, max-age=86400" : "private, max-age=300",
       "Accept-Ranges": f.mime.startsWith("audio/") ? "bytes" : "none", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${f.name.replace(/"/g, "")}"`, "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
@@ -4528,6 +4533,7 @@ async function mofaSubmit(d) {
     return { ok: false, problem: htmlText(err || "") || (img ? "Nothing found. Check the image code and the visa type (Work)." : "The MOFA page answered in a way this form does not know yet."), img: img ? await enjazCaptcha(sess, img).catch(() => null) : null, lines: img ? undefined : L.slice(0, 80) };
   }
   enjazSessions.delete(d.sid);
+  const copy = d.copy ? await mofaCopy(sess, html, pp).catch(e => { console.error("MOFA copy:", e.message); return null; }) : null; // Embassy Files: the MOFA page itself, kept as the client's MOFA copy
   const K = [["Application Number", /^(application number|رقم الطلب|رقم الإنجاز)$/i], ["Application Date", /^(application date|تاريخ الطلب)$/i], ["Saudi Mission in", /^(saudi mission in|الممثلية|البعثة)/i], ["Visa Type", /^(visa type|نوع التأشيرة|نوع التاشيرة)$/i],
     ["Number of Entries", /^(number of entries|عدد مرات الدخول)$/i], ["Sponsor Name", /^(sponsor name|اسم الكفيل|اسم صاحب العمل)$/i], ["Name", /^(name|الاسم)$/i], ["Passport Number", /^(passport number|رقم الجواز)$/i],
     ["Date of Expiry", /^(date of expiry|تاريخ الانتهاء|تاريخ انتهاء)/i], ["Date of Birth", /^(date of birth|تاريخ الميلاد)$/i], ["Place of Birth", /^(place of birth|مكان الميلاد|محل الميلاد)$/i], ["Gender", /^(gender|الجنس)$/i],
@@ -4539,13 +4545,36 @@ async function mofaSubmit(d) {
   const v = Object.fromEntries(pairs), vs = v["Visa Status"] || "";
   const visaNo = (/^\d{8,12}$/.test(v["Visa Number"] || "") ? v["Visa Number"] : "");
   const dmy = x => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(x || ""); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
-  return { ok: true, pairs, lines: L.slice(0, 150), found: {
+  return { ok: true, ...(copy ? { copy } : {}), pairs, lines: L.slice(0, 150), found: {
     mofaStatus: /reject|رفض/i.test(vs) ? "Rejected" : /cancel|ملغ/i.test(vs) ? "Cancelled" : visaNo || /issued|صدر|إصدار/i.test(vs) ? "Issued" : "Applied",
     visaStatus: /stamp|مختوم/i.test(vs) ? "Stamped" : /reject|رفض/i.test(vs) ? "Rejected" : /cancel|ملغ/i.test(vs) ? "Cancelled" : visaNo || /issued|صدر|إصدار/i.test(vs) ? "Issued" : "Applied",
     mofaId: appNo, visaNo, mofaProfession: v.Occupation || "", dob: dmy(v["Date of Birth"]), expiryDate: dmy(v["Date of Expiry"]), birthPlace: v["Place of Birth"] || "",
     name: (v.Name || "").replace(/\s+/g, " ").trim(), sex: /^(male|ذكر)/i.test(v.Gender || "") ? "Male" : /^(female|أنثى|انثى)/i.test(v.Gender || "") ? "Female" : "",
     issuePlaceEn: /dhaka|دكا|داكا/i.test(v["Saudi Mission in"] || "") ? "Dhaka" : "", travelPurpose: /work|عمل/i.test(v["Visa Type"] || v.Purpose || "") ? "Work" : "",
     occupationAr: /[\u0600-\u06FF]/.test(v.Occupation || "") ? v.Occupation : "", sponsorNameAr: v["Sponsor Name"] || "" } };
+}
+/* the MOFA applicant page as the office's copy, exactly as MOFA shows it (its own barcode included): pictures and styles are
+   fetched now with the MOFA session and put inside the page, its scripts point to the MOFA site; kept a short while until the file is saved */
+const mofaCopies = new Map();
+async function mofaCopy(sess, html, pp) {
+  const abs = v => { try { return new URL(v.replace(/&amp;/g, "&"), ENJAZ + MOFA_APPLICANT).href; } catch { return v; } };
+  const get = async v => { const u = abs(v); if (!u.startsWith(ENJAZ)) return null; const r = await enjazFetch(sess, u.slice(ENJAZ.length)); return r.ok ? r : null; };
+  let h = String(html);
+  const imgs = [...new Set([...h.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(m => m[1]).filter(v => !v.startsWith("data:")))].slice(0, 40);
+  for (const v of imgs) { const r = await get(v).catch(() => null); if (!r) continue; const b = Buffer.from(await r.arrayBuffer()); if (b.length > 3e6) continue;
+    h = h.split(v).join(`data:${r.headers.get("content-type") || "image/png"};base64,${b.toString("base64")}`); }
+  const css = [...h.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi)].map(m => m[0]).slice(0, 20);
+  for (const tag of css) { const v = (/href=["']([^"']+)["']/i.exec(tag) || [])[1]; const r = v && await get(v).catch(() => null);
+    let t = r ? await r.text() : ""; t = t.replace(/url\((['"]?)(?!data:)([^'")]+)\1\)/g, (m, q, u) => { try { return `url(${new URL(u, abs(v)).href})`; } catch { return m; } });
+    h = h.replace(tag, r ? `<style>${t.replace(/<\/style/gi, "<\\/style")}</style>` : ""); }
+  h = h.replace(/(<(?:script|a|link|iframe)\b[^>]*\b(?:src|href)=["'])(\/[^"']*)/gi, (m, a, v) => a + abs(v)); // the page's scripts and links go to the MOFA site
+  h = h.replace(/<form\b[^>]*>/gi, "<form onsubmit=\"return false\">");
+  const bar = `<div class="mm-print" style="position:fixed;top:10px;right:10px;z-index:99999;font:14px system-ui"><button onclick="print()" style="padding:9px 16px;border:0;border-radius:8px;background:#0b6b3a;color:#fff;cursor:pointer">Print</button></div><style>@media print{.mm-print{display:none!important}}</style>`;
+  h = /<body\b[^>]*>/i.test(h) ? h.replace(/<body\b[^>]*>/i, m => m + bar) : bar + h;
+  if (!/<base\b/i.test(h)) h = h.replace(/<head\b[^>]*>/i, m => `${m}<base href="${ENJAZ}${MOFA_APPLICANT}">`);
+  for (const [k, v] of mofaCopies) if (v.t < Date.now() - 30 * 60e3) mofaCopies.delete(k);
+  const key = crypto.randomBytes(12).toString("hex"); mofaCopies.set(key, { html: h, pp, t: Date.now() });
+  return { key, size: Buffer.byteLength(h) };
 }
 async function enjazCaptcha(sess, img) {
   const r = await enjazFetch(sess, img.startsWith("/") ? img : "/Base/GetRandomCaptchaImage/" + Math.floor(Math.random() * 1e9));
@@ -4614,7 +4643,12 @@ A["admin.embassy"] = async (d, u) => {
     visaNo: str(x.visaNo, 30).replace(/\s+/g, "").toUpperCase(), visaDate: str(x.visaDate, 20), sponsorName: str(x.sponsorName, 160), sponsorId: str(x.sponsorId, 30).replace(/\s+/g, "").toUpperCase(),
     profEn: str(x.profEn, 120), profAr: str(x.profAr, 120), appNo: str(x.appNo, 40).replace(/\s+/g, "").toUpperCase(), mofaId: str(x.mofaId, 40).replace(/\s+/g, "").toUpperCase() };
   must(v.name.length >= 2, "Enter the client's name."); must(/^[A-Z0-9]{6,15}$/.test(v.passport), "Check the passport number."); must(v.visaNo, "Enter the visa number.");
-  const mofa = up("mofa", x.mofa), enjaz = up("enjaz", x.enjaz);
+  let mofa = up("mofa", x.mofa); const enjaz = up("enjaz", x.enjaz);
+  if (mofa === undefined && x.mofaCopy) { // the MOFA page fetched in this form (Get MOFA copy): kept as the client's MOFA copy
+    const c = mofaCopies.get(String(x.mofaCopy)); must(c, "The MOFA copy has expired. Get it again."); mofaCopies.delete(String(x.mofaCopy));
+    const fid = id("f"), buf = Buffer.from(c.html); fs.writeFileSync(path.join(FILES_DIR, fid), buf);
+    db.files[fid] = { id: fid, owner: u.id, name: `MOFA ${v.passport}.html`, size: buf.length, mime: "text/html", public: false, at: now(), mofaCopy: true }; mofa = { id: fid, name: `MOFA ${v.passport}.html`, size: buf.length };
+  }
   if (old) { for (const [k, f] of [["mofa", mofa], ["enjaz", enjaz]]) if (f !== undefined) { dropFile(old[k]); if (f) old[k] = f; else delete old[k]; } Object.assign(old, v, { updated: now(), updatedBy: u.name }); }
   else L.unshift({ id: id("em"), ...v, ...(mofa ? { mofa } : {}), ...(enjaz ? { enjaz } : {}), at: now(), by: u.name });
   save(); return { ok: true };

@@ -1,11 +1,13 @@
 // Visa applications › KSA Visa › Embassy Files: each client's MOFA print and Enjaz print (the PDFs as downloaded from MOFA / Enjaz),
 // with the visa details (visa no. and date, sponsor, profession, MOFA application ID), to print for the embassy and to find again.
 import React from "react";
-import { LuFilePlus2, LuSearch, LuPencil, LuTrash2, LuX, LuPrinter, LuFileText, LuExternalLink, LuSparkles, LuRotateCcw, LuSave, LuPaperclip, LuArrowLeft, LuFileSpreadsheet } from "react-icons/lu";
+import { LuFilePlus2, LuSearch, LuPencil, LuTrash2, LuX, LuPrinter, LuFileText, LuExternalLink, LuSparkles, LuRotateCcw, LuSave, LuPaperclip, LuArrowLeft, LuFileSpreadsheet, LuRefreshCw, LuCheck } from "react-icons/lu";
 import { store } from "../store.js";
 import { act, confirmBox, toast, readUpload } from "../actions.js";
 import { Empty } from "../ui.jsx";
 import { xlsx } from "../receipt.js";
+import { CapInput, workType } from "./Visa.jsx";
+import { occEn } from "../ksaDict.js";
 
 const MOFA_URL = "https://visa.mofa.gov.sa/VisaPerson/GetApplicantData", ENJAZ_URL = "https://visa.mofa.gov.sa/Enjaz/GetVisaInformation/Person";
 export const embassy = () => store.S.embassy || [];
@@ -35,7 +37,7 @@ export function EmbassyFiles() {
           <td className="num">{list.length - i}</td><td><b>{e.name}</b><div className="muted small num">{e.passport}</div></td><td className="num">{e.visaNo}</td><td className="num">{e.appNo || "—"}</td>
           <td>{e.agent || <span className="muted">Office</span>}</td><td className="num">{e.sponsorId || "—"}</td><td className="num nowrap">{e.visaDate || "—"}</td>
           <td><div className="row6 nowrap">
-            {e.mofa ? <a className="btn sm pri" href={e.mofa.data} target="_blank" rel="noopener"><LuPrinter /> PRINT</a> : <span className="muted small">No MOFA PDF</span>}
+            {e.mofa ? <a className="btn sm pri" href={e.mofa.data} target="_blank" rel="noopener"><LuPrinter /> PRINT</a> : <span className="muted small">No MOFA copy</span>}
             {e.enjaz && <a className="btn sm" href={e.enjaz.data} target="_blank" rel="noopener"><LuFileText /> Enjaz</a>}
             <button className="btn sm" onClick={() => setEd({ id: e.id })}><LuPencil /> Edit</button>
             <button className="btn sm link danger" aria-label={`Delete ${e.name}`} onClick={() => confirmBox(`Delete the embassy file of ${e.name} (${e.passport}) with its PDFs?`, () => act("admin.embassy", { op: "delete", id: e.id }), "Delete")}><LuTrash2 /></button></div>
@@ -63,6 +65,24 @@ function EmbassyForm({ old, onDone }) {
   const [f, setF] = React.useState(() => (old ? { ...BLANK, ...old } : BLANK)), [look, setLook] = React.useState({ passport: "", mofaId: "", visaNo: "", sponsorId: "" });
   const [files, setFiles] = React.useState({}), [msg, setMsg] = React.useState(""), [busy, setBusy] = React.useState(false);
   const set = k => e => setF(o => ({ ...o, [k]: e.target.value }));
+  /* Get MOFA copy: the MOFA applicant page for this passport (the office types MOFA's image code); the page, with MOFA's own barcode, is kept as the MOFA copy */
+  const [mc, setMc] = React.useState(null), [copy, setCopy] = React.useState(null); // copy: { key, size, appNo }
+  const mcStart = async () => { const pp = nP(look.passport || f.passport); if (!pp) return toast("Enter the passport number.");
+    setBusy(true); const m = await act("admin.visa", { op: "mofaStart" }, { quiet: true }); setBusy(false);
+    if (m?.sid) setMc({ sid: m.sid, img: m.img, code: "", pp, visaTypes: m.visaTypes || [], visaType: workType(m.visaTypes || []), nationality: m.nationality || "", natOpts: m.natOpts || [] }); };
+  const mcNew = async () => { const r = await act("admin.visa", { op: "enjazCaptcha", sid: mc.sid }, { quiet: true }); if (r?.img) setMc({ ...mc, img: r.img, code: "", error: "" }); };
+  const mcGo = async (code = mc.code) => { if (busy) return;
+    setBusy(true); const r = await act("admin.visa", { op: "mofaSubmit", sid: mc.sid, code, passport: mc.pp, visaType: mc.visaType, nationality: mc.nationality, copy: true }, { quiet: true }); setBusy(false);
+    if (!r) return;
+    if (!r.ok) { setMc({ ...mc, code: "", error: r.problem || "Nothing found in MOFA for this passport.", img: r.img || mc.img }); return; }
+    const x = r.found || {}, oc = x.occupationAr ? occEn(x.occupationAr) : "";
+    setF(o => ({ ...o, passport: o.passport || mc.pp, ...(x.name && !o.name ? { name: x.name } : {}), ...(x.mofaId ? { appNo: x.mofaId } : {}), ...(x.visaNo && !o.visaNo ? { visaNo: x.visaNo } : {}),
+      ...(x.occupationAr && !o.profAr ? { profAr: x.occupationAr } : {}), ...(!o.profEn && (oc || (/^[A-Za-z .,&/-]+$/.test(x.mofaProfession || "") && x.mofaProfession)) ? { profEn: oc || x.mofaProfession } : {}),
+      ...(x.sponsorNameAr && !o.sponsorName ? { sponsorName: x.sponsorNameAr } : {}) }));
+    setMc(null);
+    if (r.copy) { setCopy({ ...r.copy, appNo: x.mofaId }); setFiles(o => { const n = { ...o }; delete n.mofa; return n; }); toast("MOFA copy received. It is saved with the file."); }
+    else toast("Found in MOFA, but the page could not be kept. Upload the MOFA PDF instead.");
+  };
   const fill = (by) => {
     const r = lookup(by); if (!r) { setMsg("Nothing found in HR Files or Passport Entry. Fill in the details by hand."); return; }
     const done = []; setF(o => { const n = { ...o }; for (const [k, v] of Object.entries(r)) if (k !== "from" && v && !String(o[k] || "").trim()) { n[k] = v; done.push(k); } return n; });
@@ -72,18 +92,18 @@ function EmbassyForm({ old, onDone }) {
     if (kind === "mofa") { if (look.passport) setF(o => ({ ...o, passport: o.passport || nP(look.passport) })); fill({ passport: look.passport, mofaId: look.mofaId }); }
     else { setF(o => ({ ...o, visaNo: o.visaNo || nP(look.visaNo), sponsorId: o.sponsorId || nP(look.sponsorId) })); fill({ visaNo: look.visaNo, sponsorId: look.sponsorId }); }
   };
-  const pick = k => async e => { const fl = e.target.files?.[0]; e.target.value = ""; if (!fl) return; if (!/\.pdf$/i.test(fl.name) && fl.type !== "application/pdf") return toast("Choose the PDF file.");
+  const pick = k => async e => { const fl = e.target.files?.[0]; e.target.value = ""; if (!fl) return; if (k === "mofa") setCopy(null); if (!/\.pdf$/i.test(fl.name) && fl.type !== "application/pdf") return toast("Choose the PDF file.");
     try { const up = await readUpload(fl, { pdfMaxMB: 15 }); setFiles(x => ({ ...x, [k]: up })); } catch (err) { toast(err.message); } };
   const save = async e => {
     e.preventDefault(); if (busy) return;
     const need = [["name", "Name"], ["passport", "Passport No"], ["visaNo", "Visa No"], ["visaDate", "Visa Date"], ["sponsorName", "Sponsor Name"], ["sponsorId", "Sponsor ID"], ["profEn", "Profession"], ["appNo", "MOFA Application ID"]].filter(([k]) => !String(f[k] || "").trim());
     if (need.length) return toast(`Fill in: ${need.map(x => x[1]).join(", ")}.`);
-    setBusy(true); const r = await act("admin.embassy", { op: "save", id: old?.id, file: { ...f, ...files } }); setBusy(false);
+    setBusy(true); const r = await act("admin.embassy", { op: "save", id: old?.id, file: { ...f, ...files, ...(copy && files.mofa === undefined ? { mofaCopy: copy.key } : {}) } }); setBusy(false);
     if (r?.ok) { toast(old ? "Embassy file updated." : "Embassy file saved."); onDone(); }
   };
-  const fileRow = (k, label, hint) => { const cur = files[k] || (files[k] === null ? null : old?.[k]);
+  const fileRow = (k, label, hint) => { const cur = files[k] || (files[k] === null ? null : k === "mofa" && copy ? { name: "MOFA copy (from MOFA)" } : old?.[k]);
     return <div className="emb-file"><div><b>{label}</b><div className="muted small">{hint}</div></div>
-      <div className="row6">{cur ? <><span className="small"><LuPaperclip /> {cur.name}</span>{!files[k] && cur.data && <a className="btn sm" href={cur.data} target="_blank" rel="noopener">View</a>}<button type="button" className="btn sm link danger" onClick={() => setFiles(x => ({ ...x, [k]: null }))}><LuX /> Remove</button></> : null}
+      <div className="row6">{cur ? <><span className="small"><LuPaperclip /> {cur.name}</span>{!files[k] && cur.data && <a className="btn sm" href={cur.data} target="_blank" rel="noopener">View</a>}<button type="button" className="btn sm link danger" onClick={() => { if (k === "mofa") setCopy(null); setFiles(x => ({ ...x, [k]: null })); }}><LuX /> Remove</button></> : null}
         <label className="btn sm"><LuPaperclip /> {cur ? "Change" : "Choose PDF"}<input type="file" accept="application/pdf,.pdf" hidden onChange={pick(k)} /></label></div></div>; };
   return <>
     <div className="ec-head"><div><h2>{old ? "Edit Embassy File" : "Add New Embassy File"}</h2><p className="muted small">KSA Visa · Embassy Files</p></div>
@@ -93,16 +113,29 @@ function EmbassyForm({ old, onDone }) {
         <span>Passport No:</span><input type="text" value={look.passport} onChange={e => setLook(o => ({ ...o, passport: e.target.value }))} />
         <span>MOFA ID:</span><input type="text" value={look.mofaId} placeholder="Optional" onChange={e => setLook(o => ({ ...o, mofaId: e.target.value }))} />
         <button type="button" className="btn dark" onClick={() => check("mofa")}>CHECK</button>
-        <a className="btn" href={MOFA_URL} target="_blank" rel="noopener noreferrer"><LuExternalLink /> MOFA</a>
+        <button type="button" className="btn pri" disabled={busy} onClick={mcStart} title="Get this client's MOFA copy (with its barcode) from the MOFA website"><LuExternalLink /> MOFA copy</button>
         <span>Visa No:</span><input type="text" value={look.visaNo} onChange={e => setLook(o => ({ ...o, visaNo: e.target.value }))} />
         <span>Sponsor ID:</span><input type="text" value={look.sponsorId} onChange={e => setLook(o => ({ ...o, sponsorId: e.target.value }))} />
         <button type="button" className="btn dark" onClick={() => check("enjaz")}>CHECK</button>
         <a className="btn" href={ENJAZ_URL} target="_blank" rel="noopener noreferrer"><LuExternalLink /> Enjaz</a>
       </div>
       {msg && <p className="small mt8">{msg}</p>}
-      <p className="muted small mt8">CHECK fills the form from this client's HR File (or Passport Entry). MOFA and Enjaz open the official websites in a new tab: download the client's PDF there and choose it below.</p>
+      {mc && <div className="vf-mofa mt8">
+        <p className="small"><b>{`MOFA copy · ${mc.pp}`}</b> · Type the image code. The client's page comes from MOFA when the passport has an entry there.</p>
+        {(mc.visaTypes.length > 0 || (!mc.nationality && mc.natOpts?.length > 0)) && <div className="vf-cap">
+          {mc.visaTypes.length > 0 && <select value={mc.visaType} onChange={e => setMc({ ...mc, visaType: e.target.value })} aria-label="Visa type">{mc.visaTypes.map(o => <option key={o.value} value={o.value}>{o.text}</option>)}</select>}
+          {!mc.nationality && mc.natOpts?.length > 0 && <select value={mc.nationality} onChange={e => setMc({ ...mc, nationality: e.target.value })} aria-label="Nationality"><option value="">Nationality</option>{mc.natOpts.map(o => <option key={o.value} value={o.value}>{o.text}</option>)}</select>}</div>}
+        <div className="vf-cap mt8">{mc.img ? <img src={mc.img} alt="Image code from MOFA" /> : <span className="muted small">No image</span>}
+          <button type="button" className="btn sm" onClick={mcNew} aria-label="New image code"><LuRefreshCw /></button>
+          <CapInput img={mc.img} value={mc.code} onChange={c => setMc({ ...mc, code: c })} onDone={mcGo} auto={!!mc.nationality || !mc.natOpts?.length} />
+          <button type="button" className="btn pri" disabled={busy || !mc.code.trim()} onClick={() => mcGo()}>{busy ? "Getting…" : "Get copy"}</button>
+          <button type="button" className="btn sm link" onClick={() => setMc(null)} aria-label="Close"><LuX /></button></div>
+        {mc.error && <p className="small vf-err">{mc.error}</p>}
+      </div>}
+      {copy && <p className="small ok-txt mt8"><LuCheck /> {`MOFA copy received${copy.appNo ? ` (${copy.appNo})` : ""}. It is saved with this file when you press SAVE.`}</p>}
+      <p className="muted small mt8">CHECK fills the form from this client's HR File (or Passport Entry). MOFA copy gets the client's page from MOFA (with its barcode) after you type the image code, and keeps it as the MOFA copy. Enjaz opens the Enjaz website in a new tab.</p>
     </fieldset>
-    <form onSubmit={save} onReset={e => { e.preventDefault(); setF(old ? { ...BLANK, ...old } : BLANK); setFiles({}); setMsg(""); }}>
+    <form onSubmit={save} onReset={e => { e.preventDefault(); setF(old ? { ...BLANK, ...old } : BLANK); setFiles({}); setMsg(""); setCopy(null); setMc(null); }}>
       <fieldset className="card emb-set"><legend>Personal Info</legend>
         <div className="emb-grid emb-two">
           <span>Name: <i className="req">*</i></span><input type="text" value={f.name} onChange={set("name")} />
@@ -120,7 +153,7 @@ function EmbassyForm({ old, onDone }) {
           <span>MOFA Application ID: <i className="req">*</i></span><input type="text" value={f.appNo} onChange={set("appNo")} />
         </div></fieldset>
       <div className="card emb-set">
-        {fileRow("mofa", "MOFA PDF", "The client's Applicant Data PDF, as downloaded from MOFA. PRINT opens it.")}
+        {fileRow("mofa", "MOFA copy", "Got with MOFA copy above, or the Applicant Data PDF downloaded from MOFA. PRINT opens it.")}
         {fileRow("enjaz", "Enjaz PDF", "The Enjaz print of the visa.")}
       </div>
       <div className="row6 end mt14"><button type="reset" className="btn danger-btn"><LuRotateCcw /> RESET</button><button type="submit" className="btn dark" disabled={busy}><LuSave /> {busy ? "Saving…" : "SAVE"}</button></div>

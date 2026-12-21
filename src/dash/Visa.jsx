@@ -16,7 +16,7 @@ import { AgentDatalist, VStatusCell, vsRow, AgentInput } from "./AgentBook.jsx";
 /* The MOFA image code: a person reads it and types it (it is there to stop bots).
    To make that quick: the box is ready as soon as the image shows, only digits are kept,
    and the check runs by itself once all 6 digits are typed. */
-function CapInput({ img, value, onChange, onDone, label = "Image code", auto = true }) {
+export function CapInput({ img, value, onChange, onDone, label = "Image code", auto = true }) {
   const ref = React.useRef(null);
   React.useEffect(() => { if (img && ref.current) { ref.current.focus(); ref.current.scrollIntoView?.({ block: "center", behavior: "smooth" }); } }, [img]);
   const change = e => { const c = e.target.value.replace(/\D/g, "").slice(0, 6); onChange(c); if (auto && c.length === 6 && value.length < 6) setTimeout(() => onDone(c), 60); };
@@ -285,7 +285,7 @@ function WafidPaste({ passport, onFill }) {
   </div>;
 }
 /* the plain work visa, not the seasonal Hajj/Umrah work visa */
-const workType = list => { const ok = o => /عمل|work/i.test(o.text) && !/مؤقت|موسم|حج|عمر|temporary|seasonal|hajj|umrah/i.test(o.text);
+export const workType = list => { const ok = o => /عمل|work/i.test(o.text) && !/مؤقت|موسم|حج|عمر|temporary|seasonal|hajj|umrah/i.test(o.text);
   return ((list.find(o => /^(تأشيرة |تاشيرة )?(عمل|work)$/i.test(o.text.trim())) || list.find(ok) || list.find(o => /عمل|work/i.test(o.text)) || list[0] || {}).value) || ""; };
 const Sec = ({ n, title, sub, children }) => <section className="vf-sec"><div className="vf-sec-h"><span className="vf-num">{n}</span><div><h4>{title}</h4>{sub && <p className="muted small">{sub}</p>}</div></div>{children}</section>;
 /* Create / edit a client file: the same sections as the office's MOFA client file */
