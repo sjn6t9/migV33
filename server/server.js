@@ -4650,35 +4650,39 @@ async function enjazSubmit(d) {
 /* KSA Visa › Embassy Files: each client's MOFA print and Enjaz print (the PDFs as downloaded) with the visa details, kept to print and to find again */
 /* the visa barcode on the MOFA copy: a Code 128 barcode of the visa number at the top left of page 1, with "Visa No:" and "Visa Date:" under it
    (place in points from the top left of the page, as on the embassy files) */
-const BC = { x: 163, top: 22, w: 102, h: 24 };
+const BC = { x: 163, top: 30, w: 101, h: 22.2 }; // measured on MOFA's printed copy with the office's barcode
 async function stampMofaPdf(buf, visaNo, visaDate) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.load(buf, { ignoreEncryption: true }), pg = doc.getPages()[0], { height } = pg.getSize(), W = code128Widths(visaNo), mod = BC.w / W.reduce((a, b) => a + b, 0);
   const y = height - BC.top - BC.h; let x = BC.x;
-  pg.drawRectangle({ x: BC.x - 3, y: height - (BC.top + BC.h + 31), width: BC.w + 6, height: BC.h + 34, color: rgb(1, 1, 1) });
+  pg.drawRectangle({ x: BC.x - 2, y: height - (BC.top + 55), width: BC.w + 4, height: 57, color: rgb(1, 1, 1) });
   W.forEach((m, i) => { if (i % 2 === 0) pg.drawRectangle({ x, y, width: m * mod, height: BC.h, color: rgb(0, 0, 0) }); x += m * mod; });
-  const font = await doc.embedFont(StandardFonts.HelveticaBold);
-  pg.drawText(`Visa No: ${visaNo}`, { x: BC.x + 11, y: height - (BC.top + BC.h + 14), size: 9.5, font });
-  if (visaDate) pg.drawText(`Visa Date: ${visaDate}`, { x: BC.x + 11, y: height - (BC.top + BC.h + 27), size: 9.5, font });
+  const font = await doc.embedFont(StandardFonts.HelveticaBold), line = (t, dx, base, len) => { const sz = Math.min(9.2, 9.2 * len / font.widthOfTextAtSize(t, 9.2)); pg.drawText(t, { x: BC.x + dx, y: height - (BC.top + base), size: sz, font }); };
+  line(`Visa No: ${visaNo}`, 6.5, 41.8, 87.7);
+  if (visaDate) line(`Visa Date: ${visaDate}`, 5.2, 52.2, 90);
   return Buffer.from(await doc.save());
 }
-function stampMofaHtml(html, visaNo, visaDate) { // the MOFA page kept as HTML: the same barcode at the same place on the printed page (1 pt = 4/3 px)
-  const E = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), k = 4 / 3;
-  // the place of the barcode is worked out in the page from MOFA's logo (left) and the client's photo, as on MOFA's printed copy;
-  // without them it stays at the measured place
-  const place = `<script>(function(){function go(){var b=document.querySelector(".mm-visa-bc");if(!b)return;
-var im=[].slice.call(document.images).filter(function(i){if(b.contains(i))return false;var r=i.getBoundingClientRect();return r.width>25&&r.width<260&&r.height>r.width*1.05&&r.top+scrollY<700;});
+function stampMofaHtml(html, visaNo, visaDate) {
+  /* the MOFA page kept as HTML. The barcode block (bars, "Visa No:", "Visa Date:") is one picture measured on MOFA's printed copy (points from
+     its top left: bars 101 × 22, the two lines under them), and it is placed against the client's photo in percent of the photo's size, so it
+     keeps the same size and place on screen and on paper, whatever size the page is printed at */
+  const E = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const W = code128Widths(visaNo), tot = W.reduce((x, y) => x + y, 0), m = 101 / tot; let x = 0, bars = "";
+  W.forEach((w, i) => { if (i % 2 === 0) bars += `<rect x="${(x * m).toFixed(3)}" y="0" width="${(w * m).toFixed(3)}" height="22.2"/>`; x += w; });
+  const txt = (t, y, x0, len) => `<text x="${x0}" y="${y}" textLength="${len}" lengthAdjust="spacingAndGlyphs" font-family="Helvetica,Arial,sans-serif" font-weight="700" font-size="9.2">${E(t)}</text>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 101 54" style="display:block;width:100%;height:auto;overflow:visible" shape-rendering="crispEdges">${bars}${txt(`Visa No: ${visaNo}`, 41.8, 6.5, 87.7)}${visaDate ? txt(`Visa Date: ${visaDate}`, 52.2, 5.2, 90) : ""}</svg>`;
+  const place = `<script>(function(){function go(){var b=document.querySelector(".mm-visa-bc");if(!b||b.getAttribute("data-on"))return;
+var im=[].slice.call(document.images).filter(function(i){if(b.contains(i))return false;var r=i.getBoundingClientRect();return r.width>25&&r.width<300&&r.height>r.width*1.05&&r.top+scrollY<700;});
 if(!im.length)return;var ph=im.sort(function(a,c){var x=a.getBoundingClientRect(),y=c.getBoundingClientRect();return y.width*y.height-x.width*x.height;})[0];
-var par=ph.offsetParent||document.body;if(par!==document.body&&getComputedStyle(par).position==="static")par.style.position="relative";if(b.parentNode!==par)par.appendChild(b);
-var k=ph.getBoundingClientRect().width/52,pr=par.getBoundingClientRect(),P=ph.getBoundingClientRect(),ox=par===document.body?scrollX:-pr.left+par.scrollLeft,oy=par===document.body?scrollY:-pr.top+par.scrollTop;
-b.style.left=(P.left+ox-109*k)+"px";b.style.top=(P.top+oy-15*k)+"px";b.style.fontSize=(9.5*k)+"px";b.style.lineHeight="1.25";b.style.background="transparent";
-var s=b.querySelector("svg");s.setAttribute("width",100*k);s.setAttribute("height",21*k);s.style.display="block";
-[].forEach.call(b.querySelectorAll("div"),function(d,i){d.style.paddingLeft=(5*k)+"px";d.style.marginTop=i?"0":(11*k)+"px";});}
-addEventListener("load",go);addEventListener("resize",go);addEventListener("beforeprint",go);setTimeout(go,300);
-try{matchMedia("print").addListener(function(){go();});}catch(e){}
+var cs=getComputedStyle(ph),w=document.createElement("span");w.className="mm-ph";w.style.cssText="position:relative;display:"+(cs.display==="block"?"block":"inline-block")+";width:fit-content;line-height:0;vertical-align:"+cs.verticalAlign+";margin:"+cs.margin+";float:"+cs.cssFloat;
+if(cs.position==="absolute"||cs.position==="fixed"){w.style.position=cs.position;w.style.left=cs.left;w.style.top=cs.top;w.style.right=cs.right;w.style.bottom=cs.bottom;w.style.zIndex=cs.zIndex;ph.style.position="static";}
+ph.style.margin="0";ph.parentNode.insertBefore(w,ph);w.appendChild(ph);
+b.style.cssText="position:absolute;left:-210.8%;top:-25.3%;width:195%;z-index:99998;pointer-events:none";w.appendChild(b);b.setAttribute("data-on","1");}
+if(document.readyState==="complete")go();else addEventListener("load",go);setTimeout(go,400);
 addEventListener("load",function(){if(location.hash==="#print")setTimeout(function(){go();print();},700);});})();</script>`;
-  const box = place + `<div class="mm-visa-bc" style="position:absolute;left:${BC.x * k}px;top:${BC.top * k}px;z-index:99998;background:#fff;line-height:1.25;font:bold ${9.5 * k}px Helvetica,Arial,sans-serif;color:#000">${code128Svg(visaNo, BC.w * k, BC.h * k)}<div style="padding-left:${11 * k}px">Visa No: ${E(visaNo)}</div>${visaDate ? `<div style="padding-left:${11 * k}px">Visa Date: ${E(visaDate)}</div>` : ""}</div>`;
-  return /<body\b[^>]*>/i.test(html) ? html.replace(/<body\b[^>]*>/i, m => m + box) : box + html;
+  // without a photo found, the block stays at its measured place on an A4 page (1 pt = 4/3 px)
+  const box = place + `<div class="mm-visa-bc" style="position:absolute;left:${BC.x * 4 / 3}px;top:${BC.top * 4 / 3}px;width:${101 * 4 / 3}px;z-index:99998">${svg}</div>`;
+  return /<body\b[^>]*>/i.test(html) ? html.replace(/<body\b[^>]*>/i, m2 => m2 + box) : box + html;
 }
 function keepFile(u, buf, name, mime, extra = {}) { const fid = id("f"); fs.writeFileSync(path.join(FILES_DIR, fid), buf); db.files[fid] = { id: fid, owner: u.id, name, size: buf.length, mime, public: false, at: now(), ...extra }; return { id: fid, name, size: buf.length }; }
 const fileBuf = r => fs.readFileSync(fileP(r.id));
@@ -4701,7 +4705,7 @@ A["admin.embassy"] = async (d, u) => {
   if (orig === undefined && x.mofaCopy) { const c = mofaCopies.get(String(x.mofaCopy)); must(c, "The MOFA copy has expired. Get it again."); mofaCopies.delete(String(x.mofaCopy)); orig = keepFile(u, Buffer.from(c.html), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true }); }
   const was = old ? (old.mofaOrig || old.mofa) : null, src = orig === undefined ? was : orig;
   let stamped = undefined;
-  const STAMP_V = 4; // a new way of putting the barcode on: a saved file gets it again on its next SAVE
+  const STAMP_V = 5; // a new way of putting the barcode on: a saved file gets it again on its next SAVE
   if (src && (orig !== undefined || !old?.mofaOrig || old.visaNo !== v.visaNo || old.visaDate !== v.visaDate || old.stampV !== STAMP_V)) {
     const f = db.files[src.id]; must(f, "The MOFA copy file is missing. Upload it again.");
     try { stamped = f.mofaCopy ? keepFile(u, Buffer.from(stampMofaHtml(fileBuf(src).toString(), v.visaNo, v.visaDate)), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true })

@@ -32,16 +32,16 @@ export function EmbassyFiles() {
         {q && <button className="btn sm link" onClick={() => setQ("")}><LuX /> Clear</button>}
         <span className="grow" /><button className="btn" disabled={!list.length} onClick={excel}><LuFileSpreadsheet /> Excel</button>
       </div>
-      {list.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Applicant</th><th>Visa No</th><th>MOFA ID</th><th>Agent</th><th>Sponsor ID</th><th>Visa Date</th><th>Action</th></tr></thead><tbody>
+      {list.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Applicant</th><th>Visa No</th><th>MOFA ID</th><th>Agent</th><th>Sponsor ID</th><th>Visa Date</th><th>Profession</th><th>Action</th></tr></thead><tbody>
         {list.slice(0, n).map((e, i) => <tr key={e.id}>
           <td className="num">{list.length - i}</td><td><b>{e.name}</b><div className="muted small num">{e.passport}</div></td><td className="num">{e.visaNo}</td><td className="num">{e.appNo || "—"}</td>
-          <td>{e.agent || <span className="muted">Office</span>}</td><td className="num">{e.sponsorId || "—"}</td><td className="num nowrap">{e.visaDate || "—"}</td>
-          <td><div className="row6 nowrap">
+          <td>{e.agent || <span className="muted">Office</span>}</td><td className="num">{e.sponsorId || "—"}</td><td className="num nowrap">{e.visaDate || "—"}</td><td>{e.profEn || e.profAr || "—"}</td>
+          <td className="nowrap"><div className="row6 nowrap">
             {e.mofa ? <a className="btn sm pri" href={e.mofa.data + (/\.html$/i.test(e.mofa.name || "") ? "#print" : "")} target="_blank" rel="noopener"><LuPrinter /> PRINT</a> : <span className="muted small">No MOFA copy</span>}
             {e.enjaz && <a className="btn sm" href={e.enjaz.data} target="_blank" rel="noopener"><LuFileText /> Enjaz</a>}
             <button className="btn sm" onClick={() => setEd({ id: e.id })}><LuPencil /> Edit</button>
             <button className="btn sm link danger" aria-label={`Delete ${e.name}`} onClick={() => confirmBox(`Delete the embassy file of ${e.name} (${e.passport}) with its PDFs?`, () => act("admin.embassy", { op: "delete", id: e.id }), "Delete")}><LuTrash2 /></button></div>
-            <div className="muted small emb-sub">{[e.sponsorName && `Sponsor: ${e.sponsorName}`, e.profEn && `Profession: ${e.profEn}`, `Last update: ${when(e.updated || e.at)}`].filter(Boolean).join(" · ")}</div></td>
+</td>
         </tr>)}</tbody></table></div> : <Empty>{q ? "No embassy files match." : "No embassy files yet. Use Add New Embassy File to add the first one."}</Empty>}
       {list.length > n && <div className="mt8"><button className="btn sm" onClick={() => setN(n + 100)}>{`Show more (${list.length - n})`}</button></div>}
       <p className="muted small mt8">{`Showing ${Math.min(n, list.length)} of ${list.length} files`}</p>
