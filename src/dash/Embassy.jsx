@@ -1,0 +1,129 @@
+// Visa applications › KSA Visa › Embassy Files: each client's MOFA print and Enjaz print (the PDFs as downloaded from MOFA / Enjaz),
+// with the visa details (visa no. and date, sponsor, profession, MOFA application ID), to print for the embassy and to find again.
+import React from "react";
+import { LuFilePlus2, LuSearch, LuPencil, LuTrash2, LuX, LuPrinter, LuFileText, LuExternalLink, LuSparkles, LuRotateCcw, LuSave, LuPaperclip, LuArrowLeft, LuFileSpreadsheet } from "react-icons/lu";
+import { store } from "../store.js";
+import { act, confirmBox, toast, readUpload } from "../actions.js";
+import { Empty } from "../ui.jsx";
+import { xlsx } from "../receipt.js";
+
+const MOFA_URL = "https://visa.mofa.gov.sa/VisaPerson/GetApplicantData", ENJAZ_URL = "https://visa.mofa.gov.sa/Enjaz/GetVisaInformation/Person";
+export const embassy = () => store.S.embassy || [];
+const agents = () => store.S.users.filter(u => u.role === "agent").map(u => ({ id: u.id, name: u.agent?.alias || u.agent?.business || u.name })).sort((a, b) => a.name.localeCompare(b.name));
+const nP = v => String(v || "").replace(/\s+/g, "").toUpperCase();
+const BLANK = { name: "", passport: "", agentId: "", agent: "", visaNo: "", visaDate: "", sponsorName: "", sponsorId: "", profEn: "", profAr: "", appNo: "", mofaId: "" };
+const when = v => (v ? new Date(v).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
+
+export function EmbassyFiles() {
+  const [q, setQ] = React.useState(""), [ed, setEd] = React.useState(null), [n, setN] = React.useState(50);
+  if (ed) return <EmbassyForm old={ed.id ? embassy().find(e => e.id === ed.id) : null} onDone={() => setEd(null)} />;
+  const s = q.trim().toLowerCase(), sn = nP(q);
+  const list = embassy().filter(e => !s || [e.name, e.agent, e.sponsorName, e.profEn].some(v => (v || "").toLowerCase().includes(s)) || [e.passport, e.visaNo, e.sponsorId, e.appNo, e.mofaId].some(v => nP(v).includes(sn)));
+  const excel = () => xlsx("Embassy Files", [["SL", "Name", "Passport", "Visa No", "Visa Date", "MOFA Application ID", "Agent", "Sponsor Name", "Sponsor ID", "Profession", "Profession (Arabic)", "Last update"].map(v => ({ v, s: 1 })),
+    ...list.map((e, i) => [i + 1, e.name, e.passport, e.visaNo, e.visaDate, e.appNo, e.agent, e.sponsorName, e.sponsorId, e.profEn, e.profAr, when(e.updated || e.at)])], [5, 26, 13, 14, 12, 16, 20, 26, 14, 20, 20, 20], `embassy-files-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  return <>
+    <div className="ec-head"><div><h2>KSA Visa · Embassy Files</h2><p className="muted small">Each client's MOFA print and Enjaz print with the visa details, ready to print for the embassy.</p></div>
+      <button className="btn pri" onClick={() => setEd({})}><LuFilePlus2 /> Add New Embassy File</button></div>
+    <div className="card">
+      <div className="vf-tools">
+        <label className="ec-search mr-search"><input type="text" value={q} onChange={e => { setQ(e.target.value); setN(50); }} placeholder="Search name, passport, visa no., sponsor ID, MOFA ID" aria-label="Search embassy files" /><LuSearch /></label>
+        {q && <button className="btn sm link" onClick={() => setQ("")}><LuX /> Clear</button>}
+        <span className="grow" /><button className="btn" disabled={!list.length} onClick={excel}><LuFileSpreadsheet /> Excel</button>
+      </div>
+      {list.length ? <div className="tbl vf-tbl"><table><thead><tr><th>SL</th><th>Applicant</th><th>Visa No</th><th>MOFA ID</th><th>Agent</th><th>Sponsor ID</th><th>Visa Date</th><th>Action</th></tr></thead><tbody>
+        {list.slice(0, n).map((e, i) => <tr key={e.id}>
+          <td className="num">{list.length - i}</td><td><b>{e.name}</b><div className="muted small num">{e.passport}</div></td><td className="num">{e.visaNo}</td><td className="num">{e.appNo || "—"}</td>
+          <td>{e.agent || <span className="muted">Office</span>}</td><td className="num">{e.sponsorId || "—"}</td><td className="num nowrap">{e.visaDate || "—"}</td>
+          <td><div className="row6 nowrap">
+            {e.mofa ? <a className="btn sm pri" href={e.mofa.data} target="_blank" rel="noopener"><LuPrinter /> PRINT</a> : <span className="muted small">No MOFA PDF</span>}
+            {e.enjaz && <a className="btn sm" href={e.enjaz.data} target="_blank" rel="noopener"><LuFileText /> Enjaz</a>}
+            <button className="btn sm" onClick={() => setEd({ id: e.id })}><LuPencil /> Edit</button>
+            <button className="btn sm link danger" aria-label={`Delete ${e.name}`} onClick={() => confirmBox(`Delete the embassy file of ${e.name} (${e.passport}) with its PDFs?`, () => act("admin.embassy", { op: "delete", id: e.id }), "Delete")}><LuTrash2 /></button></div>
+            <div className="muted small emb-sub">{[e.sponsorName && `Sponsor: ${e.sponsorName}`, e.profEn && `Profession: ${e.profEn}`, `Last update: ${when(e.updated || e.at)}`].filter(Boolean).join(" · ")}</div></td>
+        </tr>)}</tbody></table></div> : <Empty>{q ? "No embassy files match." : "No embassy files yet. Use Add New Embassy File to add the first one."}</Empty>}
+      {list.length > n && <div className="mt8"><button className="btn sm" onClick={() => setN(n + 100)}>{`Show more (${list.length - n})`}</button></div>}
+      <p className="muted small mt8">{`Showing ${Math.min(n, list.length)} of ${list.length} files`}</p>
+    </div>
+  </>;
+}
+
+/* the details already in the office (HR Files, Passport Entry) for this passport or visa */
+function lookup({ passport, visaNo, sponsorId, mofaId }) {
+  const pp = nP(passport), vn = nP(visaNo), sp = nP(sponsorId), mo = nP(mofaId);
+  const H = store.S.visa?.files || [];
+  const h = (pp && H.find(f => nP(f.passport) === pp)) || (mo && H.find(f => nP(f.mofaId) === mo || nP(f.oldMofaId) === mo)) || (vn && H.find(f => nP(f.visaNo) === vn && (!sp || nP(f.sponsorId) === sp)));
+  const p = !h && pp ? (store.S.passports || []).find(x => nP(x.passport) === pp) : null;
+  if (h) return { name: h.name, passport: h.passport, agentId: h.agentId || "", agent: h.agentId ? "" : h.agent || "", visaNo: h.visaNo, visaDate: h.visaDate, sponsorName: h.sponsorName, sponsorId: h.sponsorId,
+    profEn: h.enjazProfessionEn || h.professionEn || h.mofaProfession || "", profAr: h.enjazProfessionAr || h.professionAr || "", appNo: h.mofaId, mofaId: h.mofaId, from: "HR Files" };
+  if (p) return { name: p.name, passport: p.passport, agentId: p.agentId || "", from: "Passport Entry" };
+  return null;
+}
+
+function EmbassyForm({ old, onDone }) {
+  const [f, setF] = React.useState(() => (old ? { ...BLANK, ...old } : BLANK)), [look, setLook] = React.useState({ passport: "", mofaId: "", visaNo: "", sponsorId: "" });
+  const [files, setFiles] = React.useState({}), [msg, setMsg] = React.useState(""), [busy, setBusy] = React.useState(false);
+  const set = k => e => setF(o => ({ ...o, [k]: e.target.value }));
+  const fill = (by) => {
+    const r = lookup(by); if (!r) { setMsg("Nothing found in HR Files or Passport Entry. Fill in the details by hand."); return; }
+    const done = []; setF(o => { const n = { ...o }; for (const [k, v] of Object.entries(r)) if (k !== "from" && v && !String(o[k] || "").trim()) { n[k] = v; done.push(k); } return n; });
+    setMsg(`Filled from ${r.from}. Check the details before saving.`);
+  };
+  const check = kind => {
+    if (kind === "mofa") { if (look.passport) setF(o => ({ ...o, passport: o.passport || nP(look.passport) })); fill({ passport: look.passport, mofaId: look.mofaId }); }
+    else { setF(o => ({ ...o, visaNo: o.visaNo || nP(look.visaNo), sponsorId: o.sponsorId || nP(look.sponsorId) })); fill({ visaNo: look.visaNo, sponsorId: look.sponsorId }); }
+  };
+  const pick = k => async e => { const fl = e.target.files?.[0]; e.target.value = ""; if (!fl) return; if (!/\.pdf$/i.test(fl.name) && fl.type !== "application/pdf") return toast("Choose the PDF file.");
+    try { const up = await readUpload(fl, { pdfMaxMB: 15 }); setFiles(x => ({ ...x, [k]: up })); } catch (err) { toast(err.message); } };
+  const save = async e => {
+    e.preventDefault(); if (busy) return;
+    const need = [["name", "Name"], ["passport", "Passport No"], ["visaNo", "Visa No"], ["visaDate", "Visa Date"], ["sponsorName", "Sponsor Name"], ["sponsorId", "Sponsor ID"], ["profEn", "Profession"], ["appNo", "MOFA Application ID"]].filter(([k]) => !String(f[k] || "").trim());
+    if (need.length) return toast(`Fill in: ${need.map(x => x[1]).join(", ")}.`);
+    setBusy(true); const r = await act("admin.embassy", { op: "save", id: old?.id, file: { ...f, ...files } }); setBusy(false);
+    if (r?.ok) { toast(old ? "Embassy file updated." : "Embassy file saved."); onDone(); }
+  };
+  const fileRow = (k, label, hint) => { const cur = files[k] || (files[k] === null ? null : old?.[k]);
+    return <div className="emb-file"><div><b>{label}</b><div className="muted small">{hint}</div></div>
+      <div className="row6">{cur ? <><span className="small"><LuPaperclip /> {cur.name}</span>{!files[k] && cur.data && <a className="btn sm" href={cur.data} target="_blank" rel="noopener">View</a>}<button type="button" className="btn sm link danger" onClick={() => setFiles(x => ({ ...x, [k]: null }))}><LuX /> Remove</button></> : null}
+        <label className="btn sm"><LuPaperclip /> {cur ? "Change" : "Choose PDF"}<input type="file" accept="application/pdf,.pdf" hidden onChange={pick(k)} /></label></div></div>; };
+  return <>
+    <div className="ec-head"><div><h2>{old ? "Edit Embassy File" : "Add New Embassy File"}</h2><p className="muted small">KSA Visa · Embassy Files</p></div>
+      <button className="btn" onClick={onDone}><LuArrowLeft /> File list</button></div>
+    <fieldset className="card emb-set"><legend><LuSparkles /> Data fetching</legend>
+      <div className="emb-grid emb-fetch">
+        <span>Passport No:</span><input type="text" value={look.passport} onChange={e => setLook(o => ({ ...o, passport: e.target.value }))} />
+        <span>MOFA ID:</span><input type="text" value={look.mofaId} placeholder="Optional" onChange={e => setLook(o => ({ ...o, mofaId: e.target.value }))} />
+        <button type="button" className="btn dark" onClick={() => check("mofa")}>CHECK</button>
+        <a className="btn" href={MOFA_URL} target="_blank" rel="noopener noreferrer"><LuExternalLink /> MOFA</a>
+        <span>Visa No:</span><input type="text" value={look.visaNo} onChange={e => setLook(o => ({ ...o, visaNo: e.target.value }))} />
+        <span>Sponsor ID:</span><input type="text" value={look.sponsorId} onChange={e => setLook(o => ({ ...o, sponsorId: e.target.value }))} />
+        <button type="button" className="btn dark" onClick={() => check("enjaz")}>CHECK</button>
+        <a className="btn" href={ENJAZ_URL} target="_blank" rel="noopener noreferrer"><LuExternalLink /> Enjaz</a>
+      </div>
+      {msg && <p className="small mt8">{msg}</p>}
+      <p className="muted small mt8">CHECK fills the form from this client's HR File (or Passport Entry). MOFA and Enjaz open the official websites in a new tab: download the client's PDF there and choose it below.</p>
+    </fieldset>
+    <form onSubmit={save} onReset={e => { e.preventDefault(); setF(old ? { ...BLANK, ...old } : BLANK); setFiles({}); setMsg(""); }}>
+      <fieldset className="card emb-set"><legend>Personal Info</legend>
+        <div className="emb-grid emb-two">
+          <span>Name: <i className="req">*</i></span><input type="text" value={f.name} onChange={set("name")} />
+          <span>Passport No: <i className="req">*</i></span><input type="text" value={f.passport} onChange={e => setF(o => ({ ...o, passport: nP(e.target.value) }))} />
+          <span>Agent:</span><select value={f.agentId || (f.agent ? "-" : "")} onChange={e => setF(o => ({ ...o, agentId: e.target.value === "-" ? "" : e.target.value, agent: e.target.value === "-" ? o.agent : "" }))}>
+            <option value="">Office (no agent)</option>{agents().map(a => <option key={a.id} value={a.id}>{a.name}</option>)}{f.agent && !f.agentId && <option value="-">{f.agent}</option>}</select>
+        </div></fieldset>
+      <fieldset className="card emb-set"><legend>Visa Info</legend>
+        <div className="emb-grid emb-two">
+          <span>Visa No: <i className="req">*</i></span><input type="text" value={f.visaNo} onChange={set("visaNo")} />
+          <span>Visa Date: <i className="req">*</i></span><input type="text" value={f.visaDate} placeholder="1448/06/12" onChange={set("visaDate")} />
+          <span>Sponsor Name: <i className="req">*</i></span><input type="text" value={f.sponsorName} onChange={set("sponsorName")} />
+          <span>Sponsor ID: <i className="req">*</i></span><input type="text" value={f.sponsorId} onChange={set("sponsorId")} />
+          <span>Profession: <i className="req">*</i></span><span className="emb-prof"><input type="text" value={f.profEn} placeholder="English" onChange={set("profEn")} /><input type="text" dir="rtl" lang="ar" value={f.profAr} placeholder="Arabic" onChange={set("profAr")} /></span>
+          <span>MOFA Application ID: <i className="req">*</i></span><input type="text" value={f.appNo} onChange={set("appNo")} />
+        </div></fieldset>
+      <div className="card emb-set">
+        {fileRow("mofa", "MOFA PDF", "The client's Applicant Data PDF, as downloaded from MOFA. PRINT opens it.")}
+        {fileRow("enjaz", "Enjaz PDF", "The Enjaz print of the visa.")}
+      </div>
+      <div className="row6 end mt14"><button type="reset" className="btn danger-btn"><LuRotateCcw /> RESET</button><button type="submit" className="btn dark" disabled={busy}><LuSave /> {busy ? "Saving…" : "SAVE"}</button></div>
+    </form>
+  </>;
+}

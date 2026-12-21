@@ -10,6 +10,7 @@ import { Empty, useDayView } from "../ui.jsx";
 import { PpCopyRead, PP_LABEL } from "./PpCopy.jsx";
 import { PassportPick, passports, inList, findPP, findOther, fillKsaFrom, ppListNames, ppNo } from "./Passports.jsx";
 import { xlsx } from "../receipt.js";
+import { EmbassyFiles, embassy } from "./Embassy.jsx";
 import { AgentDatalist, VStatusCell, vsRow, AgentInput } from "./AgentBook.jsx";
 
 /* The MOFA image code: a person reads it and types it (it is there to stop bots).
@@ -36,10 +37,12 @@ const tone = s => (/issued|stamped/i.test(s) ? "ok" : /rejected|cancelled/i.test
 const Pill = ({ s }) => <span className={`vf-pill ${tone(s)}`}>{s}</span>;
 
 export function VisaAdmin() {
+  const sub = store.ui.ksaSub || "hr";
   return <>
     <nav className="pay-tabs" aria-label="Visa applications"><button className="on" aria-current="page">KSA Visa</button></nav>
-    <nav className="pay-tabs vf-sub" aria-label="KSA Visa"><button className="on" aria-current="page">HR Files<span className="count soft">{files().length}</span></button></nav>
-    <HrFiles />
+    <nav className="pay-tabs vf-sub" aria-label="KSA Visa">{[["hr", "HR Files", files().length], ["embassy", "Embassy Files", embassy().length]].map(([k, l, c]) =>
+      <button key={k} className={sub === k ? "on" : ""} aria-current={sub === k ? "page" : undefined} onClick={() => { store.ui.ksaSub = k; commit(); }}>{l}<span className="count soft">{c}</span></button>)}</nav>
+    {sub === "embassy" ? <EmbassyFiles /> : <HrFiles />}
   </>;
 }
 

@@ -354,7 +354,7 @@ function viewFor(u) {
       list: (db.raimsAccounts || []).map(a => ({ id: a.id, email: a.email, label: a.label || "", auto: a.auto !== false, since: a.since || null, added: a.added, last: a.last ? { at: a.last.at, ok: a.last.ok, rows: a.last.rows, matched: a.last.matched, updated: a.last.updated?.length || 0, error: a.last.error || "" } : null })) };
     if (can(u, "clearance")) pub.raims = db.raims ? { ...(u.role === "admin" ? { email: db.raims.email } : {}), auto: db.raims.auto, saved: !!db.raims.pass, since: db.raims.since || null, last: db.raims.last || null } : null;
     if (PP_PERMS.some(k => can(u, k))) { pub.passports = db.passports; pub.agentBook = db.agentBook; pub.bookMatch = Object.fromEntries(db.users.filter(x => x.role === "agent" && x.status !== "active").map(x => [x.id, bookMatches(x).map(b => b.name)]).filter(([, v]) => v.length)); }
-    if (can(u, "visa")) pub.visa = db.visa;
+    if (can(u, "visa")) { pub.visa = db.visa; pub.embassy = (db.embassy || []).map(e => ({ ...e, mofa: fileRef(e.mofa), enjaz: fileRef(e.enjaz) })); } // KSA Visa › Embassy Files
     if (can(u, "clearance")) { pub.bhc = bhcView(); pub.stamps = stampView(); }
     if (isStaffRole(u)) pub.attendance = attView(u, u.role === "admin");
     if (can(u, "headlines")) pub.headlinesAll = db.headlines || [];
@@ -4602,6 +4602,23 @@ async function enjazSubmit(d) {
   enjazSessions.delete(d.sid);
   return { ok: true, ...out };
 }
+/* KSA Visa › Embassy Files: each client's MOFA print and Enjaz print (the PDFs as downloaded) with the visa details, kept to print and to find again */
+A["admin.embassy"] = async (d, u) => {
+  needPerm(u, "visa"); const L = db.embassy || (db.embassy = []);
+  if (d.op === "delete") { const i = L.findIndex(e => e.id === d.id); must(i >= 0, "File not found."); dropFile(L[i].mofa); dropFile(L[i].enjaz); L.splice(i, 1); save(); return { ok: true }; }
+  must(d.op === "save", "Unknown action.");
+  const x = d.file || {}, old = d.id ? L.find(e => e.id === d.id) : null; must(!d.id || old, "File not found.");
+  const ag = x.agentId ? user(x.agentId) : null; must(!x.agentId || ag?.role === "agent", "Agent not found.");
+  const up = (k, fl) => fl?.data ? storeFile(fl, u.id, { images: false, pdf: true, maxSize: 15 * 1048576 }) : fl === null ? null : undefined;
+  const v = { name: str(x.name, 120), passport: ppNorm(x.passport).slice(0, 20), agentId: ag ? ag.id : null, agent: ag ? agentName(ag) : str(x.agent, 120),
+    visaNo: str(x.visaNo, 30).replace(/\s+/g, "").toUpperCase(), visaDate: str(x.visaDate, 20), sponsorName: str(x.sponsorName, 160), sponsorId: str(x.sponsorId, 30).replace(/\s+/g, "").toUpperCase(),
+    profEn: str(x.profEn, 120), profAr: str(x.profAr, 120), appNo: str(x.appNo, 40).replace(/\s+/g, "").toUpperCase(), mofaId: str(x.mofaId, 40).replace(/\s+/g, "").toUpperCase() };
+  must(v.name.length >= 2, "Enter the client's name."); must(/^[A-Z0-9]{6,15}$/.test(v.passport), "Check the passport number."); must(v.visaNo, "Enter the visa number.");
+  const mofa = up("mofa", x.mofa), enjaz = up("enjaz", x.enjaz);
+  if (old) { for (const [k, f] of [["mofa", mofa], ["enjaz", enjaz]]) if (f !== undefined) { dropFile(old[k]); if (f) old[k] = f; else delete old[k]; } Object.assign(old, v, { updated: now(), updatedBy: u.name }); }
+  else L.unshift({ id: id("em"), ...v, ...(mofa ? { mofa } : {}), ...(enjaz ? { enjaz } : {}), at: now(), by: u.name });
+  save(); return { ok: true };
+};
 A["admin.visa"] = async (d, u) => {
   needPerm(u, "visa");
   if (d.op === "save") {
