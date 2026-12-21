@@ -62,7 +62,7 @@ export function pdfLines(buf) {
           let wsrc = (/\/W\s*\[([\s\S]*)\]/.exec(cd) || [])[1]; const wr = ref(cd, "W"); if (!wsrc && wr) wsrc = (O.get(wr)?.dict || "").replace(/^\s*\[|\]\s*$/g, "");
           if (wsrc) { const T = wsrc.match(/\[|\]|[-\d.]+/g) || []; let i = 0;
             while (i < T.length) { const c = +T[i++]; if (T[i] === "[") { i++; let k = c; while (i < T.length && T[i] !== "]") W.set(k++, +T[i++]); i++; } else { const c2 = +T[i++], w = +T[i++]; for (let k = c; k <= c2 && k - c < 65536; k++) W.set(k, w); } } } }
-        else { const fc = +(/\/FirstChar\s+(\d+)/.exec(f.dict) || [])[1] || 0, ws = (/\/Widths\s*\[([^\]]*)\]/.exec(f.dict) || [])[1]; if (ws) ws.trim().split(/\s+/).forEach((w, i) => W.set(fc + i, +w)); dw = 500; }
+        else { const fc = +(/\/FirstChar\s+(\d+)/.exec(f.dict) || [])[1] || 0, ws = (/\/Widths\s*\[([^\]]*)\]/.exec(f.dict) || [])[1] || (() => { const wr = ref(f.dict, "Widths"); const o = wr && O.get(wr); return o ? ((/\[([^\]]*)\]/.exec(o.dict || "") || [])[1] || (o.data ? (/\[([^\]]*)\]/.exec(o.data.toString("latin1")) || [])[1] : "")) : ""; })(); if (ws) ws.trim().split(/\s+/).forEach((w, i) => W.set(fc + i, +w)); dw = 500; }
         r.w = W; r.dw = dw;
       } catch { r.w = new Map(); r.dw = 500; } }
     fontMaps.set(num, r); return r; };

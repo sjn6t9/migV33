@@ -4974,7 +4974,7 @@ function zipEntry(buf, want) { // one file out of a .docx (zip)
   }
   return null;
 }
-const PP_RE = /\b([A-Z]{1,2}\d{7,8})\b/;
+const PP_RE = /\b([A-Z]{1,2}\d{7,10})\b/; // a passport number; one typed with a digit too many in the letter is still read (and marked to check)
 function bhcParse(buf) {
   const rows = []; let date = "";
   const dm = t => { const m = /Date\s*:?\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/i.exec(t); if (m && !date) date = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; };
@@ -4997,9 +4997,12 @@ function bhcParse(buf) {
   } else if (/^%PDF/.test(buf.subarray(0, 5).toString("latin1"))) {
     let lines = []; try { lines = pdfTextLines(buf); } catch { throw new Fail("This PDF could not be read. Type the workers below."); }
     let co = null;
-    let prev = "";
+    let prev = "", inCo = false; // inCo: the lines right under a company (its address, e-mail, phone); the letter's text after the table is not
     for (const t of lines) { dm(t);
-      const m = PP_RE.exec(t); if (!m) { if (/Company\s*:/i.test(t)) co = coOf(t); prev = t; continue; }
+      const m = PP_RE.exec(t);
+      if (!m) { if (/Company\s*:/i.test(t)) { co = coOf(t); inCo = true; }
+        else if (co && inCo) { const f = /^\s*(Address|E-?Mail|Phone)\s*:\s*(.*)$/i.exec(t); if (!f) inCo = false; else if (f[2].trim()) { const k = /^a/i.test(f[1]) ? "address" : /^e/i.test(f[1]) ? "email" : "phone"; if (!co[k]) co[k] = f[2].trim(); else if (k === "address") co[k] += ", " + f[2].trim(); } } // the company's lines under it
+        prev = t; continue; }
       const head = t.slice(0, m.index), sm = /^\s*(\d{1,3})\s*[.)]?\s/.exec(head + " "), sl = sm ? +sm[1] : 0;
       let before = head.replace(/^\s*\d+\s*[.)]?\s*/, "").trim();
       // a long name may be on the line above (the table cell wrapped)
@@ -5007,7 +5010,7 @@ function bhcParse(buf) {
       prev = "";
       const after = t.slice(m.index + m[1].length).trim().split(/\s+/);
       const wp = /^[A-Z0-9\-\/]{4,}$/.test(after[0] || "") ? after[0] : "";
-      const rest = after.slice(wp ? 1 : 0).join(" "); if (/Company\s*:/i.test(rest)) co = coOf(rest);
+      const rest = after.slice(wp ? 1 : 0).join(" "); if (/Company\s*:/i.test(rest)) { co = coOf(rest); inCo = true; }
       rows.push({ sl, at: rows.length, passport: m[1], name: before, wp, company: co || { name: "", address: "", email: "", phone: "" } });
     }
   } else return { rows: [], date: "", note: "A picture cannot be read. Type the workers below." };
@@ -5015,7 +5018,7 @@ function bhcParse(buf) {
   for (let i = rows.length - 2; i >= 0; i--) if (!rows[i].company.name && rows[i + 1].company.name) rows[i].company = { ...rows[i + 1].company };
   // in the letter's own order: by its SL numbers when the rows have them, else as they stand on the pages
   if (rows.filter(r => r.sl).length >= rows.length * 0.6) rows.sort((a, b) => (a.sl || 1e9) - (b.sl || 1e9) || a.at - b.at);
-  const seen = new Set(), out = rows.filter(r => !seen.has(r.passport) && seen.add(r.passport)).slice(0, 100).map(({ sl, at, ...r }) => r);
+  const seen = new Set(), out = rows.filter(r => !seen.has(r.passport) && seen.add(r.passport)).slice(0, 100).map(({ sl, at, ...r }) => ({ ...r, ...(/^[A-Z]{1,2}\d{7,8}$/.test(r.passport) ? {} : { ppCheck: true }) }));
   return { rows: out, date, note: out.length ? "" : "No worker was found in this file. Type the workers below." };
 }
 let bhcFilling = false;
