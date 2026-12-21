@@ -4474,6 +4474,15 @@ async function enjazFetch(sess, path, opt = {}) {
   }
   throw new Error("Too many redirects.");
 }
+/* MOFA's own message on a page that did not give the answer: its error box, or the text of a pop-up its script opens */
+function mofaMsg(html) {
+  const box = (/class="[^"]*(?:validation-summary-errors|alert-danger|field-validation-error|text-danger|error)[^"]*"[^>]*>([\s\S]*?)<\/(?:div|span|ul|p)>/i.exec(html) || [])[1];
+  const t = htmlText(box || ""); if (t.trim()) return t.trim();
+  for (const m of String(html).matchAll(/(?:bootbox\.(?:alert|dialog|confirm)|\balert|swal(?:\.fire)?|toastr\.\w+)\s*\(\s*(?:\{[^}]*?message\s*:\s*)?(["'`])((?:\\.|(?!\1).){2,400})\1/g)) {
+    const v = htmlText(m[2].replace(/\\n/g, " ").replace(/\\(["'`])/g, "$1")); if (v.trim() && !/^\s*$/.test(v)) return v.trim();
+  }
+  return "";
+}
 const MOFA_APPLICANT = "/VisaPerson/GetApplicantData", MOFA_MEDICAL = "/VisaPerson/CheckMedicalResult";
 /* MOFA "check that the health certificate was issued": application number + passport + the image code the office types */
 async function medSubmit(d) {
@@ -4531,7 +4540,7 @@ async function mofaSubmit(d) {
     const err = (/class="[^"]*(?:validation-summary-errors|alert-danger|field-validation-error|error)[^"]*"[^>]*>([\s\S]*?)<\/(?:div|span|ul)>/i.exec(html) || [])[1];
     const img = (/id=['"]imgCaptcha['"][^>]*src=['"]([^'"]+)['"]/i.exec(html) || [])[1];
     const tok = (/name="__RequestVerificationToken"[^>]*value="([^"]+)"/.exec(html) || [])[1]; if (tok) sess.token = tok; sess.t = Date.now();
-    return { ok: false, problem: htmlText(err || "") || (img ? "Nothing found. Check the image code and the visa type (Work)." : "The MOFA page answered in a way this form does not know yet."), img: img ? await enjazCaptcha(sess, img).catch(() => null) : null, lines: img ? undefined : L.slice(0, 80) };
+    return { ok: false, problem: mofaMsg(html) || htmlText(err || "") || (img ? "Nothing found. Check the image code and the visa type (Work)." : "The MOFA page answered in a way this form does not know yet."), img: img ? await enjazCaptcha(sess, img).catch(() => null) : null, lines: L.slice(0, 80) };
   }
   enjazSessions.delete(d.sid);
   const copy = d.copy ? await mofaCopy(sess, html, pp).catch(e => { console.error("MOFA copy:", e.message); return null; }) : null; // Embassy Files: the MOFA page itself, kept as the client's MOFA copy
@@ -4627,7 +4636,7 @@ async function enjazSubmit(d) {
     const err = (/class="[^"]*(?:validation-summary-errors|alert-danger|field-validation-error|error)[^"]*"[^>]*>([\s\S]*?)<\/(?:div|span|ul)>/i.exec(html) || [])[1];
     const img = (/id=['"]imgCaptcha['"][^>]*src=['"]([^'"]+)['"]/i.exec(html) || [])[1];
     const tok = (/name="__RequestVerificationToken"[^>]*value="([^"]+)"/.exec(html) || [])[1]; if (tok) sess.token = tok; sess.t = Date.now();
-    return { ok: false, problem: htmlText(err || "") || (img ? "Nothing found. Check the image code, visa number and sponsor ID." : "The MOFA page answered in a way this form does not know yet."), img: img ? await enjazCaptcha(sess, img).catch(() => null) : null, sample: img ? undefined : text.slice(0, 600) };
+    return { ok: false, problem: mofaMsg(html) || htmlText(err || "") || (img ? "Nothing found. Check the image code, visa number and sponsor ID." : "The MOFA page answered in a way this form does not know yet."), img: img ? await enjazCaptcha(sess, img).catch(() => null) : null, sample: text.slice(0, 600), lines: pageLines(html).slice(0, 80) };
   }
   enjazSessions.delete(d.sid);
   const copy = d.copy ? await mofaCopy(sess, html, "", ENJAZ_PAGE).catch(e => { console.error("Enjaz copy:", e.message); return null; }) : null; // Embassy Files: the Enjaz page kept as the Enjaz copy

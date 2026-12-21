@@ -74,7 +74,7 @@ function EmbassyForm({ old, onDone }) {
   const mcGo = async (code = mc.code) => { if (busy) return;
     setBusy(true); const r = await act("admin.visa", { op: "mofaSubmit", sid: mc.sid, code, passport: mc.pp, visaType: mc.visaType, nationality: mc.nationality, copy: true }, { quiet: true }); setBusy(false);
     if (!r) return;
-    if (!r.ok) { setMc({ ...mc, code: "", error: r.problem || "Nothing found in MOFA for this passport.", img: r.img || mc.img }); return; }
+    if (!r.ok) { setMc({ ...mc, code: "", error: r.problem || "Nothing found in MOFA for this passport.", img: r.img || mc.img, lines: r.lines }); return; }
     const x = r.found || {}, oc = x.occupationAr ? occEn(x.occupationAr) : "";
     setF(o => ({ ...o, passport: o.passport || mc.pp, ...(x.name && !o.name ? { name: x.name } : {}), ...(x.mofaId ? { appNo: x.mofaId } : {}), ...(x.visaNo && !o.visaNo ? { visaNo: x.visaNo } : {}),
       ...(x.occupationAr && !o.profAr ? { profAr: x.occupationAr } : {}), ...(!o.profEn && (oc || (/^[A-Za-z .,&/-]+$/.test(x.mofaProfession || "") && x.mofaProfession)) ? { profEn: oc || x.mofaProfession } : {}),
@@ -102,7 +102,7 @@ function EmbassyForm({ old, onDone }) {
   const ejGo = async (code = ej.code) => { if (busy) return;
     setBusy(true); const r = await act("admin.visa", { op: "enjazSubmit", sid: ej.sid, code, visaNo: ej.visaNo, sponsorId: ej.sponsorId, copy: true }, { quiet: true }); setBusy(false);
     if (!r) return;
-    if (!r.ok) { setEj({ ...ej, code: "", error: r.problem || "Nothing found in Enjaz for this visa.", img: r.img || ej.img }); return; }
+    if (!r.ok) { setEj({ ...ej, code: "", error: r.problem || "Nothing found in Enjaz for this visa.", img: r.img || ej.img, lines: r.lines }); return; }
     const x = r.found || {}, oc = (x.occupation || "").split(" / ")[0], ocE = occEn(oc);
     setF(o => ({ ...o, visaNo: o.visaNo || ej.visaNo, sponsorId: o.sponsorId || ej.sponsorId, ...(x.visaDate ? { visaDate: x.visaDate } : {}), ...(x.sponsorName && !o.sponsorName ? { sponsorName: x.sponsorName } : {}),
       ...(oc && !o.profAr ? { profAr: oc } : {}), ...(ocE && !o.profEn ? { profEn: ocE } : {}) }));
@@ -149,6 +149,7 @@ function EmbassyForm({ old, onDone }) {
           <button type="button" className="btn pri" disabled={busy || !mc.code.trim()} onClick={() => mcGo()}>{busy ? "Getting…" : "Get MOFA copy"}</button>
           <button type="button" className="btn sm link" onClick={() => setMc(null)} aria-label="Close"><LuX /></button></div>
         {mc.error && <p className="small vf-err">{mc.error}</p>}
+        {mc.lines?.length > 0 && <details className="vf-det small"><summary>What MOFA answered</summary><p className="muted">{mc.lines.join(" · ")}</p></details>}
       </div>}
       {ej && <div className="vf-mofa mt8">
         <p className="small"><b>{`Enjaz · Visa ${ej.visaNo}`}</b> · Type the image code to get the visa date, sponsor and profession.</p>
@@ -158,6 +159,7 @@ function EmbassyForm({ old, onDone }) {
           <button type="button" className="btn pri" disabled={busy || !ej.code.trim()} onClick={() => ejGo()}>{busy ? "Getting…" : "Get details"}</button>
           <button type="button" className="btn sm link" onClick={() => setEj(null)} aria-label="Close"><LuX /></button></div>
         {ej.error && <p className="small vf-err">{ej.error}</p>}
+        {ej.lines?.length > 0 && <details className="vf-det small"><summary>What Enjaz answered</summary><p className="muted">{ej.lines.join(" · ")}</p></details>}
       </div>}
       {ejCopy && <p className="small ok-txt mt8"><LuCheck /> Enjaz copy received. It is saved with this file when you press SAVE.</p>}
       {copy && <p className="small ok-txt mt8"><LuCheck /> {`MOFA copy received${copy.appNo ? ` (${copy.appNo})` : ""}. It is saved with this file when you press SAVE.`}</p>}
