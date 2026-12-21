@@ -275,7 +275,7 @@ function viewFor(u) {
   const live = db.jobs.filter(j => j.status === "active");
   const pub = { build: BUILD, agency: AGENCY, defaultAgency: SH ? "mam" : AGENCY, brands: SH ? (db.brands || {}) : {},
     headlines: (db.headlines || []).filter(h => h.active && (!h.until || h.until >= bdDay())).map(h => ({ id: h.id, text: h.text, link: h.link, hot: !!h.hot })),
-    v: db.v, session: u?.id || null, settings: { ...db.settings }, profPhotos: { ...Object.fromEntries(Object.entries(db.profAI || {}).map(([k, f]) => [k, f.id])), ...Object.fromEntries((db.jobTemplates || []).filter(t => t.photo?.id).map(t => [t.name.toLowerCase(), t.photo.id])) }, captchaSite: captchaOn() ? db.recaptcha.site : "", ...(u?.role === "admin" ? { captchaAdmin: { site: db.recaptcha?.site || "", secret: !!db.recaptcha?.secret, on: !!db.recaptcha?.on } } : {}), needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
+    v: db.v, session: u?.id || null, settings: { ...db.settings }, profPhotos: { ...Object.fromEntries(Object.entries(db.profAI || {}).map(([k, f]) => [k, f.id])), ...Object.fromEntries((db.jobTemplates || []).filter(t => t.photo?.id).map(t => [t.name.toLowerCase(), t.photo.id])) }, captchaSite: captchaOn() ? db.recaptcha.site : "", captchaKind: captchaKind(), ...(u?.role === "admin" ? { captchaAdmin: { provider: captchaKind(), site: db.recaptcha?.site || "", secret: !!db.recaptcha?.secret, on: !!db.recaptcha?.on } } : {}), needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
     testimonials: db.testimonials, team: [...db.team].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(m => ({ ...m, photo: m.photo ? { ...m.photo, data: `/api/files/${m.photo.id}` } : null })), gallery: db.gallery.map(g => ({ ...g, src: `/api/files/${g.fileId}` })), scenery: sceneryView(u), about: aboutView(),
     stats: { employers: db.users.filter(x => x.role === "employer" && x.status === "active").length, hired: db.applications.filter(a => a.status === "hired").length },
     jobs: live, applications: [], notifications: [], orders: [], messages: [], workers: [], clearances: [], ledger: [], tickets: [],
@@ -407,20 +407,34 @@ function newCode(u) { u.verify = { code: String(crypto.randomInt(100000, 1000000
 const A = {};
 
 /* ---- account ---- */
-/* ---------- Google reCAPTCHA ("I'm not a robot") on sign-in, new accounts and public forms ----------
-   On when the admin has saved both keys and switched it on. CAPTCHA_OFF=1 in the server's settings switches it off
-   (if the keys are wrong and nobody can sign in). If Google cannot be reached the form goes through, so the site keeps working. */
+/* ---------- robot check on sign-in, new accounts and public forms: Cloudflare Turnstile or Google reCAPTCHA ----------
+   On when the admin has saved both keys and switched it on (Site settings). CAPTCHA_OFF=1 in the server's settings switches it
+   off (if the keys are wrong and nobody can sign in). Google: if it cannot be reached the form goes through. Cloudflare: the
+   token must pass, be made for this form (action) and on this site (hostname); if Cloudflare cannot be reached it is refused. */
+const CF_VERIFY = process.env.TURNSTILE_VERIFY_URL || "https://challenges.cloudflare.com/turnstile/v0/siteverify"; // tests only
+const captchaKind = () => db.recaptcha?.provider === "cloudflare" ? "cloudflare" : "google";
 const captchaOn = () => !!(db.recaptcha?.on && db.recaptcha.site && db.recaptcha.secret && process.env.CAPTCHA_OFF !== "1");
-async function googleVerify(secret, token, ip) {
-  const r = await fetch("https://www.google.com/recaptcha/api/siteverify", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ secret, response: String(token || ""), ...(ip ? { remoteip: ip } : {}) }), signal: AbortSignal.timeout(8000) });
+async function siteVerify(kind, secret, token, ip) {
+  const r = await fetch(kind === "cloudflare" ? CF_VERIFY : "https://www.google.com/recaptcha/api/siteverify", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ secret, response: String(token || ""), ...(ip ? { remoteip: ip } : {}) }), signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`siteverify ${r.status}`);
   return r.json();
 }
-async function needCaptcha(d, ctx) {
+const CAPTCHA_ACTIONS = new Set(["login", "register", "contact", "track", "verify", "poster"]);
+async function needCaptcha(d, ctx, action) {
   if (!captchaOn()) return;
-  must(d?.captcha, "Tick “I'm not a robot” first.");
-  let r; try { r = await googleVerify(db.recaptcha.secret, d.captcha, ctx?.ip); } catch (e) { console.warn("reCAPTCHA check skipped:", e.message); return; }
-  must(r?.success, "The “I'm not a robot” check did not pass or has expired. Tick it again.");
+  const cf = captchaKind() === "cloudflare", token = d?.captcha;
+  must(typeof token === "string" && token && token.length <= 2048, cf ? "Wait for the Cloudflare check to show “Success!” first." : "Tick “I'm not a robot” first.");
+  if (!cf) {
+    let r; try { r = await siteVerify("google", db.recaptcha.secret, token, ctx?.ip); } catch (e) { console.warn("reCAPTCHA check skipped:", e.message); return; }
+    must(r?.success, "The “I'm not a robot” check did not pass or has expired. Tick it again.");
+    return;
+  }
+  let r; try { r = await siteVerify("cloudflare", db.recaptcha.secret, token, ctx?.ip); }
+  catch (e) { console.warn("Cloudflare check not reached:", e.message); must(false, "The Cloudflare check could not be confirmed. Please try again."); }
+  must(r?.success === true, "The Cloudflare check did not pass or has expired. Please try again.");
+  must(!action || r.action === action, "The Cloudflare check was made for another form. Please try again.");
+  must(!ctx?.host || String(r.hostname || "").toLowerCase() === ctx.host, "The Cloudflare check was made on another site. Please try again.");
 }
 // progress of a site being moved onto this server (deploy/<site>.sh writes it; no passwords in it)
 A["admin.siteLog"] = async (d, u) => {
@@ -432,19 +446,22 @@ A["admin.siteLog"] = async (d, u) => {
 A["admin.captcha"] = async (d, u) => {
   must(u?.role === "admin", "Only the admin can change this.", 403);
   const R = (db.recaptcha ||= { site: "", secret: "", on: false });
-  if (d.site !== undefined) R.site = str(d.site, 100).trim();
-  if (d.secret) R.secret = str(d.secret, 100).trim();
-  if (d.clear) { R.site = ""; R.secret = ""; R.on = false; save(); return { msg: "reCAPTCHA removed." }; }
-  if (d.on !== undefined) {
-    if (d.on) { must(R.site && R.secret, "Enter the site key and the secret key first.");
-      let r = null; try { r = await googleVerify(R.secret, "test", ""); } catch { /* Google not reached: saved as it is */ }
-      must(!r || !(r["error-codes"] || []).includes("invalid-input-secret"), "Google says the secret key is wrong. Copy it again from the reCAPTCHA admin page."); }
-    R.on = !!d.on;
-  }
-  save(); return { msg: R.on ? "reCAPTCHA is on." : "reCAPTCHA saved (off)." };
+  if (d.clear) { Object.assign(R, { site: "", secret: "", on: false }); save(); return { msg: "Robot check removed." }; }
+  // worked out on a copy: nothing changes (and the check now on stays on) until the new keys pass
+  const N = { ...R, provider: R.provider === "cloudflare" ? "cloudflare" : "google" };
+  if (d.provider !== undefined) { const p = d.provider === "cloudflare" ? "cloudflare" : "google";
+    if (p !== N.provider) { N.secret = ""; N.provider = p; } } // the other service's secret does not work with these keys
+  if (d.site !== undefined) N.site = str(d.site, 100).trim();
+  if (d.secret) N.secret = str(d.secret, 100).trim();
+  const cf = N.provider === "cloudflare", name = cf ? "Cloudflare Turnstile" : "reCAPTCHA";
+  if (d.on) { must(N.site && N.secret, "Enter the site key and the secret key first.");
+    let r = null; try { r = await siteVerify(N.provider, N.secret, "test", ""); } catch { /* not reached: saved as it is */ }
+    must(!r || !(r["error-codes"] || []).includes("invalid-input-secret"), cf ? "Cloudflare says the secret key is wrong. Copy it again from the Turnstile page." : "Google says the secret key is wrong. Copy it again from the reCAPTCHA admin page."); }
+  if (d.on !== undefined) N.on = !!d.on;
+  Object.assign(R, N); save(); return { msg: R.on ? `${name} is on.` : `${name} saved (off).` };
 };
 A["auth.login"] = async (d0, u, ctx) => { const { email, pass } = d0;
-  limit(ctx.ip, "login", 10, 15 * 60e3); await needCaptcha(d0, ctx);
+  limit(ctx.ip, "login", 10, 15 * 60e3); await needCaptcha(d0, ctx, "login");
   const who = str(email, 200).toLowerCase().replace(/^@/, "");
   // admin and staff may sign in with their username instead of the email
   const x = db.users.find(y => y.email === who) || (!who.includes("@") ? db.users.find(y => isStaffRole(y) && y.username === who) : null);
@@ -502,7 +519,7 @@ A["auth.handoff"] = async ({ token: t }, u, ctx) => {
   ctx.login(x); return { msg: `Signed in as ${x.name}` };
 };
 A["auth.logout"] = async (_, u, ctx) => { ctx.logout(); return {}; };
-A["auth.register"] = async (d, u, ctx) => { await needCaptcha(d, ctx);
+A["auth.register"] = async (d, u, ctx) => { await needCaptcha(d, ctx, "register");
   // the agent panel takes new agent accounts only; the admin panel takes none
   must(ctx.zone !== "admin" && (ctx.zone !== "agent" || d.role === "agent") && (ctx.zone !== "employer" || d.role === "employer"), zoneMsg(ctx.zone), 403);
   limit(ctx.ip, "register", 6, 3600e3);
@@ -563,7 +580,7 @@ A["notif.read"] = async (d, u) => { must(u, "Sign in first.", 401); const n = db
 A["notif.readAll"] = async (_, u) => { must(u, "Sign in first.", 401); db.notifications.forEach(n => { if (n.uid === u.id) n.read = true; }); return {}; };
 
 /* ---- public ---- */
-A["contact.send"] = async (d, u, ctx) => { await needCaptcha(d, ctx);
+A["contact.send"] = async (d, u, ctx) => { await needCaptcha(d, ctx, "contact");
   limit(ctx.ip, "contact", 5, 3600e3);
   must(str(d.name).length >= 2 && str(d.phone).length >= 6 && str(d.message).length >= 2, "Fill in your name, phone and message.");
   db.messages.unshift({ id: id("m"), name: str(d.name, 120), phone: str(d.phone, 30), email: str(d.email, 200), type: str(d.type, 40), country: str(d.country, 60), message: str(d.message, 3000), at: now(), read: false });
@@ -571,7 +588,7 @@ A["contact.send"] = async (d, u, ctx) => { await needCaptcha(d, ctx);
   return { msg: "Message sent. We will contact you soon." };
 };
 /* Track/Verify › Track: the passport number OR the mobile number (either one) finds the person's files */
-A["track.lookup"] = async (d0, u, ctx) => { const { passport, phone } = d0; await needCaptcha(d0, ctx);
+A["track.lookup"] = async (d0, u, ctx) => { const { passport, phone } = d0; await needCaptcha(d0, ctx, "track");
   must(u, "Sign in to track your file.", 401);
   limit(ctx.ip, "track", 30, 3600e3);
   const P = str(passport, 30).replace(/\s+/g, "").toUpperCase(), dg = v => String(v || "").replace(/\D/g, "").slice(-10), M = dg(phone);
@@ -597,7 +614,7 @@ A["track.lookup"] = async (d0, u, ctx) => { const { passport, phone } = d0; awai
   return { result: out.length ? out.slice(0, 10) : false };
 };
 /* Track/Verify: find a money receipt, salary receipt or statement by its number and amount, and open its verify page */
-A["verify.find"] = async (d0, u, ctx) => { const { kind, no, amount } = d0; await needCaptcha(d0, ctx);
+A["verify.find"] = async (d0, u, ctx) => { const { kind, no, amount } = d0; await needCaptcha(d0, ctx, "verify");
   limit(ctx.ip, "verify", 40, 3600e3);
   const N = str(no, 30).replace(/\s+/g, "").toUpperCase(), amt = Math.round(Number(String(amount ?? "").replace(/[^\d.]/g, "")) * 100) / 100;
   must(N, "Enter the number printed on the paper."); must(amt > 0, "Enter the amount printed on the paper.");
@@ -2898,7 +2915,7 @@ async function handleApi(req, res, url) {
     if (dkey) { let fin; const running = new Promise(r => { fin = r; }); actOnce.set(dkey, { running }); doneOnce = out => { fin(out); if (out.error) { actOnce.delete(dkey); return; } actOnce.set(dkey, { out, at: Date.now() }); setTimeout(() => { if (actOnce.get(dkey)?.out === out) actOnce.delete(dkey); }, 5000); }; }
     const setCookie = [];
     const ctx = {
-      ip: clientIp(req), token, zone,
+      ip: clientIp(req), token, zone, host: String(req.headers.host || "").split(":")[0].toLowerCase(),
       login: x => {
         if (zone === "main" && AGENT_HOST && x.role === "agent") { ctx.redirect = agentHandoff(x, req); return; } // sign in on the agent panel instead
         if (zone === "main" && empLive && x.role === "employer") { ctx.redirect = agentHandoff(x, req, EMPLOYER_HOST); return; } // and employers on theirs

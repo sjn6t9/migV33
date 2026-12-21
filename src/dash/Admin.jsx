@@ -1198,28 +1198,41 @@ function LedgerAddForm({ sel, book, title = "Add to payment history" }) {
   </form>;
 }
 
-/* Google reCAPTCHA ("I'm not a robot") on sign-in, new accounts and the public forms: the admin pastes the two keys */
+/* robot check on sign-in, new accounts and the public forms: Cloudflare Turnstile or Google reCAPTCHA; the admin pastes the two keys */
 function CaptchaSettings() {
-  const C = store.S.captchaAdmin || { site: "", secret: false, on: false };
-  const [site, setSite] = React.useState(C.site), [secret, setSecret] = React.useState("");
-  const saveKeys = async on => { const r = await act("admin.captcha", { site: site.trim(), ...(secret.trim() ? { secret: secret.trim() } : {}), on }); if (r) setSecret(""); };
+  const C = store.S.captchaAdmin || { provider: "google", site: "", secret: false, on: false };
+  const [kind, setKind] = React.useState(C.provider || "google"), [site, setSite] = React.useState(C.site), [secret, setSecret] = React.useState("");
+  const cf = kind === "cloudflare", same = kind === (C.provider || "google");
+  const saveKeys = async on => { const r = await act("admin.captcha", { provider: kind, site: site.trim(), ...(secret.trim() ? { secret: secret.trim() } : {}), on }); if (r) setSecret(""); };
+  const pick = k => { setKind(k); if (k !== (C.provider || "google")) { setSite(""); setSecret(""); } else setSite(C.site); };
   return <div className="card mb14 stack12">
-    <div className="row between"><h3>Google reCAPTCHA (“I'm not a robot”)</h3><span className={`ec-badge ${C.on ? "s-approved" : "s-pending"}`}>{C.on ? "On" : "Off"}</span></div>
-    <p className="muted small">When it is on, the box shows on every sign-in page (website, admin, agent), on new accounts and on the public forms (contact, file status, verify a document).</p>
-    <details className="vf-det"><summary>How to get the two keys</summary><ol className="small mt8">
+    <div className="row between"><h3>Robot check (Cloudflare or Google)</h3><span className={`ec-badge ${C.on ? "s-approved" : "s-pending"}`}>{C.on ? `On · ${C.provider === "cloudflare" ? "Cloudflare" : "Google"}` : "Off"}</span></div>
+    <p className="muted small">When it is on, the check shows on every sign-in page (website, admin, agent, employer, candidate), on new accounts and on the public forms (contact, file status, verify a document).</p>
+    <div className="row6 wrap" role="radiogroup" aria-label="Which check">
+      <button type="button" role="radio" aria-checked={cf} className={`btn ${cf ? "dark" : "soft"}`} onClick={() => pick("cloudflare")}>Cloudflare Turnstile</button>
+      <button type="button" role="radio" aria-checked={!cf} className={`btn ${!cf ? "dark" : "soft"}`} onClick={() => pick("google")}>Google reCAPTCHA</button>
+    </div>
+    {cf ? <details className="vf-det" open={!C.site || !same}><summary>How to get the two keys from Cloudflare</summary><ol className="small mt8">
+      <li>Open <a href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank" rel="noopener noreferrer">dash.cloudflare.com → Turnstile</a> and sign in (a free Cloudflare account is enough; the website does not have to move to Cloudflare).</li>
+      <li>Press <b>Add widget</b>. Widget name: <b>mamandmam.bd</b>. Hostname: add <b>mamandmam.bd</b> (it covers www, admin, agent, employer and candidate).</li>
+      <li>Widget mode: <b>Managed</b>. Pre-clearance: <b>No</b>. Press Create.</li>
+      <li>Copy the <b>Site key</b> and the <b>Secret key</b> into the boxes below, then press “Save and switch on”.</li>
+    </ol></details>
+    : <details className="vf-det"><summary>How to get the two keys from Google</summary><ol className="small mt8">
       <li>Open <a href="https://www.google.com/recaptcha/admin/create" target="_blank" rel="noopener noreferrer">google.com/recaptcha/admin/create</a> and sign in with the office's Google account.</li>
       <li>Label: <b>mamandmam.bd</b>. reCAPTCHA type: <b>Challenge (v2)</b> → <b>“I'm not a robot” Checkbox</b>.</li>
       <li>Domains: add <b>mamandmam.bd</b>, <b>admin.mamandmam.bd</b> and <b>agent.mamandmam.bd</b>.</li>
       <li>Accept the terms and press Submit. Copy the <b>Site key</b> and the <b>Secret key</b> into the boxes below, then press “Save and switch on”.</li>
-    </ol></details>
+    </ol></details>}
     <div className="fgrid">
-      <Field label="Site key"><input type="text" value={site} onChange={e => setSite(e.target.value)} placeholder="6L…" autoComplete="off" spellCheck={false} /></Field>
-      <Field label="Secret key" hint={C.secret ? "Saved. Type a new one only to change it." : "Kept on the server only; never shown on the website."}><input type="password" value={secret} onChange={e => setSecret(e.target.value)} placeholder={C.secret ? "••••••••" : "6L…"} autoComplete="new-password" spellCheck={false} /></Field>
+      <Field label="Site key"><input type="text" value={site} onChange={e => setSite(e.target.value)} placeholder={cf ? "0x4AAAA…" : "6L…"} autoComplete="off" spellCheck={false} /></Field>
+      <Field label="Secret key" hint={C.secret && same ? "Saved. Type a new one only to change it." : "Kept on the server only; never shown on the website."}><input type="password" value={secret} onChange={e => setSecret(e.target.value)} placeholder={C.secret && same ? "••••••••" : cf ? "0x4AAAA…" : "6L…"} autoComplete="new-password" spellCheck={false} /></Field>
     </div>
+    {!same && C.on && <p className="small"><b>Now on: {C.provider === "cloudflare" ? "Cloudflare" : "Google"}.</b> It stays on until you save the new keys here.</p>}
     <p className="muted small">Sign out and back in on another browser to check it before closing this page. If the keys are wrong and nobody can sign in, set CAPTCHA_OFF=1 in the server's settings to switch it off.</p>
     <div className="row6 wrap">
       <button type="button" className="btn pri" onClick={() => saveKeys(true)}><LuShieldCheck /> Save and switch on</button>
-      {C.on ? <button type="button" className="btn" onClick={() => saveKeys(false)}>Switch off</button> : <button type="button" className="btn" onClick={() => saveKeys(false)}>Save (off)</button>}
+      {C.on && same ? <button type="button" className="btn" onClick={() => saveKeys(false)}>Switch off</button> : <button type="button" className="btn" onClick={() => saveKeys(false)}>Save (off)</button>}
     </div>
   </div>;
 }

@@ -381,7 +381,7 @@ export function Contact() {
         <div className="fgrid"><label className="f">I am a<select name="type"><option>Job seeker</option><option>Agent</option><option>Employer / company</option><option>Other</option></select></label>
           <label className="f">Interested country<select name="country"><option value="">Any / not sure</option>{Object.keys(COUNTRIES).map(c => <option key={c}>{c}</option>)}</select></label></div>
         <label className="f">Message<textarea name="message" required /></label>
-        <Captcha />
+        <Captcha action="contact" />
         <button className="btn pri" type="submit"><LuSend /> Send message</button>
       </form>
       <aside className="card stack"><h3>Office</h3><OfficeTable s={s} />
@@ -425,7 +425,7 @@ function TrackFile() {
       <span className="tv-or">or</span>
       <input type="tel" name="phone" placeholder="Mobile number" aria-label="Mobile number" />
       <button className="btn pri" type="submit" disabled={busy}><LuSearchCheck /> Check status</button>
-      <Captcha />
+      <Captcha action="track" />
     </form>
     <p className="muted small">Fill in either one: the passport number or the mobile number given to us or your agent.</p>
     {res === false && <div className="notice">No file matches. Check the number, or contact the office.</div>}
@@ -457,7 +457,7 @@ function VerifyDoc({ kind }) {
       <input type="text" name="no" placeholder={ph} aria-label={ph} autoComplete="off" style={{ textTransform: "uppercase" }} maxLength={30} />
       <input type="text" name="amount" inputMode="decimal" placeholder={amt} aria-label={amt} maxLength={20} />
       <button className="btn pri" type="submit" disabled={busy}><LuSearch /> Verify</button>
-      <Captcha />
+      <Captcha action="verify" />
     </div>
     {msg && <div className="notice mt8">{msg}</div>}
   </form>;

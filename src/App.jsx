@@ -396,7 +396,7 @@ function PanelSignIn({ kind }) {
             <button type="button" className="signin-eye" onClick={() => setShow(x => !x)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}>{show ? <LuEyeOff /> : <LuEye />}</button></div></label>
           <label className="signin-f"><span>Confirm password</span><div className="signin-in"><LuLock aria-hidden="true" /><input type={show ? "text" : "password"} name="pass2" minLength={6} required autoComplete="new-password" placeholder="Type it again" /></div></label>
         </div>
-        <Captcha />
+        <Captcha action="register" />
         <button className="btn pri signin-btn" type="submit" disabled={busy}>{busy ? <span className="boot-dots sm"><i /><i /><i /></span> : <><LuUserPlus /> {emp ? "Create employer account" : "Create agent account"}</>}</button>
         <p className="muted small signin-alt">Already have an account? <a href="#" onClick={e => { e.preventDefault(); setReg(false); }}>Sign in</a></p>
       </form> :
@@ -408,7 +408,7 @@ function PanelSignIn({ kind }) {
         <label className="signin-f"><span>Password</span><div className="signin-in"><LuLock aria-hidden="true" /><input type={show ? "text" : "password"} name="pass" required autoComplete="current-password" placeholder="Your password" onKeyUp={capsKey} onKeyDown={capsKey} />
           <button type="button" className="signin-eye" onClick={() => setShow(x => !x)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}>{show ? <LuEyeOff /> : <LuEye />}</button></div>
           {caps && <em className="signin-caps">Caps Lock is on.</em>}</label>
-        <Captcha />
+        <Captcha action="login" />
         <button className="btn pri signin-btn" type="submit" disabled={busy}>{busy ? <span className="boot-dots sm"><i /><i /><i /></span> : <><LuLogIn /> Sign in</>}</button>
         <p className="signin-safe"><LuShieldCheck /> You stay signed in on this device for 30 days, or until you sign out.</p>
         {(agent || emp || SITE.main) && (agent || emp
@@ -543,7 +543,7 @@ function Auth({ mode, role: initialRole }) {
         <form className="stack12" onSubmit={login}>
           <label className="f">Email or username<input type="text" name="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus /></label>
           <label className="f">Password<input type="password" name="pass" required autoComplete="current-password" /></label>
-          <Captcha />
+          <Captcha action="login" />
           <button className="btn pri" type="submit" disabled={busy}><LuLogIn /> Sign in</button>
           <p className="muted small">Forgot your password? Contact the office and we will reset it.</p>
         </form>
@@ -560,7 +560,7 @@ function Auth({ mode, role: initialRole }) {
             <label className="f">Password<input type="password" name="pass" minLength={6} required autoComplete="new-password" /><span className="hint">At least 6 characters</span></label>
             <label className="f">Confirm password<input type="password" name="pass2" minLength={6} required autoComplete="new-password" /></label>
           </div>
-          <Captcha />
+          <Captcha action="register" />
           <button className="btn pri" type="submit" disabled={busy}><LuUserPlus /> Create Account</button>
         </form>
       )}
