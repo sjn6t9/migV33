@@ -16,7 +16,8 @@
   "dependencies": {
     "nodemailer": "^6.9.14",
     "imapflow": "^2.15.1",
-    "mailparser": "^3.15.6"
+    "mailparser": "^3.15.6",
+    "pdf-lib": "^1.17.1"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

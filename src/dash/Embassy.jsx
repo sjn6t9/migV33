@@ -103,7 +103,7 @@ function EmbassyForm({ old, onDone }) {
   };
   const fileRow = (k, label, hint) => { const cur = files[k] || (files[k] === null ? null : k === "mofa" && copy ? { name: "MOFA copy (from MOFA)" } : old?.[k]);
     return <div className="emb-file"><div><b>{label}</b><div className="muted small">{hint}</div></div>
-      <div className="row6">{cur ? <><span className="small"><LuPaperclip /> {cur.name}</span>{!files[k] && cur.data && <a className="btn sm" href={cur.data} target="_blank" rel="noopener">View</a>}<button type="button" className="btn sm link danger" onClick={() => { if (k === "mofa") setCopy(null); setFiles(x => ({ ...x, [k]: null })); }}><LuX /> Remove</button></> : null}
+      <div className="row6">{cur ? <><span className="small"><LuPaperclip /> {cur.name}</span>{!files[k] && cur.data && <a className="btn sm" href={cur.data} target="_blank" rel="noopener">View</a>}{k === "mofa" && !files[k] && !copy && old?.mofaOrig && <a className="btn sm link" href={old.mofaOrig.data} target="_blank" rel="noopener">Without barcode</a>}<button type="button" className="btn sm link danger" onClick={() => { if (k === "mofa") setCopy(null); setFiles(x => ({ ...x, [k]: null })); }}><LuX /> Remove</button></> : null}
         <label className="btn sm"><LuPaperclip /> {cur ? "Change" : "Choose PDF"}<input type="file" accept="application/pdf,.pdf" hidden onChange={pick(k)} /></label></div></div>; };
   return <>
     <div className="ec-head"><div><h2>{old ? "Edit Embassy File" : "Add New Embassy File"}</h2><p className="muted small">KSA Visa · Embassy Files</p></div>
@@ -153,7 +153,7 @@ function EmbassyForm({ old, onDone }) {
           <span>MOFA Application ID: <i className="req">*</i></span><input type="text" value={f.appNo} onChange={set("appNo")} />
         </div></fieldset>
       <div className="card emb-set">
-        {fileRow("mofa", "MOFA copy", "Got with MOFA copy above, or the Applicant Data PDF downloaded from MOFA. PRINT opens it.")}
+        {fileRow("mofa", "MOFA copy", "Got with MOFA copy above, or the Applicant Data PDF downloaded from MOFA. On SAVE the visa barcode with Visa No and Visa Date is put at the top left of page 1; PRINT opens it.")}
         {fileRow("enjaz", "Enjaz PDF", "The Enjaz print of the visa.")}
       </div>
       <div className="row6 end mt14"><button type="reset" className="btn danger-btn"><LuRotateCcw /> RESET</button><button type="submit" className="btn dark" disabled={busy}><LuSave /> {busy ? "Saving…" : "SAVE"}</button></div>

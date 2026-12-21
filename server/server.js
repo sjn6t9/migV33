@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createShared } from "./shared.js";
 import { officeMail } from "./officemail.js";
+import { code128Widths, code128Svg } from "./code128.js";
 import { COUNTRIES, HOURLY, STAGES, CL_STAGES, STAFF_PERMS, LABEL, INITIAL, TEAM_DEPTS, VISA_FIELDS, VISA_DATES, clCountryOk, CL_REGIONS } from "../src/constants.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -354,7 +355,7 @@ function viewFor(u) {
       list: (db.raimsAccounts || []).map(a => ({ id: a.id, email: a.email, label: a.label || "", auto: a.auto !== false, since: a.since || null, added: a.added, last: a.last ? { at: a.last.at, ok: a.last.ok, rows: a.last.rows, matched: a.last.matched, updated: a.last.updated?.length || 0, error: a.last.error || "" } : null })) };
     if (can(u, "clearance")) pub.raims = db.raims ? { ...(u.role === "admin" ? { email: db.raims.email } : {}), auto: db.raims.auto, saved: !!db.raims.pass, since: db.raims.since || null, last: db.raims.last || null } : null;
     if (PP_PERMS.some(k => can(u, k))) { pub.passports = db.passports; pub.agentBook = db.agentBook; pub.bookMatch = Object.fromEntries(db.users.filter(x => x.role === "agent" && x.status !== "active").map(x => [x.id, bookMatches(x).map(b => b.name)]).filter(([, v]) => v.length)); }
-    if (can(u, "visa")) { pub.visa = db.visa; pub.embassy = (db.embassy || []).map(e => ({ ...e, mofa: fileRef(e.mofa), enjaz: fileRef(e.enjaz) })); } // KSA Visa › Embassy Files
+    if (can(u, "visa")) { pub.visa = db.visa; pub.embassy = (db.embassy || []).map(e => ({ ...e, mofa: fileRef(e.mofa), mofaOrig: fileRef(e.mofaOrig), enjaz: fileRef(e.enjaz) })); } // KSA Visa › Embassy Files
     if (can(u, "clearance")) { pub.bhc = bhcView(); pub.stamps = stampView(); }
     if (isStaffRole(u)) pub.attendance = attView(u, u.role === "admin");
     if (can(u, "headlines")) pub.headlinesAll = db.headlines || [];
@@ -4632,25 +4633,56 @@ async function enjazSubmit(d) {
   return { ok: true, ...out };
 }
 /* KSA Visa › Embassy Files: each client's MOFA print and Enjaz print (the PDFs as downloaded) with the visa details, kept to print and to find again */
+/* the visa barcode on the MOFA copy: a Code 128 barcode of the visa number at the top left of page 1, with "Visa No:" and "Visa Date:" under it
+   (place in points from the top left of the page, as on the embassy files) */
+const BC = { x: 163, top: 22, w: 102, h: 24 };
+async function stampMofaPdf(buf, visaNo, visaDate) {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const doc = await PDFDocument.load(buf, { ignoreEncryption: true }), pg = doc.getPages()[0], { height } = pg.getSize(), W = code128Widths(visaNo), mod = BC.w / W.reduce((a, b) => a + b, 0);
+  const y = height - BC.top - BC.h; let x = BC.x;
+  pg.drawRectangle({ x: BC.x - 3, y: height - (BC.top + BC.h + 31), width: BC.w + 6, height: BC.h + 34, color: rgb(1, 1, 1) });
+  W.forEach((m, i) => { if (i % 2 === 0) pg.drawRectangle({ x, y, width: m * mod, height: BC.h, color: rgb(0, 0, 0) }); x += m * mod; });
+  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  pg.drawText(`Visa No: ${visaNo}`, { x: BC.x + 11, y: height - (BC.top + BC.h + 14), size: 9.5, font });
+  if (visaDate) pg.drawText(`Visa Date: ${visaDate}`, { x: BC.x + 11, y: height - (BC.top + BC.h + 27), size: 9.5, font });
+  return Buffer.from(await doc.save());
+}
+function stampMofaHtml(html, visaNo, visaDate) { // the MOFA page kept as HTML: the same barcode at the same place on the printed page (1 pt = 4/3 px)
+  const E = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), k = 4 / 3;
+  const box = `<div class="mm-visa-bc" style="position:absolute;left:${BC.x * k}px;top:${BC.top * k}px;z-index:99998;background:#fff;line-height:1.25;font:bold ${9.5 * k}px Helvetica,Arial,sans-serif;color:#000">${code128Svg(visaNo, BC.w * k, BC.h * k)}<div style="padding-left:${11 * k}px">Visa No: ${E(visaNo)}</div>${visaDate ? `<div style="padding-left:${11 * k}px">Visa Date: ${E(visaDate)}</div>` : ""}</div>`;
+  return /<body\b[^>]*>/i.test(html) ? html.replace(/<body\b[^>]*>/i, m => m + box) : box + html;
+}
+function keepFile(u, buf, name, mime, extra = {}) { const fid = id("f"); fs.writeFileSync(path.join(FILES_DIR, fid), buf); db.files[fid] = { id: fid, owner: u.id, name, size: buf.length, mime, public: false, at: now(), ...extra }; return { id: fid, name, size: buf.length }; }
+const fileBuf = r => fs.readFileSync(fileP(r.id));
+/* KSA Visa › Embassy Files: each client's MOFA copy (with the visa barcode) and Enjaz print, with the visa details, kept to print and to find again */
 A["admin.embassy"] = async (d, u) => {
   needPerm(u, "visa"); const L = db.embassy || (db.embassy = []);
-  if (d.op === "delete") { const i = L.findIndex(e => e.id === d.id); must(i >= 0, "File not found."); dropFile(L[i].mofa); dropFile(L[i].enjaz); L.splice(i, 1); save(); return { ok: true }; }
+  if (d.op === "delete") { const i = L.findIndex(e => e.id === d.id); must(i >= 0, "File not found."); for (const k of ["mofa", "mofaOrig", "enjaz"]) dropFile(L[i][k]); L.splice(i, 1); save(); return { ok: true }; }
   must(d.op === "save", "Unknown action.");
   const x = d.file || {}, old = d.id ? L.find(e => e.id === d.id) : null; must(!d.id || old, "File not found.");
   const ag = x.agentId ? user(x.agentId) : null; must(!x.agentId || ag?.role === "agent", "Agent not found.");
-  const up = (k, fl) => fl?.data ? storeFile(fl, u.id, { images: false, pdf: true, maxSize: 15 * 1048576 }) : fl === null ? null : undefined;
+  const up = fl => fl?.data ? storeFile(fl, u.id, { images: false, pdf: true, maxSize: 15 * 1048576 }) : fl === null ? null : undefined;
   const v = { name: str(x.name, 120), passport: ppNorm(x.passport).slice(0, 20), agentId: ag ? ag.id : null, agent: ag ? agentName(ag) : str(x.agent, 120),
     visaNo: str(x.visaNo, 30).replace(/\s+/g, "").toUpperCase(), visaDate: str(x.visaDate, 20), sponsorName: str(x.sponsorName, 160), sponsorId: str(x.sponsorId, 30).replace(/\s+/g, "").toUpperCase(),
     profEn: str(x.profEn, 120), profAr: str(x.profAr, 120), appNo: str(x.appNo, 40).replace(/\s+/g, "").toUpperCase(), mofaId: str(x.mofaId, 40).replace(/\s+/g, "").toUpperCase() };
   must(v.name.length >= 2, "Enter the client's name."); must(/^[A-Z0-9]{6,15}$/.test(v.passport), "Check the passport number."); must(v.visaNo, "Enter the visa number.");
-  let mofa = up("mofa", x.mofa); const enjaz = up("enjaz", x.enjaz);
-  if (mofa === undefined && x.mofaCopy) { // the MOFA page fetched in this form (Get MOFA copy): kept as the client's MOFA copy
-    const c = mofaCopies.get(String(x.mofaCopy)); must(c, "The MOFA copy has expired. Get it again."); mofaCopies.delete(String(x.mofaCopy));
-    const fid = id("f"), buf = Buffer.from(c.html); fs.writeFileSync(path.join(FILES_DIR, fid), buf);
-    db.files[fid] = { id: fid, owner: u.id, name: `MOFA ${v.passport}.html`, size: buf.length, mime: "text/html", public: false, at: now(), mofaCopy: true }; mofa = { id: fid, name: `MOFA ${v.passport}.html`, size: buf.length };
+  must(/^[\x20-\x7e]+$/.test(v.visaNo), "The visa number takes letters and numbers only.");
+  // the MOFA copy as it came (uploaded PDF, or the page from MOFA), and the copy with the visa barcode that PRINT opens
+  let orig = up(x.mofa); const enjaz = up(x.enjaz);
+  if (orig === undefined && x.mofaCopy) { const c = mofaCopies.get(String(x.mofaCopy)); must(c, "The MOFA copy has expired. Get it again."); mofaCopies.delete(String(x.mofaCopy)); orig = keepFile(u, Buffer.from(c.html), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true }); }
+  const was = old ? (old.mofaOrig || old.mofa) : null, src = orig === undefined ? was : orig;
+  let stamped = undefined;
+  if (src && (orig !== undefined || !old?.mofaOrig || old.visaNo !== v.visaNo || old.visaDate !== v.visaDate)) {
+    const f = db.files[src.id]; must(f, "The MOFA copy file is missing. Upload it again.");
+    try { stamped = f.mofaCopy ? keepFile(u, Buffer.from(stampMofaHtml(fileBuf(src).toString(), v.visaNo, v.visaDate)), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true })
+      : keepFile(u, await stampMofaPdf(fileBuf(src), v.visaNo, v.visaDate), `MOFA ${v.passport}.pdf`, "application/pdf"); }
+    catch (e) { if (e instanceof Fail) throw e; console.error("MOFA barcode:", e.message); must(false, `The barcode could not be put on this MOFA PDF (${e.message}).`); }
   }
-  if (old) { for (const [k, f] of [["mofa", mofa], ["enjaz", enjaz]]) if (f !== undefined) { dropFile(old[k]); if (f) old[k] = f; else delete old[k]; } Object.assign(old, v, { updated: now(), updatedBy: u.name }); }
-  else L.unshift({ id: id("em"), ...v, ...(mofa ? { mofa } : {}), ...(enjaz ? { enjaz } : {}), at: now(), by: u.name });
+  const rec = old || { id: id("em"), at: now(), by: u.name };
+  if (orig !== undefined) { if (old) { dropFile(old.mofa); if (old.mofaOrig) dropFile(old.mofaOrig); } if (orig) { rec.mofaOrig = orig; rec.mofa = stamped; } else { delete rec.mofaOrig; delete rec.mofa; } }
+  else if (stamped) { if (rec.mofaOrig) dropFile(rec.mofa); else rec.mofaOrig = rec.mofa; rec.mofa = stamped; }
+  if (enjaz !== undefined) { if (old) dropFile(old.enjaz); if (enjaz) rec.enjaz = enjaz; else delete rec.enjaz; }
+  Object.assign(rec, v, old ? { updated: now(), updatedBy: u.name } : {}); if (!old) L.unshift(rec);
   save(); return { ok: true };
 };
 A["admin.visa"] = async (d, u) => {
