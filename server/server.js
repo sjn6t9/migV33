@@ -4557,8 +4557,8 @@ async function mofaSubmit(d) {
 /* the MOFA applicant page as the office's copy, exactly as MOFA shows it (its own barcode included): pictures and styles are
    fetched now with the MOFA session and put inside the page, its scripts point to the MOFA site; kept a short while until the file is saved */
 const mofaCopies = new Map();
-async function mofaCopy(sess, html, pp) {
-  const abs = v => { try { return new URL(v.replace(/&amp;/g, "&"), ENJAZ + MOFA_APPLICANT).href; } catch { return v; } };
+async function mofaCopy(sess, html, pp, page = MOFA_APPLICANT) {
+  const abs = v => { try { return new URL(v.replace(/&amp;/g, "&"), ENJAZ + page).href; } catch { return v; } };
   const get = async v => { const u = abs(v); if (!u.startsWith(ENJAZ)) return null; const r = await enjazFetch(sess, u.slice(ENJAZ.length)); return r.ok ? r : null; };
   let h = String(html);
   const imgs = [...new Set([...h.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(m => m[1]).filter(v => !v.startsWith("data:")))].slice(0, 40);
@@ -4572,7 +4572,7 @@ async function mofaCopy(sess, html, pp) {
   h = h.replace(/<form\b[^>]*>/gi, "<form onsubmit=\"return false\">");
   const bar = `<div class="mm-print" style="position:fixed;top:10px;right:10px;z-index:99999;font:14px system-ui"><button onclick="print()" style="padding:9px 16px;border:0;border-radius:8px;background:#0b6b3a;color:#fff;cursor:pointer">Print</button></div><style>@media print{.mm-print{display:none!important}}</style>`;
   h = /<body\b[^>]*>/i.test(h) ? h.replace(/<body\b[^>]*>/i, m => m + bar) : bar + h;
-  if (!/<base\b/i.test(h)) h = h.replace(/<head\b[^>]*>/i, m => `${m}<base href="${ENJAZ}${MOFA_APPLICANT}">`);
+  if (!/<base\b/i.test(h)) h = h.replace(/<head\b[^>]*>/i, m => `${m}<base href="${ENJAZ}${page}">`);
   for (const [k, v] of mofaCopies) if (v.t < Date.now() - 30 * 60e3) mofaCopies.delete(k);
   const key = crypto.randomBytes(12).toString("hex"); mofaCopies.set(key, { html: h, pp, t: Date.now() });
   return { key, size: Buffer.byteLength(h) };
@@ -4630,7 +4630,8 @@ async function enjazSubmit(d) {
     return { ok: false, problem: htmlText(err || "") || (img ? "Nothing found. Check the image code, visa number and sponsor ID." : "The MOFA page answered in a way this form does not know yet."), img: img ? await enjazCaptcha(sess, img).catch(() => null) : null, sample: img ? undefined : text.slice(0, 600) };
   }
   enjazSessions.delete(d.sid);
-  return { ok: true, ...out };
+  const copy = d.copy ? await mofaCopy(sess, html, "", ENJAZ_PAGE).catch(e => { console.error("Enjaz copy:", e.message); return null; }) : null; // Embassy Files: the Enjaz page kept as the Enjaz copy
+  return { ok: true, ...(copy ? { copy } : {}), ...out };
 }
 /* KSA Visa › Embassy Files: each client's MOFA print and Enjaz print (the PDFs as downloaded) with the visa details, kept to print and to find again */
 /* the visa barcode on the MOFA copy: a Code 128 barcode of the visa number at the top left of page 1, with "Visa No:" and "Visa Date:" under it
@@ -4668,7 +4669,8 @@ A["admin.embassy"] = async (d, u) => {
   must(v.name.length >= 2, "Enter the client's name."); must(/^[A-Z0-9]{6,15}$/.test(v.passport), "Check the passport number."); must(v.visaNo, "Enter the visa number.");
   must(/^[\x20-\x7e]+$/.test(v.visaNo), "The visa number takes letters and numbers only.");
   // the MOFA copy as it came (uploaded PDF, or the page from MOFA), and the copy with the visa barcode that PRINT opens
-  let orig = up(x.mofa); const enjaz = up(x.enjaz);
+  let orig = up(x.mofa), enjaz = up(x.enjaz);
+  if (enjaz === undefined && x.enjazCopy) { const c = mofaCopies.get(String(x.enjazCopy)); must(c, "The Enjaz copy has expired. Get it again."); mofaCopies.delete(String(x.enjazCopy)); enjaz = keepFile(u, Buffer.from(c.html), `Enjaz ${v.visaNo}.html`, "text/html", { mofaCopy: true }); }
   if (orig === undefined && x.mofaCopy) { const c = mofaCopies.get(String(x.mofaCopy)); must(c, "The MOFA copy has expired. Get it again."); mofaCopies.delete(String(x.mofaCopy)); orig = keepFile(u, Buffer.from(c.html), `MOFA ${v.passport}.html`, "text/html", { mofaCopy: true }); }
   const was = old ? (old.mofaOrig || old.mofa) : null, src = orig === undefined ? was : orig;
   let stamped = undefined;
