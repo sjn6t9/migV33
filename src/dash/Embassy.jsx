@@ -18,7 +18,7 @@ const when = v => (v ? new Date(v).toLocaleString("en-GB", { timeZone: "Asia/Dha
 
 export function EmbassyFiles() {
   const [q, setQ] = React.useState(""), [ed, setEd] = React.useState(null), [n, setN] = React.useState(50), [pr, setPr] = React.useState(null);
-  if (ed) return <EmbassyForm old={ed.id ? embassy().find(e => e.id === ed.id) : null} onDone={() => setEd(null)} />;
+  if (ed) return <EmbassyForm old={ed.id ? embassy().find(e => e.id === ed.id) : null} onDone={id => { setEd(null); if (id) setPr(id); }} />;
   const s = q.trim().toLowerCase(), sn = nP(q);
   const list = embassy().filter(e => !s || [e.name, e.agent, e.sponsorName, e.profEn].some(v => (v || "").toLowerCase().includes(s)) || [e.passport, e.visaNo, e.sponsorId, e.appNo, e.mofaId].some(v => nP(v).includes(sn)));
   const excel = () => xlsx("Embassy Files", [["SL", "Name", "Passport", "Visa No", "Visa Date", "MOFA Application ID", "Agent", "Sponsor Name", "Sponsor ID", "Profession", "Profession (Arabic)", "Last update"].map(v => ({ v, s: 1 })),
@@ -117,8 +117,8 @@ function EmbassyForm({ old, onDone }) {
     e.preventDefault(); if (busy) return;
     const need = [["name", "Name"], ["passport", "Passport No"], ["visaNo", "Visa No"], ["visaDate", "Visa Date"]].filter(([k]) => !String(f[k] || "").trim()); // the visa barcode needs the visa no. and date; sponsor, profession and Enjaz may stay empty
     if (need.length) return toast(`Fill in: ${need.map(x => x[1]).join(", ")}.`);
-    setBusy(true); const r = await act("admin.embassy", { op: "save", id: old?.id, file: { ...f, ...files, ...(copy && files.mofa === undefined ? { mofaCopy: copy.key } : {}), ...(ejCopy && files.enjaz === undefined ? { enjazCopy: ejCopy.key } : {}) } }); setBusy(false);
-    if (r?.ok) { toast(old ? "Embassy file updated." : "Embassy file saved."); onDone(); }
+    setBusy(true); const r = await act("admin.embassy", { op: "save", id: old?.id, file: { ...f, mofa: undefined, mofaOrig: undefined, enjaz: undefined, ...files, ...(copy && files.mofa === undefined ? { mofaCopy: copy.key } : {}), ...(ejCopy && files.enjaz === undefined ? { enjazCopy: ejCopy.key } : {}) } }); setBusy(false);
+    if (r?.ok) { toast(old ? "Embassy file updated." : "Embassy file saved."); onDone(r.id); } // the list opens with this file's PRINT pop-up
   };
   const fileRow = (k, label, hint) => { const cur = files[k] || (files[k] === null ? null : k === "mofa" && copy ? { name: "MOFA copy (from MOFA)" } : k === "enjaz" && ejCopy ? { name: "Enjaz copy (from Enjaz)" } : old?.[k]);
     return <div className="emb-file"><div><b>{label}</b><div className="muted small">{hint}</div></div>

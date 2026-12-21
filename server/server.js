@@ -4696,7 +4696,7 @@ A["admin.embassy"] = async (d, u) => {
   must(d.op === "save", "Unknown action.");
   const x = d.file || {}, old = d.id ? L.find(e => e.id === d.id) : null; must(!d.id || old, "File not found.");
   const ag = x.agentId ? user(x.agentId) : null; must(!x.agentId || ag?.role === "agent", "Agent not found.");
-  const up = fl => fl?.data ? storeFile(fl, u.id, { images: false, pdf: true, maxSize: 15 * 1048576 }) : fl === null ? null : undefined;
+  const up = fl => typeof fl?.data === "string" && fl.data.startsWith("data:") ? storeFile(fl, u.id, { images: false, pdf: true, maxSize: 15 * 1048576 }) : fl === null ? null : undefined; // a file already kept comes back as its link: unchanged
   const v = { name: str(x.name, 120), passport: ppNorm(x.passport).slice(0, 20), agentId: ag ? ag.id : null, agent: ag ? agentName(ag) : str(x.agent, 120),
     visaNo: str(x.visaNo, 30).replace(/\s+/g, "").toUpperCase(), visaDate: str(x.visaDate, 20), sponsorName: str(x.sponsorName, 160), sponsorId: str(x.sponsorId, 30).replace(/\s+/g, "").toUpperCase(),
     profEn: str(x.profEn, 120), profAr: str(x.profAr, 120), appNo: str(x.appNo, 40).replace(/\s+/g, "").toUpperCase(), mofaId: str(x.mofaId, 40).replace(/\s+/g, "").toUpperCase() };
@@ -4722,7 +4722,7 @@ A["admin.embassy"] = async (d, u) => {
   if (enjaz !== undefined) { if (old) dropFile(old.enjaz); if (enjaz) rec.enjaz = enjaz; else delete rec.enjaz; }
   if (stamped) rec.stampV = STAMP_V;
   Object.assign(rec, v, old ? { updated: now(), updatedBy: u.name } : {}); if (!old) L.unshift(rec);
-  save(); return { ok: true };
+  save(); return { ok: true, id: rec.id };
 };
 A["admin.visa"] = async (d, u) => {
   needPerm(u, "visa");
