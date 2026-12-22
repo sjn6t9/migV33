@@ -10,7 +10,7 @@ import { isEurope } from "../euContract.js";
 export const hasContract = c => !!contractFor(c) || isEurope(c) || c === "Kuwait" || c === "Maldives";
 import { Field } from "./shared.jsx";
 import { Empty, useDayView } from "../ui.jsx";
-import { COUNTRIES, MIDDLE_EAST, ASIA, EUROPE } from "../constants.js";
+import { COUNTRIES, CL_REGIONS } from "../constants.js";
 import { xlsx } from "../receipt.js";
 import { AgentDatalist, AgentInput } from "./AgentBook.jsx";
 import { bhcItemOf } from "./Stamp.jsx";
@@ -22,12 +22,11 @@ export const agentsList = () => store.S.users.filter(u => u.role === "agent").ma
 const countries = () => [...new Set([...Object.keys(COUNTRIES), ...passports().map(p => p.country)])];
 /* our destination countries first, then every country of the Middle East and Asia */
 export function CountrySelect({ value, onChange, placeholder = "— Choose —", label }) {
-  const ours = countries().filter(Boolean), me = MIDDLE_EAST.filter(c => !ours.includes(c)), as = ASIA.filter(c => !ours.includes(c)), eu = EUROPE.filter(c => !ours.includes(c) && !me.includes(c));
+  const ours = countries().filter(Boolean), seen = new Set(ours);
+  const groups = CL_REGIONS.map(([g, L]) => [g, L.filter(c => !seen.has(c) && (seen.add(c), true))]).filter(([, L]) => L.length);
   return <select value={value || ""} onChange={e => onChange(e.target.value)} aria-label={label}><option value="">{placeholder}</option>
     <optgroup label="Our destinations">{ours.map(c => <option key={c}>{c}</option>)}</optgroup>
-    {me.length > 0 && <optgroup label="Middle East">{me.map(c => <option key={c}>{c}</option>)}</optgroup>}
-    {as.length > 0 && <optgroup label="Asia">{as.map(c => <option key={c}>{c}</option>)}</optgroup>}
-    {eu.length > 0 && <optgroup label="Europe">{eu.map(c => <option key={c}>{c}</option>)}</optgroup>}</select>;
+    {groups.map(([g, L]) => <optgroup key={g} label={g}>{L.map(c => <option key={c}>{c}</option>)}</optgroup>)}</select>;
 }
 export const ppMatch = q => { const s = q.trim().toLowerCase(), n = s.replace(/\s+/g, ""); return p => !s || p.passport.toLowerCase().includes(n) || p.name.toLowerCase().includes(s) || String(p.bmet?.regNo || "").toLowerCase().includes(n) || String(p.bmet?.nid || "").includes(n) || (p.ref || "").toLowerCase().includes(s) || p.country.toLowerCase().includes(s); };
 /* one passport entered in any list (BMET, KSA, Fiji), by its number */
