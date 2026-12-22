@@ -623,7 +623,9 @@ const LP_DEF = () => ({ nameEn: OWN_BRAND.name, nameBn: "মাম এন্ড 
    card, the office e-mail, and the signature picture of their admin ID (Settings › My signature); the admin may change a line for a boss */
 const lpSigners = () => { const over = lpDb().conf.signerOver || {}, nd = v => String(v || "").replace(/[\s-]+/g, "");
   return leaders().map(L => { const x = L.uid ? user(L.uid) : null, m = db.team.find(t => String(t.name || "").toLowerCase() === String(L.name || "").toLowerCase()), o = over[L.k] || {};
+    const BN = { md: ["সুজন ইসলাম", "ব্যবস্থাপনা পরিচালক"], director: ["মাসুদ রানা", "পরিচালক"], chairman: ["মোঃ আল মামুন খান", "চেয়ারম্যান"] }[L.k] || ["", ""], cB = { ...LP_DEF(), ...lpDb().conf };
     return { id: L.k, name: o.name || L.name, title: o.title || L.title, org: o.org || `Mam & Mam Overseas Ltd. (${OWN_BRAND.licence.replace(/\s+/g, "")})`,
+      nameBn: o.nameBn || BN[0], titleBn: o.titleBn || BN[1], orgBn: o.orgBn || `${cB.nameBn} (আরএল-${OWN_BRAND.licence.replace(/\D/g, "").replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d])})`,
       mobile: o.mobile || nd(m?.phone || x?.phone || ""), email: o.email || db.settings?.email || OWN_BRAND.email, sig: x?.signature?.id && db.files[x.signature.id] ? x.signature : null, idName: L.idName || "" }; }); };
 const lpSignerView = x => x ? { ...x, sig: fileRef(x.sig) } : null;
 function lpView() { const L = lpDb(), c = { ...LP_DEF(), ...L.conf }; return { conf: { ...c, logo: fileRef(c.logo), signers: lpSigners().map(lpSignerView) }, verifyBase: OWN_BRAND.verify, list: L.list.slice(0, 400).map(x => x.signer ? { ...x, signer: lpSignerView(x.signer) } : x) }; }
@@ -643,7 +645,7 @@ A["letterpad"] = async (d, u) => {
   }
   if (d.op === "signer") { // the admin changes a line of a boss's signature block (empty: as from the office)
     must(u.role === "admin", "Only the admin can change who signs letters.", 403); must(LEADERS.some(L => L.k === d.id), "Not found.");
-    const x = d.signer || {}, o = {}; for (const [k, n] of [["name", 80], ["title", 80], ["org", 120], ["mobile", 40], ["email", 80]]) { const v = str(x[k], n); if (v) o[k] = v; }
+    const x = d.signer || {}, o = {}; for (const [k, n] of [["name", 80], ["title", 80], ["org", 120], ["mobile", 40], ["email", 80], ["nameBn", 80], ["titleBn", 80], ["orgBn", 140]]) { const v = str(x[k], n); if (v) o[k] = v; }
     (L.conf.signerOver ||= {})[d.id] = o; save(); return { ok: true };
   }
   const signerOf = sid => { if (!sid) return null; const x = lpSigners().find(y => y.id === sid); must(x, "Choose who signs the letter."); return { ...x }; };
@@ -652,11 +654,11 @@ A["letterpad"] = async (d, u) => {
     L.seq.all = (L.seq.all || 0) + 1; let no = `${c.prefix}${String(L.seq.all).padStart(5, "0")}`;
     while (L.list.some(y => y.no === no)) { L.seq.all++; no = `${c.prefix}${String(L.seq.all).padStart(5, "0")}`; }
     const x = { no, at: now(), by: u.name, byId: u.id, date: okDay(d.date) ? d.date : new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10),
-      ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), blank: !!d.blank, ...(d.blank ? {} : { signer: signerOf(d.signerId) }) };
+      ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), blank: !!d.blank, lang: d.lang === "bn" ? "bn" : "en", ...(d.blank ? {} : { signer: signerOf(d.signerId) }) };
     L.list.unshift(x); if (L.list.length > 5000) L.list.length = 5000; save(); return { ok: true, no };
   }
   if (d.op === "edit") { const x = L.list.find(y => y.no === d.no); must(x, "Letter pad not found."); must(!x.void, "This letter pad was cancelled.");
-    Object.assign(x, { ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), date: okDay(d.date) ? d.date : x.date, signer: signerOf(d.signerId), edited: now() }); save(); return { ok: true }; }
+    Object.assign(x, { ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), date: okDay(d.date) ? d.date : x.date, signer: signerOf(d.signerId), lang: d.lang === "bn" ? "bn" : "en", edited: now() }); save(); return { ok: true }; }
   if (d.op === "void") { must(u.role === "admin", "Only the admin can cancel a letter pad.", 403); const x = L.list.find(y => y.no === d.no); must(x, "Letter pad not found.");
     x.void = !d.undo; x.voidBy = u.name; x.voidAt = now(); save(); return { ok: true }; }
   must(false, "Unknown action.");

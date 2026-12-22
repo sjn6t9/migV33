@@ -2,6 +2,7 @@
 // right, the logo as a watermark), with the letter written on it, ready to print or save as PDF
 import { drawQR } from "./qr.js";
 import { loadImg } from "./bhcLetter.js";
+import { bnDigits } from "./bnType.js";
 
 export const PW = 1654, PH = 2339; // A4 at 200 dpi
 const EN = "Inter, 'Segoe UI', Arial, sans-serif", BN = "'Noto Sans Bengali', 'Nirmala UI', Vrinda, sans-serif", BODY = "Inter, 'Noto Sans Bengali', Arial, sans-serif";
@@ -64,25 +65,26 @@ export async function drawLetterPad(c, letter = {}, { base = "", preview = false
   };
   let { g, y } = page();
   const W = PW - 2 * M, LH = 46, BOTTOM = PH - 140;
-  const refDate = (gg, yy) => { gg.fillStyle = "#111"; gg.font = `700 28px ${EN}`; gg.textAlign = "left"; gg.fillText("Ref:", 112, yy); gg.fillText("Date:", 1184, yy);
-    gg.font = `500 28px ${BODY}`; const rw = gg.measureText("Ref:  ").width;
-    void rw; // "Ref:" is left empty, to write by hand
-    if (letter.date && !letter.blank) { const d = new Date(letter.date + "T12:00:00Z"); gg.fillText(`${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`, 1184 + gg.measureText("Date:  ").width + 6, yy); } };
+  const bn = letter.lang === "bn", T = bn ? { ref: "সূত্র:", date: "তারিখ:", subject: "বিষয়:", regards: "বিনীত,", mobile: "মোবাইল:", email: "ই-মেইল:" } : { ref: "Ref:", date: "Date:", subject: "Subject:", regards: "With Best Regards,", mobile: "Mobile:", email: "E-mail:" };
+  const refDate = (gg, yy) => { gg.fillStyle = "#111"; gg.font = `700 28px ${bn ? BODY : EN}`; gg.textAlign = "left"; gg.fillText(T.ref, 112, yy); gg.fillText(T.date, 1184, yy);
+    gg.font = `500 28px ${BODY}`;
+    if (letter.date && !letter.blank) { const d = new Date(letter.date + "T12:00:00Z"), ds = `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`; gg.font = `700 28px ${bn ? BODY : EN}`; const lw = gg.measureText(T.date + "  ").width; gg.font = `500 28px ${BODY}`; gg.fillText(bn ? bnDigits(ds) : ds, 1184 + lw + 6, yy); } };
   refDate(g, y); y += LH * 1.7;
   if (letter.blank) return pages;
   const lines = (text, font) => { g.font = font; return wrap(g, text, W); };
   const put = (ls, font, gap = 0) => { for (const l of ls) { if (y > BOTTOM) { ({ g, y } = page()); y += LH * 0.6; } g.font = font; g.fillStyle = "#111"; g.fillText(l, M, y); y += LH; } y += gap; };
   if (letter.to) put(lines(letter.to, `400 30px ${BODY}`), `400 30px ${BODY}`, LH * 0.6);
-  if (letter.subject) { const f = `700 31px ${BODY}`; const ls = lines(`Subject: ${letter.subject}`, f); put(ls, f, LH * 0.6); }
+  if (letter.subject) { const f = `700 31px ${BODY}`; const ls = lines(`${T.subject} ${letter.subject}`, f); put(ls, f, LH * 0.6); }
   if (letter.body) put(lines(letter.body, `400 30px ${BODY}`), `400 30px ${BODY}`);
   // the signature block right after the letter: "With Best Regards," the signature, then the name and contacts
   const sg = letter.signer;
   if (sg) {
     const sig = sg.sig?.data ? await loadImg(sg.sig.data) : null, SH = 120;
-    const rows = [[sg.name, `700 30px ${BODY}`], [sg.title, `400 29px ${BODY}`], [sg.org, `400 29px ${BODY}`], [sg.mobile && `Mobile: ${sg.mobile}`, `400 29px ${BODY}`], [sg.email && `E-mail: ${sg.email}`, `400 29px ${BODY}`]].filter(r => r[0]);
+    const nm = bn ? sg.nameBn || sg.name : sg.name, tl = bn ? sg.titleBn || sg.title : sg.title, og = bn ? sg.orgBn || sg.org : sg.org, mb = bn ? bnDigits(sg.mobile) : sg.mobile;
+    const rows = [[nm, `700 30px ${BODY}`], [tl, `400 29px ${BODY}`], [og, `400 29px ${BODY}`], [sg.mobile && `${T.mobile} ${mb}`, `400 29px ${BODY}`], [sg.email && `${T.email} ${sg.email}`, `400 29px ${BODY}`]].filter(r => r[0]);
     y += LH * 0.8;
     if (y + LH + SH + rows.length * LH > BOTTOM + LH) { ({ g, y } = page()); y += LH * 0.6; }
-    g.fillStyle = "#111"; g.font = `400 30px ${BODY}`; g.fillText("With Best Regards,", M, y); y += 14;
+    g.fillStyle = "#111"; g.font = `400 30px ${BODY}`; g.fillText(T.regards, M, y); y += 14;
     if (sig) { const sc = Math.min(420 / sig.width, SH / sig.height), w = sig.width * sc, h = sig.height * sc; const op = g.globalCompositeOperation; g.globalCompositeOperation = "multiply"; g.drawImage(sig, M, y + (SH - h) / 2, w, h); g.globalCompositeOperation = op; }
     y += SH + LH * 0.75;
     for (const [t, f] of rows) { g.font = f; g.fillStyle = "#111"; g.fillText(t, M, y); y += LH * 0.95; }
