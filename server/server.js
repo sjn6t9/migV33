@@ -978,7 +978,7 @@ A["agent.clearance"] = async (d, u) => {
   db.clearances.push({ id: id("c"), via: "agent", ...(pre ? { preEc: true } : {}), agentId: u.id, workerId: w.id, candidateId: null, country: d.country, employer: str(d.employer, 150), visaNo: str(d.visaNo, 40), visaType: str(d.visaType, 40), flightDate: str(d.flightDate, 10), docs, files, notes: str(d.notes, 2000), status: "pending", history: [{ s: "pending", at: now() }], created: now() });
   { const c = db.clearances[db.clearances.length - 1]; c.ref = ecRef(c); }
   const fee = Number(db.settings.clearanceFee || 0);
-  if (fee > 0) db.ledger.push(clCharge(u.id, db.clearances[db.clearances.length - 1], "BMET clearance processing", fee));
+  if (fee > 0) Object.assign(db.clearances[db.clearances.length - 1], { fee, feeAtCard: true }); // charged to the agent at Send Card
   notifyAdmins(`New BMET clearance application: ${w.name} (${d.country}) from ${agentName(u)}. See Applications › Clearance applications.`, "clearance");
   if (d.myAgent != null) try { agPassport(u, { name: w.name, passport: w.passport, country: d.country, mobile: w.phone, agent: d.myAgent, rate: d.myRate, clId: db.clearances[db.clearances.length - 1].id }); } catch { /* the application is in; the list entry can be made by hand */ }
   if (db.preEcWatch) delete db.preEcWatch[u.id]; // an application: the Pre EC Check count starts again
@@ -2521,6 +2521,22 @@ if (!db.feeAtCardFix) {
   }
   db.feeAtCardFix = { at: now(), files, lines: out };
   if (files.length) { console.log(`feeAtCardFix: ${files.length} file(s), ${out.length} processing charge(s) moved to Send Card`); save(); }
+}
+/* once more (Dec 2026): the first pass missed list agents (no portal account: their statement is made from the file) and
+   files an agent sent in (their fee was a ledger line only). Every file with no card yet: the processing fee waits for Send Card. */
+if (!db.feeAtCardFix2) {
+  const out = [], files = [];
+  for (const c of db.clearances) {
+    if (c.card || c.status === "rejected") continue;
+    const ls = c.agentId ? db.ledger.filter(l => l.type === "charge" && l.cl === c.id && !l.mr && /^BMET clearance processing\b/.test(String(l.desc || ""))) : [];
+    if (!(c.fee > 0) && !ls.length) continue;
+    if (!(c.fee > 0)) c.fee = ls.reduce((t, l) => t + Number(l.amount || 0), 0);
+    if (!c.feeAtCard || ls.length) files.push(c.id);
+    c.feeAtCard = true;
+    for (const l of ls) { out.push({ ...l, file: c.id, status0: c.status }); db.ledger.splice(db.ledger.indexOf(l), 1); }
+  }
+  db.feeAtCardFix2 = { at: now(), files, lines: out };
+  console.log(`feeAtCardFix2: ${files.length} file(s), ${out.length} ledger charge(s) moved to Send Card`); save();
 }
 A["admin.card"] = async (d, u) => {
   const { id: cid, file, fee, other } = d;
