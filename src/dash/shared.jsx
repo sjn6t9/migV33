@@ -1,7 +1,7 @@
 import React from "react";
 import { LuPlus, LuPencil, LuRotateCcw, LuEye, LuCheck, LuX, LuTrash2, LuUpload, LuSend, LuDownload, LuCamera, LuFileText, LuIdCard, LuFileBadge, LuShieldCheck, LuSearch, LuExternalLink, LuImagePlus } from "react-icons/lu";
 import { store, num, fdate, kb, bdtFmt, candOf, clPerson, job, STAGES, LABEL, CARD_TYPES, COUNTRIES, CATS, TYPES, BENEFITS, HOURLY } from "../store.js";
-import { openModal, setAppStatus, confirmPayment, confirmBox, toast, downloadFile, cardFileName, formData, act } from "../actions.js";
+import { openModal, setAppStatus, confirmPayment, confirmBox, toast, downloadFile, cardFileName, formData, act, cardAct } from "../actions.js";
 import { FilePick, Pill, Empty, Avatar } from "../ui.jsx";
 import { descriptionFor, requirementsFor, toLines, PASSPORT_LINE, TERM_BENEFITS } from "../jobtpl.js";
 import { HOURS_PER_DAY, CL_REGIONS } from "../constants.js";
@@ -95,7 +95,7 @@ export function RaimsCard({ c, who, compact }) {
   const run = async op => {
     if (op === "send" && feeMissing) return toast("Enter the card fee first (0 if there is none).");
     if (op === "send" && oKind === "custom" && Number(oAmt) > 0 && !oName.trim()) return toast("Write the name of the other fee.");
-    setBusy(op); const r = await act("admin.clRaimsCard", { id: c.id, no: c.cardNo || "", op, fee: Number(fee || 0), other: other() }, op === "download" ? { quiet: true } : undefined); setBusy("");
+    setBusy(op); const r = op === "send" ? await cardAct("admin.clRaimsCard", { id: c.id, no: c.cardNo || "", op, fee: Number(fee || 0), other: other() }) : await act("admin.clRaimsCard", { id: c.id, no: c.cardNo || "", op, fee: Number(fee || 0), other: other() }, { quiet: true }); setBusy("");
     if (op === "download" && r?.file) downloadFile(r.file.data, r.file.name);
     if (op === "send" && !r) setFailed(true);
   };
@@ -103,7 +103,7 @@ export function RaimsCard({ c, who, compact }) {
     e.preventDefault(); if (feeMissing) return toast("Enter the card fee first (0 if there is none)."); const f = e.currentTarget.card.files[0]; if (!f) return toast("Choose the clearance card file first.");
     if (oKind === "custom" && Number(oAmt) > 0 && !oName.trim()) return toast("Write the name of the other fee.");
     let file; try { file = await readUpload(f, { imageMax: 2000 }); } catch (err) { return toast(err.message); }
-    setBusy("manual"); const r = await act("admin.card", { id: c.id, file, fee: Number(fee || 0), other: other() }); setBusy(""); if (r) setFailed(false);
+    setBusy("manual"); const r = await cardAct("admin.card", { id: c.id, file, fee: Number(fee || 0), other: other() }); setBusy(""); if (r) setFailed(false);
   };
   const fees = <>
     {!feeDone && <label className="f">Card fee (BDT)<input type="number" min="0" value={fee} placeholder="0" onChange={e => setFee(e.target.value)} />{compact && agent && <span className="hint">Added to the agent's account statement</span>}</label>}
@@ -140,7 +140,7 @@ export function CardAdmin({ c }) {
     const [d, fd] = formData(e); const form = e.currentTarget; const f = fd.get("card");
     if (!f || !f.size) return toast("Choose the clearance card file first.");
     let file; try { file = await readUpload(f, { imageMax: 2000 }); } catch (err) { return toast(err.message); }
-    const r = await act("admin.card", { id: c.id, file, fee: Number(d.fee || 0) }); if (r) form.reset();
+    const r = await cardAct("admin.card", { id: c.id, file, fee: Number(d.fee || 0) }); if (r && !r.dup) form.reset();
   };
   return (
     <div className="card-admin stack8">

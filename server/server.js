@@ -2495,8 +2495,38 @@ A["admin.clRef"] = async ({ id: cid, ref }, u) => {
   if (/^IC/.test(r)) c.icNo = r;
   c.ref = r; return { msg: `EC Ref No saved: ${r}` };
 };
-A["admin.card"] = async ({ id: cid, file, fee, other }, u) => {
+/* the same passport already charged in an agent's account (from another BMET clearance file)? → the admin confirms before it is charged again */
+const CL_FEE_RX = /^(BMET clearance processing|BMET clearance card fee)\b/;
+function cardDup(c, d) {
+  if (!c.agentId || d.dup === "add" || d.dup === "skip") return null;
+  const willFee = c.feeAtCard && !c.feeCharged && c.fee > 0, willCard = !(c.card?.fee > 0) && numv(d.fee, 0, 1e7) > 0;
+  if (!willFee && !willCard) return null;
+  const pp = clFacts(c).passport; if (!pp || pp === "—") return null;
+  const others = new Set(db.clearances.filter(x => x.id !== c.id && clFacts(x).passport === pp).map(x => x.id));
+  const prior = db.ledger.filter(l => l.type === "charge" && l.status !== "rejected" && (others.has(l.cl) || (!l.cl && String(l.desc || "").includes(`Passport no: ${pp}`))) && CL_FEE_RX.test(String(l.desc || "")));
+  if (!prior.length) return null;
+  const lines = prior.map(l => `${String(l.desc).split(" · ")[0]} ${bdt(Number(l.amount))} (${fdateS(l.date)}${l.agentId !== c.agentId ? `, ${agentName(user(l.agentId)) || "another agent"}` : ""})`);
+  return { dup: { passport: pp, lines, now: [willFee ? `BMET clearance processing ${bdt(c.fee)}` : "", willCard ? `Card fee ${bdt(numv(d.fee, 0, 1e7))}` : ""].filter(Boolean) } };
+}
+const fdateS = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v || ""); };
+/* once (Dec 2026): a processing fee given with a file goes to the agent's account at Send Card. Files with no card yet whose fee
+   was already charged when they were made get that charge taken out (kept in db.feeAtCardFix.lines) and charged at Send Card. */
+if (!db.feeAtCardFix) {
+  const out = [], files = [];
+  for (const c of db.clearances) {
+    if (c.card || c.feeAtCard || c.status === "rejected" || !(c.fee > 0) || !c.agentId) continue;
+    const ls = db.ledger.filter(l => l.type === "charge" && l.cl === c.id && !l.mr && /^BMET clearance processing\b/.test(String(l.desc || "")));
+    c.feeAtCard = true; files.push(c.id);
+    for (const l of ls) { out.push({ ...l, file: c.id, status0: c.status }); db.ledger.splice(db.ledger.indexOf(l), 1); }
+  }
+  db.feeAtCardFix = { at: now(), files, lines: out };
+  if (files.length) { console.log(`feeAtCardFix: ${files.length} file(s), ${out.length} processing charge(s) moved to Send Card`); save(); }
+}
+A["admin.card"] = async (d, u) => {
+  const { id: cid, file, fee, other } = d;
   needPerm(u, "clearance"); const c = db.clearances.find(x => x.id === cid); must(c && c.status === "approved", "Upload the card after the file is Approved.");
+  const dup = cardDup(c, d); if (dup) return dup; // nothing is sent until the admin answers
+  const skip = d.dup === "skip"; // send the card, but do not charge this passport again
   const owner = c.agentId || c.candidateId; const ref = storeFile(file, owner || u.id);
   // a fee is charged once: a card sent again keeps the fee already charged; one sent first with no fee can get it now
   const replacing = !!c.card, had = Number(c.card?.fee || 0), f = had > 0 ? had : numv(fee, 0, 1e7), charge = had <= 0 && f > 0;
@@ -2507,9 +2537,10 @@ A["admin.card"] = async ({ id: cid, file, fee, other }, u) => {
   const isCand = !c.agentId;
   c.card = { ...ref, fee: f, ...(oth ? { other: oth } : {}), feeNote: isCand && f > 0 ? (c.card?.feePaid ? "paid" : "pay at the office") : "", sentAt: now(), feePaid: c.card?.feePaid || c.payment?.status === "paid" || false };
   const name = c.workerId ? worker(c.workerId)?.name : c.fullName;
-  if (c.feeAtCard && !c.feeCharged && c.fee > 0) { if (c.agentId) db.ledger.push(clCharge(c.agentId, c, "BMET clearance processing", c.fee)); c.feeCharged = now(); } // the processing fee, now that the card is sent
-  if (charge && c.agentId) db.ledger.push(clCharge(c.agentId, c, "BMET clearance card fee", f));
-  if (oAmt > 0 && c.agentId) db.ledger.push(clCharge(c.agentId, c, oth.label, oAmt));
+  if (c.feeAtCard && !c.feeCharged && c.fee > 0) { if (c.agentId && !skip) db.ledger.push(clCharge(c.agentId, c, "BMET clearance processing", c.fee)); c.feeCharged = now(); if (skip) c.feeSkipped = true; } // the processing fee, now that the card is sent
+  if (charge && skip) c.card.feeSkipped = true;
+  if (charge && c.agentId && !skip) db.ledger.push(clCharge(c.agentId, c, "BMET clearance card fee", f));
+  if (oAmt > 0 && c.agentId && !skip) db.ledger.push(clCharge(c.agentId, c, oth.label, oAmt));
   notify(owner, `${replacing ? "Updated clearance card" : "Clearance card"} for ${name} is ready. Download it from your portal${charge ? `. Card fee: ${bdt(f)}` : ""}${oAmt > 0 ? `. ${oth.label}: ${bdt(oAmt)}` : ""}.`);
   return { msg: (c.agentId ? "Clearance card sent to the agent." : c.candidateId ? "Clearance card sent to the job seeker." : "Clearance card saved.") + ((charge || oAmt > 0) && !c.candidateId ? ` ${[charge ? `Card fee ${bdt(f)}` : "", oAmt > 0 ? `${oth.label} ${bdt(oAmt)}` : ""].filter(Boolean).join(" and ")} added to ${c.agentId ? agentName(user(c.agentId)) : c.agentName || "the agent"}'s account.` : "") };
 };
@@ -2542,6 +2573,7 @@ A["raims.ecCard"] = async (d, u) => { needPerm(u, "clearance"); const no = str(d
    download it here, or send it to the agent's portal (as the file's clearance card) */
 A["admin.clRaimsCard"] = async (d, u) => {
   needPerm(u, "clearance"); const c = db.clearances.find(x => x.id === d.id); must(c, "File not found.");
+  if (d.op === "send" && c.status === "approved") { const dup = cardDup(c, d); if (dup) return dup; } // ask before going to RAIMS
   let no = str(d.no, 40).toUpperCase().replace(/\s+/g, "");
   if (d.op === "find" || !no) { // the Clearance ID from RAIMS Clearance Check, by the file's passport number
     const pp = worker(c.workerId)?.passport || user(c.candidateId)?.profile?.passportNo || c.passport; must(pp, "This file has no passport number.");
@@ -2553,7 +2585,7 @@ A["admin.clRaimsCard"] = async (d, u) => {
   if (d.op === "save") return { msg: `Card number saved: ${no}` };
   must(c.status === "approved", "The card can be taken after the file is Approved.");
   const file = await eachRaims(() => raimsCardFile(no));
-  if (d.op === "send") { const r = await A["admin.card"]({ id: c.id, file, fee: d.fee, other: d.other }, u); return { ...r, msg: `${r.msg} (${no})` }; }
+  if (d.op === "send") { const r = await A["admin.card"]({ id: c.id, file, fee: d.fee, other: d.other, dup: d.dup }, u); return r.dup ? r : { ...r, msg: `${r.msg} (${no})` }; }
   return { file };
 };
 /* clearance fee: after Final Approval the agent sends a payment receipt; the agency approves it and the file shows Paid */

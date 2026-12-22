@@ -474,8 +474,8 @@ function ModalHost() {
   return (
     <ModalFrame onClose={close} wide={m.type === "contract" || m.type === "docView" || m.type === "dueView" || m.type === "share" || m.type === "vcard" || m.type === "mrEntry" || m.type === "dueReceipt" || m.type === "mrView" || m.type === "mrAccount" || m.type === "salaryPay" || m.type === "salaryView" || m.type === "visaFile"} className={m.type === "memberCheck" ? "modal-verify" : ""}>
       {m.type === "confirm" && <>
-        <h3>Please confirm</h3><p className="confirm-msg">{m.msg}</p>
-        <div className="row"><button className="btn pri" autoFocus onClick={() => { closeModal(); m.onYes(); }}>{m.yes}</button><button className="btn" onClick={close}>Cancel</button></div>
+        <h3>Please confirm</h3><p className="confirm-msg" style={{ whiteSpace: "pre-line" }}>{m.msg}</p>
+        <div className="row wrap"><button className="btn pri" autoFocus onClick={() => { closeModal(); m.onYes(); }}>{m.yes}</button>{m.alt && <button className="btn" onClick={() => { closeModal(); m.alt.onClick(); }}>{m.alt.label}</button>}<button className="btn" onClick={close}>Cancel</button></div>
       </>}
       {m.type === "auth" && <Auth mode={m.mode} role={m.role || "candidate"} />}
       {m.type === "cand" && <CandidateCard aid={m.aid} />}

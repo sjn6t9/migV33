@@ -6,7 +6,17 @@ let toastTimer;
 export function toast(msg) { if (!msg) return; pressDone(); ui.toast = msg; touch(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast = ""; touch(); }, 3600); }
 export function openModal(type, props = {}) { ui.modal = { type, ...props }; touch(); }
 export function closeModal() { ui.modal = null; touch(); }
-export function confirmBox(msg, onYes, yes = "Confirm") { openModal("confirm", { msg, onYes, yes }); }
+export function confirmBox(msg, onYes, yes = "Confirm", alt = null) { openModal("confirm", { msg, onYes, yes, alt }); }
+/* Send Card: when this passport was already charged in an agent's account, the admin says whether to charge it again */
+export async function cardAct(type, payload) {
+  const r = await act(type, payload);
+  if (!r?.dup) return r;
+  const d = r.dup;
+  confirmBox(`Passport ${d.passport} is already in the account:\n• ${d.lines.join("\n• ")}\n\nCharge it again now?\n• ${d.now.join("\n• ")}`,
+    () => act(type, { ...payload, dup: "add" }), "Yes, add to account",
+    { label: "Send card, don't charge", onClick: () => act(type, { ...payload, dup: "skip" }) });
+  return r; // { dup } — the answer above sends it
+}
 /* each dashboard section has its own address (#dashboard/<section>), so a reload or a shared link opens the same section */
 export const dashHash = () => { const u = me(); if (!u) return "dashboard"; const t0 = ui.tab[u.role], t = t0 === "pay" ? ui.paySub || "pay" : t0 === "web" ? ui.webSub || "web" : t0; return !t || t === "overview" ? "dashboard" : `dashboard/${t}`; };
 export const go = hash => { if (hash === "dashboard") hash = dashHash(); if (location.hash === "#" + hash) touch(); else location.hash = hash; };

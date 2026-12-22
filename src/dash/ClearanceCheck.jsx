@@ -3,7 +3,7 @@
 import React from "react";
 import { LuSearch, LuX, LuBadgeCheck, LuDownload, LuSend } from "react-icons/lu";
 import { store } from "../store.js";
-import { act, toast, downloadFile } from "../actions.js";
+import { act, cardAct, toast, downloadFile } from "../actions.js";
 import { Loader, Wait } from "../ui.jsx";
 import { Field } from "./shared.jsx";
 
@@ -22,7 +22,7 @@ export function ClearanceCheck({ onClose }) {
   const val = k => (res?.fields || []).find(([x]) => x === k)?.[1] || "";
   const file = res?.ok && res.passport ? (store.S.clearances || []).find(c => ppOf(c).toUpperCase() === res.passport.toUpperCase()) : null;
   const dl = async () => { setBusy("dl"); const r = await act("raims.ecCard", { no: res.id || res.q }, { quiet: true }); setBusy(""); if (r?.file) downloadFile(r.file.data, r.file.name); };
-  const send = async () => { setBusy("send"); await act("admin.clRaimsCard", { id: file.id, no: res.id, op: "send", fee: 0 }); setBusy(""); };
+  const send = async () => { setBusy("send"); await cardAct("admin.clRaimsCard", { id: file.id, no: res.id, op: "send", fee: 0 }); setBusy(""); };
   return <div className="card preec cc">
     <div className="row between"><h3 className="bulk-h"><LuBadgeCheck /> Clearance Check</h3>{onClose && <button type="button" className="btn sm link" onClick={onClose} aria-label="Close"><LuX /></button>}</div>
     {!ready ? <p className="muted small">The admin has not signed in to RAIMS yet (BMET clearance › RAIMS).</p> : <form className="fgrid" onSubmit={go} noValidate>
