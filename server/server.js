@@ -2498,14 +2498,20 @@ A["admin.clRef"] = async ({ id: cid, ref }, u) => {
 /* the same passport already charged in an agent's account (from another BMET clearance file)? → the admin confirms before it is charged again */
 const CL_FEE_RX = /^(BMET clearance processing|BMET clearance card fee)\b/;
 function cardDup(c, d) {
-  if (!c.agentId || d.dup === "add" || d.dup === "skip") return null;
+  if ((!c.agentId && !c.agentName) || d.dup === "add" || d.dup === "skip") return null;
   const willFee = c.feeAtCard && !c.feeCharged && c.fee > 0, willCard = !(c.card?.fee > 0) && numv(d.fee, 0, 1e7) > 0;
   if (!willFee && !willCard) return null;
   const pp = clFacts(c).passport; if (!pp || pp === "—") return null;
   const others = new Set(db.clearances.filter(x => x.id !== c.id && clFacts(x).passport === pp).map(x => x.id));
   const prior = db.ledger.filter(l => l.type === "charge" && l.status !== "rejected" && (others.has(l.cl) || (!l.cl && String(l.desc || "").includes(`Passport no: ${pp}`))) && CL_FEE_RX.test(String(l.desc || "")));
+  // list agents (no portal account): their statement is made from the files themselves
+  for (const x of db.clearances) if (others.has(x.id) && !x.agentId && x.agentName) {
+    const at = String(x.card?.sentAt || x.created || "").slice(0, 10), nm = x.agentName;
+    if (x.fee > 0 && !x.feeSkipped && (!x.feeAtCard || x.card)) prior.push({ desc: "BMET clearance processing", amount: x.fee, date: x.feeAtCard ? at : String(x.created).slice(0, 10), book: nm });
+    if (x.card?.fee > 0 && !x.card.feeSkipped) prior.push({ desc: "BMET clearance card fee", amount: x.card.fee, date: at, book: nm });
+  }
   if (!prior.length) return null;
-  const lines = prior.map(l => `${String(l.desc).split(" · ")[0]} ${bdt(Number(l.amount))} (${fdateS(l.date)}${l.agentId !== c.agentId ? `, ${agentName(user(l.agentId)) || "another agent"}` : ""})`);
+  const lines = prior.map(l => `${String(l.desc).split(" · ")[0]} ${bdt(Number(l.amount))} (${fdateS(l.date)}${l.book ? (l.book !== c.agentName ? `, ${l.book}` : "") : l.agentId !== c.agentId ? `, ${agentName(user(l.agentId)) || "another agent"}` : ""})`);
   return { dup: { passport: pp, lines, now: [willFee ? `BMET clearance processing ${bdt(c.fee)}` : "", willCard ? `Card fee ${bdt(numv(d.fee, 0, 1e7))}` : ""].filter(Boolean) } };
 }
 const fdateS = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v || ""); };
@@ -2554,11 +2560,11 @@ A["admin.card"] = async (d, u) => {
   c.card = { ...ref, fee: f, ...(oth ? { other: oth } : {}), feeNote: isCand && f > 0 ? (c.card?.feePaid ? "paid" : "pay at the office") : "", sentAt: now(), feePaid: c.card?.feePaid || c.payment?.status === "paid" || false };
   const name = c.workerId ? worker(c.workerId)?.name : c.fullName;
   if (c.feeAtCard && !c.feeCharged && c.fee > 0) { if (c.agentId && !skip) db.ledger.push(clCharge(c.agentId, c, "BMET clearance processing", c.fee)); c.feeCharged = now(); if (skip) c.feeSkipped = true; } // the processing fee, now that the card is sent
-  if (charge && skip) c.card.feeSkipped = true;
+  if (skip && (charge || oAmt > 0)) c.card.feeSkipped = true;
   if (charge && c.agentId && !skip) db.ledger.push(clCharge(c.agentId, c, "BMET clearance card fee", f));
   if (oAmt > 0 && c.agentId && !skip) db.ledger.push(clCharge(c.agentId, c, oth.label, oAmt));
   notify(owner, `${replacing ? "Updated clearance card" : "Clearance card"} for ${name} is ready. Download it from your portal${charge ? `. Card fee: ${bdt(f)}` : ""}${oAmt > 0 ? `. ${oth.label}: ${bdt(oAmt)}` : ""}.`);
-  return { msg: (c.agentId ? "Clearance card sent to the agent." : c.candidateId ? "Clearance card sent to the job seeker." : "Clearance card saved.") + ((charge || oAmt > 0) && !c.candidateId ? ` ${[charge ? `Card fee ${bdt(f)}` : "", oAmt > 0 ? `${oth.label} ${bdt(oAmt)}` : ""].filter(Boolean).join(" and ")} added to ${c.agentId ? agentName(user(c.agentId)) : c.agentName || "the agent"}'s account.` : "") };
+  return { msg: (c.agentId ? "Clearance card sent to the agent." : c.candidateId ? "Clearance card sent to the job seeker." : "Clearance card saved.") + (skip ? " Nothing was added to the account (this passport was charged before)." : "") + (!skip && (charge || oAmt > 0) && !c.candidateId ? ` ${[charge ? `Card fee ${bdt(f)}` : "", oAmt > 0 ? `${oth.label} ${bdt(oAmt)}` : ""].filter(Boolean).join(" and ")} added to ${c.agentId ? agentName(user(c.agentId)) : c.agentName || "the agent"}'s account.` : "") };
 };
 /* the EC card PDF RAIMS gives at …/clearance-check/download/card/<Clearance ID> */
 async function raimsCardFile(no) {
