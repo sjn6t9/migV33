@@ -75,5 +75,17 @@ export async function drawLetterPad(c, letter = {}, { base = "", preview = false
   if (letter.to) put(lines(letter.to, `400 30px ${BODY}`), `400 30px ${BODY}`, LH * 0.6);
   if (letter.subject) { const f = `700 31px ${BODY}`; const ls = lines(`Subject: ${letter.subject}`, f); put(ls, f, LH * 0.6); }
   if (letter.body) put(lines(letter.body, `400 30px ${BODY}`), `400 30px ${BODY}`);
+  // the signature block right after the letter: "With Best Regards," the signature, then the name and contacts
+  const sg = letter.signer;
+  if (sg) {
+    const sig = sg.sig?.data ? await loadImg(sg.sig.data) : null, SH = 120;
+    const rows = [[sg.name, `700 30px ${BODY}`], [sg.title, `400 29px ${BODY}`], [sg.org, `400 29px ${BODY}`], [sg.mobile && `Mobile: ${sg.mobile}`, `400 29px ${BODY}`], [sg.email && `E-mail: ${sg.email}`, `400 29px ${BODY}`]].filter(r => r[0]);
+    y += LH * 0.8;
+    if (y + LH + SH + rows.length * LH > BOTTOM + LH) { ({ g, y } = page()); y += LH * 0.6; }
+    g.fillStyle = "#111"; g.font = `400 30px ${BODY}`; g.fillText("With Best Regards,", M, y); y += 14;
+    if (sig) { const sc = Math.min(420 / sig.width, SH / sig.height), w = sig.width * sc, h = sig.height * sc; const op = g.globalCompositeOperation; g.globalCompositeOperation = "multiply"; g.drawImage(sig, M, y + (SH - h) / 2, w, h); g.globalCompositeOperation = op; }
+    y += SH + LH * 0.75;
+    for (const [t, f] of rows) { g.font = f; g.fillStyle = "#111"; g.fillText(t, M, y); y += LH * 0.95; }
+  }
   return pages;
 }

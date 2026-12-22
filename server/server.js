@@ -619,7 +619,11 @@ const lpDb = () => db.letterpad || (db.letterpad = { conf: {}, list: [], seq: {}
 const LP_DEF = () => ({ nameEn: OWN_BRAND.name, nameBn: "মাম এন্ড মাম ওভারসীজ লিমিটেড", licence: `Government Licensed Recruiting Agency - ${OWN_BRAND.licence.replace(/\s+/g, "")}`,
   phone: db.settings?.phone || "", email: db.settings?.email || OWN_BRAND.email, site: OWN_BRAND.site, address: db.settings?.address || "", qr: "verify", prefix: `LP${OWN_BRAND.licence.replace(/\D/g, "")}`,
   color1: "#0b6b3a", color2: "#c8102e", mark: 8, footer: "" });
-function lpView() { const L = lpDb(), c = { ...LP_DEF(), ...L.conf }; return { conf: { ...c, logo: fileRef(c.logo) }, verifyBase: OWN_BRAND.verify, list: L.list.slice(0, 400) }; }
+/* the people who sign letters: name, designation, office line, mobile, email and their signature picture */
+const LP_SIGNERS = () => [{ id: "sg-md", name: "Sujon Islam", title: "Managing Director", org: `Mam & Mam Overseas Ltd. (${OWN_BRAND.licence.replace(/\s+/g, "")})`, mobile: "+8801715330358", email: OWN_BRAND.email }];
+const lpSigners = () => lpDb().conf.signers || LP_SIGNERS();
+const lpSignerView = x => x ? { ...x, sig: fileRef(x.sig) } : null;
+function lpView() { const L = lpDb(), c = { ...LP_DEF(), ...L.conf }; return { conf: { ...c, logo: fileRef(c.logo), signers: lpSigners().map(lpSignerView) }, verifyBase: OWN_BRAND.verify, list: L.list.slice(0, 400).map(x => x.signer ? { ...x, signer: lpSignerView(x.signer) } : x) }; }
 A["letterpad"] = async (d, u) => {
   must(can(u, "clearance"), "You do not have permission for this.", 403); const L = lpDb();
   if (d.op === "settings") { must(u.role === "admin", "Only the admin can change the letter pad.", 403);
@@ -634,16 +638,29 @@ A["letterpad"] = async (d, u) => {
     if (d.reset) { dropFile(c.logo); L.conf = {}; }
     save(); return { ok: true };
   }
+  if (d.op === "signer") { // add, change or remove a person who signs letters (admin)
+    must(u.role === "admin", "Only the admin can change who signs letters.", 403);
+    const list = (L.conf.signers || LP_SIGNERS()).map(x => ({ ...x }));
+    if (d.remove) { const i = list.findIndex(x => x.id === d.id); must(i >= 0, "Not found."); list.splice(i, 1); L.conf.signers = list; save(); return { ok: true }; } // the signature picture stays: letters made before still show it
+    const x = d.signer || {}, old = d.id ? list.find(y => y.id === d.id) : null; must(!d.id || old, "Not found.");
+    const v = { name: str(x.name, 80), title: str(x.title, 80), org: str(x.org, 120), mobile: str(x.mobile, 40), email: str(x.email, 80) };
+    must(v.name.length >= 2, "Enter the name.");
+    const rec = old || { id: id("sg") };
+    if (x.sig?.data && String(x.sig.data).startsWith("data:")) { rec.sig = storeFile(x.sig, u.id, { images: true, pdf: false, maxSize: 3 * 1048576 }); }
+    if (x.sig === null) delete rec.sig;
+    Object.assign(rec, v); if (!old) list.push(rec); L.conf.signers = list; save(); return { ok: true, id: rec.id };
+  }
+  const signerOf = sid => { if (!sid) return null; const x = lpSigners().find(y => y.id === sid); must(x, "Choose who signs the letter."); return { ...x }; };
   if (d.op === "issue") { // a new number for a pad about to be printed
     const c = { ...LP_DEF(), ...L.conf }; // the number as on the office pads: LP + licence no. + a running number (LP121700001)
     L.seq.all = (L.seq.all || 0) + 1; let no = `${c.prefix}${String(L.seq.all).padStart(5, "0")}`;
     while (L.list.some(y => y.no === no)) { L.seq.all++; no = `${c.prefix}${String(L.seq.all).padStart(5, "0")}`; }
     const x = { no, at: now(), by: u.name, byId: u.id, date: okDay(d.date) ? d.date : new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10),
-      ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), blank: !!d.blank };
+      ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), blank: !!d.blank, ...(d.blank ? {} : { signer: signerOf(d.signerId) }) };
     L.list.unshift(x); if (L.list.length > 5000) L.list.length = 5000; save(); return { ok: true, no };
   }
   if (d.op === "edit") { const x = L.list.find(y => y.no === d.no); must(x, "Letter pad not found."); must(!x.void, "This letter pad was cancelled.");
-    Object.assign(x, { ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), date: okDay(d.date) ? d.date : x.date, edited: now() }); save(); return { ok: true }; }
+    Object.assign(x, { ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), date: okDay(d.date) ? d.date : x.date, signer: signerOf(d.signerId), edited: now() }); save(); return { ok: true }; }
   if (d.op === "void") { must(u.role === "admin", "Only the admin can cancel a letter pad.", 403); const x = L.list.find(y => y.no === d.no); must(x, "Letter pad not found.");
     x.void = !d.undo; x.voidBy = u.name; x.voidAt = now(); save(); return { ok: true }; }
   must(false, "Unknown action.");
