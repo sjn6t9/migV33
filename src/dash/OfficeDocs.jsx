@@ -7,6 +7,8 @@ import { store, commit, me, fdate } from "../store.js";
 import { act, toast, confirmBox, readAsDataUrl, openModal } from "../actions.js";
 import { passports, hasContract } from "./Passports.jsx";
 import { Empty } from "../ui.jsx";
+import { LuNotebookPen } from "react-icons/lu";
+import { LetterPadTool } from "./LetterPad.jsx";
 
 const kb = n => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 const iconOf = n => /\.(jpe?g|png|webp|gif)$/i.test(n) ? LuFileImage : /\.(xlsx?|csv)$/i.test(n) ? LuFileSpreadsheet : /\.(pdf|docx?|txt)$/i.test(n) ? LuFileText : LuFile;
@@ -83,7 +85,7 @@ export function OfficeDocs({ tools } = {}) {
   React.useEffect(() => { if (!D.until) return; const t = setInterval(() => { if (Date.parse(D.until) < Date.now()) { act("docs.lock", {}, { quiet: true }); } tick(x => x + 1); }, 30000); return () => clearInterval(t); }, [D.until]);
   if (!D.hasPin) return <><h2>Office documents</h2><PinBox setup admin={admin} /></>;
   if (!D.open) return <><h2>Office documents</h2><PinBox /></>;
-  const folders = D.folders || [], files = D.files || [], uid = S.session, tool = tools && ["bhc", "stamp", "noc", "contract"].includes(ui.docTool) ? ui.docTool : "files";
+  const folders = D.folders || [], files = D.files || [], uid = S.session, tool = tools && ["bhc", "stamp", "noc", "contract", "letterpad"].includes(ui.docTool) ? ui.docTool : "files";
   const sel = ui.docFolder === "received" || folders.some(f => f.id === ui.docFolder) ? ui.docFolder : folders.find(f => !f.parent)?.id || "";
   const byId = id => folders.find(f => f.id === id), pathOf = f => { const out = []; let x = f, n = 0; while (x && n++ < 30) { out.unshift(x); x = x.parent ? byId(x.parent) : null; } return out; };
   const kids = id => folders.filter(f => (f.parent || "") === (id || "")).sort((a, b) => a.name.localeCompare(b.name));
@@ -109,9 +111,9 @@ export function OfficeDocs({ tools } = {}) {
         {admin && <button className="btn sm" onClick={() => setChPin(!chPin)}><LuKeyRound /> Change PIN</button>}
         <button className="btn sm" onClick={() => act("docs.lock", {}, { quiet: true })}><LuLock /> Lock</button></div></div>
     {chPin && <ChangePin onDone={() => setChPin(false)} />}
-    {tools && <nav className="pay-tabs od-tabs" aria-label="Office documents">{[["files", "Documents", LuFolderOpen], ["bhc", "Mail to BHC", LuMail], ["stamp", "Stamp", LuFileStamp], ["noc", "NOC", LuFileUser], ["contract", "Employment Contract", LuSignature]].map(([k, l, I]) =>
+    {tools && <nav className="pay-tabs od-tabs" aria-label="Office documents">{[["files", "Documents", LuFolderOpen], ["bhc", "Mail to BHC", LuMail], ["stamp", "Stamp", LuFileStamp], ["noc", "NOC", LuFileUser], ["contract", "Employment Contract", LuSignature], ["letterpad", "Letter Pad", LuNotebookPen]].map(([k, l, I]) =>
       <button key={k} className={tool === k ? "on" : ""} aria-current={tool === k ? "page" : undefined} onClick={() => { ui.docTool = k; commit(); }}><I /> {l}</button>)}</nav>}
-    {tool === "contract" ? <ContractTool /> : tool !== "files" ? tools[tool] : <>
+    {tool === "contract" ? <ContractTool /> : tool === "letterpad" ? <LetterPadTool /> : tool !== "files" ? tools[tool] : <>
     {admin && D.dropbox && <Dropbox D={D.dropbox} />}
     <div className="od-grid">
       <aside className="od-side">

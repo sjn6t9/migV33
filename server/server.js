@@ -356,7 +356,7 @@ function viewFor(u) {
     if (can(u, "clearance")) pub.raims = db.raims ? { ...(u.role === "admin" ? { email: db.raims.email } : {}), auto: db.raims.auto, saved: !!db.raims.pass, since: db.raims.since || null, last: db.raims.last || null } : null;
     if (PP_PERMS.some(k => can(u, k))) { pub.passports = db.passports; pub.agentBook = db.agentBook; pub.bookMatch = Object.fromEntries(db.users.filter(x => x.role === "agent" && x.status !== "active").map(x => [x.id, bookMatches(x).map(b => b.name)]).filter(([, v]) => v.length)); }
     if (can(u, "visa")) { pub.visa = db.visa; pub.embassy = (db.embassy || []).map(e => ({ ...e, mofa: fileRef(e.mofa), mofaOrig: fileRef(e.mofaOrig), enjaz: fileRef(e.enjaz) })); } // KSA Visa › Embassy Files
-    if (can(u, "clearance")) { pub.bhc = bhcView(); pub.stamps = stampView(); }
+    if (can(u, "clearance")) { pub.bhc = bhcView(); pub.stamps = stampView(); pub.letterpad = lpView(); }
     if (isStaffRole(u)) pub.attendance = attView(u, u.role === "admin");
     if (can(u, "headlines")) pub.headlinesAll = db.headlines || [];
     if (isStaffRole(u)) pub.mySalary = { monthly: db.salary.profiles[u.id]?.monthly ?? null, pays: db.salary.pays.filter(p => p.uid === u.id).map(p => salaryOut(p)) };
@@ -614,6 +614,47 @@ A["track.lookup"] = async (d0, u, ctx) => { const { passport, phone } = d0; awai
   return { result: out.length ? out.slice(0, 10) : false };
 };
 /* Track/Verify: find a money receipt, salary receipt or statement by its number and amount, and open its verify page */
+/* ---- Office documents › Letter Pad: the office's letter pad (its look can be changed), each printed pad with its own number to verify ---- */
+const lpDb = () => db.letterpad || (db.letterpad = { conf: {}, list: [], seq: {} });
+const LP_DEF = () => ({ nameEn: OWN_BRAND.name, nameBn: "মাম এন্ড মাম ওভারসীজ লিমিটেড", licence: `Government Licensed Recruiting Agency - ${OWN_BRAND.licence.replace(/\s+/g, "")}`,
+  phone: db.settings?.phone || "", email: db.settings?.email || OWN_BRAND.email, site: OWN_BRAND.site, address: db.settings?.address || "", qr: "verify", prefix: "MAM-LP",
+  color1: "#0b6b3a", color2: "#c8102e", mark: 8, footer: "" });
+function lpView() { const L = lpDb(), c = { ...LP_DEF(), ...L.conf }; return { conf: { ...c, logo: fileRef(c.logo) }, verifyBase: OWN_BRAND.verify, list: L.list.slice(0, 400) }; }
+A["letterpad"] = async (d, u) => {
+  must(can(u, "clearance"), "You do not have permission for this.", 403); const L = lpDb();
+  if (d.op === "settings") { must(u.role === "admin", "Only the admin can change the letter pad.", 403);
+    const x = d.conf || {}, c = L.conf, hex = v => /^#[0-9a-f]{6}$/i.test(v || "") ? v : undefined;
+    for (const [k, n] of [["nameEn", 120], ["nameBn", 120], ["licence", 160], ["phone", 120], ["email", 120], ["site", 80], ["address", 240], ["footer", 200]]) if (x[k] !== undefined) c[k] = str(x[k], n);
+    if (x.prefix !== undefined) { const pf = str(x.prefix, 12).toUpperCase().replace(/[^A-Z0-9-]/g, ""); must(pf.length >= 2, "The number start needs at least 2 letters."); c.prefix = pf; }
+    if (["verify", "site"].includes(x.qr)) c.qr = x.qr;
+    if (hex(x.color1)) c.color1 = x.color1; if (hex(x.color2)) c.color2 = x.color2;
+    if (x.mark !== undefined) c.mark = numv(x.mark, 0, 30);
+    if (x.logo?.data && String(x.logo.data).startsWith("data:")) { const r = storeFile(x.logo, u.id, { images: true, pdf: false, maxSize: 4 * 1048576 }); dropFile(c.logo); c.logo = r; }
+    if (x.logo === null) { dropFile(c.logo); delete c.logo; }
+    if (d.reset) { dropFile(c.logo); L.conf = {}; }
+    save(); return { ok: true };
+  }
+  if (d.op === "issue") { // a new number for a pad about to be printed
+    const c = { ...LP_DEF(), ...L.conf }, yy = new Date(Date.now() + 6 * 3600e3).getUTCFullYear() % 100, k = String(yy);
+    L.seq[k] = (L.seq[k] || 0) + 1;
+    const no = `${c.prefix}-${k}${String(L.seq[k]).padStart(4, "0")}-${crypto.randomBytes(3).toString("base64").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 4).padEnd(4, "X")}`;
+    const x = { no, at: now(), by: u.name, byId: u.id, date: okDay(d.date) ? d.date : new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10),
+      ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), blank: !!d.blank };
+    L.list.unshift(x); if (L.list.length > 5000) L.list.length = 5000; save(); return { ok: true, no };
+  }
+  if (d.op === "edit") { const x = L.list.find(y => y.no === d.no); must(x, "Letter pad not found."); must(!x.void, "This letter pad was cancelled.");
+    Object.assign(x, { ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), date: okDay(d.date) ? d.date : x.date, edited: now() }); save(); return { ok: true }; }
+  if (d.op === "void") { must(u.role === "admin", "Only the admin can cancel a letter pad.", 403); const x = L.list.find(y => y.no === d.no); must(x, "Letter pad not found.");
+    x.void = !d.undo; x.voidBy = u.name; x.voidAt = now(); save(); return { ok: true }; }
+  must(false, "Unknown action.");
+};
+/* public: is a letter pad with this number genuine (the number under the QR code, or the QR code itself) */
+A["letterpad.verify"] = async (d, u, ctx) => { limit(ctx.ip, "lpverify", 60, 3600e3);
+  const N = str(d.no, 40).replace(/\s+/g, "").toUpperCase(); must(N.length >= 6, "Enter the letter pad number printed under the QR code.");
+  const x = lpDb().list.find(y => y.no === N); const c = { ...LP_DEF(), ...lpDb().conf };
+  if (!x) return { found: false, office: c.nameEn };
+  return { found: true, no: x.no, date: x.date, subject: x.blank ? "" : x.subject, void: !!x.void, office: c.nameEn, licence: c.licence };
+};
 A["verify.find"] = async (d0, u, ctx) => { const { kind, no, amount } = d0; await needCaptcha(d0, ctx, "verify");
   limit(ctx.ip, "verify", 40, 3600e3);
   const N = str(no, 30).replace(/\s+/g, "").toUpperCase(), amt = Math.round(Number(String(amount ?? "").replace(/[^\d.]/g, "")) * 100) / 100;

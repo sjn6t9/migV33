@@ -2168,3 +2168,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .emb-sub{white-space:normal;max-width:380px;margin-top:4px}
 .emb-print{padding:6px 4px;min-width:280px}.emb-print-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .emb-ag{min-width:120px;max-width:180px;padding:5px 8px;font-size:13px}
+/* Office documents › Letter Pad */
+.lp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:10px}
+.lp-prev img{width:100%;height:auto;display:block;border:1px solid var(--line,#e5e8eb);border-radius:6px}
+.lp-chk{display:flex;gap:8px;align-items:center}
+.lp-col input[type=color]{width:64px;height:38px;padding:2px}
+.lp-logo{display:flex;gap:10px;align-items:center}.lp-logo img{height:46px;width:auto;max-width:140px;object-fit:contain;background:#fff;border-radius:6px;padding:3px;border:1px solid var(--line,#e5e8eb)}
+@media (max-width:900px){.lp-grid{grid-template-columns:1fr}}

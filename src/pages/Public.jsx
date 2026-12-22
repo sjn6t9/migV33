@@ -392,7 +392,7 @@ export function Contact() {
 }
 
 /* ---------------- Track / Verify (public) ---------------- */
-const TV_TABS = [["track", "Track file", LuSearchCheck], ["receipt", "Money receipt", LuReceipt], ["statement", "Statement", LuFileText], ["salary", "Salary receipt", LuWallet], ["member", "Expert Team", LuBadgeCheck]];
+const TV_TABS = [["track", "Track file", LuSearchCheck], ["receipt", "Money receipt", LuReceipt], ["statement", "Statement", LuFileText], ["salary", "Salary receipt", LuWallet], ["letterpad", "Letter pad", LuFileText], ["member", "Expert Team", LuBadgeCheck]];
 export function Track() {
   const [tab, setTab] = React.useState("track");
   return (
@@ -400,7 +400,7 @@ export function Track() {
       <div><div className="eyebrow">Track / Verify</div><h1 className="h1s">Track your file or verify a document</h1>
         <p className="muted mt8 measure">Track your application, BMET clearance, visa and air ticket with your passport number or mobile number. Check that a money receipt, statement, salary receipt or team member's card is genuine.</p></div>
       <nav className="tv-tabs" role="tablist" aria-label="Track / Verify">{TV_TABS.map(([k, l, I]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><I /> <span>{l}</span></button>)}</nav>
-      {tab === "track" ? <TrackFile /> : tab === "member" ? <VerifyBox /> : <VerifyDoc key={tab} kind={tab} />}
+      {tab === "track" ? <TrackFile /> : tab === "member" ? <VerifyBox /> : tab === "letterpad" ? <VerifyLetterPad /> : <VerifyDoc key={tab} kind={tab} />}
     </div></section>
   );
 }
@@ -461,6 +461,33 @@ function VerifyDoc({ kind }) {
     </div>
     {msg && <div className="notice mt8">{msg}</div>}
   </form>;
+}
+
+/* ---------------- letter pad: is the number under its QR code genuine ---------------- */
+function LpResult({ r }) {
+  if (!r) return null;
+  if (!r.found) return <div className="notice mt8">No letter pad has this number. Check the number, or contact the office.</div>;
+  const d = r.date ? new Date(r.date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) : "";
+  return <div className={`notice mt8 ${r.void ? "" : "ok"}`}>
+    {r.void ? <b>{`Letter pad ${r.no} was cancelled by ${r.office}. It is not valid.`}</b> : <b><LuShieldCheck /> {`Genuine letter pad of ${r.office}`}</b>}
+    <div className="small mt6">{[`Number: ${r.no}`, d && `Date: ${d}`, r.subject && `Subject: ${r.subject}`].filter(Boolean).join(" · ")}</div></div>;
+}
+function VerifyLetterPad({ no: no0 = "" }) {
+  const [no, setNo] = React.useState(no0), [r, setR] = React.useState(null), [busy, setBusy] = React.useState(false);
+  const check = async n => { const v = String(n || "").trim(); if (v.length < 6) return toast("Enter the letter pad number printed under the QR code.");
+    setBusy(true); const x = await act("letterpad.verify", { no: v }, { quiet: true }); setBusy(false); if (x && "found" in x) setR(x); else if (x?.error) toast(x.error); };
+  React.useEffect(() => { if (no0) check(no0); }, [no0]);
+  return <form className="card verify-box" onSubmit={e => { e.preventDefault(); check(no); }} noValidate>
+    <div className="vb-text"><h2><LuShieldCheck /> Verify a letter pad</h2><p className="muted">Enter the letter pad number printed under the QR code, or scan the QR code.</p></div>
+    <div className="vb-form tv-doc"><input type="text" value={no} onChange={e => setNo(e.target.value.toUpperCase())} placeholder="Letter pad No., e.g. MAM-LP-260001-AB12" aria-label="Letter pad number" autoComplete="off" maxLength={40} />
+      <button className="btn pri" type="submit" disabled={busy}><LuSearch /> Verify</button></div>
+    <LpResult r={r} />
+  </form>;
+}
+export function VerifyLetterPadPage({ no }) {
+  return <section className="sec"><div className="wrap stack" style={{ maxWidth: 760 }}>
+    <a href="/#home" className="verify-brand"><img src="/brand/logo-w160.webp?v=2" width="64" height="40" alt="" /></a>
+    <VerifyLetterPad no={no} /></div></section>;
 }
 
 /* ---------------- first admin account (one-time link from the installer) ---------------- */

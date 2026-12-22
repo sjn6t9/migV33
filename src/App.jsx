@@ -13,7 +13,7 @@ import { PrayerBar, QazaLine } from "./dash/Prayer.jsx";
 import { openModal, closeModal, signOut, toast, formData, setClStatus, downloadFile, fileExt, act, afterLogin, readUpload, DOC_TYPES, confirmBox, dashHash, setTab } from "./actions.js";
 import { Logo, Toast, ModalFrame, Pill, ClPipe, CardDownload, Avatar, Drawer, Loader, useFinish, MeCard } from "./ui.jsx";
 import { CardAdmin, AgentDocsView, DocView, RaimsCard, AGENT_DOCS } from "./dash/shared.jsx";
-import { Home, Jobs, JobDetail, Services, About, Blog, Post, Contact, Track, Setup, Team, waLink } from "./pages/Public.jsx";
+import { Home, Jobs, JobDetail, Services, About, Blog, Post, Contact, Track, Setup, Team, waLink, VerifyLetterPadPage } from "./pages/Public.jsx";
 import { Dashboard } from "./dash/Dashboard.jsx";
 import { ClPayForm, ClFixForm } from "./dash/Agent.jsx";
 import { MrEntry, MrView, MrAccount, VerifyReceipt, DueReceipt, DueView } from "./dash/Receipts.jsx";
@@ -52,12 +52,13 @@ export default function App() {
   else if (h.startsWith("receipt-")) { page = "receipt"; arg = h.slice(8); }
   else if (h.startsWith("salary-")) { page = "salary"; arg = h.slice(7); }
   else if (h.startsWith("statement-")) { page = "statement"; arg = h.slice(10); }
+  else if (h.startsWith("lp-")) { page = "lp"; arg = decodeURIComponent(h.slice(3)); }
   else if (h.startsWith("dashboard/")) { page = "dashboard"; arg = h.slice(10); }
   else if (h === "wafid-import") page = "wafid";
   else if (!PAGES.includes(h) && h !== "dashboard") page = "home";
   const panelSite = SITE.admin ? "admin" : SITE.agent ? "agent" : SITE.employer ? "employer" : null; // admin.<domain>, agent.<domain> or employer.<domain>
   if (panelSite && h.startsWith("handoff-")) { page = "handoff"; arg = h.slice(8); }
-  else if (panelSite && !["dashboard", "setup", "job", "post", "verify", "receipt", "salary", "statement", "wafid"].includes(page)) page = "dashboard"; // the panel opens straight to the dashboard
+  else if (panelSite && !["dashboard", "setup", "job", "post", "verify", "receipt", "salary", "statement", "wafid", "lp"].includes(page)) page = "dashboard"; // the panel opens straight to the dashboard
   // the address names the dashboard section: opening or reloading #dashboard/<section> opens that section
   const u0 = me();
   if (page === "dashboard" && u0 && dashSeq !== navSeq) { dashSeq = navSeq; dashFromAddr = true; if (u0.role in store.ui.tab) { const t = arg || "overview"; if (dashHash() !== (t === "overview" ? "dashboard" : `dashboard/${t}`)) { store.ui.tab[u0.role] = t; if (t !== "post") store.ui.editJob = null; } } }
@@ -92,9 +93,10 @@ export default function App() {
   const boot = useFinish(!!(store.loaded || store.offline)); // the start-up loader runs to 100% before the site appears
   // the start-up screen in the page itself (see scripts/assemble.mjs) shows until the server has answered, then runs to 100% and fades
   const preEl = typeof document !== "undefined" ? document.getElementById("pre") : null;
-  const preReady = !!(store.loaded || store.offline) || ["verify", "receipt", "salary", "statement", "handoff"].includes(page);
+  const preReady = !!(store.loaded || store.offline) || ["verify", "receipt", "salary", "statement", "handoff", "lp"].includes(page);
   useEffect(() => { if (preReady) window.__preDone?.(); }, [preReady]);
   if (page === "verify") return <><VerifyMember id={arg} /><Toast /></>;
+  if (page === "lp") return <><VerifyLetterPadPage no={arg} /><Toast /></>;
   if (page === "receipt") return <><VerifyReceipt token={arg} /><Toast /></>;
   if (page === "salary") return <><VerifySalary token={arg} /><Toast /></>;
   if (page === "statement") return <><VerifyStatement token={arg} /><Toast /></>;

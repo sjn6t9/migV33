@@ -21,6 +21,8 @@ const salary = location.pathname.match(/^\/s\/([a-f0-9]{24})\/?$/i); // salary r
 if (salary) history.replaceState(null, "", `/#salary-${salary[1]}`);
 const stmt = location.pathname.match(/^\/st\/([a-f0-9]{24})\/?$/i); // statement QR codes
 if (stmt) history.replaceState(null, "", `/#statement-${stmt[1]}`);
+const lpad = location.pathname.match(/^\/lp\/([A-Za-z0-9-]{6,40})\/?$/); // letter pad QR codes
+if (lpad) history.replaceState(null, "", `/#lp-${lpad[1].toUpperCase()}`);
 /* a page that the browser itself closed (iPhone: "A problem repeatedly occurred", out of memory): each step of the
    page's start is noted on this device; when the page opens again and the last visit did not end normally, the office is told
    where it stopped (Admin › Site settings › Page problems), so it can be fixed */
