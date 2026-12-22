@@ -46,7 +46,7 @@ export function LetterPadTool() {
         <h4>{edit ? `Edit letter pad ${edit}` : "New letter pad"}</h4>
         <label className="lp-chk"><input type="checkbox" checked={v.blank} onChange={set("blank")} /> Blank letter pad (only the pad, write by hand)</label>
         {!v.blank && <>
-          <div className="fgrid"><label className="f">Date<input type="date" value={v.date} onChange={set("date")} /></label><label className="f">Ref.<input type="text" value={v.ref} onChange={set("ref")} placeholder="e.g. MAM/2026/015" /></label></div>
+          <label className="f">Date<input type="date" value={v.date} onChange={set("date")} /></label>
           <label className="f">To<textarea rows={4} value={v.to} onChange={set("to")} placeholder={"The High Commissioner\nBangladesh High Commission, ..."} /></label>
           <label className="f">Subject<input type="text" value={v.subject} onChange={set("subject")} /></label>
           <label className="f">Letter<textarea rows={12} value={v.body} onChange={set("body")} placeholder={"Dear Sir,\n..."} /></label></>}

@@ -48,7 +48,8 @@ export async function drawLetterPad(c, letter = {}, { base = "", preview = false
     const no = letter.no || (preview ? "LP000000000" : "");
     g.textAlign = "center"; g.fillStyle = "#222"; fit(g, no, EN, 21, 190, "800"); g.fillText(no, qx + qs / 2, 250);
     const cx = PW / 2;
-    g.fillStyle = c.color1; fit(g, c.nameEn, SERIF, 72, 760, "700"); g.fillText(c.nameEn, cx, 135);
+    g.fillStyle = c.color1; fit(g, c.nameEn, SERIF, 84, 790, "700"); g.fillText(c.nameEn, cx, 138); // bold, and a little heavier with an outline of its own colour
+    g.strokeStyle = c.color1; g.lineWidth = 1.6; g.lineJoin = "round"; g.strokeText(c.nameEn, cx, 138);
     g.fillStyle = "#1d1d1f"; fit(g, c.nameBn, BN, 48, 640, "700"); g.fillText(c.nameBn, cx, 186);
     // the licence line in a pill
     fit(g, c.licence, EN, 22, 700, "700"); const tw = g.measureText(c.licence).width, pw = Math.max(606, tw + 56), px = cx - pw / 2;
@@ -65,7 +66,7 @@ export async function drawLetterPad(c, letter = {}, { base = "", preview = false
   const W = PW - 2 * M, LH = 46, BOTTOM = PH - 140;
   const refDate = (gg, yy) => { gg.fillStyle = "#111"; gg.font = `700 28px ${EN}`; gg.textAlign = "left"; gg.fillText("Ref:", 112, yy); gg.fillText("Date:", 1184, yy);
     gg.font = `500 28px ${BODY}`; const rw = gg.measureText("Ref:  ").width;
-    if (letter.ref) gg.fillText(letter.ref, 112 + rw + 6, yy);
+    void rw; // "Ref:" is left empty, to write by hand
     if (letter.date && !letter.blank) { const d = new Date(letter.date + "T12:00:00Z"); gg.fillText(`${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`, 1184 + gg.measureText("Date:  ").width + 6, yy); } };
   refDate(g, y); y += LH * 1.7;
   if (letter.blank) return pages;
