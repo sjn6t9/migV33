@@ -108,32 +108,26 @@ function PadSettings({ onDone }) {
   </div>;
 }
 
-/* the people who sign letters, with their signature pictures (admin) */
+/* the bosses who sign letters: everything comes from the office and their admin IDs; the admin may change a line */
 function Signers() {
   const [ed, setEd] = React.useState(null);
   return <div className="stack12 mt8"><h4>Who signs the letters</h4>
+    <p className="muted small">The bosses of the office. Their signature comes from their own admin ID (Settings › My signature), the mobile number from their Expert Team card.</p>
     {signers().map(x => <div key={x.id} className="lp-signer">
-      {x.sig?.data ? <img src={x.sig.data} alt="Signature" /> : <span className="muted small">No signature</span>}
+      {x.sig?.data ? <img src={x.sig.data} alt="Signature" /> : <span className="small bhc-warn">{x.idName ? "No signature in their ID yet" : "No admin ID linked"}</span>}
       <div className="grow"><b>{x.name}</b><div className="muted small">{[x.title, x.org, x.mobile, x.email].filter(Boolean).join(" · ")}</div></div>
-      <button className="btn sm" onClick={() => setEd(x)}><LuPencil /> Edit</button>
-      <button className="btn sm link danger" onClick={() => confirmBox(`Remove ${x.name} from the people who sign letters?`, () => act("letterpad", { op: "signer", id: x.id, remove: true }), "Remove")}><LuTrash2 /></button></div>)}
-    {ed ? <SignerForm x={ed} onDone={() => setEd(null)} /> : <div><button className="btn sm" onClick={() => setEd({})}><LuFilePlus2 /> Add a person</button></div>}
+      <button className="btn sm" onClick={() => setEd(x)}><LuPencil /> Change a line</button></div>)}
+    {ed && <SignerForm x={ed} onDone={() => setEd(null)} />}
   </div>;
 }
 function SignerForm({ x, onDone }) {
-  const [v, setV] = React.useState({ name: x.name || "", title: x.title || "", org: x.org || "Mam & Mam Overseas Ltd. (RL1217)", mobile: x.mobile || "", email: x.email || "" }), [sig, setSig] = React.useState(undefined);
+  const [v, setV] = React.useState({ name: x.name || "", title: x.title || "", org: x.org || "", mobile: x.mobile || "", email: x.email || "" });
   const set = k => e => setV(o => ({ ...o, [k]: e.target.value }));
-  const pick = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (!/^image\//.test(f.type)) return toast("Choose a picture of the signature (PNG or JPG).");
-    if (f.size > 2.5 * 1048576) return toast("The picture is too big (2.5 MB at most)."); setSig({ name: f.name, data: await readAsDataUrl(f) }); };
-  const shown = sig === null ? null : sig?.data || x.sig?.data;
-  const saveIt = async () => { const r = await act("letterpad", { op: "signer", id: x.id, signer: { ...v, ...(sig !== undefined ? { sig } : {}) } }); if (r?.ok) { toast("Saved."); onDone(); } };
+  const saveIt = async () => { const r = await act("letterpad", { op: "signer", id: x.id, signer: v }); if (r?.ok) { toast("Saved."); onDone(); } };
   return <div className="card stack12 lp-sform">
-    <div className="fgrid"><label className="f">Name<input type="text" value={v.name} onChange={set("name")} /></label><label className="f">Designation<input type="text" value={v.title} onChange={set("title")} placeholder="Managing Director" /></label></div>
+    <div className="fgrid"><label className="f">Name<input type="text" value={v.name} onChange={set("name")} /></label><label className="f">Designation<input type="text" value={v.title} onChange={set("title")} /></label></div>
     <label className="f">Office line<input type="text" value={v.org} onChange={set("org")} /></label>
     <div className="fgrid"><label className="f">Mobile<input type="text" value={v.mobile} onChange={set("mobile")} /></label><label className="f">E-mail<input type="text" value={v.email} onChange={set("email")} /></label></div>
-    <div className="lp-logo">{shown && <img src={shown} alt="Signature" />}<label className="btn sm"><LuUpload /> Signature picture<input type="file" accept="image/*" hidden onChange={pick} /></label>
-      {shown && <button className="btn sm link danger" onClick={() => setSig(null)}><LuTrash2 /> Remove</button>}</div>
-    <p className="muted small">A signature on white paper, photographed or scanned: the white does not show on the letter pad.</p>
     <div className="row6"><button className="btn pri" onClick={saveIt}><LuSave /> Save</button><button className="btn link" onClick={onDone}><LuX /> Cancel</button></div>
   </div>;
 }

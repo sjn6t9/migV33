@@ -619,9 +619,12 @@ const lpDb = () => db.letterpad || (db.letterpad = { conf: {}, list: [], seq: {}
 const LP_DEF = () => ({ nameEn: OWN_BRAND.name, nameBn: "মাম এন্ড মাম ওভারসীজ লিমিটেড", licence: `Government Licensed Recruiting Agency - ${OWN_BRAND.licence.replace(/\s+/g, "")}`,
   phone: db.settings?.phone || "", email: db.settings?.email || OWN_BRAND.email, site: OWN_BRAND.site, address: db.settings?.address || "", qr: "verify", prefix: `LP${OWN_BRAND.licence.replace(/\D/g, "")}`,
   color1: "#0b6b3a", color2: "#c8102e", mark: 8, footer: "" });
-/* the people who sign letters: name, designation, office line, mobile, email and their signature picture */
-const LP_SIGNERS = () => [{ id: "sg-md", name: "Sujon Islam", title: "Managing Director", org: `Mam & Mam Overseas Ltd. (${OWN_BRAND.licence.replace(/\s+/g, "")})`, mobile: "+8801715330358", email: OWN_BRAND.email }];
-const lpSigners = () => lpDb().conf.signers || LP_SIGNERS();
+/* the people who sign letters: the bosses (MD, Director, Chairman). Name and designation from the office, mobile from their Expert Team
+   card, the office e-mail, and the signature picture of their admin ID (Settings › My signature); the admin may change a line for a boss */
+const lpSigners = () => { const over = lpDb().conf.signerOver || {}, nd = v => String(v || "").replace(/[\s-]+/g, "");
+  return leaders().map(L => { const x = L.uid ? user(L.uid) : null, m = db.team.find(t => String(t.name || "").toLowerCase() === String(L.name || "").toLowerCase()), o = over[L.k] || {};
+    return { id: L.k, name: o.name || L.name, title: o.title || L.title, org: o.org || `Mam & Mam Overseas Ltd. (${OWN_BRAND.licence.replace(/\s+/g, "")})`,
+      mobile: o.mobile || nd(m?.phone || x?.phone || ""), email: o.email || db.settings?.email || OWN_BRAND.email, sig: x?.signature?.id && db.files[x.signature.id] ? x.signature : null, idName: L.idName || "" }; }); };
 const lpSignerView = x => x ? { ...x, sig: fileRef(x.sig) } : null;
 function lpView() { const L = lpDb(), c = { ...LP_DEF(), ...L.conf }; return { conf: { ...c, logo: fileRef(c.logo), signers: lpSigners().map(lpSignerView) }, verifyBase: OWN_BRAND.verify, list: L.list.slice(0, 400).map(x => x.signer ? { ...x, signer: lpSignerView(x.signer) } : x) }; }
 A["letterpad"] = async (d, u) => {
@@ -638,17 +641,10 @@ A["letterpad"] = async (d, u) => {
     if (d.reset) { dropFile(c.logo); L.conf = {}; }
     save(); return { ok: true };
   }
-  if (d.op === "signer") { // add, change or remove a person who signs letters (admin)
-    must(u.role === "admin", "Only the admin can change who signs letters.", 403);
-    const list = (L.conf.signers || LP_SIGNERS()).map(x => ({ ...x }));
-    if (d.remove) { const i = list.findIndex(x => x.id === d.id); must(i >= 0, "Not found."); list.splice(i, 1); L.conf.signers = list; save(); return { ok: true }; } // the signature picture stays: letters made before still show it
-    const x = d.signer || {}, old = d.id ? list.find(y => y.id === d.id) : null; must(!d.id || old, "Not found.");
-    const v = { name: str(x.name, 80), title: str(x.title, 80), org: str(x.org, 120), mobile: str(x.mobile, 40), email: str(x.email, 80) };
-    must(v.name.length >= 2, "Enter the name.");
-    const rec = old || { id: id("sg") };
-    if (x.sig?.data && String(x.sig.data).startsWith("data:")) { rec.sig = storeFile(x.sig, u.id, { images: true, pdf: false, maxSize: 3 * 1048576 }); }
-    if (x.sig === null) delete rec.sig;
-    Object.assign(rec, v); if (!old) list.push(rec); L.conf.signers = list; save(); return { ok: true, id: rec.id };
+  if (d.op === "signer") { // the admin changes a line of a boss's signature block (empty: as from the office)
+    must(u.role === "admin", "Only the admin can change who signs letters.", 403); must(LEADERS.some(L => L.k === d.id), "Not found.");
+    const x = d.signer || {}, o = {}; for (const [k, n] of [["name", 80], ["title", 80], ["org", 120], ["mobile", 40], ["email", 80]]) { const v = str(x[k], n); if (v) o[k] = v; }
+    (L.conf.signerOver ||= {})[d.id] = o; save(); return { ok: true };
   }
   const signerOf = sid => { if (!sid) return null; const x = lpSigners().find(y => y.id === sid); must(x, "Choose who signs the letter."); return { ...x }; };
   if (d.op === "issue") { // a new number for a pad about to be printed
