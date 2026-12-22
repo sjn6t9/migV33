@@ -28,7 +28,8 @@ export function LetterPadTool() {
   const L = LP(), admin = me()?.role === "admin";
   const [v, setV] = React.useState(() => ({ ...BLANK, signerId: signers()[0]?.id || "" })), [edit, setEdit] = React.useState(null), [busy, setBusy] = React.useState(""), [prev, setPrev] = React.useState(""), [conf, setConf] = React.useState(false), [q, setQ] = React.useState("");
   const set = k => e => setV(o => ({ ...o, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
-  const bnk = k => v.lang === "bn" ? { onKeyDown: bnKeys(v[k], val => setV(o => ({ ...o, [k]: val }))), lang: "bn" } : {}; // বাংলা: typed English letters become Bangla
+  const [tl, setTl] = React.useState("en"); // the typing language (not kept with the letter)
+  const bnk = k => tl === "bn" ? { onKeyDown: bnKeys(v[k], val => setV(o => ({ ...o, [k]: val }))), lang: "bn" } : {}; // বাংলা: typed English letters become Bangla
   const preview = async () => { setBusy("p"); try { const [c] = await drawLetterPad(L.conf, { ...v, no: edit || "", signer: v.blank ? null : signerById(v.signerId) }, { base: L.verifyBase, preview: true }); setPrev(c.toDataURL("image/jpeg", 0.85)); } finally { setBusy(""); } };
   const go = async how => {
     if (!v.blank && !v.subject.trim() && !v.body.trim() && !v.to.trim()) return toast("Write the letter, or tick Blank letter pad.");
@@ -48,16 +49,18 @@ export function LetterPadTool() {
     <div className="lp-grid">
       <div className="card stack12">
         <h4>{edit ? `Edit letter pad ${edit}` : "New letter pad"}</h4>
-        <div className="row6 od-wr"><span className="small">Language</span><nav className="pay-tabs lp-lang" aria-label="Letter language">{[["en", "English"], ["bn", "বাংলা"]].map(([k, l]) =>
-          <button key={k} type="button" className={v.lang === k ? "on" : ""} aria-pressed={v.lang === k} onClick={() => setV(o => ({ ...o, lang: k }))}>{l}</button>)}</nav></div>
-        {v.lang === "bn" && <p className="muted small">Type in English letters and they become Bangla as you type, as with Avro: "ami bangla likhi" = "আমি বাংলা লিখি". The words on the pad (সূত্র, তারিখ, বিষয়, বিনীত, name and designation) are in Bangla too.</p>}
+        {!v.blank && <div className="row6 od-wr"><span className="small">Typing</span><nav className="pay-tabs lp-lang" aria-label="Typing language">{[["en", "English"], ["bn", "বাংলা"]].map(([k, l]) =>
+          <button key={k} type="button" className={tl === k ? "on" : ""} aria-pressed={tl === k} onClick={() => setTl(k)}>{l}</button>)}</nav>
+          {tl === "bn" && <span className="muted small">English letters become Bangla as you type (Avro): "ami bangla likhi" = "আমি বাংলা লিখি"</span>}</div>}
         <label className="lp-chk"><input type="checkbox" checked={v.blank} onChange={set("blank")} /> Blank letter pad (only the pad, write by hand)</label>
         {!v.blank && <>
           <label className="f">Date<input type="date" value={v.date} onChange={set("date")} /></label>
           <label className="f">To<textarea rows={4} value={v.to} onChange={set("to")} {...bnk("to")} placeholder={"The High Commissioner\nBangladesh High Commission, ..."} /></label>
           <label className="f">Subject<input type="text" value={v.subject} onChange={set("subject")} {...bnk("subject")} /></label>
           <label className="f">Letter<textarea rows={12} value={v.body} onChange={set("body")} {...bnk("body")} placeholder={"Dear Sir,\n..."} /></label>
-          <label className="f">Signed by<select value={v.signerId} onChange={set("signerId")}><option value="">No signature block</option>{signers().map(x => <option key={x.id} value={x.id}>{`${x.name}${x.title ? ` · ${x.title}` : ""}`}</option>)}</select></label></>}
+          <div className="lp-signby"><label className="f grow">Signed by<select value={v.signerId} onChange={set("signerId")}><option value="">No signature block</option>{signers().map(x => <option key={x.id} value={x.id}>{`${x.name}${x.title ? ` · ${x.title}` : ""}`}</option>)}</select></label>
+            {v.signerId && <nav className="pay-tabs lp-lang" aria-label="Signature language">{[["en", "English"], ["bn", "বাংলা"]].map(([k, l]) =>
+              <button key={k} type="button" className={v.lang === k ? "on" : ""} aria-pressed={v.lang === k} onClick={() => setV(o => ({ ...o, lang: k }))}>{l}</button>)}</nav>}</div></>}
         <div className="row6 od-wr">
           <button className="btn" disabled={!!busy} onClick={preview}><LuEye /> Preview</button>
           <button className="btn pri" disabled={!!busy} onClick={() => go("print")}><LuPrinter /> {busy === "print" ? "Making…" : "Print"}</button>

@@ -2177,3 +2177,4 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media (max-width:900px){.lp-grid{grid-template-columns:1fr}}
 .lp-signer{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line,#e5e8eb)}.lp-signer img{height:40px;width:auto;max-width:140px;object-fit:contain;background:#fff;border-radius:4px}
 .lp-lang{margin:0}.lp-lang button{padding:5px 14px}
+.lp-signby{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.lp-signby .f{min-width:240px}

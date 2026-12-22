@@ -65,10 +65,12 @@ export async function drawLetterPad(c, letter = {}, { base = "", preview = false
   };
   let { g, y } = page();
   const W = PW - 2 * M, LH = 46, BOTTOM = PH - 140;
-  const bn = letter.lang === "bn", T = bn ? { ref: "সূত্র:", date: "তারিখ:", subject: "বিষয়:", regards: "বিনীত,", mobile: "মোবাইল:", email: "ই-মেইল:" } : { ref: "Ref:", date: "Date:", subject: "Subject:", regards: "With Best Regards,", mobile: "Mobile:", email: "E-mail:" };
-  const refDate = (gg, yy) => { gg.fillStyle = "#111"; gg.font = `700 28px ${bn ? BODY : EN}`; gg.textAlign = "left"; gg.fillText(T.ref, 112, yy); gg.fillText(T.date, 1184, yy);
+  // Ref and Date are the pad's own words (English); the signature block is in the language chosen for it (letter.lang); "Subject" follows the subject's own language
+  const bn = letter.lang === "bn", T = bn ? { regards: "বিনীত,", mobile: "মোবাইল:", email: "ই-মেইল:" } : { regards: "With Best Regards,", mobile: "Mobile:", email: "E-mail:" };
+  Object.assign(T, { ref: "Ref:", date: "Date:", subject: /[\u0980-\u09FF]/.test(letter.subject || "") ? "বিষয়:" : "Subject:" });
+  const refDate = (gg, yy) => { gg.fillStyle = "#111"; gg.font = `700 28px ${EN}`; gg.textAlign = "left"; gg.fillText(T.ref, 112, yy); gg.fillText(T.date, 1184, yy);
     gg.font = `500 28px ${BODY}`;
-    if (letter.date && !letter.blank) { const d = new Date(letter.date + "T12:00:00Z"), ds = `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`; gg.font = `700 28px ${bn ? BODY : EN}`; const lw = gg.measureText(T.date + "  ").width; gg.font = `500 28px ${BODY}`; gg.fillText(bn ? bnDigits(ds) : ds, 1184 + lw + 6, yy); } };
+    if (letter.date && !letter.blank) { const d = new Date(letter.date + "T12:00:00Z"), ds = `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`; gg.font = `700 28px ${EN}`; const lw = gg.measureText(T.date + "  ").width; gg.font = `500 28px ${BODY}`; gg.fillText(ds, 1184 + lw + 6, yy); } };
   refDate(g, y); y += LH * 1.7;
   if (letter.blank) return pages;
   const lines = (text, font) => { g.font = font; return wrap(g, text, W); };
