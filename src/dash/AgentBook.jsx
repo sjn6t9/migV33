@@ -44,7 +44,8 @@ export function bookRows(a) {
     const w = (S.workers || []).find(x => x.id === c.workerId), d = c.created.slice(0, 10);
     const facts = ` · Applicant: ${w?.name || "—"} · Passport no: ${String(w?.passport || c.passport || "—").toUpperCase()} · Country: ${c.country || "—"}`;
     const rq = (amount, rate, qty) => ({ rate: rate || amount, qty: qty || 1 }), rt = (amount, rate, qty) => `${amt(rate || amount)}X${qty || 1}`;
-    if (c.fee > 0) rows.push({ id: `${c.id}f`, cl: { cid: c.id, part: "f" }, date: d, at: c.created, details: `BMET clearance processing${facts}`, rate: rt(c.fee, c.feeRate, c.feeQty), rq: rq(c.fee, c.feeRate, c.feeQty), debit: c.fee, credit: 0 });
+    const cd0 = String(c.card?.sentAt || c.created).slice(0, 10);
+    if (c.fee > 0 && (!c.feeAtCard || c.card)) rows.push({ id: `${c.id}f`, cl: { cid: c.id, part: "f" }, date: c.feeAtCard ? cd0 : d, at: c.feeAtCard ? c.card.sentAt : c.created, /* a fee given with the file is owed once its card is sent */ details: `BMET clearance processing${facts}`, rate: rt(c.fee, c.feeRate, c.feeQty), rq: rq(c.fee, c.feeRate, c.feeQty), debit: c.fee, credit: 0 });
     if (c.due > 0) rows.push({ id: `${c.id}d`, cl: { cid: c.id, part: "d" }, date: d, at: c.created, details: `Previous due${facts}`, rate: rt(c.due, c.dueRate, c.dueQty), rq: rq(c.due, c.dueRate, c.dueQty), debit: c.due, credit: 0 });
     // the clearance card fee and Others fee given with Send Card (registered agents get them as ledger charges on the server)
     const cd = String(c.card?.sentAt || c.created).slice(0, 10), ca = c.card?.sentAt || c.created;

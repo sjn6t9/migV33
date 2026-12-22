@@ -1044,7 +1044,8 @@ A["admin.clearance"] = async (d, u) => {
   // a RAIMS IC number given with the file becomes its reference number; one IC covers every worker of that RAIMS application, so files can share it
   const icRef = c.icNo.replace(/\s+/g, "").toUpperCase();
   db.clearances.push(c); c.ref = /^IC[-A-Z0-9/]{3,39}$/.test(icRef) ? icRef : ecRef(c);
-  if (ag && fee > 0) db.ledger.push(clCharge(ag.id, c, "BMET clearance processing", fee));
+  // the processing fee goes to the agent's account when the card is sent (Send Card), not when the file is made; a previous due is owed already
+  if (fee > 0) c.feeAtCard = true;
   if (ag && due > 0) db.ledger.push(clCharge(ag.id, c, "Previous due", due));
   if (ag) notify(ag.id, `The agency created a BMET clearance file for ${w.name} (${d.country})${due > 0 ? `; previous due ${bdt(due)} added to your account` : ""}.`);
   return { msg: "Clearance application created." };
@@ -2506,6 +2507,7 @@ A["admin.card"] = async ({ id: cid, file, fee, other }, u) => {
   const isCand = !c.agentId;
   c.card = { ...ref, fee: f, ...(oth ? { other: oth } : {}), feeNote: isCand && f > 0 ? (c.card?.feePaid ? "paid" : "pay at the office") : "", sentAt: now(), feePaid: c.card?.feePaid || c.payment?.status === "paid" || false };
   const name = c.workerId ? worker(c.workerId)?.name : c.fullName;
+  if (c.feeAtCard && !c.feeCharged && c.fee > 0) { if (c.agentId) db.ledger.push(clCharge(c.agentId, c, "BMET clearance processing", c.fee)); c.feeCharged = now(); } // the processing fee, now that the card is sent
   if (charge && c.agentId) db.ledger.push(clCharge(c.agentId, c, "BMET clearance card fee", f));
   if (oAmt > 0 && c.agentId) db.ledger.push(clCharge(c.agentId, c, oth.label, oAmt));
   notify(owner, `${replacing ? "Updated clearance card" : "Clearance card"} for ${name} is ready. Download it from your portal${charge ? `. Card fee: ${bdt(f)}` : ""}${oAmt > 0 ? `. ${oth.label}: ${bdt(oAmt)}` : ""}.`);
@@ -5501,7 +5503,7 @@ function linkBookAgent(b, x) {
   for (const w of db.workers) if (!w.agentId && bookKey(w.agentName) === k) { w.agentId = x.id; delete w.agentName; n.workers++; }
   for (const c of db.clearances) if (!c.agentId && !c.candidateId && bookKey(c.agentName) === k) {
     c.agentId = x.id; delete c.agentName; n.files++; const w = worker(c.workerId), nm = w?.name || "";
-    if (c.fee > 0) db.ledger.push(clCharge(x.id, c, "BMET clearance processing", c.fee, c.created || today));
+    if (c.fee > 0 && (!c.feeAtCard || c.feeCharged)) db.ledger.push(clCharge(x.id, c, "BMET clearance processing", c.fee, (c.feeAtCard ? c.card?.sentAt : c.created) || today));
     if (c.due > 0) db.ledger.push(clCharge(x.id, c, "Previous due", c.due, c.created || today));
     if (c.card?.fee > 0) db.ledger.push(clCharge(x.id, c, "BMET clearance card fee", c.card.fee, c.card.sentAt || today));
     if (c.card?.other?.amount > 0) db.ledger.push(clCharge(x.id, c, c.card.other.label || "Stamp fee", c.card.other.amount, c.card.sentAt || today));
