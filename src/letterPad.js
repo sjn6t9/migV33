@@ -40,10 +40,10 @@ export async function drawLetterPad(c, letter = {}, { base = "", preview = false
   const page = () => {
     const cv = document.createElement("canvas"); cv.width = PW; cv.height = PH; const g = cv.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, PW, PH);
-    if (logo && c.mark > 0) { const w = 485 * 1.15, h = w * logo.height / logo.width; g.globalAlpha = Math.min(0.3, c.mark / 100); g.drawImage(logo, (PW - w) / 2, 1230 - h / 2, w, h); g.globalAlpha = 1; }
+    if (logo && c.mark > 0) { const w = 1000, h = w * logo.height / logo.width; g.globalAlpha = Math.min(0.3, c.mark / 100); g.drawImage(logo, (PW - w) / 2, 1230 - h / 2, w, h); g.globalAlpha = 1; }
     g.fillStyle = c.color1; g.fillRect(0, 0, PW, 22); g.fillStyle = c.color2; g.fillRect(0, 23, PW, 4);
     g.fillStyle = c.color2; g.fillRect(0, 2306, PW, 3); g.fillStyle = c.color1; g.fillRect(0, 2312, PW, PH - 2312);
-    if (logo) { const bw = 186, bh = 140, sc = Math.min(bw / logo.width, bh / logo.height), w = logo.width * sc, h = logo.height * sc; g.drawImage(logo, 196 + (bw - w) / 2, 74 + (bh - h) / 2, w, h); }
+    if (logo) { const bw = 300, bh = 200, sc = Math.min(bw / logo.width, bh / logo.height), w = logo.width * sc, h = logo.height * sc; g.drawImage(logo, 120 + (bw - w) / 2, 48 + (bh - h) / 2, w, h); } // the logo as large as fits beside the names
     const qx = 1366, qs = 160; drawQR(g, lpQrText(c, letter.no, base), qx - 6, 59, qs + 12, "#111");
     const no = letter.no || (preview ? "LP000000000" : "");
     g.textAlign = "center"; g.fillStyle = "#222"; fit(g, no, EN, 21, 190, "800"); g.fillText(no, qx + qs / 2, 250);
