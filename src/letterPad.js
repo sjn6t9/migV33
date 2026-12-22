@@ -16,18 +16,26 @@ async function fontsReady() {
 export const lpQrText = (c, no, base) => c.qr === "site" || !no ? `https://${String(c.site || "").replace(/^https?:\/\//, "")}` : `${String(base || "").replace(/\/$/, "")}/lp/${encodeURIComponent(no)}`;
 
 function fit(g, text, font, size, max, weight = "") { let s = size; do { g.font = `${weight} ${s}px ${font}`.trim(); if (g.measureText(text).width <= max) break; s -= 1; } while (s > 12); return s; }
-function wrap(g, text, max) {
+function wrap(g, text, max) { // lines; a line that ends a paragraph is marked, it is not stretched when the text is justified
   const out = [];
   for (const para of String(text || "").split(/\r?\n/)) {
-    if (!para.trim()) { out.push(""); continue; }
+    if (!para.trim()) { out.push(Object.assign(new String(""), { end: true })); continue; }
     let line = "";
     for (const w of para.split(/(\s+)/)) {
       const t = line + w;
-      if (g.measureText(t.trimEnd()).width > max && line.trim()) { out.push(line.trimEnd()); line = w.trimStart(); } else line = t;
+      if (g.measureText(t.trimEnd()).width > max && line.trim()) { out.push(new String(line.trimEnd())); line = w.trimStart(); } else line = t;
     }
-    out.push(line.trimEnd());
+    out.push(Object.assign(new String(line.trimEnd()), { end: true }));
   }
   return out;
+}
+/** a line spread from the left margin to the right one (the spaces between words grow) */
+function justify(g, line, x, y, w) {
+  const words = String(line).split(/\s+/).filter(Boolean);
+  if (words.length < 2) return g.fillText(String(line), x, y);
+  const used = words.reduce((a, t) => a + g.measureText(t).width, 0), gap = (w - used) / (words.length - 1);
+  if (gap > g.measureText(" ").width * 4) return g.fillText(String(line), x, y); // too few words to spread well
+  let cx = x; for (const t of words) { g.fillText(t, cx, y); cx += g.measureText(t).width + gap; }
 }
 
 /** draw the pad (and the letter on it); returns the A4 pages as canvases */
@@ -74,10 +82,11 @@ export async function drawLetterPad(c, letter = {}, { base = "", preview = false
   refDate(g, y); y += LH * 1.7;
   if (letter.blank) return pages;
   const lines = (text, font) => { g.font = font; return wrap(g, text, W); };
-  const put = (ls, font, gap = 0) => { for (const l of ls) { if (y > BOTTOM) { ({ g, y } = page()); y += LH * 0.6; } g.font = font; g.fillStyle = "#111"; g.fillText(l, M, y); y += LH; } y += gap; };
+  const put = (ls, font, gap = 0, just = false) => { for (const l of ls) { if (y > BOTTOM) { ({ g, y } = page()); y += LH * 0.6; } g.font = font; g.fillStyle = "#111";
+    if (just && !l.end) justify(g, l, M, y, W); else g.fillText(String(l), M, y); y += LH; } y += gap; };
   if (letter.to) put(lines(letter.to, `400 30px ${BODY}`), `400 30px ${BODY}`, LH * 0.6);
   if (letter.subject) { const f = `700 31px ${BODY}`; const ls = lines(`${T.subject} ${letter.subject}`, f); put(ls, f, LH * 0.6); }
-  if (letter.body) put(lines(letter.body, `400 30px ${BODY}`), `400 30px ${BODY}`);
+  if (letter.body) put(lines(letter.body, `400 30px ${BODY}`), `400 30px ${BODY}`, 0, true); // the letter is justified: even on the left and the right
   // the signature block right after the letter: "With Best Regards," the signature, then the name and contacts
   const sg = letter.signer;
   if (sg) {
