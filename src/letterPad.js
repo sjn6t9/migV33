@@ -34,43 +34,43 @@ export async function drawLetterPad(c, letter = {}, { base = "", preview = false
   await fontsReady();
   const logo = await loadImg(c.logo?.data || "/brand/logo-w640.webp?v=2");
   const pages = [];
+  // the layout of the office's letter pad design (measured on the AL-HAQQ pad, A4 at 200 dpi): colour bands at the top and the bottom,
+  // logo left, names in the middle with the licence in a pill, QR code with the pad number right, contacts and address across, two lines, Ref / Date
+  const SERIF = "Georgia, 'Times New Roman', 'Noto Serif', serif";
   const page = () => {
     const cv = document.createElement("canvas"); cv.width = PW; cv.height = PH; const g = cv.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, PW, PH);
-    // watermark: the logo in the middle of the page
-    if (logo && c.mark > 0) { const w = 980, h = w * logo.height / logo.width; g.globalAlpha = Math.min(0.3, c.mark / 100); g.drawImage(logo, (PW - w) / 2, (PH - h) / 2 + 60, w, h); g.globalAlpha = 1; }
-    // header: logo left, QR right, names in the middle
-    const top = 70, hh = 300, qr = 205, qx = PW - M - qr;
-    if (logo) { const lh = 190, lw = Math.min(300, lh * logo.width / logo.height); g.drawImage(logo, M, top + 30, lw, lw * logo.height / logo.width); }
-    drawQR(g, lpQrText(c, letter.no, base), qx, top + 18, qr, "#111");
-    g.textAlign = "center"; g.fillStyle = "#222"; g.font = `600 22px ${EN}`; g.fillText("Letter Pad No.", qx + qr / 2, top + qr + 44);
-    g.fillStyle = c.color2; fit(g, letter.no || (preview ? "XX-LP-000000-XXXX" : ""), EN, 25, qr + 50, "800"); g.fillText(letter.no || (preview ? "XX-LP-000000-XXXX" : ""), qx + qr / 2, top + qr + 76);
-    const cx = PW / 2, mw = PW - 2 * (M + 330);
-    g.fillStyle = c.color1; fit(g, c.nameEn, EN, 58, mw, "800"); g.fillText(c.nameEn, cx, top + 78);
-    g.fillStyle = c.color2; fit(g, c.nameBn, BN, 44, mw, "700"); g.fillText(c.nameBn, cx, top + 136);
-    g.fillStyle = "#222"; fit(g, c.licence, EN, 27, mw, "700"); g.fillText(c.licence, cx, top + 184);
+    if (logo && c.mark > 0) { const w = 485 * 1.15, h = w * logo.height / logo.width; g.globalAlpha = Math.min(0.3, c.mark / 100); g.drawImage(logo, (PW - w) / 2, 1230 - h / 2, w, h); g.globalAlpha = 1; }
+    g.fillStyle = c.color1; g.fillRect(0, 0, PW, 22); g.fillStyle = c.color2; g.fillRect(0, 23, PW, 4);
+    g.fillStyle = c.color2; g.fillRect(0, 2306, PW, 3); g.fillStyle = c.color1; g.fillRect(0, 2312, PW, PH - 2312);
+    if (logo) { const bw = 186, bh = 140, sc = Math.min(bw / logo.width, bh / logo.height), w = logo.width * sc, h = logo.height * sc; g.drawImage(logo, 196 + (bw - w) / 2, 74 + (bh - h) / 2, w, h); }
+    const qx = 1366, qs = 160; drawQR(g, lpQrText(c, letter.no, base), qx - 6, 59, qs + 12, "#111");
+    const no = letter.no || (preview ? "LP000000000" : "");
+    g.textAlign = "center"; g.fillStyle = "#222"; fit(g, no, EN, 21, 190, "800"); g.fillText(no, qx + qs / 2, 250);
+    const cx = PW / 2;
+    g.fillStyle = c.color1; fit(g, c.nameEn, SERIF, 72, 760, "700"); g.fillText(c.nameEn, cx, 135);
+    g.fillStyle = "#1d1d1f"; fit(g, c.nameBn, BN, 48, 640, "700"); g.fillText(c.nameBn, cx, 186);
+    // the licence line in a pill
+    fit(g, c.licence, EN, 22, 700, "700"); const tw = g.measureText(c.licence).width, pw = Math.max(606, tw + 56), px = cx - pw / 2;
+    g.fillStyle = c.color2; g.beginPath(); if (g.roundRect) g.roundRect(px, 210, pw, 43, 21.5); else g.rect(px, 210, pw, 43); g.fill();
+    g.fillStyle = "#fff"; g.fillText(c.licence, cx, 239);
     const contact = [c.phone && `Mobile: ${c.phone}`, c.email && `Email: ${c.email}`, c.site && `Web: ${c.site}`].filter(Boolean).join("   |   ");
-    g.fillStyle = "#333"; fit(g, contact, EN, 25, mw + 120, "500"); g.fillText(contact, cx, top + 228);
-    fit(g, c.address, BODY, 25, mw + 120, "400"); g.fillText(c.address, cx, top + 266);
-    // lines under the header, and the footer
-    const ly = top + hh + 20; g.fillStyle = c.color1; g.fillRect(M, ly, PW - 2 * M, 7); g.fillStyle = c.color2; g.fillRect(M, ly + 11, PW - 2 * M, 3);
-    g.fillStyle = c.color2; g.fillRect(M, PH - 130, PW - 2 * M, 3); g.fillStyle = c.color1; g.fillRect(M, PH - 123, PW - 2 * M, 7);
-    g.fillStyle = "#555"; g.font = `500 22px ${BODY}`;
-    const foot = c.footer || [c.site, c.email].filter(Boolean).join("  •  ");
-    g.fillText(foot, cx, PH - 80);
+    g.fillStyle = "#1d1d1f"; fit(g, contact, EN, 27, PW - 240, "600"); g.fillText(contact, cx, 300);
+    g.fillStyle = "#444"; fit(g, c.address, BODY, 24, PW - 240, "400"); if (c.address) g.fillText(c.address, cx, 334);
+    g.fillStyle = c.color1; g.fillRect(110, 355, 1434, 5); g.fillStyle = c.color2; g.fillRect(110, 366, 1434, 2);
     g.textAlign = "left";
-    pages.push(cv); return { g, y: ly + 70 };
+    pages.push(cv); return { g, y: 418 };
   };
   let { g, y } = page();
+  const W = PW - 2 * M, LH = 46, BOTTOM = PH - 140;
+  const refDate = (gg, yy) => { gg.fillStyle = "#111"; gg.font = `700 28px ${EN}`; gg.textAlign = "left"; gg.fillText("Ref:", 112, yy); gg.fillText("Date:", 1184, yy);
+    gg.font = `500 28px ${BODY}`; const rw = gg.measureText("Ref:  ").width;
+    if (letter.ref) gg.fillText(letter.ref, 112 + rw + 6, yy);
+    if (letter.date && !letter.blank) { const d = new Date(letter.date + "T12:00:00Z"); gg.fillText(`${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`, 1184 + gg.measureText("Date:  ").width + 6, yy); } };
+  refDate(g, y); y += LH * 1.7;
   if (letter.blank) return pages;
-  const W = PW - 2 * M, LH = 46, BOTTOM = PH - 180;
-  // Ref and date
-  g.fillStyle = "#111"; g.font = `500 30px ${BODY}`;
-  if (letter.ref) g.fillText(`Ref: ${letter.ref}`, M, y);
-  if (letter.date) { const d = new Date(letter.date + "T12:00:00Z"), t = `Date: ${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`; g.textAlign = "right"; g.fillText(t, PW - M, y); g.textAlign = "left"; }
-  if (letter.ref || letter.date) y += LH * 1.6;
   const lines = (text, font) => { g.font = font; return wrap(g, text, W); };
-  const put = (ls, font, gap = 0) => { for (const l of ls) { if (y > BOTTOM) { ({ g, y } = page()); } g.font = font; g.fillStyle = "#111"; g.fillText(l, M, y); y += LH; } y += gap; };
+  const put = (ls, font, gap = 0) => { for (const l of ls) { if (y > BOTTOM) { ({ g, y } = page()); y += LH * 0.6; } g.font = font; g.fillStyle = "#111"; g.fillText(l, M, y); y += LH; } y += gap; };
   if (letter.to) put(lines(letter.to, `400 30px ${BODY}`), `400 30px ${BODY}`, LH * 0.6);
   if (letter.subject) { const f = `700 31px ${BODY}`; const ls = lines(`Subject: ${letter.subject}`, f); put(ls, f, LH * 0.6); }
   if (letter.body) put(lines(letter.body, `400 30px ${BODY}`), `400 30px ${BODY}`);

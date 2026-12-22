@@ -617,7 +617,7 @@ A["track.lookup"] = async (d0, u, ctx) => { const { passport, phone } = d0; awai
 /* ---- Office documents › Letter Pad: the office's letter pad (its look can be changed), each printed pad with its own number to verify ---- */
 const lpDb = () => db.letterpad || (db.letterpad = { conf: {}, list: [], seq: {} });
 const LP_DEF = () => ({ nameEn: OWN_BRAND.name, nameBn: "মাম এন্ড মাম ওভারসীজ লিমিটেড", licence: `Government Licensed Recruiting Agency - ${OWN_BRAND.licence.replace(/\s+/g, "")}`,
-  phone: db.settings?.phone || "", email: db.settings?.email || OWN_BRAND.email, site: OWN_BRAND.site, address: db.settings?.address || "", qr: "verify", prefix: "MAM-LP",
+  phone: db.settings?.phone || "", email: db.settings?.email || OWN_BRAND.email, site: OWN_BRAND.site, address: db.settings?.address || "", qr: "verify", prefix: `LP${OWN_BRAND.licence.replace(/\D/g, "")}`,
   color1: "#0b6b3a", color2: "#c8102e", mark: 8, footer: "" });
 function lpView() { const L = lpDb(), c = { ...LP_DEF(), ...L.conf }; return { conf: { ...c, logo: fileRef(c.logo) }, verifyBase: OWN_BRAND.verify, list: L.list.slice(0, 400) }; }
 A["letterpad"] = async (d, u) => {
@@ -635,9 +635,9 @@ A["letterpad"] = async (d, u) => {
     save(); return { ok: true };
   }
   if (d.op === "issue") { // a new number for a pad about to be printed
-    const c = { ...LP_DEF(), ...L.conf }, yy = new Date(Date.now() + 6 * 3600e3).getUTCFullYear() % 100, k = String(yy);
-    L.seq[k] = (L.seq[k] || 0) + 1;
-    const no = `${c.prefix}-${k}${String(L.seq[k]).padStart(4, "0")}-${crypto.randomBytes(3).toString("base64").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 4).padEnd(4, "X")}`;
+    const c = { ...LP_DEF(), ...L.conf }; // the number as on the office pads: LP + licence no. + a running number (LP121700001)
+    L.seq.all = (L.seq.all || 0) + 1; let no = `${c.prefix}${String(L.seq.all).padStart(5, "0")}`;
+    while (L.list.some(y => y.no === no)) { L.seq.all++; no = `${c.prefix}${String(L.seq.all).padStart(5, "0")}`; }
     const x = { no, at: now(), by: u.name, byId: u.id, date: okDay(d.date) ? d.date : new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10),
       ref: str(d.ref, 80), to: str(d.to, 600), subject: str(d.subject, 240), body: str(d.body, 12000), blank: !!d.blank };
     L.list.unshift(x); if (L.list.length > 5000) L.list.length = 5000; save(); return { ok: true, no };

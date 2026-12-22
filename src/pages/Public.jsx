@@ -479,7 +479,7 @@ function VerifyLetterPad({ no: no0 = "" }) {
   React.useEffect(() => { if (no0) check(no0); }, [no0]);
   return <form className="card verify-box" onSubmit={e => { e.preventDefault(); check(no); }} noValidate>
     <div className="vb-text"><h2><LuShieldCheck /> Verify a letter pad</h2><p className="muted">Enter the letter pad number printed under the QR code, or scan the QR code.</p></div>
-    <div className="vb-form tv-doc"><input type="text" value={no} onChange={e => setNo(e.target.value.toUpperCase())} placeholder="Letter pad No., e.g. MAM-LP-260001-AB12" aria-label="Letter pad number" autoComplete="off" maxLength={40} />
+    <div className="vb-form tv-doc"><input type="text" value={no} onChange={e => setNo(e.target.value.toUpperCase())} placeholder="Letter pad No., e.g. LP121700001" aria-label="Letter pad number" autoComplete="off" maxLength={40} />
       <button className="btn pri" type="submit" disabled={busy}><LuSearch /> Verify</button></div>
     <LpResult r={r} />
   </form>;

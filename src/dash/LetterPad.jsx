@@ -92,9 +92,8 @@ function PadSettings({ onDone }) {
     <div className="fgrid">{F("nameEn", "Office name (English)")}{F("nameBn", "Office name (Bangla)")}</div>
     {F("licence", "Line under the name", "Government Licensed Recruiting Agency - RL1217")}
     <div className="fgrid">{F("phone", "Mobile number(s)")}{F("email", "Email")}</div>
-    <div className="fgrid">{F("site", "Website", "www.mamandmam.bd")}{F("prefix", "Letter pad number starts with", "MAM-LP")}</div>
+    <div className="fgrid">{F("site", "Website", "www.mamandmam.bd")}{F("prefix", "Letter pad number starts with", "LP1217")}</div>
     {F("address", "Address")}
-    {F("footer", "Footer line (empty: website and email)")}
     <div className="fgrid">
       <label className="f">QR code opens<select value={c.qr || "verify"} onChange={set("qr")}><option value="verify">The website's check page for this pad (www…/lp/number)</option><option value="site">The website only</option></select></label>
       <label className="f">{`Watermark (logo in the middle): ${c.mark ?? 8}%`}<input type="range" min="0" max="30" value={c.mark ?? 8} onChange={set("mark")} /></label></div>
