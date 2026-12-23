@@ -318,8 +318,8 @@ function payRoomOwners() {
 db.exec(`create table if not exists lb_day(day text, cat text, user text, score real default 0, primary key(day,cat,user));
 create table if not exists lb_paid(day text, cat text, ts int, primary key(day,cat));
 create table if not exists lb_award(id integer primary key, day text, cat text, rank int, user text, score real, coins int, ts int)`);
-const LB_CATS = { gift: 'Top 3 Gift Sender', lowcard: 'Top 3 Low Card Player', dice: 'Top 3 Dice Player', cricket: 'Top 3 Cricket Player', tp: 'Top 3 Teen Patti Player', royale: 'Top 3 Legendary Battle Player', active: 'Top 3 Active Player' };
-const LB_HOW = { gift: 'Coins spent on gifts today', lowcard: 'Coins won in Low Card today', dice: 'Coins won in Dice today', cricket: 'Coins won in Cricket today', tp: 'Coins won in Teen Patti today', royale: 'Coins won in Legendary Battle today', active: 'Online minutes + messages sent today' };
+const LB_CATS = { gift: 'Top 3 Gift Sender', lowcard: 'Top 3 Low Card Player', dice: 'Top 3 Dice Player', cricket: 'Top 3 Cricket Player', tp: 'Top 3 Teen Patti Player', ludo: 'Top 3 Ludo Player', giftrecv: 'Top 3 Gift Receiver', royale: 'Top 3 Legendary Battle Player', active: 'Top 3 Active Player' };
+const LB_HOW = { gift: 'Coins spent on gifts today', lowcard: 'Coins won in Low Card today', dice: 'Coins won in Dice today', cricket: 'Coins won in Cricket today', tp: 'Coins won in Teen Patti today', ludo: 'Coins won in Ludo today', giftrecv: 'Coins received in gifts today', royale: 'Coins won in Legendary Battle today', active: 'Online minutes + messages sent today' };
 const LB_PRIZE = [15000, 10000, 5000];
 let LBC = null;
 const lbCfg = () => LBC || (LBC = (() => { try { return JSON.parse(db.prepare("select v from kv where k='lb_cfg'").get()?.v || '{}'); } catch { return {}; } })());
@@ -331,9 +331,9 @@ function lbAdd(cat, user, n) {
   db.prepare('insert into lb_day(day,cat,user,score) values(?,?,?,?) on conflict(day,cat,user) do update set score=score+?').run(dayKey(), cat, user, n, n);
 }
 function lbFromTx(user, kind, title, amount) {
-  if (kind === 'gift' || kind === 'gs') { if (amount < 0 && /^Sent /.test(title)) lbAdd('gift', user, -amount); return; }
+  if (kind === 'gift' || kind === 'gs') { if (amount < 0 && /^Sent /.test(title)) lbAdd('gift', user, -amount); else if (amount > 0 && kind === 'gift' && / from /.test(title)) lbAdd('giftrecv', user, amount); return; }
   if (kind !== 'game' || !(amount > 0)) return;
-  const c = /^LowCard Bot: win/.test(title) ? 'lowcard' : /^Dice Bot: win/.test(title) ? 'dice' : /^Cricket Bot: payout/.test(title) ? 'cricket' : /^Teen Patti Gold: win/.test(title) ? 'tp' : /^Royale Battle: win/.test(title) ? 'royale' : '';
+  const c = /^LowCard Bot: win/.test(title) ? 'lowcard' : /^Dice Bot: win/.test(title) ? 'dice' : /^Cricket Bot: payout/.test(title) ? 'cricket' : /^Teen Patti Gold: win/.test(title) ? 'tp' : /^Ludo: win/.test(title) ? 'ludo' : /^Royale Battle: win/.test(title) ? 'royale' : '';
   if (c) lbAdd(c, user, amount);
 }
 const lbTop = (day, cat, n = 3) => db.prepare('select user,score from lb_day where day=? and cat=? order by score desc, user limit ?').all(day, cat, n + 20).filter(x => lbEligible(x.user)).slice(0, n);
@@ -407,6 +407,19 @@ app.put('/api/notif-prefs', auth, ok((q, r) => {
   const b = q.body || {}, m = notifMuted(q.user).filter(g => NGRP.includes(g));
   for (const g of NGRP) if (typeof b[g] === 'boolean') { const i = m.indexOf(g); if (!b[g] && i < 0) m.push(g); if (b[g] && i >= 0) m.splice(i, 1); }
   db.prepare('insert or replace into kv(k,v) values(?,?)').run('nmute:' + q.user, JSON.stringify(m)); r.json(Object.fromEntries(NGRP.map(g => [g, !m.includes(g)])));
+}));
+/* Chat frames (Bubble Magic): a cosmetic frame around a user's chat lines, picked in Settings and shown to everyone in the room. */
+const BFRAMES = ['glass', 'neon', 'gold', 'rose', 'mint', 'fire', 'aurora', 'royal'];
+let bfCache = { t: 0, m: {} };
+app.get('/api/bubbles', auth, ok((q, r) => {
+  if (Date.now() - bfCache.t > 15000) { const m = {}; for (const x of db.prepare("select k,v from kv where k like 'bf:%'").all()) if (BFRAMES.includes(x.v)) m[x.k.slice(3)] = x.v; bfCache = { t: Date.now(), m }; }
+  r.json({ frames: BFRAMES, all: bfCache.m, mine: bfCache.m[q.user] || '' });
+}));
+app.put('/api/bubble', auth, ok((q, r) => {
+  const k = String(q.body?.frame || '');
+  if (k && !BFRAMES.includes(k)) return bad(r, 'Unknown frame', 400);
+  if (k) db.prepare('insert or replace into kv(k,v) values(?,?)').run('bf:' + q.user, k); else db.prepare('delete from kv where k=?').run('bf:' + q.user);
+  bfCache.t = 0; r.json({ ok: true, mine: k });
 }));
 app.get('/api/rewards', auth, ok((q, r) => {
   const per = periodOf(String(q.query.p || 'daily')), me = q.user, today = periodOf('daily');
@@ -565,7 +578,7 @@ app.get('/api/feed', auth, ok((q, r) => {
     (select xp from users where name=p.user) xp, (select role from users where name=p.user) role,
     (select count(*) from reacts where post=p.id) reacts, (select kind from reacts where post=p.id and user=@me) mine,
     (select group_concat(kind) from (select kind from reacts where post=p.id group by kind order by count(*) desc limit 3)) rks,
-    (select count(*) from comments where post=p.id) comments
+    (select count(*) from comments where post=p.id) comments, (select id from polls where scope='post' and ref=cast(p.id as text)) poll
     from posts p where p.id not in (select post from post_hidden where user=@me) ${tag ? "and (p.text like '%#'||@tag||'%')" : ''}
     order by p.pinned desc, p.id desc limit 40`).all(tag ? { me: q.user, tag } : { me: q.user });
   r.json(withOrig(rows));
@@ -578,7 +591,7 @@ app.get('/api/users/:n/posts', auth, ok((q, r) => {
     (select xp from users where name=p.user) xp, (select role from users where name=p.user) role,
     (select count(*) from reacts where post=p.id) reacts, (select kind from reacts where post=p.id and user=@me) mine,
     (select group_concat(kind) from (select kind from reacts where post=p.id group by kind order by count(*) desc limit 3)) rks,
-    (select count(*) from comments where post=p.id) comments,
+    (select count(*) from comments where post=p.id) comments, (select id from polls where scope='post' and ref=cast(p.id as text)) poll,
     case when p.user=@u then '' else @u end sharedBy,
     coalesce((select ts from post_shares where post=p.id and user=@u), p.ts) at
     from posts p where (p.user=@u or p.id in (select post from post_shares ps where user=@u and not exists(select 1 from posts s where s.user=@u and s.orig=ps.post)))
@@ -638,8 +651,9 @@ app.post('/api/support', auth, ok((q, r) => {
 }));
 app.post('/api/posts', auth, ok((q, r) => {
   const text = String(q.body?.text || '').trim().slice(0, 500), image = imgUrl(q.body?.image) ? q.body.image : '';
-  const reelId = parseInt(q.body?.reel, 10) || 0;
-  if (!text && !image && !reelId) return bad(r, 'Write something or add a photo first');
+  const reelId = parseInt(q.body?.reel, 10) || 0, poll = q.body?.poll ? pollClean(q.body.poll.q, q.body.poll.opts) : null;
+  if (q.body?.poll && !poll) return bad(r, 'A poll needs a question and at least 2 different options');
+  if (!text && !image && !reelId && !poll) return bad(r, 'Write something or add a photo first');
   const reel = parseInt(q.body?.reel, 10) || 0;
   if (reel) {
     if (!db.prepare('select 1 from reels where id=?').get(reel)) return bad(r, 'Reel not found', 404);
@@ -648,6 +662,7 @@ app.post('/api/posts', auth, ok((q, r) => {
   }
   const bg = !image && /^g([1-9]|[12]\d|3[0-8])(\.[0-9a-f]{6})?$/i.test(String(q.body?.bg || '')) ? q.body.bg : '';   // coloured text-post style
   const pid = db.prepare('insert into posts(user,text,image,bg,ts) values(?,?,?,?,?)').run(q.user, text, image, bg, Date.now()).lastInsertRowid;
+  if (poll) pollMake('post', pid, q.user, poll);
   grantAct(q.user, 'post', pid); actAdd(q.user, 'post', 1); notifyMentions(text, q.user, 'in a post', 'post:' + pid); r.json({ ok: true });
 }));
 app.put('/api/posts/:id', auth, ok((q, r) => {
@@ -786,6 +801,27 @@ app.post('/api/admin/headline', auth, ok((q, r) => {
   for (const k of Object.keys(HL_DEF.show)) { const h = HEX(b.colors?.[k]); if (h) colors[k] = h; }
   db.prepare("insert or replace into kv(k,v) values('headline_cfg',?)").run(JSON.stringify({ show, custom, colors, ccolors }));
   alog(q.user, '-', 'headline', `${custom.length} custom`); r.json({ ok: true });
+}));
+/* Polls: a question with 2-8 options on a post, or in a room (/poll question | option | option). One vote per person; it can be changed. */
+db.exec(`create table if not exists polls(id integer primary key, scope text, ref text, q text, opts text, creator text, ts int);
+create table if not exists poll_votes(poll int, user text, opt int, ts int, primary key(poll,user))`);
+const pollClean = (qn, opts) => { const q = String(qn || '').trim().slice(0, 240), o = (Array.isArray(opts) ? opts : []).map(x => String(x || '').trim().slice(0, 80)).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 8); return q && o.length >= 2 ? { q, o } : null; };
+const pollMake = (scope, ref, user, p) => db.prepare('insert into polls(scope,ref,q,opts,creator,ts) values(?,?,?,?,?,?)').run(scope, String(ref), p.q, JSON.stringify(p.o), user, Date.now()).lastInsertRowid;
+const pollView = (id, me) => {
+  const p = db.prepare('select * from polls where id=?').get(id); if (!p) return null;
+  const cnt = db.prepare('select opt,count(*) n from poll_votes where poll=? group by opt').all(id), opts = JSON.parse(p.opts).map((t, i) => ({ t, n: cnt.find(c => c.opt === i)?.n || 0 }));
+  const mine = db.prepare('select opt from poll_votes where poll=? and user=?').get(id, me);
+  return { id: p.id, q: p.q, opts, total: opts.reduce((a, b) => a + b.n, 0), mine: mine ? mine.opt : -1, creator: p.creator };
+};
+app.get('/api/polls/:id', auth, ok((q, r) => { const v = pollView(+q.params.id, q.user); if (!v) return bad(r, 'Poll not found', 404); r.json(v); }));
+app.get('/api/polls/:id/votes', auth, ok((q, r) => {
+  const p = db.prepare('select opts from polls where id=?').get(+q.params.id); if (!p) return bad(r, 'Poll not found', 404);
+  r.json({ opts: JSON.parse(p.opts), votes: db.prepare('select user,opt from poll_votes where poll=? order by ts limit 400').all(+q.params.id).map(x => ({ ...x, role: roleOf(x.user) })) });
+}));
+app.post('/api/polls/:id/vote', auth, ok((q, r) => {
+  const id = +q.params.id, p = db.prepare('select opts from polls where id=?').get(id); if (!p) return bad(r, 'Poll not found', 404);
+  const opt = parseInt(q.body?.opt, 10); if (!(opt >= 0 && opt < JSON.parse(p.opts).length)) return bad(r, 'Pick one of the options');
+  db.prepare('insert or replace into poll_votes(poll,user,opt,ts) values(?,?,?,?)').run(id, q.user, opt, Date.now()); r.json(pollView(id, q.user));
 }));
 app.get('/api/rooms', auth, ok((q, r) => {
   const fav = new Set(db.prepare('select room from favs where user=?').all(q.user).map(x => x.room));
@@ -2912,6 +2948,12 @@ function command(ws, line) {
   const other = dm ? room.slice(3).split(':').find(x => x !== u) : null, tgt = a[0] ? a[0].replace(/^@/, '') : null;
   const online = () => [...new Set([...(members.get(room) || [])].map(w => w.user))].filter(n => n !== u);
   const speak = fn => { if (speakOk(ws)) fn(); };
+  if (c === 'poll') {
+    if (dm) return reply(ws, 'Polls are for chat rooms.');
+    const parts = line.replace(/^\/poll\s*/i, '').split('|'), p = pollClean(parts[0], parts.slice(1));
+    if (!p) return reply(ws, 'Usage: /poll question | option 1 | option 2 | …  (2 to 8 options)');
+    return speak(() => { const id = pollMake('room', room, u, p); say(room, u, '[poll:' + id + ']', 'poll'); });
+  }
   if (c === 'balance') return reply(ws, `Your balance: ${coins(u)} coins.`);
   if (c === 'packet' || c === 'luckypacket') return dropPacket(ws, +a[0], +a[1]);
   if (c === 'grab') return grabPacket(ws);
