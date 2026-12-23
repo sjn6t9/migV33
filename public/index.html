@@ -5811,6 +5811,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('.pollc[da
   if(e.target.closest('[data-pw]')){e.stopPropagation();try{const d=await api('GET',`/polls/${id}/votes`);d.votes.forEach(x=>ROLES[x.user]=x.role);sheetOpen(`<h2>Who voted</h2><section class="whol">${d.opts.map((t,i)=>{const l=d.votes.filter(x=>x.opt===i);return `<div class="mu" style="margin:10px 0 4px"><b>${esc(t)}</b> · ${l.length}</div>`+(l.map(x=>`<button class="wr" data-u="${esc(x.user)}">${av(x.user,34)}<span class="wt"><b style="color:${nc(x.user)}">${esc(x.user)}</b>${rt(x.role,x.user)}</span></button>`).join('')||'<small class="mu">No votes</small>')}).join('')}</section>`);$('sh').onclick=ev=>{const b=ev.target.closest('[data-u]');if(b){$('sheet').classList.remove('open');go('profile',b.dataset.u)}}}catch(er){fail(er)}}},true);
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&(n.matches?.('.pollc')||n.querySelector?.('.pollc:not([data-h])')))return void(window._phT||(window._phT=setTimeout(()=>{window._phT=0;pollHydrate()},60)))}).observe(document.body,{childList:true,subtree:true});
 (()=>{const st=document.createElement('style');st.id='pollcss';st.textContent=`
+#sheet.open{z-index:90}
 .pollc{margin:8px 12px 10px;padding:12px;border-radius:14px;background:var(--mxs,#f4f6fb);border:1px solid var(--mxln,#e1e5ee);color:var(--mxtx,#222);text-align:left}
 .pollb .pollc{margin:6px 0 4px;max-width:420px}
 .pollc>b{display:block;margin-bottom:8px;font-size:15px}
