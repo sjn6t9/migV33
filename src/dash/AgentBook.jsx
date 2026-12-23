@@ -52,6 +52,7 @@ export function bookRows(a) {
     if (c.card?.fee > 0 && !c.card.feeSkipped) rows.push({ id: `${c.id}c`, cl: { cid: c.id, part: "c" }, date: cd, at: ca, details: `BMET clearance card fee${facts}`, rate: rt(c.card.fee, c.card.feeRate, c.card.feeQty), rq: rq(c.card.fee, c.card.feeRate, c.card.feeQty), debit: c.card.fee, credit: 0 });
     if (c.card?.other?.amount > 0 && !c.card.feeSkipped) rows.push({ id: `${c.id}o`, cl: { cid: c.id, part: "o" }, date: cd, at: ca, details: `${c.card.other.label || "Stamp fee"}${facts}`, rate: rt(c.card.other.amount, c.card.other.rate, c.card.other.qty), rq: rq(c.card.other.amount, c.card.other.rate, c.card.other.qty), debit: c.card.other.amount, credit: 0 });
   }
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].cl) { const c = (S.clearances || []).find(x => x.id === rows[i].cl.cid); if (c?.off?.[rows[i].cl.part]) rows.splice(i, 1); } // deleted by the admin
   for (const e of a.entries || []) rows.push({ id: e.id, date: e.date, at: e.at, details: e.desc, ref: e.ref, rq: e.type === "charge" ? { rate: e.rate || e.amount, qty: e.qty || 1 } : null, rate: e.type === "charge" ? `${amt(e.rate || e.amount)}X${e.qty || 1}` : e.opening ? "ADVANCE" : agentWay(e.method || "Cash"), debit: e.type === "charge" ? e.amount : 0, credit: e.type === "payment" ? e.amount : 0, entry: e });
   for (const r of (S.mr?.receipts || []).filter(r => !r.agentId && key(r.payer?.agent) === k && !r.void))
     rows.push({ id: r.id, date: r.date, at: r.created, details: `Money receipt ${r.no}${r.payer?.name && key(r.payer.name) !== k ? ": " + r.payer.name : ""}${r.purpose ? ` · ${r.purpose}` : ""}`, ref: r.ref, rate: agentWay(r.method, r.channel), debit: 0, credit: r.amount, pending: r.status !== "approved", receipt: r });
@@ -135,13 +136,21 @@ export function AgentInfoModal({ k, id }) {
       <button className="btn" onClick={closeModal}>Close</button></div>
   </div>;
 }
+/* charge rows whose passport is charged more than once in the same account get r.dup = the passport (shown marked; the admin can delete one) */
+export function markDupPassports(rows) {
+  const pp = r => (/(?:Passport[\s\u00a0]no|PP[\s\u00a0]No)[\s\u00a0]*:[\s\u00a0]*([A-Z0-9]{6,})/i.exec(String(r.details || "")) || [])[1]?.toUpperCase();
+  const n = {}; for (const r of rows) { const p = r.debit > 0 && pp(r); if (p) n[p] = (n[p] || 0) + 1; }
+  return rows.map(r => { const p = r.debit > 0 && pp(r); return p && n[p] > 1 ? { ...r, dup: p } : r; });
+}
 function AgentDetail({ reg, book, AddForm, canLedger, canMr }) {
   const S = store.S, ui = store.ui;
   const name = reg ? reg.agent?.business || reg.name : book.name;
   const info = reg ? [reg.agent?.ownName && `Agency: ${reg.agent.ownName}`, reg.name, reg.agent?.phone || reg.phone, reg.email, reg.agent?.address].filter(Boolean) : [book.fullName, book.mobile, book.email, book.agency, book.address].filter(Boolean);
   const pps = agentPassports(reg ? { reg: { id: reg.id } } : { book });
   const bhcDate = pp => { const n = String(pp || "").replace(/\s+/g, "").toUpperCase(); let d = ""; for (const L of S.bhc?.letters || []) if (L.items.some(x => x.passport === n) && String(L.date) > d) d = L.date; return d; };
-  const rows = reg ? agentRows(S.ledger || [], reg.id) : bookRows(book);
+  const rows = markDupPassports(reg ? agentRows(S.ledger || [], reg.id) : bookRows(book));
+  const isAdmin = (S.users || []).find(x => x.id === S.session)?.role === "admin";
+  const delBtn = (msg, fn) => <button className="btn sm link danger" aria-label="Delete entry" onClick={() => confirmBox(msg, fn, "Delete")}><LuTrash2 /></button>;
   const back = () => { ui.agentView = null; commit(); };
   const mr = () => openModal("mrEntry", reg ? { agentId: reg.id } : { book: book.id });
   return <>
@@ -167,6 +176,7 @@ function AgentDetail({ reg, book, AddForm, canLedger, canMr }) {
         onRate={(store.S.users || []).find(x => x.id === store.S.session)?.role === "admin" ? (r, v) => (reg ? act("admin.ledgerEdit", { id: r.id, ...v })
           : r.cl ? act("admin.agentBook", { op: "clFeeEdit", ...r.cl, ...v }) : act("admin.agentBook", { op: "entryEdit", id: book.id, eid: r.id, ...v })) : undefined}
         actions={r => reg ? (canLedger && !r.src?.mr ? <button className="btn sm link danger" aria-label="Delete entry" onClick={() => confirmBox("Delete this entry from the account?", () => act("admin.ledgerDelete", { id: r.id }), "Delete")}><LuTrash2 /></button> : null)
+          : r.cl && r.dup && isAdmin ? delBtn(`Delete this entry from the account?\n${String(r.details).split(" · ")[0]} ${bdtFmt(r.debit)} · passport ${r.dup}`, () => act("admin.agentBook", { op: "clFeeDelete", ...r.cl }))
           : r.entry ? <button className="btn sm link danger" aria-label="Delete entry" onClick={() => confirmBox("Delete this entry from the account?", () => act("admin.agentBook", { op: "entryDelete", id: book.id, eid: r.entry.id }), "Delete")}><LuTrash2 /></button>
           : r.pending ? <span className="ec-badge pay-pending">Waiting for approval</span> : null} />
       {AddForm && (reg ? canLedger : true) && <AddForm sel={reg || book} book={!!book} title="Balance update" />}

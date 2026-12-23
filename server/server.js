@@ -5652,6 +5652,11 @@ async function agentBookOp(d, u) {
   }
   /* the admin changes rate × quantity of a charge on an agent written by name, like on a registered agent's account:
      an entry of the agent's own account, or a fee that comes from one of their clearance files */
+  if (d.op === "clFeeDelete") { // a clearance fee row of a list agent's statement (e.g. the same passport charged twice): taken off the statement
+    must(u.role === "admin", "Only the admin can delete from an agent's account.", 403);
+    const c = db.clearances.find(x => x.id === d.cid); must(c && !c.agentId, "Clearance file not found."); must(["f", "c", "o", "d"].includes(d.part), "Entry not found.");
+    c.off = { ...(c.off || {}), [d.part]: { at: now(), by: u.id } }; return { msg: "Entry deleted from the account." };
+  }
   if (d.op === "entryEdit" || d.op === "clFeeEdit") {
     must(u.role === "admin", "Only the admin can edit an agent's account.", 403);
     const qty = numv(d.qty, 1, 10000), rate = numv(d.rate, 0, 1e8), amount = Math.round(qty * rate * 100) / 100; must(amount >= 1 && amount <= 1e9, "Enter the rate and quantity.");
