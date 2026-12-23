@@ -3117,6 +3117,7 @@ html[data-acc][data-acc][data-acc]{--ac:var(--axc);--ac2:var(--axb);--ap-ac:var(
 html[data-acc][data-acc] body #hdr#hdr#hdr{background:linear-gradient(155deg,var(--axa),var(--axb))!important;padding:0!important;border:0!important;box-shadow:none!important}
 html[data-hd][data-hd][data-hd][data-hd] body #hdr#hdr#hdr#hdr #top#top#top#top{margin:calc(env(safe-area-inset-top,0px) + 10px) 10px 0!important;height:56px!important;padding:0 6px!important;gap:0!important;align-items:center!important;border-radius:32px!important;background:var(--mxs,#fff)!important;border:0!important;box-shadow:0 10px 28px rgba(10,15,50,.3)!important;overflow:visible!important;backdrop-filter:none!important}
 html[data-hd][data-hd][data-hd][data-hd] body #hdr#hdr#hdr#hdr #top#top#top#top>button{position:relative!important;flex:none!important;width:42px!important;height:42px!important;min-width:0!important;padding:0!important;border:0!important;border-radius:14px!important;background:none!important;box-shadow:none!important;color:var(--axm)!important;display:grid!important;place-items:center!important}
+html[data-hd][data-hd][data-hd][data-hd] body #hdr#hdr#hdr#hdr #top#top#top#top>button:focus,html[data-hd][data-hd][data-hd][data-hd] body #hdr#hdr#hdr#hdr #top#top#top#top>button:focus-visible,html[data-hd][data-hd][data-hd][data-hd] body #hdr#hdr#hdr#hdr #top#top#top#top>button:active{outline:0!important;box-shadow:none!important;border:0!important}
 html[data-hd][data-hd][data-hd][data-hd] body #hdr#hdr#hdr#hdr #top#top#top#top>button svg{width:23px!important;height:23px!important;stroke:currentColor!important;stroke-width:1.9!important;fill:none}
 html[data-hd][data-hd][data-hd][data-hd] body #hdr#hdr#hdr#hdr #top#top#top#top>button.on{color:var(--axd)!important;background:none!important}
 html[data-hd][data-hd][data-hd][data-hd] body #hdr#hdr#hdr#hdr #top#top#top#top>button.on::after{content:"";position:absolute;left:50%;bottom:0;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--axd)}
@@ -3160,7 +3161,7 @@ html[data-acc][data-acc][data-acc][data-acc] body #drawer#drawer #dn#dn#dn .dme.
 html[data-acc][data-acc][data-acc][data-acc] body #drawer#drawer #dn#dn#dn .dme.dm2 .d2b i{display:block;height:100%;width:max(var(--p),6%);border-radius:99px;background:linear-gradient(90deg,#f7c76b,#f08a2a)}
 /* desktop: the header colour also runs under the menu column, out to the left edge */
 @media (min-width:1000px){
-html[data-acc][data-acc] body.in #drawer::before{content:"";position:absolute;left:0;top:0;width:100%;height:108px;background:var(--axa);z-index:-1;pointer-events:none}
+html[data-acc][data-acc] body.in #drawer::before{content:"";position:absolute;left:0;top:0;width:100%;height:var(--hdh,108px);background:var(--axa);z-index:-1;pointer-events:none}
 html[data-acc][data-acc] body #hdr#hdr#hdr{background:linear-gradient(90deg,var(--axa),var(--axb))!important}}
 /* settings: colour picker */
 .mxac button.none{display:grid;place-items:center;background:var(--mxf,#e8e8ed);color:var(--mxmu,#6e6e73)}.mxac button.none svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
@@ -5847,7 +5848,7 @@ if(tok())connect();
 /* auto-hide bars on scroll (phones/tablets): down = hide, up = show */
 (()=>{const v=$('view');let last=0,lock=0;
   const set=on=>{if(document.body.classList.contains('hb')===on)return;document.body.classList.toggle('hb',on);lock=Date.now()+250;last=v.scrollTop};
-  const hd=$('hdr'),hh=()=>document.getElementById('app').style.setProperty('--hh',hd.offsetHeight+'px');hh();try{new ResizeObserver(hh).observe(hd)}catch{addEventListener('resize',hh)}
+  const hd=$('hdr'),hh=()=>{document.getElementById('app').style.setProperty('--hh',hd.offsetHeight+'px');document.documentElement.style.setProperty('--hdh',hd.offsetHeight+'px')};hh();try{new ResizeObserver(hh).observe(hd)}catch{addEventListener('resize',hh)}
   v.addEventListener('scroll',()=>{if(innerWidth>=1000){set(false);return}
     if(Date.now()<lock){last=v.scrollTop;return}
     const y=v.scrollTop,dy=y-last;
