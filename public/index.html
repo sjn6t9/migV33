@@ -3548,7 +3548,7 @@ function wLayout(){const d=wDock();if(EMB||innerWidth<1000||!me){d.style.display
   try{drawRcol()}catch{}wTabs()}
 function wTabs(){const t=$('rtabs');if(!t||EMB||innerWidth<1000)return;
   t.innerHTML=WINS.map(w=>{const x=w.r,vis=w.el&&w.el.classList.contains('vis');if(vis)return `<button class="rt on" data-wt="${esc(x)}" title="${esc(rtitle(x))}">${x.startsWith('dm:')?'':rbub(x)}${esc(rtitle(x))}</button>`;
-    return `<button class="rt mini${w.n?' has':''}" data-wt="${esc(x)}" title="${esc(rtitle(x))}" aria-label="${esc(rtitle(x))}${w.n?' — '+w.n+' new':''}">${x.startsWith('dm:')?'<span class="rf">'+av(rtitle(x),20)+'</span>':rbub(x)}${w.n?`<b class="ub">${w.n>9?'9+':w.n}</b>`:''}</button>`}).join('');
+    return `<button class="rt mini${w.n?' has':''}" data-wt="${esc(x)}" title="${esc(rtitle(x))}" aria-label="${esc(rtitle(x))}${w.n?' — '+w.n+' new':''}">${x.startsWith('dm:')?'<span class="rf">'+av(rtitle(x),20)+'</span>':rtile(x)}${w.n?`<b class="ub">${w.n>9?'9+':w.n}</b>`:''}</button>`}).join('');
   t.onclick=e=>{const b=e.target.closest('[data-wt]');if(b)openWin(b.dataset.wt)}}
 let WMODE=innerWidth>=1000?'d':'m';
 function wSwitch(){if(EMB||!me)return;const m=innerWidth>=1000?'d':'m';if(m===WMODE)return;WMODE=m;
