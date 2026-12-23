@@ -258,7 +258,7 @@ const auth = (q, r, next) => {
   if (u.banned) return bad(r, 'Your account has been banned.' + (u.ban_reason ? ' Reason: ' + u.ban_reason : ''), 403);
   q.user = u.name; trackIp(u.name, cip(q), q.headers['user-agent'], 'api'); next();
 };
-const addTx = (user, kind, title, amount) => { const x = db.prepare('insert into txs(user,kind,title,amount,ts) values(?,?,?,?,?)').run(user, kind, title, amount, Date.now()); try { lbFromTx(user, kind, title, amount); } catch (e) { console.log('[lb]', e.message); } return x; };
+const addTx = (user, kind, title, amount) => { const x = db.prepare('insert into txs(user,kind,title,amount,ts) values(?,?,?,?,?)').run(user, kind, title, amount, Date.now()); try { lbFromTx(user, kind, title, amount); } catch (e) { console.log('[lb]', e.message); } try { actFromTx(user, kind, title, amount); } catch (e) { console.log('[act]', e.message); } return x; };
 const roleOf = n => db.prepare('select role from users where name=?').get(n)?.role || 'user';
 // ---- Levels: STEPS[L-1] = XP needed to go from level L to L+1. Past level 27 the cost grows by 392.5 per level. ----
 const MAXLV = 1000;
@@ -353,19 +353,81 @@ function lbPay() {
       });
     }
   }
-  db.prepare('delete from lb_day where day<?').run(dayKey(Date.now() - 5 * DAYMS));
+  db.prepare('delete from lb_day where day<?').run(dayKey(Date.now() - 40 * DAYMS)); db.prepare('delete from act_day where day<?').run(dayKey(Date.now() - 40 * DAYMS));
 }
 setInterval(() => { try { lbPay(); payRoomOwners(); } catch (e) { console.error('[daily]', e); } }, 30e3).unref();
+
+/* ---------- period helpers (Bangladesh midnight): daily / weekly (Mon–Sun) / monthly ---------- */
+function periodOf(p) {
+  const now = Date.now(), today = dayKey(now);
+  if (p === 'weekly') { const dow = (new Date(now + TZOFF).getUTCDay() + 6) % 7; return { p, from: dayKey(now - dow * DAYMS), to: today, endsAt: nextMidnight(now) + (6 - dow) * DAYMS }; }
+  if (p === 'monthly') { const d = new Date(now + TZOFF); return { p, from: today.slice(0, 8) + '01', to: today, endsAt: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - TZOFF }; }
+  return { p: 'daily', from: today, to: today, endsAt: nextMidnight(now) };
+}
+const lbTopRange = (from, to, cat, n = 10) => db.prepare('select user,sum(score) score from lb_day where day>=? and day<=? and cat=? group by user order by score desc, user limit ?').all(from, to, cat, n + 20).filter(x => lbEligible(x.user)).slice(0, n);
+/* ---------- activity points (Rewards page): everything a member does in a day earns points, with a daily cap per activity ---------- */
+db.exec('create table if not exists act_day(day text, user text, kind text, n real default 0, primary key(day,user,kind))');
+const RW_ACT = {   // kind: [label, points per unit, daily cap in points (0 = none), unit shown]
+  open: ['Opened the app', 5, 5], online: ['Time online', 1, 60, 'min'], msg: ['Messages', 1, 50], game: ['Games', 1, 100],
+  post: ['Posts & comments', 1, 30], gs: ['Gifts sent', 1, 0], gr: ['Gifts received', 1, 0], gsc: ['Coins gifted', 0, 0], grc: ['Coins received', 0, 0] };
+function actAdd(user, kind, n = 1) {
+  if (!user || !RW_ACT[kind] || !(n > 0)) return;
+  try { db.prepare('insert into act_day(day,user,kind,n) values(?,?,?,?) on conflict(day,user,kind) do update set n=n+?').run(dayKey(), user, kind, n, n); } catch (e) { console.log('[act]', e.message); }
+}
+function actFromTx(user, kind, title, amount) {
+  if (kind === 'game' && amount < 0) return actAdd(user, 'game', 1);
+  if (kind === 'gift' || kind === 'gs') {
+    if (amount < 0 && /^Sent /.test(title)) { actAdd(user, 'gs', 1); actAdd(user, 'gsc', -amount); }
+    else if (amount > 0) { actAdd(user, 'gr', 1); actAdd(user, 'grc', amount); }
+  }
+}
+const actPts = (kind, n) => { const a = RW_ACT[kind]; if (!a) return 0; const v = Math.floor(n * a[1]); return a[2] ? Math.min(v, a[2]) : v; };
+// one minute tick: counts "opened the app" and minutes online for every member who has the app in front of them
+const actSeen = new Set(); let actSeenDay = '';
+setInterval(() => {
+  try {
+    const d = dayKey(); if (d !== actSeenDay) { actSeenDay = d; actSeen.clear(); }
+    const here = new Set(); for (const w of wss.clients) if (w.user && w.readyState === 1 && !w.emb && !w.hiddenAt) here.add(w.user);
+    for (const u of here) { if (!actSeen.has(u)) { actSeen.add(u); actAdd(u, 'open', 1); } actAdd(u, 'online', 1); }
+  } catch (e) { console.log('[act]', e.message); }
+}, 60e3).unref();
+const ACTC = new Map();
+function actBoard(per) {
+  const k = per.p, c = ACTC.get(k); if (c && Date.now() - c.at < 30e3) return c.v;
+  const tot = new Map();
+  for (const x of db.prepare('select day,user,kind,n from act_day where day>=? and day<=?').all(per.from, per.to)) tot.set(x.user, (tot.get(x.user) || 0) + actPts(x.kind, x.n));
+  const v = [...tot].filter(([u, p]) => p > 0 && lbEligible(u)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([user, pts], i) => ({ rank: i + 1, user, pts }));
+  ACTC.set(k, { at: Date.now(), v }); return v;
+}
 const selfProfile = n => { const p = profile(n); if (p && isInv(n)) p.presence = 'invisible'; return p; };
 const profile = n => { const u = db.prepare('select name,full_name,gender,country,bio,status_text,presence,xp,coins,role,joined,cover,avatar,avatar_art,avatar_mode from users where name=?').get(n); if (!u) return u; const { avatar, avatar_art, avatar_mode, ...rest } = u; return { ...rest, presence: livePres(u.name, u.presence), level: level(u.xp), hasPhoto: !!avatar, hasArt: !!avatar_art, avatarMode: avatar_mode === 'avatar' && avatar_art ? 'avatar' : 'photo' }; };
 const ok = fn => (q, r) => { const f = e => { console.error(e); if (!r.headersSent) bad(r, 'Server error', 500); }; try { const x = fn(q, r); if (x && x.catch) x.catch(f); } catch (e) { f(e); } };
+app.get('/api/notif-prefs', auth, ok((q, r) => { const m = notifMuted(q.user); r.json(Object.fromEntries(NGRP.map(g => [g, !m.includes(g)]))); }));
+app.put('/api/notif-prefs', auth, ok((q, r) => {
+  const b = q.body || {}, m = notifMuted(q.user).filter(g => NGRP.includes(g));
+  for (const g of NGRP) if (typeof b[g] === 'boolean') { const i = m.indexOf(g); if (!b[g] && i < 0) m.push(g); if (b[g] && i >= 0) m.splice(i, 1); }
+  db.prepare('insert or replace into kv(k,v) values(?,?)').run('nmute:' + q.user, JSON.stringify(m)); r.json(Object.fromEntries(NGRP.map(g => [g, !m.includes(g)])));
+}));
+app.get('/api/rewards', auth, ok((q, r) => {
+  const per = periodOf(String(q.query.p || 'daily')), me = q.user, today = periodOf('daily');
+  const mine = (pp) => { const rows = db.prepare('select kind,n from act_day where user=? and day>=? and day<=?').all(me, pp.from, pp.to); return rows; };
+  const sum = rows => rows.reduce((t, x) => t + actPts(x.kind, x.n), 0);
+  const trows = mine(today), wk = periodOf('weekly'), mo = periodOf('monthly');
+  const byKind = Object.fromEntries(trows.map(x => [x.kind, x.n]));
+  const rk = pp => actBoard(pp).find(x => x.user === me)?.rank || 0;
+  const board = actBoard(per);
+  r.json({ now: Date.now(), p: per.p, endsAt: per.endsAt, resets: { daily: today.endsAt, weekly: wk.endsAt, monthly: mo.endsAt },
+    pts: { daily: sum(trows), weekly: sum(mine(wk)), monthly: sum(mine(mo)) }, rank: { daily: rk(today), weekly: rk(wk), monthly: rk(mo) },
+    acts: Object.entries(RW_ACT).map(([k, a]) => ({ k, label: a[0], n: Math.round(byKind[k] || 0), pts: actPts(k, byKind[k] || 0), cap: a[2], unit: a[3] || '' })),
+    board: board.slice(0, 30).map(x => ({ ...x, role: roleOf(x.user) })), myRank: rk(per), myPts: board.find(x => x.user === me)?.pts || 0 });
+}));
 app.get('/api/lb', auth, ok((q, r) => {
-  const today = dayKey(), yday = dayKey(Date.now() - DAYMS), cfg = lbCfg();
-  r.json({ prizes: LB_PRIZE, endsAt: nextMidnight(), now: Date.now(), cats: Object.keys(LB_CATS).filter(k => cfg[k]?.on).map(k => {
-    const live = lbLive(k, today);
+  const today = dayKey(), yday = dayKey(Date.now() - DAYMS), cfg = lbCfg(), per = periodOf(String(q.query.p || 'daily'));
+  r.json({ prizes: LB_PRIZE, endsAt: per.endsAt, now: Date.now(), p: per.p, cats: Object.keys(LB_CATS).filter(k => cfg[k]?.on).map(k => {
+    const live = lbLive(k, today), daily = per.p === 'daily';
     return { key: k, label: LB_CATS[k], how: LB_HOW[k], live, starts: live ? null : cfg[k].start,
-      top: live ? lbTop(today, k).map(x => ({ name: x.user, score: Math.round(x.score), role: roleOf(x.user) })) : [],
-      last: db.prepare('select rank,user name,score,coins from lb_award where day=? and cat=? order by rank').all(yday, k).map(x => ({ ...x, score: Math.round(x.score) })) };
+      top: live ? (daily ? lbTop(today, k) : lbTopRange(per.from, per.to, k, 10)).map(x => ({ name: x.user, score: Math.round(x.score), role: roleOf(x.user) })) : [],
+      last: daily ? db.prepare('select rank,user name,score,coins from lb_award where day=? and cat=? order by rank').all(yday, k).map(x => ({ ...x, score: Math.round(x.score) })) : [] };
   }) });
 }));
 app.get('/api/admin/lb', auth, ok((q, r) => {
@@ -531,9 +593,12 @@ app.get('/api/users-suggest', auth, ok((q, r) => {
 // ---- Notifications: grp = social | rewards | mentions | system ----
 db.exec('create table if not exists notifs(id integer primary key, user text, grp text, text text, ref text default \'\', ts int, read int default 0)');
 db.exec('create index if not exists notifs_u on notifs(user,id)');
+const NGRP = ['social', 'mentions', 'rewards', 'game'];   // groups a member can switch off (system messages always come through)
+const notifMuted = u => { try { return JSON.parse(db.prepare('select v from kv where k=?').get('nmute:' + u)?.v || '[]'); } catch { return []; } };
 function notify(user, grp, text, ref = '') {
   try {
     if (!user) return;
+    if (grp !== 'system' && notifMuted(user).includes(grp)) return;
     db.prepare('insert into notifs(user,grp,text,ref,ts) values(?,?,?,?,?)').run(user, grp, String(text).slice(0, 200), ref, Date.now());
     db.prepare('delete from notifs where user=? and id not in (select id from notifs where user=? order by id desc limit 300)').run(user, user);
     const n = db.prepare('select count(*) n from notifs where user=? and read=0').get(user).n;
@@ -579,11 +644,11 @@ app.post('/api/posts', auth, ok((q, r) => {
   if (reel) {
     if (!db.prepare('select 1 from reels where id=?').get(reel)) return bad(r, 'Reel not found', 404);
     const pid = db.prepare("insert into posts(user,text,image,bg,reel,ts) values(?,?,'','',?,?)").run(q.user, text, reel, Date.now()).lastInsertRowid;
-    grantAct(q.user, 'post', pid); return r.json({ ok: true });
+    grantAct(q.user, 'post', pid); actAdd(q.user, 'post', 1); return r.json({ ok: true });
   }
   const bg = !image && /^g([1-9]|[12]\d|3[0-8])(\.[0-9a-f]{6})?$/i.test(String(q.body?.bg || '')) ? q.body.bg : '';   // coloured text-post style
   const pid = db.prepare('insert into posts(user,text,image,bg,ts) values(?,?,?,?,?)').run(q.user, text, image, bg, Date.now()).lastInsertRowid;
-  grantAct(q.user, 'post', pid); notifyMentions(text, q.user, 'in a post', 'post:' + pid); r.json({ ok: true });
+  grantAct(q.user, 'post', pid); actAdd(q.user, 'post', 1); notifyMentions(text, q.user, 'in a post', 'post:' + pid); r.json({ ok: true });
 }));
 app.put('/api/posts/:id', auth, ok((q, r) => {
   const p = getPost(q.params.id); if (!p) return bad(r, 'Post not found', 404);
@@ -637,7 +702,7 @@ app.post('/api/posts/:id/comments', auth, ok((q, r) => {
   const p = getPost(q.params.id); if (!p) return bad(r, 'Post not found', 404);
   if (p.locked && p.user !== q.user && !isMod(q.user)) return bad(r, 'Comments are locked on this post.', 403);
   const text = String(q.body?.text || '').trim().slice(0, 300); if (!text) return bad(r, 'Write a comment first');
-  db.prepare('insert into comments(post,user,text,ts) values(?,?,?,?)').run(q.params.id, q.user, text, Date.now()); if (p.user !== q.user) { grantAct(q.user, 'comment', p.id); notify(p.user, 'social', `${q.user} commented on your post`, 'post:' + p.id); } notifyMentions(text, q.user, 'in a comment', 'post:' + p.id); r.json({ ok: true });
+  db.prepare('insert into comments(post,user,text,ts) values(?,?,?,?)').run(q.params.id, q.user, text, Date.now()); actAdd(q.user, 'post', 1); if (p.user !== q.user) { grantAct(q.user, 'comment', p.id); notify(p.user, 'social', `${q.user} commented on your post`, 'post:' + p.id); } notifyMentions(text, q.user, 'in a comment', 'post:' + p.id); r.json({ ok: true });
 }));
 app.post('/api/posts/:id/share', auth, ok((q, r) => {
   let gp = getPost(q.params.id); if (!gp) return bad(r, 'Post not found', 404);
@@ -3100,7 +3165,7 @@ function onWsMessage(ws, raw) {
       if (text[0] === '!') return gameRoute(ws, text);
       if (!speakOk(ws)) return;
       const o = { user: ws.user, text, kind: 'msg', ts: Date.now(), role: roleOf(ws.user), xp: xpOf(ws.user) };
-      db.prepare('insert into msgs(room,user,text,kind,ts) values(?,?,?,?,?)').run(ws.room, o.user, o.text, o.kind, o.ts);
+      db.prepare('insert into msgs(room,user,text,kind,ts) values(?,?,?,?,?)').run(ws.room, o.user, o.text, o.kind, o.ts); actAdd(o.user, 'msg', 1);
       if (!ws.room.startsWith('dm:')) notifyMentions(text, ws.user, `in ${ws.room}`, 'room:' + ws.room);
       addXp(ws.user, 1); lbAdd('active', ws.user, 1); roomXp(ws.room, 1);
       cast(ws.room, { t: 'msg', room: ws.room, ...o });
