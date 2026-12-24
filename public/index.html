@@ -3333,9 +3333,7 @@ html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.mini .ub{position:absolute!important;top:2px!important;right:0!important;left:auto!important;min-width:18px;height:18px;line-height:18px;padding:0 5px;border-radius:9px;background:#ef4444!important;color:#fff!important;font:700 11px/18px system-ui;text-align:center}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.mini.dcd{opacity:.45}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tn{display:flex!important;align-items:center;justify-content:center;order:2;position:relative}
-html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.on{order:-1!important;gap:5px!important;padding:0 18px 0 9px!important;font-size:20px!important}
-html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs::before{content:"";order:0;flex:1 1 0;min-width:0}
-html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.mini{order:1}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.on{gap:5px!important;padding:0 18px 0 9px!important;font-size:20px!important}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#hs{margin-left:auto!important}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tn svg{width:26px;height:26px;stroke:#fff!important;fill:none}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.on{flex:0 1 auto!important;min-width:0!important}
@@ -3344,6 +3342,7 @@ html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.mini{flex:0 1 46px!important;min-width:28px!important}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#trl,html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#th,html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tf,html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tr{width:42px!important}
 }
+html body svg.rmi.flg.rfl{width:24px!important;height:24px!important;border-radius:0!important;object-fit:initial}
 </style>
 <div id="app">
   <div id="hdr"><div id="top">
@@ -3585,7 +3584,7 @@ function wDock(){let d=$('wdock');if(!d){d=document.createElement('div');d.id='w
     const cc=e.target.closest('[data-wc]');if(cc){callStart(cc.dataset.wu,cc.dataset.wc);return}
     const m=e.target.closest('[data-wm]');if(m){const w=WINS.find(v=>v.r===m.dataset.wm);if(w){w.min=true;wLayout();wSave()}return}
     const p=e.target.closest('[data-wp]');if(p)openWin(p.dataset.wp)}}return d}
-function wIcon(r,sz){const dm=r.startsWith('dm:');if(dm)return av(rtitle(r),sz);const f=sz>=40&&RF[r]?fu(RF[r]):'';return f?`<img class="wf" src="${esc(f)}" alt="">`:rbub(r)}
+function wIcon(r,sz){const dm=r.startsWith('dm:');if(dm)return av(rtitle(r),sz);return rbub(r)}
 function wFlags(){api('GET','/rooms').then(rs=>{rs.forEach(x=>{RF[x.name]=x.flag||'';RLV[x.name]=x.lvl||1;RG[x.name]=x.cat==='game'});WINS.forEach(w=>{const i=w.el&&w.el.querySelector('.wi');if(i)i.innerHTML=wIcon(w.r,26)});wLayout()}).catch(()=>{})}
 function openWin(r){if(EMB||!r||innerWidth<1000)return;if(!r.startsWith('dm:')&&!(r in RF)&&!window._wfl){window._wfl=1;setTimeout(()=>{window._wfl=0},3000);wFlags()}
   let w=WINS.find(x=>x.r===r);
@@ -4578,7 +4577,8 @@ function rlvPaint(){try{if(cur==='chat'&&room&&!room.startsWith('dm:')&&$('stt')
   document.querySelectorAll('.cw .wi').forEach(i=>{const w=WINS.find(x=>x.el&&x.el.contains(i));if(w)i.innerHTML=wIcon(w.r,26)})}catch{}}
 setInterval(()=>{try{if(!me||document.hidden)return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))return;
   if(cur==='rooms')V.rooms();else if(cur==='lboard')V.lboard();else if(cur==='account')return}catch{}},20000);
-const rfl=n=>n&&n.startsWith('dm:')?`<span class="rfl rav">${av(rtitle(n),24)}</span>`:RF[n]?`<span class="rfw"><img class="flg rfl" src="${esc(fu(RF[n]))}" alt="">${RLV[n]?`<b class="rlv">${RLV[n]}</b>`:''}</span>`:'';  // private chat: the other user's profile photo instead of a flag
+const RMI='<svg class="flg rfl rmi" viewBox="0 0 24 24" fill="none" stroke="#3b7ddd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v8.5a2.5 2.5 0 0 1-2.5 2.5h-8l-5 4v-4H5A2.5 2.5 0 0 1 2.5 14.5V6A2.5 2.5 0 0 1 5 3.5z"/><circle cx="8" cy="10" r=".7"/><circle cx="12" cy="10" r=".7"/><circle cx="16" cy="10" r=".7"/></svg>';
+const rfl=n=>n&&n.startsWith('dm:')?`<span class="rfl rav">${av(rtitle(n),24)}</span>`:RF[n]?`<span class="rfw">${RMI}${RLV[n]?`<b class="rlv">${RLV[n]}</b>`:''}</span>`:'';  // private chat: the other user's profile photo instead of a flag
 async function loadRF(){try{const rs=await api('GET','/rooms');rs.forEach(x=>{RF[x.name]=x.flag||'';RLV[x.name]=x.lvl||1;RG[x.name]=x.cat==='game'});const ok=new Set(rs.map(x=>x.name));const n=OPEN.length;for(let i=OPEN.length-1;i>=0;i--)if(!OPEN[i].startsWith('dm:')&&!ok.has(OPEN[i]))OPEN.splice(i,1);if(OPEN.length!==n){saveOpen();if(cur==='chat'&&room&&!OPEN.includes(room)&&!room.startsWith('dm:'))return go(OPEN.length?'chat':'rooms',OPEN[0])}drawTabs()}catch{}}
 const RTC=['#3a7d4f','#3f7fd0','#2b3a6e','#c0504d','#8e5bc7','#d98a2b','#1f9a9a','#b24a8b'];
 const rtile=x=>{const n=rtitle(x);if(RF[x]||RG[x]||/[\u{1F1E6}-\u{1F1FF}]{2}/u.test(n))return rbub(x);const w=n.replace(/[^\p{L}\p{N} ]/gu,' ').trim().split(/\s+/).filter(Boolean),ini=(w.length>1?[...w[0]][0]+[...w[1]][0]:[...(w[0]||'?')].slice(0,2).join('')).toUpperCase();let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return `<span class="rti" style="background:${RTC[h%RTC.length]}">${esc(ini)}</span>`};
