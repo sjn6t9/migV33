@@ -3060,10 +3060,13 @@ html[data-theme=dark] #gp .spc button b .mb,html[data-apple=night] #gp .spc butt
 :root{--mx:var(--ac);--mxs:var(--sf);--mxf:var(--sf2);--mxln:var(--ln);--mxmu:var(--mu);--mxtx:var(--tx)}:root[data-apple]{--mx:var(--ap-ac,#0071e3);--mxs:var(--ap-card);--mxf:var(--ap-fill);--mxln:var(--ap-ln);--mxmu:var(--ap-mu);--mxtx:var(--ap-tx)}
 
 .mxin,.mxr,.mxl{animation-duration:.2s;animation-timing-function:cubic-bezier(.23,1,.32,1);animation-fill-mode:both;will-change:transform,opacity}
-.mxin{animation-name:mxup}.mxr{animation-name:mxsr}.mxl{animation-name:mxsl}
+.mxin{animation-name:mxup}.mxr{animation-name:mxsr;animation-duration:.34s;animation-timing-function:cubic-bezier(.22,.8,.2,1)}.mxl{animation-name:mxsl;animation-duration:.34s;animation-timing-function:cubic-bezier(.22,.8,.2,1)}
+.vclone{animation-duration:.34s;animation-timing-function:cubic-bezier(.22,.8,.2,1);animation-fill-mode:both;will-change:transform}.vclone.ol{animation-name:mxol}.vclone.or{animation-name:mxor}
+@keyframes mxol{to{transform:translateX(-100%)}}@keyframes mxor{to{transform:translateX(100%)}}
+body.mxpush{overflow-x:hidden}
 @keyframes mxup{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@keyframes mxsr{from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:none}}
-@keyframes mxsl{from{opacity:0;transform:translateX(-32px)}to{opacity:1;transform:none}}
+@keyframes mxsr{from{transform:translateX(100%)}to{opacity:1;transform:none}}
+@keyframes mxsl{from{transform:translateX(-100%)}to{opacity:1;transform:none}}
 .tabbar button,.mxtl button,.chips button,.card.row{transition:background-color .2s,color .2s,border-color .2s,transform .12s,box-shadow .2s}
 .mxtl button:active,.mxct:active,.mxhb:active,.card.row:active{transform:scale(.985)}
 .mxpt{margin:8px 12px}
@@ -5998,10 +6001,12 @@ async function homeExtras(){const host=document.querySelector('.srw');if(!host||
   box.innerHTML=h;box.onclick=e=>{const u=e.target.closest('[data-u]');if(u)return go('profile',u.dataset.u);if(e.target.closest('[data-go]'))go('contests')};mxCtTick()}
 {const _vh=V.home;V.home=async(t)=>{await _vh(t);try{homeExtras()}catch{}}}
 /* screen transitions: tabs slide in the direction you move, everything else fades up */
-const TABORD=['home','friends','rooms'];
+const TABORD=['home','friends','rooms','chat'];
 function mxFade(t){if(matchMedia('(prefers-reduced-motion: reduce)').matches||/\bmx(in|r|l)\b/.test(t.className))return;t.classList.remove('mxfd');void t.offsetWidth;t.classList.add('mxfd');clearTimeout(t._ft);t._ft=setTimeout(()=>t.classList.remove('mxfd'),260)}
-function mxTrans(from,to){const v=$('view');if(!v||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let c='mxin';const a=TABORD.indexOf(from),b=TABORD.indexOf(to);if(from==='reels'||to==='reels')c='mxfd';else if(a>=0&&b>=0&&a!==b)c=b>a?'mxr':'mxl';window._ptr=c;clearTimeout(window._pt);window._pt=setTimeout(mxApply,450)}
-function mxApply(){const v=$('view'),c=window._ptr;window._ptr=null;clearTimeout(window._pt);if(!v||!c)return;v.classList.remove('mxin','mxr','mxl','mxfd');void v.offsetWidth;v.classList.add(c);clearTimeout(v._mt);v._mt=setTimeout(()=>v.classList.remove('mxin','mxr','mxl','mxfd'),300)}
+function mxTrans(from,to){const v=$('view');if(!v||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let c='mxin';const a=TABORD.indexOf(from),b=TABORD.indexOf(to);if(from==='reels'||to==='reels')c='mxfd';else if(a>=0&&b>=0&&a!==b)c=b>a?'mxr':'mxl';window._ptr=c;if(c==='mxr'||c==='mxl')try{mxSnap(c)}catch{}else mxKill();clearTimeout(window._pt);window._pt=setTimeout(mxApply,450)}
+function mxKill(){clearTimeout(window._vkt);const k=window._vk;if(k)k.remove();window._vk=null;document.body.classList.remove('mxpush')}
+function mxSnap(c){const v=$('view');if(!v)return;mxKill();const r=v.getBoundingClientRect(),k=document.createElement('div'),i=document.createElement('div');k.className='vclone '+(c==='mxr'?'ol':'or');k.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;overflow:hidden;pointer-events:none;z-index:3;background:var(--bg)`;i.innerHTML=v.innerHTML;i.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));i.querySelectorAll('video,audio,iframe,canvas').forEach(e=>e.remove());i.style.cssText=`transform:translateY(${-v.scrollTop}px)`;k.append(i);k.style.animationPlayState='paused';document.body.append(k);window._vk=k}
+function mxApply(){const v=$('view'),c=window._ptr;window._ptr=null;clearTimeout(window._pt);if(!v||!c)return;v.classList.remove('mxin','mxr','mxl','mxfd');void v.offsetWidth;v.classList.add(c);clearTimeout(v._mt);v._mt=setTimeout(()=>v.classList.remove('mxin','mxr','mxl','mxfd'),380);if(window._vk){document.body.classList.add('mxpush');window._vk.style.animationPlayState='running';clearTimeout(window._vkt);window._vkt=setTimeout(mxKill,420)}else document.body.classList.remove('mxpush')}
 /* swipe left/right between main tabs (like webapp.migxapp.com mobile) */
 (()=>{const SW=['reels','home','friends','rooms'];let sx=0,sy=0,t0=0,on=false;
 const blocked=el=>{for(let e=el;e&&e!==document.body;e=e.parentElement){const n=e.tagName;if(n==='INPUT'||n==='TEXTAREA'||n==='SELECT'||n==='VIDEO'||n==='CANVAS'||e.isContentEditable)return true;if(e.id==='sheet'||e.id==='drawer'||e.id==='wdock'||e.classList.contains('cw'))return true;const c=getComputedStyle(e);if((c.overflowX==='auto'||c.overflowX==='scroll')&&e.scrollWidth>e.clientWidth+4)return true}return false};
