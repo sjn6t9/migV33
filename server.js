@@ -2116,6 +2116,11 @@ if (!db.prepare('select 1 from av_parts limit 1').get()) {
   const ins = db.prepare('insert into av_parts(name,tag,layer,gender,price,sort,visible,z,img,ts) values(?,?,?,?,?,?,1,?,?,?)');
   db.transaction(() => S.forEach(([f, n, l, g = 'unisex', p = 0], i) => ins.run(n, p ? 'premium' : 'basics', l, g, p, i, AV_LAYERS[l], `/avatar/${f}.png`, Date.now())))();
 }
+if (!db.prepare("select 1 from kv where k='av_bg_seed'").get()) {
+  const B = [['bg_sky', 'Blue sky'], ['bg_park', 'Green park'], ['bg_beach', 'Beach', 150], ['bg_sunset', 'Sunset', 200], ['bg_night', 'Starry night', 200], ['bg_city', 'City lights', 300], ['bg_cricket', 'Cricket ground', 300], ['bg_mountain', 'Snow mountain', 400], ['bg_galaxy', 'Galaxy', 800], ['bg_gold', 'Golden glow', 500]];
+  const ins = db.prepare("insert into av_parts(name,tag,layer,gender,price,sort,visible,z,img,ts) values(?,?,'background','unisex',?,?,1,0,?,?)");
+  db.transaction(() => { B.forEach(([f, n, p = 0], i) => ins.run(n, p ? 'premium' : 'basics', p, i, `/avatar/${f}.png`, Date.now())); db.prepare("insert into kv(k,v) values('av_bg_seed','1')").run(); })();
+}
 const avPart = p => ({ id: p.id, name: p.name, tag: p.tag, layer: p.layer, gender: p.gender, price: p.price, sort: p.sort, visible: !!p.visible, z: p.z, scale: p.scale, ox: p.ox, oy: p.oy, img: p.img });
 const avEq = n => { const e = db.prepare('select parts,bg from av_eq where user=?').get(n); let parts = []; try { parts = JSON.parse(e?.parts || '[]'); } catch {} return { parts, bg: e?.bg || '' }; };
 app.get('/api/avatar/parts', auth, ok((q, r) => {

@@ -4896,14 +4896,14 @@ async function avatarMaker(){let D;try{D=await api('GET','/avatar/parts')}catch(
     if(hd)x.drawImage(tmp,0,0,260,260,0,0,78,78);else x.drawImage(tmp,0,0,260,489,0,0,78,140);return c};
   const head=l=>['eyes','eyebrows','nose','mouth','hair','headgear','sunglasses','body'].includes(l)&&l!=='body'?true:false;
   const grid=async()=>{const box=$('avp');let h='';
-    if(tab==='background'){h=AVB.map(c=>`<button type="button" data-bg="${c}" class="avpc" style="height:60px;border-radius:10px;background:${c}!important;${bg===c&&![...eq].some(id=>P.find(p=>p.id===id)?.layer==='background')?'outline:3px solid #3d7fdc':''}"></button>`).join('')}
+    if(tab==='background'){h=`<button type="button" data-bg="" class="avpc" style="height:60px;border-radius:10px;background:rgba(120,130,150,.14)!important;font-size:12px">None</button>`+AVB.map(c=>`<button type="button" data-bg="${c}" class="avpc" style="height:60px;border-radius:10px;background:${c}!important;${bg===c&&![...eq].some(id=>P.find(p=>p.id===id)?.layer==='background')?'outline:3px solid #3d7fdc':''}"></button>`).join('')}
     const L=P.filter(p=>p.layer===tab);box.innerHTML=h+L.map(p=>`<button type="button" data-p="${p.id}" class="avpc" style="padding:4px;border-radius:10px;position:relative;background:rgba(120,130,150,.14)!important;${eq.has(p.id)?'outline:3px solid #3d7fdc':''}"><span class="avth"></span><span style="display:block;font-size:11px;line-height:1.2;margin-top:2px">${esc(p.name)}</span><span style="display:block;font-size:11px;color:${p.owned?'#2a9d5b':'#b36b00'}">${p.owned?(p.price?'Owned':'Free'):'🪙 '+p.price.toLocaleString()}</span></button>`).join('')||(h?'':'<span class="mu">Nothing here yet</span>');
     for(const p of L){const el=box.querySelector(`[data-p="${p.id}"] .avth`);if(el)thumb(p).then(c=>{c.style.cssText='width:100%;border-radius:8px;display:block';el.replaceWith(c)})}};
   const toggle=p=>{if(eq.has(p.id)){if(p.layer!=='body')eq.delete(p.id)}else{if(!D.multi.includes(p.layer))P.filter(q=>q.layer===p.layer).forEach(q=>eq.delete(q.id));eq.add(p.id)}};
   grid();redraw();
   $('sh').onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;
     if(b.dataset.t){tab=b.dataset.t;$('avt').querySelectorAll('button').forEach(z=>z.classList.toggle('on',z===b));grid()}
-    else if(b.dataset.bg){bg=b.dataset.bg;P.filter(p=>p.layer==='background').forEach(p=>eq.delete(p.id));redraw();grid()}
+    else if('bg' in b.dataset&&b.closest('#avp')){bg=b.dataset.bg;P.filter(p=>p.layer==='background').forEach(p=>eq.delete(p.id));redraw();grid()}
     else if(b.dataset.p){const p=P.find(q=>q.id===+b.dataset.p);
       if(!p.owned){if(!confirm(`Buy "${p.name}" for ${p.price.toLocaleString()} coins?`))return;try{const r=await api('POST','/avatar/buy',{id:p.id});p.owned=true;coins_=r.coins;$('avcn').textContent='🪙 '+Number(coins_).toLocaleString();toast('Purchased ✔')}catch(er){return fail(er)}}
       if(p.layer==='background'){bg=''}toggle(p);redraw();grid()}
