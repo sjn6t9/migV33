@@ -102,6 +102,7 @@ app.get('/badges/:f', (q, r, next) => {
   f ? r.sendFile(f) : next();
 });
 app.get(['/Logo.PNG', '/logo.png'], (q, r, next) => { const f = newest(path.join(ROOT, 'public/Logo.PNG'), path.join(ROOT, 'Logo.PNG')); f ? r.sendFile(f) : next(); });   // app icon (notifications, home screen)
+app.get(['/admin','/admin/'], (q, r) => r.sendFile('admin.html', { root: 'public' }));
 app.use(express.static('public'));
 fs.mkdirSync('uploads', { recursive: true });
 app.use('/uploads', express.static('uploads', { maxAge: '7d', setHeaders: res => res.set('X-Content-Type-Options', 'nosniff') }));
@@ -1362,6 +1363,20 @@ app.get('/api/admin/users', auth, ok((q, r) => {
   const s = String(q.query.q || '').replace(/[%_\\]/g, '').slice(0, 40);
   const rows = db.prepare("select name,role,xp,coins,banned,email,full_name,verified,last_ip from users where name like '%'||@s||'%' or email like '%'||@s||'%' or full_name like '%'||@s||'%' or mobile like '%'||@s||'%' or name in (select user from user_ips where ip=@s) order by banned desc, case role when 'staff' then 0 when 'admin' then 1 else 2 end, name limit 60").all({ s });
   r.json(rows.map(u => ({ ...u, level: level(u.xp), unlimited: isMain(u.name) })));
+}));
+app.get('/api/admin/stats', auth, ok((q, r) => {
+  if (!staffOnly(q, r)) return;
+  const days = Math.min(60, Math.max(7, +q.query.days || 14)), DAY = 864e5, now = Date.now(), BD = 6 * 36e5;
+  const c = (sql, ...a) => { try { return db.prepare(sql).get(...a).n; } catch { return 0; } };
+  const series = (table, col) => { const out = [], t0 = Math.floor((now + BD) / DAY) * DAY - BD; for (let i = days - 1; i >= 0; i--) { const a = t0 - i * DAY; out.push({ day: new Date(a + BD).toISOString().slice(0, 10), n: c(`select count(*) n from ${table} where ${col}>=? and ${col}<?`, a, a + DAY) }); } return out; };
+  let tickets = 0; try { tickets = c('select count(*) n from support_mail where dir=?', 'in'); } catch {}
+  let dbsize = 0; try { dbsize = fs.statSync('migv33.db').size; } catch { try { dbsize = fs.statSync(db.name).size; } catch {} }
+  const today0 = Math.floor((now + BD) / DAY) * DAY - BD;
+  r.json({ users: c('select count(*) n from users'), rooms: c('select count(*) n from rooms'), posts: c('select count(*) n from posts'), tickets, unread: (() => { try { return supUnread(); } catch { return 0; } })(),
+    newToday: { users: c('select count(*) n from users where joined>=?', today0), posts: c('select count(*) n from posts where ts>=?', today0) },
+    online: [...new Set([...wss.clients].filter(w => w.user).map(w => w.user))].length,
+    series: { users: series('users', 'joined'), posts: series('posts', 'ts') },
+    health: { uptime: Math.round(process.uptime()), node: process.version, rss: process.memoryUsage().rss, dbsize, banned: c('select count(*) n from users where banned=1'), ipbans: c('select count(*) n from ip_bans'), delreq: c("select count(*) n from del_requests where status='pending'") } });
 }));
 app.get('/api/admin/log', auth, ok((q, r) => {
   if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can use the admin panel', 403);
