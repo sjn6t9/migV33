@@ -124,6 +124,48 @@ app.get('/badges/:f', (q, r, next) => {
 });
 app.get(['/Logo.PNG', '/logo.png'], (q, r, next) => { const f = newest(path.join(ROOT, 'public/Logo.PNG'), path.join(ROOT, 'Logo.PNG')); f ? r.sendFile(f) : next(); });   // app icon (notifications, home screen)
 app.get(['/admin','/admin/'], (q, r) => r.sendFile('admin.html', { root: 'public' }));
+// ---- Speed: resized thumbnails (cached), flag cache, video faststart ----
+import { execFile } from 'child_process';
+let SHARP = null; try { SHARP = (await import('sharp')).default; } catch { console.log('[thumb] sharp not installed: run "npm install" to enable resized images'); }
+const THUMB_W = new Set([64, 96, 160, 320, 480, 640, 960]);
+fs.mkdirSync('uploads/.thumbs', { recursive: true });
+const THUMB_BUSY = new Map();
+app.get('/thumb', async (q, r) => {
+  const u = String(q.query.u || ''), w = +q.query.w || 480;
+  const m = /^\/uploads\/((?:reels\/)?[A-Za-z0-9_-]+\.(?:jpe?g|png|webp))$/i.exec(u);
+  if (!m || !THUMB_W.has(w)) return r.redirect(302, /^\/uploads\//.test(u) && !u.includes('..') ? u : '/');
+  const src = path.join(ROOT, 'uploads', m[1]);
+  if (!fs.existsSync(src)) return r.status(404).end();
+  if (!SHARP) return r.redirect(302, u);
+  const out = path.join(ROOT, 'uploads/.thumbs', `${w}-${m[1].replace(/\//g, '_')}.webp`);
+  try {
+    if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(src).mtimeMs) {
+      let job = THUMB_BUSY.get(out);
+      if (!job) { job = SHARP(src).rotate().resize({ width: w, withoutEnlargement: true }).webp({ quality: 72 }).toFile(out + '.tmp').then(() => fs.renameSync(out + '.tmp', out)).finally(() => THUMB_BUSY.delete(out)); THUMB_BUSY.set(out, job); }
+      await job;
+    }
+    r.set({ 'Cache-Control': 'public, max-age=2592000, immutable', 'Content-Type': 'image/webp', 'X-Content-Type-Options': 'nosniff' }); r.sendFile(out);
+  } catch { r.redirect(302, u); }
+});
+fs.mkdirSync('uploads/.flags', { recursive: true });
+app.get('/flag/:c.png', async (q, r) => {
+  const c = String(q.params.c || '').toLowerCase(); if (!/^[a-z]{2}(-[a-z]+)?$/.test(c)) return r.status(404).end();
+  const f = path.join(ROOT, 'uploads/.flags', c + '.png');
+  try {
+    if (!fs.existsSync(f)) { const x = await fetch(`https://flagcdn.com/w40/${c}.png`); if (!x.ok) throw 0; fs.writeFileSync(f, Buffer.from(await x.arrayBuffer())); }
+    r.set('Cache-Control', 'public, max-age=2592000, immutable'); r.sendFile(f);
+  } catch { r.redirect(302, `https://flagcdn.com/w40/${c}.png`); }
+});
+// Reels: move the MP4 index (moov) to the front so playback starts without downloading the whole file
+const fsMoovFront = f => { try { const fd = fs.openSync(f, 'r'), b = Buffer.alloc(65536), n = fs.readSync(fd, b, 0, 65536, 0); fs.closeSync(fd); const i = b.subarray(0, n).indexOf('moov'), j = b.subarray(0, n).indexOf('mdat'); return i >= 0 && (j < 0 || i < j); } catch { return true; } };
+let FS_BUSY = false;
+const faststartRun = () => {
+  if (FS_BUSY) return; let files = []; try { files = fs.readdirSync('uploads/reels').filter(x => /\.(mp4|mov|m4v)$/i.test(x)).map(x => path.join(ROOT, 'uploads/reels', x)).filter(f => !fsMoovFront(f)).slice(0, 3); } catch {}
+  if (!files.length) return; FS_BUSY = true;
+  const next = () => { const f = files.shift(); if (!f) { FS_BUSY = false; return; } const tmp = f + '.fs.mp4'; execFile('ffmpeg', ['-y', '-v', 'error', '-i', f, '-c', 'copy', '-movflags', '+faststart', tmp], { timeout: 120000 }, e => { try { if (!e && fs.existsSync(tmp) && fs.statSync(tmp).size > 1000) fs.renameSync(tmp, f); else fs.rmSync(tmp, { force: true }); } catch {} next(); }); };
+  next();
+};
+setTimeout(faststartRun, 20000); setInterval(faststartRun, 600000);
 app.use(express.static('public'));
 fs.mkdirSync('uploads', { recursive: true });
 app.use('/uploads', express.static('uploads', { maxAge: '7d', setHeaders: res => res.set('X-Content-Type-Options', 'nosniff') }));
