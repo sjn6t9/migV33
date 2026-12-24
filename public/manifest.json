@@ -1,12 +1,44 @@
 {
+  "id": "/",
   "name": "Migv33",
   "short_name": "Migv33",
+  "description": "Chat rooms, private chats, friends, voice and video calls, and games.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#05080c",
-  "theme_color": "#0b1420",
+  "orientation": "portrait",
+  "background_color": "#0b1420",
+  "theme_color": "#3b7ddd",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": [
+    "social",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "/Logo.PNG", "sizes": "1254x1254", "type": "image/png", "purpose": "any" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

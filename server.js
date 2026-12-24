@@ -166,6 +166,7 @@ const faststartRun = () => {
   next();
 };
 setTimeout(faststartRun, 20000); setInterval(faststartRun, 600000);
+app.use('/.well-known', express.static('public/.well-known', { dotfiles: 'allow', setHeaders: res => res.set('Content-Type', 'application/json') }));  // Android app link verification (assetlinks.json)
 app.use(express.static('public'));
 fs.mkdirSync('uploads', { recursive: true });
 app.use('/uploads', express.static('uploads', { maxAge: '7d', setHeaders: res => res.set('X-Content-Type-Options', 'nosniff') }));
