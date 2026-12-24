@@ -257,8 +257,14 @@ const auth = (q, r, next) => {
   try { const t = jwt.verify((q.headers.authorization || '').slice(7), SECRET); u = db.prepare('select name,banned,ban_reason from users where id=?').get(t.id); } catch {}
   if (!u) return bad(r, 'Please log in again', 401);
   if (u.banned) return bad(r, 'Your account has been banned.' + (u.ban_reason ? ' Reason: ' + u.ban_reason : ''), 403);
-  q.user = u.name; trackIp(u.name, cip(q), q.headers['user-agent'], 'api'); next();
+  q.user = u.name; trackIp(u.name, cip(q), q.headers['user-agent'], 'api');
+  if (q.path.startsWith('/api/admin/') && roleOf(u.name) === 'admin') { const need = PATH_PERM.find(([re]) => re.test(q.path))?.[1], mine = admPerms()[u.name] || []; if (need && (need === '*' ? mine.length : mine.includes(need))) q.admPass = true; }
+  next();
 };
+const ADM_PERMS = { users: 'Users: edit accounts, coins, bans', rooms: 'Chatrooms', store: 'Store: gifts, avatar parts, emoticons', ann: 'Announcements', head: 'Headlines', lb: 'Leaderboards', support: 'Support mail', ips: 'Blocked IPs', del: 'Deletion requests', log: 'Moderation log', roles: 'Verification & roles' };
+const admPerms = () => { try { return JSON.parse(db.prepare("select v from kv where k='admin_perms'").get()?.v || '{}'); } catch { return {}; } };
+const PATH_PERM = [[/^\/api\/admin\/(users|countries)/, 'users'], [/^\/api\/admin\/rooms/, 'rooms'], [/^\/api\/admin\/(gifts|avatar-parts|emoticons)/, 'store'], [/^\/api\/admin\/announcements/, 'ann'], [/^\/api\/admin\/headline/, 'head'], [/^\/api\/admin\/lb/, 'lb'], [/^\/api\/admin\/support/, 'support'], [/^\/api\/admin\/(ipbans|ipban|ipunban)/, 'ips'], [/^\/api\/admin\/delete-requests/, 'del'], [/^\/api\/admin\/log/, 'log'], [/^\/api\/admin\/(role|verify|requests)/, 'roles'], [/^\/api\/admin\/stats/, '*']];
+const isStaffQ = q => roleOf(q.user) === 'staff' || !!q.admPass;
 const addTx = (user, kind, title, amount) => { const x = db.prepare('insert into txs(user,kind,title,amount,ts) values(?,?,?,?,?)').run(user, kind, title, amount, Date.now()); try { lbFromTx(user, kind, title, amount); } catch (e) { console.log('[lb]', e.message); } try { actFromTx(user, kind, title, amount); } catch (e) { console.log('[act]', e.message); } return x; };
 const roleOf = n => db.prepare('select role from users where name=?').get(n)?.role || 'user';
 // ---- Levels: STEPS[L-1] = XP needed to go from level L to L+1. Past level 27 the cost grows by 392.5 per level. ----
@@ -445,12 +451,12 @@ app.get('/api/lb', auth, ok((q, r) => {
   }) });
 }));
 app.get('/api/admin/lb', auth, ok((q, r) => {
-  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can do this', 403);
+  if (!isStaffQ(q)) return bad(r, 'Only staff can do this', 403);
   const cfg = lbCfg(), today = dayKey();
   r.json(Object.keys(LB_CATS).map(k => ({ key: k, label: LB_CATS[k], how: LB_HOW[k], on: !!cfg[k]?.on, start: cfg[k]?.start || '', live: lbLive(k, today) })));
 }));
 app.post('/api/admin/lb', auth, ok((q, r) => {
-  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can do this', 403);
+  if (!isStaffQ(q)) return bad(r, 'Only staff can do this', 403);
   const k = String(q.body?.key || ''), on = !!q.body?.on; if (!LB_CATS[k]) return bad(r, 'Unknown leaderboard');
   const cfg = { ...lbCfg() }, cur = cfg[k] || {};
   if (on && !cur.on) cfg[k] = { on: true, start: dayKey(Date.now() + DAYMS) };   // switched on today: counting starts at tomorrow 12:00 AM
@@ -792,9 +798,9 @@ function headlineCfg() {
   try { const c = JSON.parse(db.prepare("select v from kv where k='headline_cfg'").get()?.v || 'null'); if (c) return { show: { ...HL_DEF.show, ...(c.show || {}) }, custom: Array.isArray(c.custom) ? c.custom : [], colors: c.colors && typeof c.colors === 'object' ? c.colors : {}, ccolors: Array.isArray(c.ccolors) ? c.ccolors : [] }; } catch {}
   return HL_DEF;
 }
-app.get('/api/admin/headline', auth, ok((q, r) => { if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can do this', 403); r.json(headlineCfg()); }));
+app.get('/api/admin/headline', auth, ok((q, r) => { if (!isStaffQ(q)) return bad(r, 'Only staff can do this', 403); r.json(headlineCfg()); }));
 app.post('/api/admin/headline', auth, ok((q, r) => {
-  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can do this', 403);
+  if (!isStaffQ(q)) return bad(r, 'Only staff can do this', 403);
   const b = q.body || {}, show = {};
   for (const k of Object.keys(HL_DEF.show)) show[k] = b.show?.[k] !== false;
   const raw = (Array.isArray(b.custom) ? b.custom : []).map((x, i) => [String(x || '').trim().slice(0, 200), HEX((b.ccolors || [])[i])]).filter(x => x[0]).slice(0, 10);
@@ -909,9 +915,11 @@ app.post('/api/transfer', auth, ok((q, r) => {
 }));
 app.get('/api/members', auth, ok((q, r) => r.json(db.prepare("select name,role,xp from users where role in ('admin','staff','headmentor','mentor','merchant') order by case role when 'admin' then 0 when 'staff' then 1 when 'headmentor' then 2 when 'mentor' then 3 else 4 end, name").all())));
 app.post('/api/admin/role', auth, ok((q, r) => {
-  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can change roles', 403);
+  if (!isStaffQ(q)) return bad(r, 'Only staff can change roles', 403);
   const { name = '', role = '' } = q.body || {};
   if (!ROLE_LIST.includes(role)) return bad(r, 'Invalid role');
+  if (['admin', 'staff'].includes(role) && roleOf(q.user) !== 'staff') return bad(r, 'Only staff can make admins', 403);
+  if (['admin', 'staff'].includes(roleOf(name)) && roleOf(q.user) !== 'staff') return bad(r, 'Only staff can change admins', 403);
   if (name === q.user) return bad(r, "You can't change your own role", 403);
   if (!profile(name)) return bad(r, 'User not found', 404);
   setRole(name, role, q.user, 'Staff change'); online(); r.json({ ok: true });
@@ -919,7 +927,7 @@ app.post('/api/admin/role', auth, ok((q, r) => {
 app.get('/api/vips', auth, ok((q, r) => r.json(db.prepare('select name from users where vip=1').all().map(u => u.name))));
 app.get('/api/verified', auth, ok((q, r) => r.json(db.prepare('select name from users where verified=1').all().map(u => u.name))));
 app.post('/api/admin/verify', auth, ok((q, r) => {
-  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can verify accounts', 403);
+  if (!isStaffQ(q)) return bad(r, 'Only staff can verify accounts', 403);
   const { name = '', on } = q.body || {};
   if (!profile(name)) return bad(r, 'User not found', 404);
   db.prepare('update users set verified=? where name=?').run(on ? 1 : 0, name); r.json({ ok: true });
@@ -1102,7 +1110,7 @@ app.post('/api/account/delete-request', auth, ok((q, r) => {
 }));
 app.delete('/api/account/delete-request', auth, ok((q, r) => { db.prepare("update del_requests set status='cancelled',decided_ts=? where user=? and status='pending'").run(Date.now(), q.user); r.json({ ok: true }); }));
 app.get('/api/admin/delete-requests', auth, ok((q, r) => {
-  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can do this', 403);
+  if (!isStaffQ(q)) return bad(r, 'Only staff can do this', 403);
   r.json(db.prepare("select id,user,ts from del_requests where status='pending' order by id").all().map(x => ({ ...x, level: lvOf(x.user) })));
 }));
 function wipeUser(name) {
@@ -1121,7 +1129,7 @@ function wipeUser(name) {
   })();
 }
 app.post('/api/admin/delete-requests/:id', auth, ok((q, r) => {
-  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can do this', 403);
+  if (!isStaffQ(q)) return bad(r, 'Only staff can do this', 403);
   const x = db.prepare("select * from del_requests where id=? and status='pending'").get(+q.params.id);
   if (!x) return bad(r, 'Request not found', 404);
   const acc = !!q.body?.accept, now = Date.now();
@@ -1308,7 +1316,7 @@ app.post('/api/colors/remove', auth, ok((q, r) => {
 }));
 
 // ---------- Staff: custom gifts ----------
-const staffOnly = (q, r) => roleOf(q.user) === 'staff' || (bad(r, 'Only staff can manage gifts', 403), false);
+const staffOnly = (q, r) => isStaffQ(q) || (bad(r, 'Only staff can manage gifts', 403), false);
 const bcastGifts = () => wss.clients.forEach(w => w.user && send(w, { t: 'gifts', gifts: allGifts() }));
 app.get('/api/admin/gifts', auth, ok((q, r) => { if (!staffOnly(q, r)) return; r.json(db.prepare('select key,name,icon,cost,recv,active from gifts order by ts desc').all()); }));
 app.post('/api/admin/gifts', auth, ok((q, r) => {
@@ -1348,9 +1356,10 @@ const RENAME_COLS = [['user_ips', 'user'], ['msgs', 'user'], ['posts', 'user'], 
 const alog = (staff, target, action, detail = '') => db.prepare('insert into admin_log(staff,target,action,detail,ts) values(?,?,?,?,?)').run(staff, target, action, String(detail).slice(0, 200), Date.now());
 const kickUser = (name, why) => wss.clients.forEach(w => { if (w.user === name) { send(w, { t: 'error', error: why }); try { w.close(); } catch {} } });
 function staffTarget(q, r, name) {
-  if (roleOf(q.user) !== 'staff') { bad(r, 'Only staff can use the admin panel', 403); return null; }
+  if (!isStaffQ(q)) { bad(r, 'Only staff can use the admin panel', 403); return null; }
   const u = db.prepare('select * from users where name=?').get(name);
   if (!u) { bad(r, 'User not found', 404); return null; }
+  if (roleOf(q.user) !== 'staff' && ['admin', 'staff'].includes(u.role) && u.name !== q.user) { bad(r, 'Only staff can edit admins and staff', 403); return null; }
   if (isMain(u.name) && !isMain(q.user)) { bad(r, 'The main staff account is protected', 403); return null; }
   if (u.role === 'staff' && !isMain(q.user) && u.name !== q.user) { bad(r, 'Only the main staff account can edit other staff', 403); return null; }
   return u;
@@ -1359,13 +1368,28 @@ const adminView = u => ({ name: u.name, full_name: u.full_name, email: u.email, 
   role: u.role, verified: !!u.verified, vip: !!u.vip, banned: !!u.banned, ban_reason: u.ban_reason, xp: u.xp, level: level(u.xp), coins: u.coins, unlimited: isMain(u.name), hasPin: !!u.mpin, secQ: u.sec_q, avatar: u.avatar || '', parent: u.parent || '', taggedBy: db.prepare('select parent from tags where user=?').get(u.name)?.parent || '', history: db.prepare('select from_role,to_role,reason,by,ts from role_history where user=? order by id desc limit 8').all(u.name) });
 app.get('/api/admin/countries', auth, ok((q, r) => r.json(COUNTRIES)));
 app.get('/api/admin/users', auth, ok((q, r) => {
-  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can use the admin panel', 403);
+  if (!isStaffQ(q)) return bad(r, 'Only staff can use the admin panel', 403);
   const s = String(q.query.q || '').replace(/[%_\\]/g, '').slice(0, 40);
   const rows = db.prepare("select name,role,xp,coins,banned,email,full_name,verified,last_ip from users where name like '%'||@s||'%' or email like '%'||@s||'%' or full_name like '%'||@s||'%' or mobile like '%'||@s||'%' or name in (select user from user_ips where ip=@s) order by banned desc, case role when 'staff' then 0 when 'admin' then 1 else 2 end, name limit 60").all({ s });
   r.json(rows.map(u => ({ ...u, level: level(u.xp), unlimited: isMain(u.name) })));
 }));
+app.get('/api/admin/me', auth, ok((q, r) => {
+  const role = roleOf(q.user); if (!['staff', 'admin'].includes(role)) return bad(r, 'No access', 403);
+  r.json({ name: q.user, role, perms: role === 'staff' ? Object.keys(ADM_PERMS) : (admPerms()[q.user] || []), all: ADM_PERMS });
+}));
+app.get('/api/admin/access', auth, ok((q, r) => {
+  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can manage admin access', 403);
+  const P = admPerms(); r.json({ all: ADM_PERMS, admins: db.prepare("select name from users where role='admin' order by name").all().map(x => ({ name: x.name, perms: P[x.name] || [] })) });
+}));
+app.post('/api/admin/access', auth, ok((q, r) => {
+  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can manage admin access', 403);
+  const name = String(q.body?.name || ''); if (roleOf(name) !== 'admin') return bad(r, 'That user is not an admin');
+  const perms = [...new Set((Array.isArray(q.body?.perms) ? q.body.perms : []).filter(p => p in ADM_PERMS))], P = admPerms(); P[name] = perms;
+  db.prepare("insert into kv(k,v) values('admin_perms',?) on conflict(k) do update set v=excluded.v").run(JSON.stringify(P));
+  alog(q.user, name, 'admin_access', perms.join(',') || 'none'); r.json({ ok: true, perms });
+}));
 app.get('/api/admin/stats', auth, ok((q, r) => {
-  if (!staffOnly(q, r)) return;
+  if (!isStaffQ(q)) return bad(r, 'Not allowed', 403);
   const days = Math.min(60, Math.max(7, +q.query.days || 14)), DAY = 864e5, now = Date.now(), BD = 6 * 36e5;
   const c = (sql, ...a) => { try { return db.prepare(sql).get(...a).n; } catch { return 0; } };
   const series = (table, col) => { const out = [], t0 = Math.floor((now + BD) / DAY) * DAY - BD; for (let i = days - 1; i >= 0; i--) { const a = t0 - i * DAY; out.push({ day: new Date(a + BD).toISOString().slice(0, 10), n: c(`select count(*) n from ${table} where ${col}>=? and ${col}<?`, a, a + DAY) }); } return out; };
@@ -1379,7 +1403,7 @@ app.get('/api/admin/stats', auth, ok((q, r) => {
     health: { uptime: Math.round(process.uptime()), node: process.version, rss: process.memoryUsage().rss, dbsize, banned: c('select count(*) n from users where banned=1'), ipbans: c('select count(*) n from ip_bans'), delreq: c("select count(*) n from del_requests where status='pending'") } });
 }));
 app.get('/api/admin/log', auth, ok((q, r) => {
-  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can use the admin panel', 403);
+  if (!isStaffQ(q)) return bad(r, 'Only staff can use the admin panel', 403);
   r.json(db.prepare('select staff,target,action,detail,ts from admin_log order by id desc limit 40').all());
 }));
 app.get('/api/admin/users/:n/track', auth, ok((q, r) => {
@@ -1516,6 +1540,7 @@ app.post('/api/admin/users/:n/edit', auth, ok((q, r) => {
     const role = String(b.role || ''); if (!ROLE_LIST.includes(role)) return bad(r, 'Invalid role');
     if (isMain(u.name)) return bad(r, 'The main staff role cannot be changed');
     if (role === 'staff' && !isMain(me)) return bad(r, 'Only the main staff account can create other staff', 403);
+    if (['admin', 'staff'].includes(role) && roleOf(me) !== 'staff') return bad(r, 'Only staff can make admins', 403);
     setRole(u.name, role, me, 'Staff change'); online(); return done(`${u.role} → ${role}`);
   }
   if (a === 'coins') {
@@ -1581,7 +1606,7 @@ app.post('/api/spin', auth, ok((q, r) => {
 // ---------- Announcements (sent from the Admin Panel, shown to every user on app start) ----------
 db.exec('create table if not exists announcements(id integer primary key, title text, body text, link text, btn text, by text, ts int, active int default 1)');
 const annOut = a => a && { id: a.id, title: a.title, body: a.body, link: a.link || '', btn: a.btn || '', ts: a.ts };
-const staffChk = (q, r) => roleOf(q.user) === 'staff' || (bad(r, 'Only staff can send announcements', 403), false);
+const staffChk = (q, r) => isStaffQ(q) || (bad(r, 'Only staff can send announcements', 403), false);
 app.get('/api/announcement', auth, ok((q, r) => r.json(annOut(db.prepare('select * from announcements where active=1 order by id desc limit 1').get()) || null)));
 app.get('/api/admin/announcements', auth, ok((q, r) => { if (!staffChk(q, r)) return; r.json(db.prepare('select id,title,body,link,btn,by,ts,active from announcements order by id desc limit 30').all()); }));
 app.post('/api/admin/announcements', auth, ok((q, r) => {
@@ -2127,7 +2152,7 @@ app.post('/api/avatar/equip', auth, ok((q, r) => {
   db.prepare('insert into av_eq(user,parts,bg) values(?,?,?) on conflict(user) do update set parts=excluded.parts, bg=excluded.bg').run(q.user, JSON.stringify(keep), bg);
   r.json({ ok: true, parts: keep });
 }));
-const avStaff = (q, r) => roleOf(q.user) === 'staff' || (bad(r, 'Only staff can manage avatar items', 403), false);
+const avStaff = (q, r) => isStaffQ(q) || (bad(r, 'Only staff can manage avatar items', 403), false);
 app.get('/api/admin/avatar-parts', auth, ok((q, r) => { if (!avStaff(q, r)) return; r.json(db.prepare('select * from av_parts order by layer,sort,id').all().map(avPart)); }));
 const avBody = (b, old = {}) => {
   const layer = String(b.layer ?? old.layer ?? ''); if (!(layer in AV_LAYERS)) return 'Choose a layer';
