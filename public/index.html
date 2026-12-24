@@ -3574,7 +3574,7 @@ const saveOpen=()=>{if(!EMB)try{sessionStorage.open=JSON.stringify(OPEN);localSt
 const cn=c=>ST.unlimited?'∞ coins':c+' coins';
 const V={};const TT={rewards:'Rewards',funzone:'Fun Zone',badges:'Badges & Achievements',notifs:'Notifications',help:'Help & Support',feedback:'Feedback & Report',privacy:'Privacy Policy',terms:'Terms & Community Rules',panel:'Panel',admin:'Admin Panel',home:'Home',reels:'Reels',mycolors:'My Colors',rooms:'Chat Rooms',chat:'Chat',profile:'Profile',account:'My Account',friends:'Friends',explore:'Explore',store:'Store',contests:'Contests',peoples:'Peoples',spin:'Daily Spin',cmds:'Command List',lboard:'Daily Leaderboard',settings:'Settings',mail:'Mail',mailc:'New Mail'};
 let PREV=null,CURA;const goBack=d=>{const p=PREV;if(p&&p.v&&p.v!=='spin')go(p.v,p.a);else go(d||'home')};
-let TNE=null,CNE=null;function placeHdr(on){TNE=TNE||$('tn');CNE=CNE||$('coins');if(!TNE||!CNE)return;const host=on&&$('rbx'),top=$('top');if(host){if(TNE.parentNode!==host){host.append(TNE)}if(top&&CNE.parentNode!==top)top.append(CNE)}else if(top&&(TNE.parentNode!==top||CNE.parentNode!==top)){top.append(TNE,CNE)}}
+let TNE=null,CNE=null;function placeHdr(on){TNE=TNE||$('tn');CNE=CNE||$('coins');if(!TNE||!CNE)return;const host=null,top=$('top');if(host){if(TNE.parentNode!==host){host.append(TNE)}if(top&&CNE.parentNode!==top)top.append(CNE)}else if(top&&(TNE.parentNode!==top||CNE.parentNode!==top)){top.append(TNE,CNE)}}
 
 /* right column (desktop): online friends + chats */
 let RFR=[],RFT=0;
