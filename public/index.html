@@ -3352,7 +3352,7 @@ const lvBanner=(L,rw)=>{document.querySelectorAll('.lvb').forEach(x=>x.remove())
 const logout=()=>{if(window._lo)return;window._lo=1;try{tx({t:'logout',endpoint:localStorage.pushe||''});delete localStorage.pushe;api('PUT','/me',{presence:'offline'}).catch(()=>{})}catch(e){}setTimeout(logout2,350)};
 const logout2=()=>{const t=localStorage.theme,n=localStorage.navoff,s=localStorage.skin,fz=localStorage.fs;localStorage.clear();sessionStorage.clear();try{if(t)localStorage.theme=t;if(n)localStorage.navoff=n;if(s)localStorage.skin=s;if(fz)localStorage.fs=fz}catch(e){}location.reload()};
 const api=async(m,u,b)=>{const r=await fetch('/api'+u,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:b?JSON.stringify(b):undefined});
-  const d=await r.json().catch(()=>({}));if(r.status===401)logout();if(!r.ok)throw new Error(d.error||(r.status===404?'Server is old: '+u+' not found. Upload the new server.js and restart the service.':'Server error '+r.status+' on '+u));return d};
+  const d=await r.json().catch(()=>({}));if(r.status===401&&tok())logout();if(!r.ok)throw new Error(d.error||(r.status===404?'Server is old: '+u+' not found. Upload the new server.js and restart the service.':'Server error '+r.status+' on '+u));return d};
 const fail=e=>toast('⚠ '+(e&&e.message||'Something went wrong'),1);
 const view=h=>{const t=window.VIEW_TARGET||$('view');t.innerHTML=h;if(!window.MXG&&t.id==='view')try{mxFade(t)}catch{}};
 /* ---------- auth ---------- */
@@ -4557,7 +4557,7 @@ V.chat=async(r)=>{room=r;if(!r.startsWith('dm:'))lastRoom=r;target='';pend=null;
   if(r==='games'){$('uno').style.display='block';$('uno').innerHTML='<button class="o" id="jn">Join UNO</button>';$('jn').onclick=()=>uno({a:'join'})}};
 /* room tabs: tap to switch, swipe left/right to move between open rooms */
 let GOV='';
-function drawTabs(){const t=$('rtabs');if(!t)return;if(!EMB&&innerWidth>=1000)return wTabs();if(cur==='chat'&&DC.has(room)&&!$('dcbar'))mountDC(room,AL.has(room)?'Disconnected from <b>'+esc(rtitle(room))+'</b>':null);if(!RFL){RFL=1;setTimeout(loadRF,0)}
+function drawTabs(){const t=$('rtabs');if(!t)return;if(!EMB&&innerWidth>=1000)return wTabs();if(cur==='chat'&&DC.has(room)&&!$('dcbar'))mountDC(room,AL.has(room)?'Disconnected from <b>'+esc(rtitle(room))+'</b>':null);if(!RFL&&me){RFL=1;setTimeout(loadRF,0)}
   UNR[room]=0;
   let fzt='';try{if(FZ.entered){const on=(GOV||cur)==='funzone',my=!!(LD.table&&LD.table.st==='play'&&LD.table.turn===me&&!on);fzt=on?'<button class="rt on" data-fz="1"><span class="fzti">🎮</span>Fun Zone</button>':`<button class="rt mini${my?' has':''}" data-fz="1" title="Fun Zone" aria-label="Fun Zone"><span class="fzti">🎮</span></button>`}}catch{}
   const inch=document.body.classList.contains('inchat');t.innerHTML=fzt+OPEN.map(x=>(x===room&&inch)?`<button class="rt on${DC.has(x)?' dcd':''}" data-r="${esc(x)}">${x.startsWith('dm:')?rfl(x):rbub(x)}${esc(rtitle(x))}</button>`:`<button class="rt mini${UNR[x]?' has':''}${DC.has(x)?' dcd':''}" data-r="${esc(x)}" title="${esc(rtitle(x))}" aria-label="${esc(rtitle(x))}${UNR[x]?' — '+UNR[x]+' new':''}">${rtile(x)}${UNR[x]?`<b class="ub">${UNR[x]>9?'9+':UNR[x]}</b>`:''}</button>`).join('');
