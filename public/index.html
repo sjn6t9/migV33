@@ -3302,7 +3302,12 @@ html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top button{color:#fff!important;
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top button svg{width:28px!important;height:28px!important;stroke:#fff!important}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #mb{order:0;margin-left:-4px}
 #hb .bbd{position:absolute;top:4px;right:3px;min-width:17px;height:17px;border-radius:9px;background:#ef4444;color:#fff;font:700 10px/17px system-ui;text-align:center;padding:0 4px;font-style:normal}
-#hb .bbd[hidden]{display:none}
+#hb .bbd[hidden]{display:none}#hc .bbd{position:absolute;top:4px;right:3px;min-width:17px;height:17px;border-radius:9px;background:#ef4444;color:#fff;font:700 10px/17px system-ui;text-align:center;padding:0 4px;font-style:normal}#hc .bbd[hidden]{display:none}#hc,#hb{position:relative}
+#hpop{position:fixed;z-index:70;right:8px;width:min(440px,calc(100vw - 16px));max-height:min(72vh,580px);display:flex;flex-direction:column;background:var(--sf,#fff);color:var(--tx,#14213a);border:1px solid var(--ln,#d5dde8);border-radius:16px;box-shadow:0 14px 40px rgba(10,20,40,.28);overflow:hidden;animation:hpin .16s ease-out}@keyframes hpin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+#hpop .hph{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 16px;border-bottom:1px solid var(--ln,#d5dde8)}#hpop .hph b{font-size:17px;flex:1}#hpop .hph button{border:0;background:transparent;color:#2b7bdc;font:600 13px system-ui;padding:6px 8px;border-radius:10px;cursor:pointer}#hpop .hph button:disabled{opacity:.4}#hpop #hpx{color:var(--mu,#6b7686);font-size:16px}
+#hpop .hpl{overflow:auto;flex:1;min-height:80px}#hpop .hpr{display:flex;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--ln,#e6ebf2);cursor:pointer}#hpop .hpr.un{background:rgba(43,123,220,.09)}#hpop .hpr .hm{flex:1;min-width:0}#hpop .hpr .hm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hpop .hpr .hm span{display:block;font-size:13px;color:var(--mu,#6b7686);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hpop .hpr .ht{font-size:11px;color:var(--mu,#6b7686);flex:none}#hpop .hpr .hd{width:9px;height:9px;border-radius:50%;background:#2b7bdc;flex:none}#hpop .hpr .hi{width:36px;height:36px;border-radius:50%;background:rgba(43,123,220,.14);display:grid;place-items:center;font-size:17px;flex:none}#hpop .hpr.nt .hm span{white-space:normal}
+#hpop .hpf{border:0;border-top:1px solid var(--ln,#d5dde8);background:transparent;color:#2b7bdc;font:600 14px system-ui;padding:13px;cursor:pointer}
+
 #top::before{content:"";order:3;flex:0 0 100%;height:4px}
 #top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:#fff;border-radius:34px;box-shadow:0 8px 24px rgba(10,30,90,.22);z-index:0;margin:0 -2px}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#trl,html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#th,html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tf,html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tr,#rtabs{position:relative;z-index:1}
@@ -3367,7 +3372,7 @@ html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt
     <button id="tf" aria-label="Friends"><svg viewBox="0 0 24 24"><circle cx="9.5" cy="8" r="3.3"/><path d="M3.5 20c0-3.4 2.7-5.6 6-5.6 1.3 0 2.5.3 3.5.9"/><path d="M17.5 20l-2.7-2.6a1.7 1.7 0 0 1 2.7-2 1.7 1.7 0 0 1 2.7 2z"/></svg></button>
     <button id="tr" aria-label="Chat rooms"><svg viewBox="0 0 24 24"><path d="M8.5 4.5h10a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-1.2v3l-3-3"/><path d="M3.5 8.5h10a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 13.5 18H9l-3 3v-3H4.5A1.5 1.5 0 0 1 3 16.5V10a1.5 1.5 0 0 1 .5-1.5z"/></svg></button>
     <button id="hs" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
-    <button id="hc" aria-label="Messages"><svg viewBox="0 0 24 24"><path d="M12 3.5c-4.9 0-8.8 3.5-8.8 7.9 0 2.1.9 4 2.4 5.4L4.6 20.5l4-1.5c1 .3 2.2.4 3.4.4 4.9 0 8.8-3.5 8.8-7.9S16.900 3.500 12 3.500z"/></svg></button>
+    <button id="hc" aria-label="Mail box"><svg viewBox="0 0 24 24"><path d="M4 18v-7.500A5.500 5.500 0 019.500 5h5a5.500 5.500 0 015.500 5.500V18z"/><path d="M8 11h6M12 18v3M8.500 21h7"/><path d="M17.500 5V2.500h2.500v2"/></svg><i class="bbd" hidden></i></button>
     <button id="hb" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15z"/><path d="M10 21.500h4"/></svg><i class="bbd" hidden></i></button>
     <div id="rtabs"></div>
     <button id="tn" aria-label="Switch day / night mode"></button>
@@ -4517,7 +4522,7 @@ Panel.onHelp=()=>sheetOpen(`<h2>🎴 Teen Patti Gold · how to play</h2><span cl
 
 /* ---------- Mail ---------- */
 let MAILN=0,MBOX='inbox',MOPEN=false;
-const setMailN=n=>{MAILN=n|0;if($('dn'))drawNav()};
+const setMailN=n=>{MAILN=n|0;if($('dn'))drawNav();try{paintMailB()}catch{}};
 const mdate=ts=>{const d=new Date(ts),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{day:'numeric',month:'short'})};
 const msize=n=>n>1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB';
 const ENV='<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6.5L20.5 7"/></svg>';
@@ -5883,6 +5888,27 @@ V.notifs=async g=>{g=NG.some(x=>x[0]===g)?g:'all';window._ng=g;const d=await api
   if(d.unread){api('POST','/notifs/read').then(()=>{NUN=0;paintBell()}).catch(()=>{})}
   $('view').onclick=e=>{const t=e.target.closest('[data-g]');if(t)return V.notifs(t.dataset.g);const n=e.target.closest('[data-ref]');if(!n)return;const [k,v]=(n.dataset.ref||'').split(/:(.*)/);
     if(k==='user'&&v)go('profile',v);else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}}};
+/* header popups: Mail box + Notifications (tap the icon: list opens under the header, with "Mark all read") */
+function paintMailB(){document.querySelectorAll('#hc .bbd').forEach(b=>{b.hidden=!MAILN;b.textContent=MAILN>99?'99+':MAILN})}
+function hpClose(){const p=document.getElementById('hpop');if(p)p.remove();document.removeEventListener('pointerdown',hpOut,true)}
+function hpOut(e){const p=document.getElementById('hpop');if(p&&!p.contains(e.target)&&!e.target.closest('#hc,#hb,#sheet,#pop'))hpClose()}
+async function hpOpen(kind){const was=document.getElementById('hpop');if(was&&was.dataset.k===kind)return hpClose();hpClose();
+  const p=document.createElement('div');p.id='hpop';p.dataset.k=kind;p.style.top=Math.round(($('hdr').getBoundingClientRect().bottom||60)+6)+'px';
+  p.innerHTML=`<div class="hph"><b>${kind==='mail'?'Mail box':'Notifications'}</b><button type="button" id="hpm" disabled>Mark all read</button><button type="button" id="hpx" aria-label="Close">✕</button></div><div class="hpl" id="hpl"><div class="mu" style="padding:22px;text-align:center">Loading…</div></div><button type="button" class="hpf" id="hpf">${kind==='mail'?'Open Mail box':'See all notifications'}</button>`;
+  document.body.append(p);document.addEventListener('pointerdown',hpOut,true);
+  $('hpx').onclick=hpClose;$('hpf').onclick=()=>{hpClose();go(kind==='mail'?'mail':'notifs')};
+  const L=$('hpl'),M=$('hpm');let items=[];
+  const paint=()=>{const un=items.filter(x=>x.un).length;M.disabled=!un;
+    L.innerHTML=items.length?items.map((x,i)=>kind==='mail'?`<div class="hpr${x.un?' un':''}" data-i="${i}">${av(x.o,38)}<div class="hm"><b style="color:${nc(x.o)}">${esc(x.o)}</b><span>${esc(x.sub)}</span></div><span class="ht">${esc(x.t)}</span>${x.un?'<i class="hd"></i>':''}</div>`:`<div class="hpr nt${x.un?' un':''}" data-i="${i}"><span class="hi">${NGI[x.g]||'🔔'}</span><div class="hm"><b style="white-space:normal">${esc(x.text)}</b><span>${esc(x.t)} ago</span></div>${x.un?'<i class="hd"></i>':''}</div>`).join(''):`<div class="mu" style="padding:26px;text-align:center">${kind==='mail'?'Your inbox is empty.':'No notifications yet.'}</div>`};
+  try{if(kind==='mail'){const d=await api('GET','/mail?box=inbox');setMailN(d.unread);items=d.items.slice(0,20).map(m=>({id:m.id,o:m.from_user,sub:m.subject||'(no subject)',t:mdate(m.ts),un:!m.read}))}
+    else{const d=await api('GET','/notifs?group=all');NUN=d.unread||0;paintBell();items=d.list.slice(0,30).map(x=>({text:x.text,ref:x.ref||'',g:x.grp,t:ago(x.ts),un:!x.read}))}}catch(e){hpClose();return fail(e)}
+  if(!document.getElementById('hpop'))return;paint();
+  M.onclick=async()=>{M.disabled=true;try{if(kind==='mail'){const r=await api('POST','/mail/read-all');setMailN(r.unread||0)}else{await api('POST','/notifs/read');NUN=0;paintBell()}items.forEach(x=>x.un=false);paint()}catch(e){M.disabled=false;fail(e)}};
+  L.onclick=e=>{const r=e.target.closest('[data-i]');if(!r)return;const x=items[+r.dataset.i];hpClose();
+    if(kind==='mail')return go('mail',x.id);
+    const [k,v]=(x.ref||'').split(/:(.*)/);if(k==='user'&&v)go('profile',v);else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}else go('notifs')}}
+$('hc').onclick=()=>hpOpen('mail');$('hb').onclick=()=>hpOpen('notifs');
+setInterval(()=>{if(me&&!window._mf){window._mf=1;api('GET','/mail/unread').then(x=>setMailN(x.n||0)).catch(()=>{window._mf=0})}},1500);
 const supForm=(kind,title,sub,extra)=>`<h2 style="margin-top:12px">${title}</h2><form id="sf" class="card" style="display:grid;gap:8px"><small class="mu">${sub}</small>${extra||''}<input id="ssb" maxlength="120" placeholder="Subject (optional)" autocomplete="off"><textarea id="smg" rows="6" maxlength="3000" placeholder="Write your message…"></textarea><button class="o" id="ssd">Send</button></form>`;
 async function supSend(kind){const t=$('sty')?$('sty').value:kind;try{$('ssd').disabled=true;await api('POST','/support',{kind:t,subject:$('ssb').value,message:$('smg').value,target:$('stg')?$('stg').value:''});toast('Sent ✔ — thank you');go('settings')}catch(er){$('ssd').disabled=false;fail(er)}}
 V.help=async()=>{view(supForm('help','Help & Support','Your message goes to <b>support@migv33.com</b>. We usually reply within a day.')+`<div class="card mu" style="text-align:center"><a data-lg="privacy">Privacy Policy</a> · <a data-lg="terms">Terms & Community Rules</a></div>`);

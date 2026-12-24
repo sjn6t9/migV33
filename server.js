@@ -1948,6 +1948,7 @@ app.get('/api/mail', auth, ok((q, r) => {
     : db.prepare(`select id,from_user,to_user,subject,substr(body,1,120) pv,ts,read from mails where to_user=? and del_to=0 ${box === 'unread' ? 'and read=0' : ''} order by id desc limit 100`).all(q.user);
   r.json({ box, unread: mailUnread(q.user), items: rows.map(m => ({ ...m, att: db.prepare('select count(*) c from mail_files where mail=?').get(m.id).c })) });
 }));
+app.post('/api/mail/read-all', auth, ok((q, r) => { db.prepare('update mails set read=1 where to_user=? and read=0').run(q.user); r.json({ ok: true, unread: 0 }); }));
 app.get('/api/mail/:id', auth, ok((q, r) => {
   const m = db.prepare('select * from mails where id=?').get(+q.params.id);
   if (!m || !((m.to_user === q.user && !m.del_to) || (m.from_user === q.user && !m.del_from))) return bad(r, 'Mail not found', 404);
