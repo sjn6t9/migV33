@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
 import crypto from 'crypto';
 import fs from 'fs';
+import zlib from 'zlib';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createPush } from './webpush.js';
@@ -92,6 +93,26 @@ app.get('/api/version', (q, r) => {
   try { const f = newest(path.join(ROOT, 'public/index.html'), path.join(ROOT, 'index.html')), st = fs.statSync(f), k = f + st.mtimeMs + st.size;
     if (k !== VK) { VK = k; VH = crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex').slice(0, 12); } } catch {}
   r.set('Cache-Control', 'no-store'); r.json({ v: VH, boot: BOOT });
+});
+// Speed: gzip/brotli for text assets (cached per file version) + browser caching for images
+const ZC = new Map();
+app.use((q, r, next) => {
+  if (q.method !== 'GET' || /^\/(api|uploads)\//.test(q.path)) return next();
+  const p = q.path === '/' ? '/index.html' : q.path;
+  if (/\.(png|jpe?g|gif|webp|svg|ico|woff2?)$/i.test(p)) r.set('Cache-Control', 'public, max-age=86400');
+  if (!/\.(html|js|css|json|svg|webmanifest)$/i.test(p) || /\.\./.test(p)) return next();
+  const enc = String(q.headers['accept-encoding'] || ''), br = /\bbr\b/.test(enc), gz = /\bgzip\b/.test(enc);
+  if (!br && !gz) return next();
+  const f = /^\/index\.html$/.test(p) ? newest(path.join(ROOT, 'public/index.html'), path.join(ROOT, 'index.html')) : path.join(ROOT, 'public', decodeURIComponent(p));
+  if (!f) return next();
+  let st; try { st = fs.statSync(f); if (!st.isFile()) return next(); } catch { return next(); }
+  const k = f + (br ? ':br' : ':gz'), hit = ZC.get(k);
+  let buf = hit && hit.m === st.mtimeMs ? hit.b : null;
+  if (!buf) { const raw = fs.readFileSync(f); buf = br ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }) : zlib.gzipSync(raw, { level: 6 }); ZC.set(k, { m: st.mtimeMs, b: buf }); }
+  const etag = `W/"${st.mtimeMs.toString(36)}-${st.size.toString(36)}${br ? 'b' : 'g'}"`;
+  r.set({ 'Content-Encoding': br ? 'br' : 'gzip', Vary: 'Accept-Encoding', ETag: etag, 'Cache-Control': /\.html$/i.test(p) ? 'no-cache' : 'public, max-age=3600', 'Content-Type': (r.type(path.extname(p)), r.get('Content-Type')) });
+  if (q.headers['if-none-match'] === etag) return r.status(304).end();
+  r.end(buf);
 });
 app.get(['/', '/index.html'], (q, r, next) => { const f = newest(path.join(ROOT, 'public/index.html'), path.join(ROOT, 'index.html')); f ? r.sendFile(f) : next(); });
 const BADGE_FILES = { hmt: ['hmt.png', 'Head-Mentor-HMT.png', 'head-mentor-hmt.png'], vip: ['vip.png', 'VIP.png'] };
