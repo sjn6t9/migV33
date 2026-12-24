@@ -3332,6 +3332,17 @@ html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.mini.has{box-shadow:none!important}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.mini .ub{position:absolute!important;top:2px!important;right:0!important;left:auto!important;min-width:18px;height:18px;line-height:18px;padding:0 5px;border-radius:9px;background:#ef4444!important;color:#fff!important;font:700 11px/18px system-ui;text-align:center}
 html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.mini.dcd{opacity:.45}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tn{display:flex!important;align-items:center;justify-content:center;order:2;position:relative}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.on{order:-1!important;gap:5px!important;padding:0 18px 0 9px!important;font-size:20px!important}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs::before{content:"";order:0;flex:1 1 0;min-width:0}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.mini{order:1}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#hs{margin-left:auto!important}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tn svg{width:26px;height:26px;stroke:#fff!important;fill:none}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.on{flex:0 1 auto!important;min-width:0!important}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.on .rbub{flex:0 0 30px!important;width:30px!important;min-width:30px!important}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.on{flex:0 0 auto!important;font-size:19px!important;max-width:100%!important}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top #rtabs#rtabs#rtabs#rtabs .rt.mini{flex:0 1 46px!important;min-width:28px!important}
+html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#trl,html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#th,html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tf,html body #hdr#hdr#hdr#hdr#hdr #top#top#top#top#top>#tr{width:42px!important}
 }
 </style>
 <div id="app">
@@ -5980,8 +5991,8 @@ function mxFade(t){if(matchMedia('(prefers-reduced-motion: reduce)').matches||/\
 function mxTrans(from,to){const v=$('view');if(!v||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let c='mxin';const a=TABORD.indexOf(from),b=TABORD.indexOf(to);if(a>=0&&b>=0&&a!==b)c=b>a?'mxr':'mxl';v.classList.remove('mxin','mxr','mxl');void v.offsetWidth;v.classList.add(c);clearTimeout(v._mt);v._mt=setTimeout(()=>v.classList.remove('mxin','mxr','mxl'),340)}
 const CUBE='<svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',MOON='<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z"/></svg>',SUN='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const SKO=['clear','glass','navy','dark'],SKN2={clear:'Day Mode',glass:'Liquid Glass',navy:'Night Mode',dark:'Stonic'};
-const curK=()=>{const d=document.documentElement.dataset;return d.look==='glass'?'glass':d.skin},paintTn=()=>{const k=curK(),nx=SKO[(SKO.indexOf(k)+1)%4];$('tn').innerHTML=(k==='clear'||k==='glass')?SUN:k==='dark'?CUBE:MOON;$('tn').title='Switch to '+SKN2[nx];document.querySelector('meta[name=theme-color]')?.setAttribute('content',SKC[k]||'#0c1d44')};
-$('tn').onclick=()=>{const k=curK();setSkin(SKO[(SKO.indexOf(k)+1)%4]);if(cur==='settings')V.settings()};
+const curK=()=>{const d=document.documentElement.dataset;return d.look==='glass'?'glass':d.skin},paintTn=()=>{const k=curK(),day=(k==='clear'||k==='glass');$('tn').innerHTML=day?SUN:MOON;$('tn').title=day?'Switch to Night Mode':'Switch to Day Mode';document.querySelector('meta[name=theme-color]')?.setAttribute('content',SKC[k]||'#0c1d44')};
+$('tn').onclick=()=>{const k=curK();setSkin(k==='clear'||k==='glass'?'night':'day');paintTn();if(cur==='settings')V.settings()};
 paintTn();
 {let ct;$('coins').onclick=()=>{const c=$('coins');c.classList.add('show');clearTimeout(ct);ct=setTimeout(()=>c.classList.remove('show'),3000)}}
 if(tok())connect();
