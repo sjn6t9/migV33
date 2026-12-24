@@ -4872,11 +4872,12 @@ const AVE=['🦁','🐯','🐻','🐼','🐨','🦊','🐺','🐸','🐵','🦄'
 const AVB=['#1e3a8a','#0f766e','#7c3aed','#be123c','#c2410c','#15803d','#0369a1','#475569','#a21caf','#ca8a04'];
 /* ---------- Avatar Studio (MigMeet-style parts: body, face, hair, clothes ...) ---------- */
 const AVIMG={};const avImg=u=>AVIMG[u]||(AVIMG[u]=new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u}));
-async function avDraw(cv,parts,bg){const tk=cv._tk=(cv._tk||0)+1,x=cv.getContext('2d'),w=cv.width,h=cv.height;const imgs=await Promise.all(parts.map(p=>avImg(p.img)));if(cv._tk!==tk)return;x.clearRect(0,0,w,h);
+async function avDraw(cv,parts,bg,flat){const tk=cv._tk=(cv._tk||0)+1,x=cv.getContext('2d'),w=cv.width,h=cv.height;const imgs=await Promise.all(parts.map(p=>avImg(p.img)));if(cv._tk!==tk)return;x.clearRect(0,0,w,h);
   const hasOut=parts.some(p=>p.layer==='outfit');const bgp=parts.find(p=>p.layer==='background');
   if(bgp){const i=await avImg(bgp.img);if(cv._tk!==tk)return;if(i){const k=Math.max(w/i.width,h/i.height);x.drawImage(i,(w-i.width*k)/2,(h-i.height*k)/2,i.width*k,i.height*k)}}
   else if(bg){x.fillStyle=bg;x.fillRect(0,0,w,h)}
-  for(const p of parts.filter(p=>p.layer!=='background'&&!(hasOut&&(p.layer==='top'||p.layer==='bottom'))).sort((a,b)=>a.z-b.z)){const i=await avImg(p.img);if(cv._tk!==tk)return;if(!i)continue;const dw=p.scale*w,dh=i.height/i.width*dw;x.drawImage(i,(w-dw)/2+p.ox*w,(h-dh)/2+p.oy*h,dw,dh)}}
+  x.save();if(!flat){x.translate(w/2,h*.945);x.scale(.88,.88);x.translate(-w/2,-h);x.fillStyle='rgba(0,0,0,.28)';x.beginPath();x.ellipse(w/2,h-4,w*.3,h*.016,0,0,7);x.fill()}
+  for(const p of parts.filter(p=>p.layer!=='background'&&!(hasOut&&(p.layer==='top'||p.layer==='bottom'))).sort((a,b)=>a.z-b.z)){const i=await avImg(p.img);if(cv._tk!==tk){x.restore();return}if(!i)continue;const dw=p.scale*w,dh=i.height/i.width*dw;x.drawImage(i,(w-dw)/2+p.ox*w,(h-dh)/2+p.oy*h,dw,dh)}x.restore()}
 const AVLN={body:'Body',eyes:'Eyes',eyebrows:'Brows',nose:'Nose',mouth:'Mouth',hair:'Hair',headgear:'Hats',sunglasses:'Glasses',outfit:'Outfits',top:'Tops',bottom:'Pants',shoes:'Shoes',accessory:'Extras',sticker:'Stickers',background:'Scenes'};
 if(!document.getElementById('avcss')){const st=document.createElement('style');st.id='avcss';st.textContent='#sh .avtb{flex:none!important;width:auto!important;min-width:0!important;height:auto!important;font-size:13px!important;padding:7px 12px!important;border-radius:99px!important;background:rgba(120,130,150,.18)!important;background-image:none!important;color:var(--tx)!important;-webkit-text-fill-color:var(--tx)!important;box-shadow:none!important;border:0!important;white-space:nowrap}#sh .avtb.on{background:#3d7fdc!important;color:#fff!important;-webkit-text-fill-color:#fff!important}#sh .avpc{color:var(--tx)!important;-webkit-text-fill-color:var(--tx)!important;border:0!important;box-shadow:none!important;height:auto;min-width:0!important;width:auto!important}';document.head.appendChild(st)}
 async function avatarMaker(){let D;try{D=await api('GET','/avatar/parts')}catch(e){return fail(e)}
@@ -4892,7 +4893,7 @@ async function avatarMaker(){let D;try{D=await api('GET','/avatar/parts')}catch(
   <button class="o" id="avs2" style="width:100%">Save avatar</button></section>`);
   const cv=$('avc');const redraw=()=>avDraw(cv,cur(),bg);
   const thumb=async p=>{const c=document.createElement('canvas');c.width=78;c.height=head(p.layer)?78:140;const x=c.getContext('2d');const hd=head(p.layer);const sc=hd?78/260:78/260*1;
-    const list=[...cur().filter(q=>q.layer==='body'&&p.layer!=='body'),p];const tmp=document.createElement('canvas');tmp.width=260;tmp.height=489;await avDraw(tmp,list,p.layer==='background'?'':'#eef1f8');
+    const list=[...cur().filter(q=>q.layer==='body'&&p.layer!=='body'),p];const tmp=document.createElement('canvas');tmp.width=260;tmp.height=489;await avDraw(tmp,list,p.layer==='background'?'':'#eef1f8',p.layer!=='background');
     if(hd)x.drawImage(tmp,0,0,260,260,0,0,78,78);else x.drawImage(tmp,0,0,260,489,0,0,78,140);return c};
   const head=l=>['eyes','eyebrows','nose','mouth','hair','headgear','sunglasses','body'].includes(l)&&l!=='body'?true:false;
   const grid=async()=>{const box=$('avp');let h='';
