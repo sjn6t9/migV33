@@ -2936,6 +2936,7 @@ function moderate(ws, act, t, secs, text) {
     if (!t || !profile(t)) return err('User not found. Usage: /' + act + ' username');
     if (t === u) return err("You can't do that to yourself.");
     if (['kick', 'bump', 'ban', 'silence'].includes(act) && !canTarget(room, u, t)) return err(`${t} is protected.`);
+    if (['kick', 'bump', 'silence'].includes(act) && ![...(members.get(room) || [])].some(w => w.user === t)) return err(`${t} is not in this room. You can only /ban someone who is not here.`);
   }
   const note = (x, k = 'note') => say(room, u, x, k);
   const dur = ms => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 86400)} days ${Math.floor(t % 86400 / 3600)} hours ${Math.floor(t % 3600 / 60)} minutes ${t % 60} seconds`; };
