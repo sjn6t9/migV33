@@ -2067,6 +2067,95 @@ app.delete('/api/me/avatar', auth, (q, r) => {
 });
 app.get('/api/avatars', auth, (q, r) => r.json(Object.fromEntries(db.prepare("select name, avatar, avatar_art, avatar_mode from users where avatar != '' or avatar_art != ''").all().map(u => [u.name, u.avatar_mode === 'avatar' && u.avatar_art ? u.avatar_art : (u.avatar || u.avatar_art)]).filter(x => x[1]))));
 const myAv = n => { const u = db.prepare('select avatar,avatar_art,avatar_mode from users where name=?').get(n); return u.avatar_mode === 'avatar' && u.avatar_art ? u.avatar_art : (u.avatar || ''); };
+
+// ---------- Avatar parts (MigMeet-style): staff upload transparent PNG layers, users buy / equip them ----------
+db.exec(`create table if not exists av_parts(id integer primary key, name text, tag text default '', layer text, gender text default 'unisex', price int default 0, sort int default 0, visible int default 1, z int default 40, scale real default 1, ox real default 0, oy real default 0, img text, ts int);
+create table if not exists av_own(user text, part int, ts int, primary key(user,part));
+create table if not exists av_eq(user text primary key, parts text default '[]', bg text default '');`);
+const AV_LAYERS = { body: 10, background: 0, eyes: 20, eyebrows: 21, nose: 22, mouth: 23, bottom: 30, top: 32, outfit: 34, shoes: 36, sunglasses: 40, hair: 45, headgear: 46, accessory: 50, sticker: 60 };
+const AV_MULTI = new Set(['accessory', 'sticker']);
+const AV_IMG = u => typeof u === 'string' && (MEDIA_URL.test(u) || /^\/avatar\/[a-z0-9_]+\.png$/.test(u));
+if (!db.prepare('select 1 from av_parts limit 1').get()) {
+  const S = [['body_fair', 'Fair', 'body'], ['body_tan', 'Tan', 'body'], ['body_brown', 'Brown', 'body'], ['body_dark', 'Dark', 'body'],
+    ['eyes_brown', 'Brown eyes', 'eyes'], ['eyes_blue', 'Blue eyes', 'eyes'], ['eyes_green', 'Green eyes', 'eyes'], ['eyes_gray', 'Gray eyes', 'eyes'],
+    ['brows_soft', 'Soft brow', 'eyebrows'], ['brows_thick', 'Thick brow', 'eyebrows'], ['brows_angry', 'Angry brow', 'eyebrows'],
+    ['nose_small', 'Small nose', 'nose'], ['nose_round', 'Round nose', 'nose'],
+    ['mouth_smile', 'Soft smile', 'mouth'], ['mouth_grin', 'Happy grin', 'mouth'], ['mouth_neutral', 'Neutral', 'mouth'],
+    ['hair_short_crop', 'Short crop', 'hair', 'male'], ['hair_side_part', 'Side part', 'hair', 'male'], ['hair_wavy_quiff', 'Wavy quiff', 'hair', 'male'], ['hair_long_straight', 'Long straight', 'hair', 'female', 500], ['hair_curly', 'Curly', 'hair', 'unisex', 300],
+    ['top_red_tee', 'Red T-Shirt', 'top'], ['top_navy_tee', 'Navy T-Shirt', 'top'], ['top_grey_vneck', 'Grey V-neck', 'top'],
+    ['bottom_jeans', 'Blue jeans', 'bottom'], ['bottom_black_trousers', 'Black trousers', 'bottom'], ['bottom_chinos', 'Chinos', 'bottom'],
+    ['shoes_white_sneakers', 'White sneakers', 'shoes'], ['shoes_black_formal', 'Black formal', 'shoes'], ['shoes_brown_boots', 'Brown boots', 'shoes'],
+    ['outfit_panjabi', 'Panjabi', 'outfit', 'male'], ['outfit_hoodie_joggers', 'Hoodie & joggers', 'outfit'], ['outfit_cricket_kit', 'Cricket kit', 'outfit'], ['outfit_white_shirt_trousers', 'White shirt & trousers', 'outfit', 'male'],
+    ['outfit_business_suit', 'Business suit', 'outfit', 'male', 1000], ['outfit_black_suit', 'Black suit', 'outfit', 'male', 2000], ['outfit_cream_hoodie_jeans', 'Cream hoodie & jeans', 'outfit', 'unisex', 1500], ['outfit_floral_dress', 'Floral dress', 'outfit', 'female', 1000],
+    ['glasses_round', 'Round glasses', 'sunglasses', 'unisex', 200], ['glasses_sun', 'Sunglasses', 'sunglasses', 'unisex', 800]];
+  const ins = db.prepare('insert into av_parts(name,tag,layer,gender,price,sort,visible,z,img,ts) values(?,?,?,?,?,?,1,?,?,?)');
+  db.transaction(() => S.forEach(([f, n, l, g = 'unisex', p = 0], i) => ins.run(n, p ? 'premium' : 'basics', l, g, p, i, AV_LAYERS[l], `/avatar/${f}.png`, Date.now())))();
+}
+const avPart = p => ({ id: p.id, name: p.name, tag: p.tag, layer: p.layer, gender: p.gender, price: p.price, sort: p.sort, visible: !!p.visible, z: p.z, scale: p.scale, ox: p.ox, oy: p.oy, img: p.img });
+const avEq = n => { const e = db.prepare('select parts,bg from av_eq where user=?').get(n); let parts = []; try { parts = JSON.parse(e?.parts || '[]'); } catch {} return { parts, bg: e?.bg || '' }; };
+app.get('/api/avatar/parts', auth, ok((q, r) => {
+  const own = new Set(db.prepare('select part from av_own where user=?').all(q.user).map(x => x.part));
+  const list = db.prepare('select * from av_parts where visible=1 order by layer,sort,id').all().map(p => ({ ...avPart(p), owned: p.price <= 0 || own.has(p.id) }));
+  const g = db.prepare('select gender from users where name=?').get(q.user)?.gender || '';
+  r.json({ parts: list, eq: avEq(q.user), coins: coins(q.user), gender: g, layers: Object.keys(AV_LAYERS), multi: [...AV_MULTI] });
+}));
+app.get('/api/avatar/of/:n', auth, ok((q, r) => {
+  const e = avEq(q.params.n); if (!e.parts.length) return r.json({ parts: [], bg: '' });
+  const rows = db.prepare(`select * from av_parts where id in (${e.parts.map(() => '?').join(',') || 'null'}) order by z,id`).all(...e.parts);
+  r.json({ parts: rows.map(avPart), bg: e.bg });
+}));
+app.post('/api/avatar/buy', auth, ok((q, r) => {
+  const p = db.prepare('select * from av_parts where id=? and visible=1').get(+q.body?.id); if (!p) return bad(r, 'Item not found', 404);
+  if (p.price <= 0 || db.prepare('select 1 from av_own where user=? and part=?').get(q.user, p.id)) return r.json({ ok: true, coins: coins(q.user) });
+  const go = db.transaction(() => {
+    if (!db.prepare('update users set coins=coins-? where name=? and coins>=?').run(p.price, q.user, p.price).changes) throw new Error('funds');
+    db.prepare('insert into av_own(user,part,ts) values(?,?,?)').run(q.user, p.id, Date.now()); addTx(q.user, 'purchase', `Avatar item: ${p.name}`, -p.price);
+  });
+  try { go(); } catch { return bad(r, 'Not enough coins'); }
+  pushCoins(q.user); r.json({ ok: true, coins: coins(q.user) });
+}));
+app.post('/api/avatar/equip', auth, ok((q, r) => {
+  const ids = [...new Set((Array.isArray(q.body?.parts) ? q.body.parts : []).map(Number).filter(Number.isInteger))].slice(0, 24);
+  const own = new Set(db.prepare('select part from av_own where user=?').all(q.user).map(x => x.part)), seen = new Set(), keep = [];
+  for (const id of ids) {
+    const p = db.prepare('select * from av_parts where id=?').get(id); if (!p || !p.visible) continue;
+    if (p.price > 0 && !own.has(id)) return bad(r, `Buy "${p.name}" first`, 403);
+    if (!AV_MULTI.has(p.layer)) { if (seen.has(p.layer)) continue; seen.add(p.layer); }
+    keep.push(id);
+  }
+  const bg = String(q.body?.bg || '').slice(0, 20).replace(/[^#a-z0-9(),. ]/gi, '');
+  db.prepare('insert into av_eq(user,parts,bg) values(?,?,?) on conflict(user) do update set parts=excluded.parts, bg=excluded.bg').run(q.user, JSON.stringify(keep), bg);
+  r.json({ ok: true, parts: keep });
+}));
+const avStaff = (q, r) => roleOf(q.user) === 'staff' || (bad(r, 'Only staff can manage avatar items', 403), false);
+app.get('/api/admin/avatar-parts', auth, ok((q, r) => { if (!avStaff(q, r)) return; r.json(db.prepare('select * from av_parts order by layer,sort,id').all().map(avPart)); }));
+const avBody = (b, old = {}) => {
+  const layer = String(b.layer ?? old.layer ?? ''); if (!(layer in AV_LAYERS)) return 'Choose a layer';
+  const name = String(b.name ?? old.name ?? '').trim().slice(0, 40); if (name.length < 2) return 'Give the item a name';
+  const img = b.img ?? old.img; if (!AV_IMG(img)) return 'Upload a transparent PNG first';
+  const gender = ['unisex', 'male', 'female'].includes(b.gender ?? old.gender) ? (b.gender ?? old.gender) : 'unisex';
+  const n = (v, d, lo, hi) => { const x = v === undefined ? d : +v; return Number.isFinite(x) && x >= lo && x <= hi ? x : null; };
+  const price = n(b.price, old.price ?? 0, 0, 1e9), sort = n(b.sort, old.sort ?? 0, -9999, 9999), z = n(b.z, old.z ?? AV_LAYERS[layer], -50, 200), scale = n(b.scale, old.scale ?? 1, 0.02, 4), ox = n(b.ox, old.ox ?? 0, -2, 2), oy = n(b.oy, old.oy ?? 0, -2, 2);
+  if ([price, sort, z, scale, ox, oy].includes(null)) return 'Check the numbers (price, order, z-order, scale, offsets)';
+  return { layer, name, img, gender, price: Math.floor(price), sort: Math.floor(sort), z: Math.floor(z), scale, ox, oy, tag: String(b.tag ?? old.tag ?? '').trim().slice(0, 24), visible: (b.visible ?? old.visible ?? 1) ? 1 : 0 };
+};
+app.post('/api/admin/avatar-parts', auth, ok((q, r) => {
+  if (!avStaff(q, r)) return; const v = avBody(q.body || {}); if (typeof v === 'string') return bad(r, v);
+  const id = db.prepare('insert into av_parts(name,tag,layer,gender,price,sort,visible,z,scale,ox,oy,img,ts) values(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(v.name, v.tag, v.layer, v.gender, v.price, v.sort, v.visible, v.z, v.scale, v.ox, v.oy, v.img, Date.now()).lastInsertRowid;
+  alog(q.user, String(id), 'avatar_part_create', v.name); r.json({ ok: true, id: Number(id) });
+}));
+app.post('/api/admin/avatar-parts/:id', auth, ok((q, r) => {
+  if (!avStaff(q, r)) return; const old = db.prepare('select * from av_parts where id=?').get(+q.params.id); if (!old) return bad(r, 'Item not found', 404);
+  const v = avBody(q.body || {}, old); if (typeof v === 'string') return bad(r, v);
+  db.prepare('update av_parts set name=?,tag=?,layer=?,gender=?,price=?,sort=?,visible=?,z=?,scale=?,ox=?,oy=?,img=? where id=?').run(v.name, v.tag, v.layer, v.gender, v.price, v.sort, v.visible, v.z, v.scale, v.ox, v.oy, v.img, old.id);
+  alog(q.user, String(old.id), 'avatar_part_edit', v.name); r.json({ ok: true });
+}));
+app.delete('/api/admin/avatar-parts/:id', auth, ok((q, r) => {
+  if (!avStaff(q, r)) return; const p = db.prepare('select * from av_parts where id=?').get(+q.params.id); if (!p) return bad(r, 'Item not found', 404);
+  db.prepare('delete from av_parts where id=?').run(p.id); db.prepare('delete from av_own where part=?').run(p.id);
+  if (MEDIA_URL.test(p.img) && !db.prepare('select 1 from av_parts where img=?').get(p.img)) fs.unlink('.' + p.img, () => {});
+  alog(q.user, String(p.id), 'avatar_part_delete', p.name); r.json({ ok: true });
+}));
 app.get('/api/me/photos', auth, ok((q, r) => {
   const u = db.prepare('select avatar,avatar_art,avatar_mode from users where name=?').get(q.user);
   r.json({ photos: db.prepare('select id,url,ts from user_photos where user=? order by id desc').all(q.user), current: u.avatar, art: u.avatar_art, mode: u.avatar_mode === 'avatar' && u.avatar_art ? 'avatar' : 'photo', shown: myAv(q.user) });
