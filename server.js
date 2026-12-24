@@ -2822,31 +2822,21 @@ const isSuper = (room, u) => !!db.prepare('select 1 from room_mods where room=? 
 const isSA = u => ['staff', 'admin'].includes(roleOf(u));
 const canMod = (room, u) => isSA(u) || ownerOf(room) === u || isRoomMod(room, u);
 
-// ---------- Play Song: room admin / moderators build a YouTube playlist and play it for everyone in the room ----------
+// ---------- Play Song: staff / room admin upload MP3 songs into a playlist and play it for everyone in the room ----------
 db.exec(`create table if not exists room_song(room text primary key, url text, vid text, by text, ts int)`);
 db.exec(`create table if not exists room_pl(room text primary key, list text, cur int default 0, by text, ts int)`);
 const SONG = new Map();   // room -> { playing, base, at }  base = seconds into the song when "at" was set (lives in memory only)
 const MAX_SONGS = 30;
-const YT_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'www.youtube-nocookie.com', 'youtube-nocookie.com']);
-const ytId = raw => {   // video id from a youtube link, or '' when it is not a plain video link
-  let u; try { u = new URL(String(raw || '').trim()); } catch { return ''; }
-  if (!/^https?:$/.test(u.protocol) || !YT_HOSTS.has(u.hostname.toLowerCase())) return '';
-  const ok = x => /^[A-Za-z0-9_-]{11}$/.test(x || '') ? x : '';
-  if (u.hostname.toLowerCase() === 'youtu.be') return ok(u.pathname.slice(1).split('/')[0]);
-  if (u.pathname === '/watch') return ok(u.searchParams.get('v'));
-  const m = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})(?:[/?]|$)/); return m ? m[1] : '';
-};
-const ytFind = raw => {   // pull the first YouTube link out of pasted text (e.g. "Song name https://youtu.be/xxxx?si=...")
-  const m = String(raw || '').match(/(?<![\w.\/@-])(?:https?:\/\/)?(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/[^\s<>"']*/i);
-  if (!m) return { url: '', vid: '' };
-  const url = (/^https?:/i.test(m[0]) ? m[0] : 'https://' + m[0]).replace(/[)\].,;!?]+$/, '');
-  return { url, vid: ytId(url) };
-};
+const SONG_URL = /^\/uploads\/songs\/[a-f0-9]{32}\.mp3$/;
+const MAX_SONG_BYTES = 12e6;
+try { fs.mkdirSync('uploads/songs', { recursive: true }); } catch {}
+const dropSong = x => { if (x && x.file && SONG_URL.test(x.url || '')) fs.unlink('.' + x.url, () => {}); };
 const plGet = room => {
   let r = db.prepare('select list,cur,by from room_pl where room=?').get(room);
   if (!r) { const o = db.prepare('select url,vid,by from room_song where room=?').get(room);   // older single-song data
     if (o?.vid) { r = { list: JSON.stringify([{ url: o.url, vid: o.vid, title: '' }]), cur: 0, by: o.by }; db.prepare('insert or ignore into room_pl(room,list,cur,by,ts) values(?,?,?,?,?)').run(room, r.list, 0, o.by, Date.now()); } }
   let list = []; try { list = JSON.parse(r?.list || '[]'); } catch {}
+  list = list.filter(x => x && x.file && SONG_URL.test(x.url || ''));   // only uploaded MP3 files (old YouTube entries are no longer played)
   return { list, cur: Math.min(Math.max(0, r?.cur || 0), Math.max(0, list.length - 1)), by: r?.by || '' };
 };
 const plSave = (room, p) => db.prepare('insert into room_pl(room,list,cur,by,ts) values(?,?,?,?,?) on conflict(room) do update set list=excluded.list, cur=excluded.cur, by=excluded.by, ts=excluded.ts').run(room, JSON.stringify(p.list), p.cur, p.by, Date.now());
@@ -2857,12 +2847,6 @@ const castSong = room => cast(room, songView(room));
 const songSay = (room, text) => cast(room, { t: 'msg', room, user: room, text, kind: 'song', ts: Date.now(), role: '' });
 const songErr = (ws, room, text) => send(ws, { t: 'msg', room, user: '', text, kind: 'err', ts: Date.now(), role: '' });
 const songLast = new Map();   // user -> last change time (anti-spam)
-const songTitle = async (room, vid) => {   // best effort: look up the video title so the playlist is readable
-  try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + vid), { signal: AbortSignal.timeout(4000) });
-    const t = String((await r.json()).title || '').slice(0, 120); if (!t) return;
-    const p = plGet(room); let ch = false; p.list.forEach(x => { if (x.vid === vid && !x.title) { x.title = t; ch = true; } });
-    if (ch) { plSave(room, p); castSong(room); } } catch {}
-};
 function onSong(ws, m) {
   const room = ws.room;
   if (!room || room.startsWith('dm:') || m.room !== room) return;
@@ -2878,19 +2862,14 @@ function onSong(ws, m) {
   songLast.set(ws.user, Date.now());
   const p = plGet(room), cur = p.list[p.cur], st = SONG.get(room);
   const go = (i, play) => { p.cur = i; p.by = ws.user; plSave(room, p); SONG.set(room, { playing: play, base: 0, at: Date.now() }); castSong(room); };
-  if (m.t === 'song_add') {
-    const { url: found, vid } = ytFind(String(m.url || '').slice(0, 1000)), url = found.slice(0, 300);
-    if (!vid) return songErr(ws, room, 'That is not a valid YouTube video link. Use a link like https://www.youtube.com/watch?v=... or https://youtu.be/...');
-    if (p.list.length >= MAX_SONGS) return songErr(ws, room, 'The song list is full (' + MAX_SONGS + ' songs). Remove one first.');
-    p.list.push({ url, vid, title: '' }); p.by = ws.user; plSave(room, p); songSay(room, '🎵 ' + ws.user + ' added a song.'); castSong(room); songTitle(room, vid); return;
-  }
+  if (m.t === 'song_add') return songErr(ws, room, 'Songs are added by uploading an MP3 file (Play Song → Upload MP3).');
   if (m.t === 'song_del') {
     const i = +m.i; if (!(i >= 0 && i < p.list.length)) return;
-    p.list.splice(i, 1); const wasCur = i === p.cur; if (i < p.cur) p.cur--; if (p.cur >= p.list.length) p.cur = 0;
+    dropSong(p.list[i]); p.list.splice(i, 1); const wasCur = i === p.cur; if (i < p.cur) p.cur--; if (p.cur >= p.list.length) p.cur = 0;
     plSave(room, p); if (wasCur || !p.list.length) SONG.set(room, { playing: false, base: 0, at: 0 }); return castSong(room);
   }
-  if (m.t === 'song_clear') { db.prepare('delete from room_pl where room=?').run(room); db.prepare('delete from room_song where room=?').run(room); SONG.delete(room); songSay(room, '🎵 ' + ws.user + ' cleared the song list.'); return castSong(room); }
-  if (!cur) return songErr(ws, room, 'Add a YouTube link first.');
+  if (m.t === 'song_clear') { plGet(room).list.forEach(dropSong); db.prepare('delete from room_pl where room=?').run(room); db.prepare('delete from room_song where room=?').run(room); SONG.delete(room); songSay(room, '🎵 ' + ws.user + ' cleared the song list.'); return castSong(room); }
+  if (!cur) return songErr(ws, room, 'Upload an MP3 song first.');
   if (m.t === 'song_play') {
     const on = !!m.on, pos = songPos(st);
     SONG.set(room, { playing: on, base: pos, at: Date.now() });
@@ -2900,6 +2879,28 @@ function onSong(ws, m) {
   if (m.t === 'song_next') return go((p.cur + 1) % p.list.length, !!st?.playing);
   if (m.t === 'song_prev') return go((p.cur - 1 + p.list.length) % p.list.length, !!st?.playing);
 }
+// MP3 upload for the room playlist: staff, admins and the room admin only. POST /api/song-upload?room=NAME&title=Song+name  (raw mp3 bytes)
+app.post('/api/song-upload', auth, express.raw({ type: () => true, limit: '13mb' }), (q, r) => {
+  const room = String(q.query.room || '');
+  if (!room || room.startsWith('dm:') || !db.prepare('select 1 from rooms where name=?').get(room)) return bad(r, 'Room not found.', 404);
+  if (!(isSA(q.user) || ownerOf(room) === q.user)) return bad(r, 'Only staff and the room admin can upload songs.', 403);
+  const now = Date.now(), h = (upHits.get(q.user) || []).filter(t => now - t < 600e3);
+  if (h.length >= 12 && roleOf(q.user) !== 'staff') return bad(r, 'Upload limit reached. Please wait a little.', 429);
+  const b = q.body;
+  if (!Buffer.isBuffer(b) || b.length < 1000) return bad(r, 'No file received.');
+  if (b.length > MAX_SONG_BYTES) return bad(r, 'The MP3 is too large (max 12 MB).', 413);
+  const t = sniff(b);
+  if (!t || t[1] !== 'mp3') return bad(r, 'This is not an MP3 file.');
+  const p = plGet(room);
+  if (p.list.length >= MAX_SONGS) return bad(r, 'The song list is full (' + MAX_SONGS + ' songs). Remove one first.');
+  upHits.set(q.user, [...h, now]);
+  const id = crypto.randomBytes(16).toString('hex'), url = '/uploads/songs/' + id + '.mp3';
+  fs.writeFileSync('uploads/songs/' + id + '.mp3', b);
+  const title = String(q.query.title || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Song ' + (p.list.length + 1);
+  p.list.push({ url, vid: id, title, file: 1 }); p.by = q.user; plSave(room, p);
+  songSay(room, '🎵 ' + q.user + ' added a song: ' + title); castSong(room);
+  r.json({ ok: true, title });
+});
 const reply = (ws, text, kind) => send(ws, { t: 'msg', room: ws.room, user: '', text, kind: kind || (/^(Usage:|Unknown|User not found|Only |You need|Pick another|Not enough|Please wait|Nobody|You are silenced|This room)/.test(text) ? 'err' : 'info'), ts: Date.now() });
 const say = (room, user, text, kind = 'action') => {
   const o = { user, text, kind, ts: Date.now(), role: roleOf(user), xp: xpOf(user) };

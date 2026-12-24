@@ -4746,7 +4746,7 @@ async function micStart(){if(REC)return;
 function micStop(send){if(!REC)return;REC.send=send;try{REC.mr.stop()}catch{}}
 const CKF=t=>{let m=t.match(/^(.+?) bats: (.+)$/);if(m){const L=m[2].trim(),l=L.toLowerCase();const k=/caught/.test(l)?'c':/run out|lbw|bowled|out/.test(l)?'w':/six/.test(l)?'s6':/four/.test(l)?'s4':/dot|no run/.test(l)?'d':/three/.test(l)?'n3':/two/.test(l)?'n2':'n1';const ic={c:'<u></u><s></s>',w:(/run out/.test(l)?'<u></u><u></u><u></u><s></s><em></em>':'<u></u><u></u><u></u><s></s>'),s6:'<b>6</b>',s4:'<b>4</b>',d:'<b></b>',n3:'<b>3</b>',n2:'<b>2</b>',n1:'<b>1</b>'}[k];const ro=/run out/.test(l)?' ro':'';return `${m[1]} bats: <span class="ckb ${k}${ro}"><i class="cki">${ic}</i>${L}</span>`}
 if(/^.+ \(\d+ runs?\)(\s*\n\s*.+ \(\d+ runs?\))*$/.test(t)&&!/^Tie/.test(t))return '<span class="ckl">'+t.split(/\s*\n\s*/).map((x,n)=>{const q=x.match(/^(.+) \((\d+) runs?\)$/);return q?`<span class="ckp"><i>${n+1}</i>${q[1]}<b>${q[2]}</b></span>`:x}).join('')+'</span>';return t};
-/* ---------- Play Song (staff / room admin build a YouTube playlist; audio plays for everyone in the room) ---------- */
+/* ---------- Play Song (staff / room admin upload MP3 songs into a room playlist; audio plays for everyone in the room) ---------- */
 let SONG={},ytP=null,ytReady=0,ytWant=null,songMuted=false,songBlocked=false;
 const canSong0=()=>room&&!room.startsWith('dm:')&&(['staff','admin'].includes(ST.role)||(RI&&RI.owner===me));
 const canSong=()=>cur==='chat'&&canSong0();
@@ -4756,9 +4756,8 @@ const SONGIC='<svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.
 function rbSwap(){const bar=$('rbar');if(!bar)return;const b=bar.querySelector('[data-b=cmds],[data-b=song]');if(!b)return;const mod=!!canSong0();
   if(mod&&b.dataset.b!=='song'){b.dataset.b='song';b.setAttribute('aria-label','Play Song');b.innerHTML=SONGIC}
   else if(!mod&&b.dataset.b!=='cmds'){b.dataset.b='cmds';b.setAttribute('aria-label','Command List');b.innerHTML=IC.cmd}}
-function ytLoad(cb){if(window.YT&&YT.Player){cb();return}(ytLoad.q=ytLoad.q||[]).push(cb);if(ytLoad.s)return;ytLoad.s=1;window.onYouTubeIframeAPIReady=()=>{(ytLoad.q||[]).forEach(f=>f());ytLoad.q=[]};const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';t.onerror=()=>{ytLoad.s=0};document.head.appendChild(t)}
 const SI={prev:'<svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM20 5v14L9.5 12z"/></svg>',next:'<svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM4 5l10.500 7L4 19z"/></svg>',play:'<svg viewBox="0 0 24 24"><path d="M7 4.500v15l13-7.500z"/></svg>',pause:'<svg viewBox="0 0 24 24"><path d="M6 4.500h4.200v15H6zM13.800 4.500H18v15h-4.200z"/></svg>',vol:'<svg viewBox="0 0 24 24"><path d="M3 9.500h4L12 5v14l-5-4.500H3z"/><path class="w" d="M15.500 8.500a5 5 0 010 7M18.300 5.800a9 9 0 010 12.400"/></svg>',mute:'<svg viewBox="0 0 24 24"><path d="M3 9.500h4L12 5v14l-5-4.500H3z"/><path class="w" d="M16 9.500l5 5M21 9.500l-5 5"/></svg>',trash:'<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 11a1 1 0 01-1 1H8a1 1 0 01-1-1z"/></svg>',mix:'<svg viewBox="0 0 24 24"><path class="w" d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="14" r="2.600"/><circle cx="12" cy="8" r="2.600"/><circle cx="19" cy="15" r="2.600"/></svg>'};
-const sTitle=x=>x?(x.title||'YouTube song'):'';
+const sTitle=x=>x?(x.title||'Song'):'';
 /* slim bar left of the drawer button (what is playing + room name) and Play/Pause buttons on its right */
 function songBar(){const l=$('sbl'),r=$('sbr');if(!l||!r)return;const S=SONG[room];
   if(!S||!S.vid){l.innerHTML='';r.innerHTML='';const v=$('svol');if(v)v.remove();return}
@@ -4792,13 +4791,18 @@ function songStop(){try{ytP&&ytP.stopVideo()}catch{}songBlocked=false}
 let songMLast=null;setInterval(()=>{if(document.hidden)return;if(room!==songMLast){songMLast=room;try{songBar()}catch{}}},300);
 /* A song keeps playing after you leave its room (while that room tab stays open); other rooms' songs wait silently until you unmute them there. */
 const songAud=()=>!!ytWant&&ytWant.room===room&&!songMuted;
-function songMake(m){ytLoad(()=>{
-    if(!ytP){let h=$('ytbox');if(!h){h=document.createElement('div');h.id='ytbox';h.style.cssText='position:fixed;right:0;bottom:0;width:200px;height:200px;opacity:.01;pointer-events:none;z-index:-1;overflow:hidden';h.innerHTML='<div id="ytp"></div>';document.body.appendChild(h)}
-      ytP=new YT.Player('ytp',{width:'200',height:'200',videoId:m.vid,playerVars:{autoplay:1,playsinline:1,controls:0},events:{onReady:()=>{ytReady=1;songApplyVol();songGo()},onStateChange:e=>{
-        if(e.data===-1)setTimeout(()=>{try{if(ytWant&&![1,3].includes(ytP.getPlayerState())){songBlocked=true;songBar()}}catch{}},1500);
-        if(e.data===1&&songBlocked){songBlocked=false;songBar()}
-        if(e.data===0&&ytWant)tx({t:'song_end',room:ytWant.room,vid:ytWant.vid})},onError:()=>{const w=ytWant;if(w)setTimeout(()=>{if(ytWant&&ytWant.vid===w.vid)tx({t:'song_end',room:w.room,vid:w.vid})},3200)}}})}
-    else if(ytReady)songGo()})}
+/* audio player (same small interface the old YouTube player had, so the room sync code below stays the same) */
+function songAudio(){const a=new Audio();a.preload='auto';a.setAttribute('playsinline','');let vid='',want=0;
+  const blocked=()=>{songBlocked=true;try{songBar()}catch{}};
+  const go=()=>{const p=a.play();if(p&&p.catch)p.catch(()=>blocked())};
+  a.addEventListener('playing',()=>{if(songBlocked){songBlocked=false;try{songBar()}catch{}}});
+  a.addEventListener('ended',()=>{const w=ytWant;if(w)tx({t:'song_end',room:w.room,vid:w.vid})});
+  a.addEventListener('error',()=>{const w=ytWant;if(w)setTimeout(()=>{if(ytWant&&ytWant.vid===w.vid)tx({t:'song_end',room:w.room,vid:w.vid})},3200)});
+  return{loadVideoById(v,pos){vid=v;const u=ytWant&&ytWant.vid===v?ytWant.url:'';if(!u)return;a.src=u;const at=Math.max(0,pos||0);if(at>0){const f=()=>{a.removeEventListener('loadedmetadata',f);try{a.currentTime=at}catch{}};a.addEventListener('loadedmetadata',f)}go()},
+    playVideo(){if(a.src)go()},stopVideo(){a.pause()},mute(){a.muted=true},unMute(){a.muted=false},setVolume(n){a.volume=Math.max(0,Math.min(1,n/100))},
+    seekTo(p){try{a.currentTime=p}catch{}},getCurrentTime(){return a.currentTime||0},getVideoData(){return{video_id:vid}},
+    getPlayerState(){return !a.src?-1:a.ended?0:a.paused?2:a.readyState<3?3:1}}}
+function songMake(m){if(!ytP){ytP=songAudio();ytReady=1;songApplyVol()}songGo()}
 function songOn(m){m._t=Date.now();SONG[m.room]=m;
   const own=ytWant&&OPEN.includes(ytWant.room)?ytWant.room:null;
   if(m.room===own){if(!m.vid||!m.playing){songStop();ytWant=null}else{ytWant=m;songMake(m)}}
@@ -4814,12 +4818,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ytWant&&y
 function songSheet(keep){const S=SONG[room]||{},L=S.list||[];
   if(!canSong()){if(!keep)toast('Only staff and the room admin can add or remove songs');return}
   sheetOpen(`<div id="songsh"><h2>🎵 Play Song · ${esc(room)}</h2>
-  <div id="syw"><button id="syp0" class="pr" style="width:100%">📋 Paste</button><input id="syu" placeholder="Long-press here and paste the YouTube link" maxlength="300" style="display:none;width:100%;box-sizing:border-box;margin-top:8px"></div>
-  <div class="ssl">${L.map((x,i)=>`<div class="ssr${i===S.cur?' cur':''}"><button type="button" class="ssb${i===S.cur&&S.playing?' on':''}" data-p="${i}" aria-label="Play this song">${i===S.cur&&S.playing?SI.vol:SI.play}</button><div class="ssn"><i>${i+1}</i>${esc(sTitle(x))}</div><button type="button" class="ssb dl" data-d="${i}" aria-label="Remove song"><svg viewBox="0 0 24 24"><path class="w" d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.500 11v5M13.500 11v5"/></svg></button></div>`).join('')||'<div class="mu">No songs yet. Tap Paste to add a YouTube link. You can add many.</div>'}</div>
+  <div id="syw"><input id="syt" placeholder="Song name" maxlength="80" autocomplete="off" style="width:100%;box-sizing:border-box"><button id="syp0" class="pr" style="width:100%;margin-top:8px">⬆ Upload MP3</button><input type="file" id="syf" accept=".mp3,audio/mpeg" hidden><div class="mu" id="sys" style="margin-top:6px">MP3 only, up to 12 MB.</div></div>
+  <div class="ssl">${L.map((x,i)=>`<div class="ssr${i===S.cur?' cur':''}"><button type="button" class="ssb${i===S.cur&&S.playing?' on':''}" data-p="${i}" aria-label="Play this song">${i===S.cur&&S.playing?SI.vol:SI.play}</button><div class="ssn"><i>${i+1}</i>${esc(sTitle(x))}</div><button type="button" class="ssb dl" data-d="${i}" aria-label="Remove song"><svg viewBox="0 0 24 24"><path class="w" d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.500 11v5M13.500 11v5"/></svg></button></div>`).join('')||'<div class="mu">No songs yet. Type a song name, then tap Upload MP3. You can add many.</div>'}</div>
   ${L.length?`<div class="ssc"><button type="button" class="ssb" id="syb" aria-label="Previous song">${SI.prev}</button><button type="button" class="ssb pp" id="syp" aria-label="${S.playing?'Pause':'Play'}">${S.playing?SI.pause:SI.play}<span>${S.playing?'Pause':'Play'}</span></button><button type="button" class="ssb" id="syn" aria-label="Next song">${SI.next}</button><button type="button" class="sscl" id="syc">Clear all</button></div>`:''}</div>`);
-  const addUrl=u=>{u=String(u||'').trim();if(!u)return toast('Nothing to paste. Copy a YouTube link first');const f=u.match(/(?<![\w.\/@-])(?:https?:\/\/)?(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/[^\s<>"']*/i);if(!f)return toast('No YouTube link found in what you copied');tx({t:'song_add',room,url:f[0].replace(/[)\].,;!?]+$/,'')})};
-  $('syp0').onclick=async()=>{try{addUrl(await navigator.clipboard.readText())}catch{const i=$('syu');i.style.display='block';i.focus();toast('Paste the link in the box')}};
-  $('syu').onpaste=e=>{const t=(e.clipboardData||window.clipboardData).getData('text');e.preventDefault();addUrl(t)};$('syu').onkeydown=e=>{if(e.key==='Enter'){addUrl($('syu').value);$('syu').value=''}};
+  const up=async f=>{if(!f)return;const st=$('sys');if(!/\.mp3$/i.test(f.name)&&f.type!=='audio/mpeg')return toast('Please choose an MP3 file');if(f.size>12e6)return toast('The MP3 is too large (max 12 MB)');
+    const name=($('syt').value.trim()||f.name.replace(/\.mp3$/i,'')).slice(0,80);if(st)st.textContent='Uploading…';$('syp0').disabled=true;
+    try{const r=await fetch('/api/song-upload?room='+encodeURIComponent(room)+'&title='+encodeURIComponent(name),{method:'POST',headers:{'Content-Type':'application/octet-stream',Authorization:'Bearer '+tok()},body:f});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Upload failed');if($('syt'))$('syt').value='';toast('Song added')}catch(e){fail(e)}
+    finally{const b=$('syp0');if(b)b.disabled=false;const s2=$('sys');if(s2)s2.textContent='MP3 only, up to 12 MB.'}};
+  $('syp0').onclick=()=>$('syf').click();$('syf').onchange=e=>{const f=e.target.files[0];e.target.value='';up(f)};
   $('songsh').onclick=e=>{const p=e.target.closest('[data-p]'),d=e.target.closest('[data-d]');if(p)tx({t:'song_pick',room,i:+p.dataset.p});if(d)tx({t:'song_del',room,i:+d.dataset.d})};
   if($('syp')){$('syp').onclick=()=>tx({t:'song_play',room,on:!S.playing});$('syb').onclick=()=>tx({t:'song_prev',room});$('syn').onclick=()=>tx({t:'song_next',room});$('syc').onclick=()=>{if(confirm('Remove all songs from this room?'))tx({t:'song_clear',room})}}}
 const sheetOpen=h=>{$('sh').classList.remove('stw');$('sheet').classList.remove('spn','rln');$('sh').innerHTML=h;$('sheet').classList.add('open')};
