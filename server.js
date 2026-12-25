@@ -3455,8 +3455,27 @@ function refPay(name, level) {
 }
 app.get('/api/referral', auth, ok((q, r) => {
   const rows = db.prepare('select invitee,paid,note from referrals where inviter=? order by ts desc limit 200').all(q.user).map(x => ({ name: x.invitee, level: lvOf(x.invitee), state: x.paid === 1 ? 'paid' : x.paid === 2 ? 'void' : 'waiting', note: x.note }));
-  r.json({ code: q.user, welcome: REF_WELCOME, reward: REF_REWARD, level: REF_LV, max: REF_MAX, list: rows, earned: rows.filter(x => x.state === 'paid').length * REF_REWARD, by: db.prepare('select inviter from referrals where invitee=?').get(q.user)?.inviter || '' });
+  r.json({ code: q.user, left: Math.max(0, REF_MAIL_DAY - db.prepare('select count(*) n from ref_mail where user=? and ts>?').get(q.user, Date.now() - 864e5).n), welcome: REF_WELCOME, reward: REF_REWARD, level: REF_LV, max: REF_MAX, list: rows, earned: rows.filter(x => x.state === 'paid').length * REF_REWARD, by: db.prepare('select inviter from referrals where invitee=?').get(q.user)?.inviter || '' });
 }));
+const REF_MAIL_DAY = 20;
+db.exec('create table if not exists ref_mail(user text, email text, ts int)');
+app.post('/api/referral/email', auth, async (q, r) => {
+  try {
+    const em = String(q.body?.email || '').trim().toLowerCase();
+    if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(em) || em.length > 120) return bad(r, 'Enter a valid email address.');
+    if (!mailer) return bad(r, 'Email sending is not set up on this server yet.', 503);
+    const used = db.prepare('select count(*) n from ref_mail where user=? and ts>?').get(q.user, Date.now() - 864e5).n;
+    if (used >= REF_MAIL_DAY) return bad(r, 'You have used all invites for today. Try again tomorrow.', 429);
+    if (db.prepare('select 1 from users where lower(email)=?').get(em)) return bad(r, 'That email is already on Migv33.');
+    if (db.prepare('select 1 from ref_mail where email=? and ts>?').get(em, Date.now() - 7 * 864e5)) return bad(r, 'That email was invited recently.');
+    const host = String(q.headers['x-forwarded-host'] || q.get('host') || '').split(',')[0], proto = String(q.headers['x-forwarded-proto'] || q.protocol).split(',')[0];
+    const link = `${proto}://${host}/?ref=${encodeURIComponent(q.user)}`;
+    await mailer.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to: em, subject: `${q.user} invited you to Migv33`,
+      text: `${q.user} invited you to Migv33 - chat rooms, games and gifts.\n\nSign up with this link and get ${REF_WELCOME} free coins:\n${link}\n\nIf you do not know ${q.user}, you can ignore this email.` });
+    db.prepare('insert into ref_mail(user,email,ts) values(?,?,?)').run(q.user, em, Date.now());
+    r.json({ ok: true, left: REF_MAIL_DAY - used - 1 });
+  } catch (e) { console.log('[refmail]', e.message); bad(r, 'Could not send the invite. Please try again.', 502); }
+});
 app.get('/api/ref/:name', (q, r) => { const n = db.prepare('select name from users where lower(name)=lower(?)').get(String(q.params.name)); r.json({ name: n ? n.name : '' }); });
 
 // ---------- level perks (mig33: higher levels bring free credits, exclusive gifts and new abilities) ----------
