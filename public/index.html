@@ -3371,6 +3371,14 @@ html[data-acc] body #hdr#hdr#hdr#hdr#hdr#hdr #top#top#top#top#top#top #rtabs#rta
 html body #hdr#hdr#hdr#hdr#hdr#hdr #srow#srow #sbr#sbr button,html[data-acc][data-acc][data-acc][data-acc][data-acc][data-acc] body #srow#srow #sbr#sbr button{border:1.5px solid #1b2236!important;box-shadow:0 0 0 1px rgba(255,255,255,.9)!important}
 html body #hdr#hdr#hdr#hdr#hdr#hdr #srow#srow #sbr#sbr button.pp,html[data-acc][data-acc][data-acc][data-acc][data-acc][data-acc] body #srow#srow #sbr#sbr button.pp{border:1.5px solid #1b2236!important}
 </style>
+<style id="cmdcol">
+html body #view#view#view#view #log .rl.ann,html body #view#view#view#view #log .rl.ann b{color:#8f4420!important;font-weight:800}
+html body #view#view#view#view #log :is(.emo,.inf,.inf.ok){align-self:center!important;text-align:center!important;max-width:94%;color:#8f4420!important;font-weight:800}
+html body #view#view#view#view #log .emo.p{color:#e8337a!important}
+html[data-theme=dark] body #view#view#view#view #log .rl.ann,html[data-theme=dark] body #view#view#view#view #log .rl.ann b,html[data-theme=dark] body #view#view#view#view #log :is(.emo,.inf,.inf.ok){color:#f0a070!important}
+html[data-theme=dark] body #view#view#view#view #log .emo.p{color:#ff7ab0!important}
+</style>
+
 
 <div id="app">
   <div id="hdr"><div id="top">
@@ -4638,7 +4646,7 @@ V.chat=async(r)=>{room=r;if(!r.startsWith('dm:'))lastRoom=r;target='';pend=null;
   document.querySelectorAll('#hdr #rbw,#hdr #srow,#hdr #rbt').forEach(n=>n.remove());
   {const h=$('hdr'),w=$('rbw');w.classList.add('hid');w.classList.remove('show');h.appendChild(w);const sr=document.createElement('div');sr.id='srow';sr.innerHTML='<div id="sbl"></div><div id="sbr"></div>';sr.insertBefore($('rbt'),sr.querySelector('#sbr'));h.appendChild(sr);songBar()}
   drawTabs();
-  $('f').onsubmit=e=>{e.preventDefault();const t=$('t').value.trim();if(t){if(t[0]==='/'&&!/^\/bot(\s|$)/i.test(t))add({user:me,text:t,kind:'msg',ts:Date.now(),role:ROLES[me]||ST.role||'user',xp:ST.xp});tx({t:'msg',text:t})}$('t').value=''};
+  $('f').onsubmit=e=>{e.preventDefault();const t=$('t').value.trim();if(t){tx({t:'msg',text:t})}$('t').value=''};
   $('log').onclick=e=>{if(e.target.dataset.big)return lightbox(e.target.dataset.big);const u=e.target.dataset.u;if(u&&u!==me)setTarget(u)};
   swipe($('chatbox'));TPV=null;GP.reset();
   $('phb').onclick=()=>$('pfile').click();$('emb').onclick=()=>emChat($('emb'));$('pfile').onchange=e=>{const f=e.target.files[0];e.target.value='';sendPhoto(f)};
