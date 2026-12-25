@@ -1,1 +1,8 @@
-[]
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.migv33.twa",
+        "sha256_cert_fingerprints": ["55:C2:86:8C:28:35:E0:0E:27:F0:26:20:17:16:52:4A:25:DC:CC:46:F7:64:39:16:C6:A3:14:6C:8F:27:3C:F7"]
+      }
+    }]
