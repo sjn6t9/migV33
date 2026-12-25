@@ -197,6 +197,7 @@ function createUser(name, p) {
   db.prepare('update users set joined=? where name=?').run(Date.now(), name);
   db.prepare('update users set coins=coins+500, spins=spins+1 where name=?').run(name); addTx(name, 'other', 'Level 1 reward', 500);
   if (name.toLowerCase() === STAFF_USER) db.prepare("update users set role='staff', verified=1 where name=?").run(name);
+  try { if (p.ref) refRecord(name, p.ref); } catch (e) { console.log('[ref]', e.message); }
   return sign(i.lastInsertRowid, name);
 }
 app.post('/api/signup/start', async (q, r) => {
@@ -204,7 +205,7 @@ app.post('/api/signup/start', async (q, r) => {
   const h = (hits.get(q.ip) || []).filter(t => now - t < 3600e3);
   if (h.length >= 15) return bad(r, 'Too many attempts. Please try again later.', 429);
   hits.set(q.ip, [...h, now]);
-  const { fullName = '', name = '', email = '', gender = '', pass = '' } = q.body || {};
+  const { fullName = '', name = '', email = '', gender = '', pass = '', ref = '' } = q.body || {};
   if (fullName.trim().length < 2 || fullName.length > 40) return bad(r, 'Enter your full name.');
   if (/[A-Z]/.test(name)) return bad(r, 'Username cannot have capital letters. Use small letters only.');
   if (/\s/.test(name)) return bad(r, 'Username cannot have spaces.');
@@ -219,7 +220,7 @@ app.post('/api/signup/start', async (q, r) => {
   if (db.prepare('select 1 from users where lower(name)=? or email=?').get(ln, em)) return bad(r, 'That username or email is already registered.', 409);
   if (!mailer) return bad(r, 'Email verification is not set up yet. Please try again later.', 503); // never create an account without the email code
   const code = String(crypto.randomInt(100000, 1000000));
-  pending.set(name, { email: em, code, exp: now + 600e3, tries: 0, fullName: fullName.trim(), gender, hash: bcrypt.hashSync(pass, 10) });
+  pending.set(name, { email: em, code, exp: now + 600e3, tries: 0, fullName: fullName.trim(), gender, ref: String(ref || '').slice(0, 20), hash: bcrypt.hashSync(pass, 10) });
   try { await sendCode(em, code); } catch (e) { console.error(e); return bad(r, 'Could not send the verification email. Please try again.', 502); }
   r.json({ ok: true });
 });
@@ -347,6 +348,7 @@ function addXp(name, n) {
   let total = 0;
   for (let L = before + 1; L <= after; L++) { const rw = levelReward(L); if (rw) { total += rw; db.prepare('update users set coins=coins+? where name=?').run(rw, name); addTx(name, 'other', `Level ${L} reward`, rw); } }
   if (after > before) setImmediate(() => notify(name, 'rewards', `Level up! You reached level ${after}${total ? ` (+${total.toLocaleString()} coins)` : ''}`));
+  if (after > before) { try { refPay(name, after); grantPerks(name, after); } catch (e) { console.log('[perk]', e.message); } }
   if (after > before) wss.clients.forEach(w => { if (w.user === name) { send(w, { t: 'levelup', level: after, reward: total }); send(w, { t: 'coins', coins: coins(name) }); } });
 }
 
@@ -897,9 +899,10 @@ app.post('/api/polls/:id/vote', auth, ok((q, r) => {
 app.get('/api/rooms', auth, ok((q, r) => {
   const fav = new Set(db.prepare('select room from favs where user=?').all(q.user).map(x => x.room));
   const own = new Map(), isStaffOwner = o => { if (!o) return false; if (!own.has(o)) own.set(o, ['staff', 'admin'].includes(roleOf(o))); return own.get(o); };
+  const liveSet = new Map(db.prepare('select room,live_title t from room_cfg where live=1').all().map(x => [x.room, x.t]));
   r.json(db.prepare('select name,cat,cap,owner,flag from rooms').all().map(x => {
     const cat = (gameOf(x.name) || x.cat === 'game') ? 'game' : (x.cat === 'official' || isStaffOwner(x.owner)) ? 'official' : 'user';
-    return { name: x.name, cat, cap: x.cap, owner: x.owner, flag: x.flag || '', count: roomNamesV(x.name).size, fav: fav.has(x.name), lvl: roomLevel(roomXpOf(x.name)), xp: Math.floor(roomXpOf(x.name)) };
+    return { name: x.name, cat, cap: roomCapFor(x), owner: x.owner, flag: x.flag || '', live: liveSet.has(x.name), liveTitle: liveSet.get(x.name) || '', count: roomNamesV(x.name).size, fav: fav.has(x.name), lvl: roomLevel(roomXpOf(x.name)), xp: Math.floor(roomXpOf(x.name)) };
   }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)));
 }));
 app.post('/api/rooms', auth, ok((q, r) => {
@@ -2821,7 +2824,7 @@ const ownerOf = room => db.prepare('select owner from rooms where name=?').get(r
 const isRoomMod = (room, u) => !!db.prepare('select 1 from room_mods where room=? and user=?').get(room, u);
 const isSuper = (room, u) => !!db.prepare('select 1 from room_mods where room=? and user=? and super=1').get(room, u);
 const isSA = u => ['staff', 'admin'].includes(roleOf(u));
-const canMod = (room, u) => isSA(u) || ownerOf(room) === u || isRoomMod(room, u);
+const canMod = (room, u) => isSA(u) || ownerOf(room) === u || isRoomMod(room, u) || !!groupRole(room, u);
 
 // ---------- Play Song: staff / room admin upload MP3 songs into a playlist and play it for everyone in the room ----------
 db.exec(`create table if not exists room_song(room text primary key, url text, vid text, by text, ts int)`);
@@ -2918,6 +2921,7 @@ function canTarget(room, actor, target) {
   if (tr === 'staff') return false;
   if (isSA(actor)) return true;
   if (tr === 'admin' || ownerOf(room) === target) return false;
+  { const gt = groupRole(room, target); if (gt === 'owner') return false; if (gt === 'mod' && groupRole(room, actor) !== 'owner' && ownerOf(room) !== actor) return false; }
   if (isRoomMod(room, target) && ownerOf(room) !== actor) return isSuper(room, actor) && !isSuper(room, target);   // super mods can act on normal mods, never on the room admin or other super mods
   return true;
 }
@@ -2925,7 +2929,7 @@ function speakOk(ws) {
   const mu = db.prepare('select until from mutes where room=? and user=?').get(ws.room, ws.user);
   if (mu && mu.until > Date.now()) { reply(ws, `You are silenced in this room for ${Math.ceil((mu.until - Date.now()) / 60000)} more min.`); return false; }
   const c = cfg(ws.room);
-  if (!canMod(ws.room, ws.user) && (c.locked || c.silence_until > Date.now())) { reply(ws, c.locked ? 'This room is locked.' : 'This room is silenced right now.'); return false; }
+  if (!canMod(ws.room, ws.user) && c.silence_until > Date.now()) { reply(ws, 'This room is silenced right now.'); return false; }
   return true;
 }
 function moderate(ws, act, t, secs, text) {
@@ -2944,14 +2948,15 @@ function moderate(ws, act, t, secs, text) {
   const note = (x, k = 'note') => say(room, u, x, k);
   const dur = ms => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 86400)} days ${Math.floor(t % 86400 / 3600)} hours ${Math.floor(t % 3600 / 60)} minutes ${t % 60} seconds`; };
   const L = n => `${n} [${level(xpOf(n))}]`;
-  const evict = ms => [...(members.get(room) || [])].filter(w => w.user === t).forEach(w => { members.get(room).delete(w); w.room = null; send(w, { t: 'kicked', room, by: u, text: ms ? `You have been kicked by ${u}. You are suspended from this chatroom for ${dur(ms)}.` : `You have been banned from this chatroom by ${u}.` }); });
-  const suspend = ms => { db.prepare('insert or replace into bans values(?,?,?,?,?)').run(room, t, u, Date.now(), ms ? Date.now() + ms : 0); evict(ms); };
+  const LR = linkedRooms(room);   // rooms of the same group: kick / ban work in all of them
+  const evict = (rm, ms) => [...(members.get(rm) || [])].filter(w => w.user === t).forEach(w => { members.get(rm).delete(w); w.room = null; send(w, { t: 'kicked', room: rm, by: u, text: ms ? `You have been kicked by ${u}. You are suspended from this chatroom for ${dur(ms)}.` : `You have been banned from this chatroom by ${u}.` }); });
+  const suspend = ms => { for (const rm of LR) { db.prepare('insert or replace into bans values(?,?,?,?,?)').run(rm, t, u, Date.now(), ms ? Date.now() + ms : 0); evict(rm, ms); } };
   const s = Math.min(86400, Math.max(1, Math.floor(secs) || 600));
   if (act === 'kick') { suspend(3600e3); note(`${L(t)} was kicked for 1 hour by ${L(u)}`); }
   else if (act === 'bump') { suspend(300e3); note(`${L(t)} was bumped for 5 minutes by ${L(u)}`); }
   else if (act === 'ban') { suspend(0); note(`${L(t)} has been banned by ${L(u)}.`); }
-  else if (act === 'unban') { db.prepare('delete from bans where room=? and user=? and until=0').run(room, t); note(`${t} has been unbanned by ${u}.`); }
-  else if (act === 'unkick') { db.prepare('delete from bans where room=? and user=? and until>0').run(room, t); note(`${L(t)}'s suspension was removed by ${L(u)}`); }
+  else if (act === 'unban') { for (const rm of LR) db.prepare('delete from bans where room=? and user=? and until=0').run(rm, t); note(`${t} has been unbanned by ${u}.`); }
+  else if (act === 'unkick') { for (const rm of LR) db.prepare('delete from bans where room=? and user=? and until>0').run(rm, t); note(`${L(t)}'s suspension was removed by ${L(u)}`); }
   else if (act === 'silence') { db.prepare('insert or replace into mutes values(?,?,?)').run(room, t, Date.now() + s * 1000); note(`${L(t)} was silenced for ${fmt(s)} by ${L(u)}`); }
   else if (act === 'unsilence') { db.prepare('delete from mutes where room=? and user=?').run(room, t); note(`${L(t)} can talk again (by ${L(u)})`); }
   else if (act === 'silenceall') { setCfg(room, 'silence_until', Date.now() + s * 1000); note(`Chatroom has been silenced for ${s} seconds`); }
@@ -2965,8 +2970,12 @@ function moderate(ws, act, t, secs, text) {
   }
   else if (act === 'smod') { if (t === ownerOf(room)) return err('That is the room admin.'); db.prepare('insert into room_mods(room,user,super) values(?,?,1) on conflict(room,user) do update set super=1').run(room, t); note(`${L(t)} is now a super moderator (by ${L(u)})`); }
   else if (act === 'dsmod') { db.prepare('update room_mods set super=0 where room=? and user=?').run(room, t); note(`${t} is no longer a super moderator (still a moderator)`); }
-  else if (act === 'broadcast') { if (!text) return err('Usage: /broadcast message'); note(`${u} Broadcasted 📣 ${text.slice(0, 300)}`, 'notea'); }
-  else if (act === 'announce') { setCfg(room, 'announce', text.slice(0, 300)); if (text) note(`📣 (Announcement): ${text.slice(0, 300)}`, 'notea'); else reply(ws, 'Announcement removed.'); }
+  else if (act === 'broadcast') { if (!text) return err('Usage: /broadcast message'); for (const rm of LR) say(rm, u, `${u} Broadcasted 📣 ${text.slice(0, 320)}`, 'notea'); if (LR.length > 1) reply(ws, `Broadcast sent to ${LR.length} rooms of the group.`, 'ok'); }
+  else if (act === 'announce') {
+    const iv = text ? Math.min(ANN_MAX, Math.max(ANN_MIN, Math.floor(secs) || 300)) : 0;
+    setCfg(room, 'announce', text.slice(0, 320)); setCfg(room, 'announce_int', iv); setCfg(room, 'announce_at', Date.now() + iv * 1000);
+    if (text) { note(`📣 (Announcement): ${text.slice(0, 320)}`, 'notea'); reply(ws, `This announcement repeats every ${fmt(iv)}. Type /announce off to stop it.`, 'ok'); } else reply(ws, 'Announcement removed.', 'ok');
+  }
 }
 
 const giftDef = key0 => {
@@ -2995,7 +3004,7 @@ function giftXp(name, price) {
   db.prepare('insert into gift_xp(user,u) values(?,?) on conflict(user) do update set u=excluded.u').run(name, tot % GXU);
   if (whole > 0) { addXp(name, whole); wss.clients.forEach(w => { if (w.user === name) send(w, { t: 'xp', xp: xpOf(name) }); }); }
 }
-const payGift = (from, to, gf, ctx = 'room', room = '') => { const ok = payGift0(from, to, gf, ctx, room); if (ok) { try { roomSpend(room, gf.c); roomXp(room, giftXpVal(gf.c)); } catch (e) { console.log('[roomxp]', e.message); } try { giftXp(from, gf.c); giftXp(to, gf.c); } catch (e) { console.log('[giftxp]', e.message); } } return ok; };
+const payGift = (from, to, gf, ctx = 'room', room = '') => { const ok = payGift0(from, to, gf, ctx, room); if (ok) { liveGift(room, from, gf.c); try { roomSpend(room, gf.c); roomXp(room, giftXpVal(gf.c)); } catch (e) { console.log('[roomxp]', e.message); } try { giftXp(from, gf.c); giftXp(to, gf.c); } catch (e) { console.log('[giftxp]', e.message); } } return ok; };
 const payGift0 = (from, to, gf, ctx = 'room', room = '') => db.transaction(() => {
   const where = ctx === 'dm' ? ' · Private chat' : room ? ' · Room: ' + String(room).slice(0, 40) : '';
   if (!db.prepare('update users set coins=coins-? where name=? and coins>=?').run(gf.c, from, gf.c).changes) return false;
@@ -3143,6 +3152,347 @@ function grabPacket(ws) {
   if (pk.got.size >= pk.n) { clearTimeout(pk.timer); packets.delete(pk.id); }
 }
 
+// =====================================================================================================
+// mig33-style features: Groups, bigger rooms by level, repeating /announce, group /broadcast, /invite,
+// /description, gift commands + ratings, verified artists (live chat), friend referrals, level perks
+// =====================================================================================================
+db.exec(`create table if not exists grp(id integer primary key, name text, descr text default '', owner text, type text default 'public', ts int);
+create unique index if not exists grp_name on grp(lower(name));
+create table if not exists grp_members(gid int, user text, role text default 'member', ts int, by text default '', primary key(gid,user));
+create table if not exists grp_rooms(room text primary key, gid int, by text, ts int);
+create table if not exists gift_rate(gift text, user text, rate int, ts int, primary key(gift,user));
+create table if not exists referrals(invitee text primary key, inviter text, ts int, paid int default 0, note text default '');
+create table if not exists artists(user text primary key, title text default '', ts int);
+create table if not exists perk_claimed(user text, k text, ts int, primary key(user,k))`);
+for (const a of ['alter table room_cfg add column announce_int int default 0', 'alter table room_cfg add column announce_at int default 0', 'alter table room_cfg add column live int default 0', "alter table room_cfg add column live_title text default ''", 'alter table room_cfg add column live_at int default 0']) { try { db.exec(a); } catch {} }
+
+// ---------- limits by level (like mig33: the owner's migLevel decides how much a group / room can hold) ----------
+const GRP_MIN_LV = 20, GRP_MOD_LV = 10;
+const GRP_MAX = [[20, 1], [30, 2], [40, 3], [50, 5], [60, 8], [80, 12], [100, 20]];       // groups one person can own
+const GRP_ROOMS = [[20, 1], [30, 2], [40, 3], [50, 4], [60, 6], [80, 8], [100, 10]];      // chat rooms a group can link
+const GRP_MODS = [[20, 3], [30, 5], [40, 8], [50, 12], [60, 16], [80, 20], [100, 30]];    // moderators a group can have
+const tier = (L, t) => { let v = 0; for (const [m, n] of t) if (L >= m) v = n; return v; };
+const effLv = n => isSA(n) ? 1000 : lvOf(n);
+const ROOM_CAP_BASE = 25, ROOM_CAP_MAX = 100, ROOM_CAP_STEP = 2;
+const roomCapFor = row => {   // people allowed in a room: set by staff, else grows with the owner's level (25 at level 20, +2 per level, 100 at most)
+  if (!row) return 0; if (row.cap > 0) return row.cap;
+  if (row.cat === 'official' || row.cat === 'game' || !row.owner || isSA(row.owner) || gameOf(row.name)) return 0;
+  return Math.min(ROOM_CAP_MAX, ROOM_CAP_BASE + Math.max(0, lvOf(row.owner) - GRP_MIN_LV) * ROOM_CAP_STEP);
+};
+const groupOfRoom = room => db.prepare('select g.* from grp g join grp_rooms r on r.gid=g.id where r.room=?').get(room);
+const groupRole = (room, u) => { const g = groupOfRoom(room); if (!g) return null; if (g.owner === u) return 'owner'; return db.prepare("select 1 from grp_members where gid=? and user=? and role='mod'").get(g.id, u) ? 'mod' : null; };
+const linkedRooms = room => { const g = groupOfRoom(room); return g ? db.prepare('select room from grp_rooms where gid=?').all(g.id).map(x => x.room) : [room]; };
+const grpOut = g => ({ id: g.id, name: g.name, descr: g.descr, type: g.type, owner: g.owner, members: db.prepare("select count(*) n from grp_members where gid=? and role in ('member','mod')").get(g.id).n + 1, rooms: db.prepare('select count(*) n from grp_rooms where gid=?').get(g.id).n });
+const grpRoleOf = (g, u) => g.owner === u ? 'owner' : (db.prepare('select role from grp_members where gid=? and user=?').get(g.id, u)?.role || null);
+const grpMgr = (g, u) => { const r = grpRoleOf(g, u); return r === 'owner' || r === 'mod' || isSA(u); };
+const refreshGrpRooms = g => db.prepare('select room from grp_rooms where gid=?').all(g.id).forEach(x => { try { castRoomCfg(x.room); } catch {} });
+
+app.get('/api/groups', auth, ok((q, r) => {
+  const u = q.user, L = effLv(u), qs = String(q.query?.q || '').trim().toLowerCase();
+  const mine = db.prepare("select g.* from grp g where g.owner=? or exists(select 1 from grp_members m where m.gid=g.id and m.user=? and m.role in ('member','mod','pending')) order by g.ts desc").all(u, u).map(g => ({ ...grpOut(g), role: grpRoleOf(g, u) }));
+  const invites = db.prepare("select g.id,g.name,m.by from grp_members m join grp g on g.id=m.gid where m.user=? and m.role='invited' order by m.ts desc").all(u);
+  const ids = new Set(mine.map(g => g.id));
+  const discover = db.prepare('select * from grp order by ts desc limit 200').all().filter(g => !ids.has(g.id) && (!qs || g.name.toLowerCase().includes(qs) || g.descr.toLowerCase().includes(qs))).map(grpOut).sort((a, b) => b.members - a.members).slice(0, 40);
+  const owned = db.prepare('select count(*) n from grp where owner=?').get(u).n, maxG = isSA(u) ? 20 : tier(L, GRP_MAX);
+  r.json({ mine, invites, discover, create: { minLv: GRP_MIN_LV, ok: L >= GRP_MIN_LV, owned, max: maxG } });
+}));
+app.get('/api/groups/:id', auth, ok((q, r) => {
+  const g = db.prepare('select * from grp where id=?').get(+q.params.id); if (!g) return bad(r, 'Group not found', 404);
+  const u = q.user, role = grpRoleOf(g, u), mgr = grpMgr(g, u), OL = effLv(g.owner);
+  if (g.type === 'private' && !role && !isSA(u)) return r.json({ id: g.id, name: g.name, descr: g.descr, type: g.type, owner: g.owner, role: null, locked: true });
+  const mem = db.prepare("select user,role from grp_members where gid=? and role in ('member','mod') order by role desc, ts limit 300").all(g.id).map(x => ({ user: x.user, role: x.role, level: lvOf(x.user) }));
+  const rooms = db.prepare('select room from grp_rooms where gid=?').all(g.id).map(x => ({ room: x.room, count: roomNamesV(x.room).size }));
+  const mods = mem.filter(x => x.role === 'mod').length;
+  const out = { ...grpOut(g), role, mgr, ts: g.ts, member: [{ user: g.owner, role: 'owner', level: lvOf(g.owner) }, ...mem], roomsList: rooms,
+    limits: { rooms: rooms.length, roomMax: isSA(g.owner) ? 10 : tier(OL, GRP_ROOMS), mods, modMax: isSA(g.owner) ? 30 : tier(OL, GRP_MODS), modLv: GRP_MOD_LV } };
+  if (mgr) {
+    out.pending = db.prepare("select user from grp_members where gid=? and role='pending'").all(g.id).map(x => x.user);
+    out.mine = db.prepare('select name from rooms where owner=? and name not in (select room from grp_rooms)').all(u).map(x => x.name).filter(n => !gameOf(n));
+  }
+  r.json(out);
+}));
+app.post('/api/groups', auth, ok((q, r) => {
+  const u = q.user, L = effLv(u);
+  if (L < GRP_MIN_LV) return bad(r, `Creating a group unlocks at Level ${GRP_MIN_LV}.`, 403);
+  const name = String(q.body?.name || '').trim().replace(/\s+/g, ' '), descr = String(q.body?.descr || '').trim().slice(0, 200), type = ['public', 'private', 'approval'].includes(q.body?.type) ? q.body.type : 'public';
+  if (!/^[A-Za-z0-9 ._-]{3,24}$/.test(name)) return bad(r, 'Group name: 3–24 characters (letters, numbers, space . _ -)');
+  const maxG = isSA(u) ? 20 : tier(L, GRP_MAX);
+  if (db.prepare('select count(*) n from grp where owner=?').get(u).n >= maxG) return bad(r, `At Level ${L} you can own up to ${maxG} group${maxG > 1 ? 's' : ''}. Level up to create more.`, 403);
+  if (db.prepare('select 1 from grp where lower(name)=lower(?)').get(name)) return bad(r, 'That group name is taken', 409);
+  const id = db.prepare('insert into grp(name,descr,owner,type,ts) values(?,?,?,?,?)').run(name, descr, u, type, Date.now()).lastInsertRowid;
+  r.json({ ok: true, id: Number(id) });
+}));
+const grpOf = (q, r) => { const g = db.prepare('select * from grp where id=?').get(+q.params.id); if (!g) bad(r, 'Group not found', 404); return g; };
+app.post('/api/groups/:id/join', auth, ok((q, r) => {
+  const g = grpOf(q, r); if (!g) return; const u = q.user, role = grpRoleOf(g, u);
+  if (role === 'owner' || role === 'member' || role === 'mod') return bad(r, 'You are already in this group');
+  if (role === 'declined' && g.type !== 'public') return bad(r, 'You declined an invite to this group');
+  if (g.type === 'private' && role !== 'invited') return bad(r, 'This group is private: you can only join by invitation', 403);
+  const st = g.type === 'approval' && role !== 'invited' ? 'pending' : 'member';
+  db.prepare('insert or replace into grp_members(gid,user,role,ts,by) values(?,?,?,?,?)').run(g.id, u, st, Date.now(), '');
+  if (st === 'pending') { notify(g.owner, 'social', `${u} asked to join your group ${g.name}`, 'group:' + g.id); db.prepare("select user from grp_members where gid=? and role='mod'").all(g.id).forEach(m => notify(m.user, 'social', `${u} asked to join the group ${g.name}`, 'group:' + g.id)); }
+  r.json({ ok: true, state: st });
+}));
+app.post('/api/groups/:id/leave', auth, ok((q, r) => {
+  const g = grpOf(q, r); if (!g) return; if (g.owner === q.user) return bad(r, 'You own this group. Delete it instead of leaving.');
+  db.prepare("delete from grp_members where gid=? and user=? and role!='declined'").run(g.id, q.user); r.json({ ok: true });
+}));
+app.post('/api/groups/:id/answer', auth, ok((q, r) => {   // accept / decline an invitation
+  const g = grpOf(q, r); if (!g) return; if (grpRoleOf(g, q.user) !== 'invited') return bad(r, 'No invitation found');
+  if (q.body?.accept) { db.prepare("update grp_members set role='member',ts=? where gid=? and user=?").run(Date.now(), g.id, q.user); notify(g.owner, 'social', `${q.user} joined your group ${g.name}`, 'group:' + g.id); }
+  else db.prepare("update grp_members set role='declined' where gid=? and user=?").run(g.id, q.user);
+  r.json({ ok: true });
+}));
+app.post('/api/groups/:id/manage', auth, ok((q, r) => {   // approve / reject / kick / mod / unmod / edit / link / unlink
+  const g = grpOf(q, r); if (!g) return; const u = q.user, b = q.body || {}, a = b.a, t = String(b.user || '').trim();
+  const owner = g.owner === u || isSA(u);
+  if (!grpMgr(g, u)) return bad(r, 'Only the group owner and moderators can do that', 403);
+  const tr = t ? grpRoleOf(g, t) : null;
+  if (a === 'approve' || a === 'reject') {
+    if (tr !== 'pending') return bad(r, 'No such request');
+    if (a === 'approve') { db.prepare("update grp_members set role='member',ts=? where gid=? and user=?").run(Date.now(), g.id, t); notify(t, 'social', `You were accepted into the group ${g.name}`, 'group:' + g.id); }
+    else db.prepare('delete from grp_members where gid=? and user=?').run(g.id, t);
+  } else if (a === 'kick') {
+    if (!tr || tr === 'owner') return bad(r, 'Cannot remove that person'); if (tr === 'mod' && !owner) return bad(r, 'Only the owner can remove a moderator', 403);
+    db.prepare('delete from grp_members where gid=? and user=?').run(g.id, t);
+  } else if (a === 'mod') {
+    if (!owner) return bad(r, 'Only the group owner can add moderators', 403);
+    if (tr !== 'member') return bad(r, 'Pick a member of the group');
+    if (lvOf(t) < GRP_MOD_LV) return bad(r, `A moderator must be Level ${GRP_MOD_LV} or higher`);
+    const mx = isSA(g.owner) ? 30 : tier(effLv(g.owner), GRP_MODS), n = db.prepare("select count(*) n from grp_members where gid=? and role='mod'").get(g.id).n;
+    if (n >= mx) return bad(r, `This group can have ${mx} moderators. The owner's level sets the limit.`);
+    db.prepare("update grp_members set role='mod' where gid=? and user=?").run(g.id, t); notify(t, 'social', `You are now a moderator of the group ${g.name}`, 'group:' + g.id); refreshGrpRooms(g);
+  } else if (a === 'unmod') {
+    if (!owner) return bad(r, 'Only the group owner can do that', 403); db.prepare("update grp_members set role='member' where gid=? and user=? and role='mod'").run(g.id, t); refreshGrpRooms(g);
+  } else if (a === 'edit') {
+    if (!owner) return bad(r, 'Only the group owner can edit the group', 403);
+    const type = ['public', 'private', 'approval'].includes(b.type) ? b.type : g.type; db.prepare('update grp set descr=?,type=? where id=?').run(String(b.descr ?? g.descr).trim().slice(0, 200), type, g.id);
+  } else if (a === 'link') {
+    const room = String(b.room || '');
+    const rr = db.prepare('select name,owner from rooms where name=?').get(room); if (!rr || gameOf(room)) return bad(r, 'Room not found');
+    if (rr.owner !== u && !isSA(u)) return bad(r, 'You can only link chat rooms that you own', 403);
+    if (db.prepare('select 1 from grp_rooms where room=?').get(room)) return bad(r, 'That room is already linked to a group');
+    const mx = isSA(g.owner) ? 10 : tier(effLv(g.owner), GRP_ROOMS), n = db.prepare('select count(*) n from grp_rooms where gid=?').get(g.id).n;
+    if (n >= mx) return bad(r, `This group can link ${mx} chat room${mx > 1 ? 's' : ''}. The owner's level sets the limit.`);
+    db.prepare('insert into grp_rooms(room,gid,by,ts) values(?,?,?,?)').run(room, g.id, u, Date.now()); try { castRoomCfg(room); } catch {}
+  } else if (a === 'unlink') {
+    const room = String(b.room || ''); const x = db.prepare('select * from grp_rooms where room=? and gid=?').get(room, g.id); if (!x) return bad(r, 'Room is not linked');
+    if (x.by !== u && !owner) return bad(r, 'Only the owner or whoever linked it can unlink', 403);
+    db.prepare('delete from grp_rooms where room=?').run(room); try { castRoomCfg(room); } catch {}
+  } else if (a === 'delete') {
+    if (!owner) return bad(r, 'Only the group owner can delete the group', 403);
+    const rs = db.prepare('select room from grp_rooms where gid=?').all(g.id);
+    db.prepare('delete from grp_rooms where gid=?').run(g.id); db.prepare('delete from grp_members where gid=?').run(g.id); db.prepare('delete from grp where id=?').run(g.id);
+    rs.forEach(x => { try { castRoomCfg(x.room); } catch {} });
+  } else return bad(r, 'Unknown action');
+  r.json({ ok: true });
+}));
+app.post('/api/groups/:id/invite', auth, ok((q, r) => {
+  const g = grpOf(q, r); if (!g) return; const e = groupInvite(g, q.user, String(q.body?.user || '').trim()); if (e) return bad(r, e); r.json({ ok: true });
+}));
+function groupInvite(g, u, name) {   // returns an error text, or '' when the invitation was sent. One invitation per friend per group.
+  const t = db.prepare('select name from users where lower(name)=lower(?)').get(name)?.name;
+  if (!t) return 'User not found'; if (t === u) return "You can't invite yourself";
+  const role = grpRoleOf(g, u); if (!role && !isSA(u)) return 'Join the group first';
+  if (g.type !== 'public' && !grpMgr(g, u)) return 'In a ' + g.type + ' group only the owner and moderators can invite';
+  if (isBlocked(u, t)) return "You can't invite this user";
+  const tr = grpRoleOf(g, t);
+  if (tr === 'owner' || tr === 'member' || tr === 'mod') return `${t} is already in this group`;
+  if (tr === 'invited' || tr === 'declined') return `${t} was already invited to this group once`;
+  db.prepare('insert or replace into grp_members(gid,user,role,ts,by) values(?,?,?,?,?)').run(g.id, t, 'invited', Date.now(), u);
+  notify(t, 'social', `${u} invited you to the group ${g.name}`, 'group:' + g.id); return '';
+}
+
+// ---------- room commands: /announce (repeating), /broadcast, /invite, /description, group-wide kick and ban ----------
+const ANN_MIN = 120, ANN_MAX = 2600;
+function parseAnnounce(line) {
+  let t = line.replace(/^\/announce(ment)?\s*/i, '').trim();
+  if (!t || /^off$/i.test(t)) return { text: '', iv: 0 };
+  let iv = 300; const m = /^([\s\S]*?)\s+(\d{3,4})$/.exec(t);
+  if (m && +m[2] >= ANN_MIN && +m[2] <= ANN_MAX) { t = m[1]; iv = +m[2]; }
+  return { text: t.slice(0, 320), iv };
+}
+setInterval(() => {
+  try {
+    const now = Date.now();
+    for (const c of db.prepare("select room,announce,announce_int iv from room_cfg where announce!='' and announce_int>0 and announce_at<=?").all(now)) {
+      db.prepare('update room_cfg set announce_at=? where room=?').run(now + c.iv * 1000, c.room);
+      if ((members.get(c.room) || new Set()).size) cast(c.room, { t: 'msg', room: c.room, user: '', text: `📣 (Announcement): ${c.announce}`, kind: 'notea', ts: now });
+    }
+    for (const c of db.prepare('select room from room_cfg where live=1 and live_at<?').all(now - 4 * 3600e3)) liveEnd(c.room, 'The live session ended automatically after 4 hours.');
+  } catch (e) { console.log('[ticker]', e.message); }
+}, 15000).unref?.();
+function inviteCmd(ws, tgt) {
+  const u = ws.user, room = ws.room;
+  if (!tgt) return reply(ws, 'Usage: /invite username');
+  const g = groupOfRoom(room);
+  if (g) { const e = groupInvite(g, u, tgt); return reply(ws, e || `Invitation to the group ${g.name} sent to ${tgt}.`, e ? 'err' : 'ok'); }
+  const t = db.prepare('select name from users where lower(name)=lower(?)').get(tgt)?.name;
+  if (!t || t === u) return reply(ws, 'User not found. Usage: /invite username', 'err'); if (isBlocked(u, t)) return reply(ws, "You can't invite this user.", 'err');
+  const k = u + '>' + t + '>' + room; INV_ROOM.set(k, INV_ROOM.get(k) || 0);
+  if (Date.now() - INV_ROOM.get(k) < 600e3) return reply(ws, `You already invited ${t} to this room a moment ago.`, 'err');
+  INV_ROOM.set(k, Date.now()); notify(t, 'social', `${u} invited you to the chatroom ${room}`, 'room:' + room); reply(ws, `Invitation sent to ${t}.`, 'ok');
+}
+const INV_ROOM = new Map();
+function descCmd(ws, text) {
+  if (!canMod(ws.room, ws.user)) return reply(ws, 'You need room moderator permission for that.', 'err');
+  if (/^dm:/.test(ws.room)) return reply(ws, 'Descriptions are for chat rooms.', 'err');
+  db.prepare('update rooms set descr=? where name=?').run(text.trim().slice(0, 200), ws.room); castRoomCfg(ws.room);
+  reply(ws, text.trim() ? 'Room description updated.' : 'Room description removed.', 'ok');
+}
+
+// ---------- gift commands: /gift list|new|featured|popular|recent|search|display|category|rate|gifts , /store ----------
+const giftStats = () => {
+  const sent = {}; db.prepare('select gift,sum(n) n from gift_inv group by gift').all().forEach(x => sent[x.gift] = x.n);
+  const rate = {}; db.prepare('select gift,avg(rate) a,count(*) n from gift_rate group by gift').all().forEach(x => rate[x.gift] = { avg: Math.round(x.a * 10) / 10, n: x.n });
+  return { sent, rate };
+};
+const giftCat = c => c <= 50 ? 'budget' : c <= 500 ? 'classic' : c <= 5000 ? 'premium' : 'luxury';
+const giftLine = (k, g, st) => `${g.img ? '🎁' : g.e || '🎁'} ${g.n} · ${Number(g.c).toLocaleString()} coins (receiver gets ${Number(g.r ?? Math.floor(g.c / 2)).toLocaleString()})${st.rate[k] ? ' · ⭐' + st.rate[k].avg : ''}`;
+function giftCmd(ws, a) {
+  const sub = (a[0] || '').toLowerCase(), u = ws.user, all = allGifts(), st = giftStats(), keys = Object.keys(all);
+  const show = (title, list) => reply(ws, `**${title}**\n` + (list.length ? list.slice(0, 15).map(k => giftLine(k, all[k], st)).join('\n') + (list.length > 15 ? `\n…and ${list.length - 15} more` : '') : 'Nothing here yet.') + '\nSend one with /gift username giftname', 'info');
+  if (sub === 'list') return show('All gifts', keys);
+  if (sub === 'new') { const nw = db.prepare('select key from gifts where active=1 order by ts desc limit 15').all().map(x => x.key).filter(k => all[k]); return show('New gifts', nw.length ? nw : keys); }
+  if (sub === 'popular') return show('Popular gifts', [...keys].sort((x, y) => (st.sent[y] || 0) - (st.sent[x] || 0)));
+  if (sub === 'featured') { const top = [...keys].sort((x, y) => (st.rate[y]?.avg || 0) - (st.rate[x]?.avg || 0) || (st.sent[y] || 0) - (st.sent[x] || 0)); return show('Featured gifts (top rated)', top); }
+  if (sub === 'recent') {
+    const rows = db.prepare("select title from txs where user=? and kind in ('gift','gs') and amount<0 order by id desc limit 12").all(u).map(x => x.title.replace(/^Sent /, '').replace(/ ·.*$/, ''));
+    return reply(ws, rows.length ? '**Gifts you sent recently**\n' + rows.join('\n') : 'You have not sent any gifts yet.', 'info');
+  }
+  if (sub === 'search') { const q = a.slice(1).join(' ').toLowerCase().trim(); if (!q) return reply(ws, 'Usage: /gift search text', 'err'); return show(`Gifts matching "${q}"`, keys.filter(k => k.includes(q) || String(all[k].n).toLowerCase().includes(q))); }
+  if (sub === 'category') {
+    const c = (a[1] || '').toLowerCase(); if (!['budget', 'classic', 'premium', 'luxury'].includes(c)) return reply(ws, 'Usage: /gift category budget|classic|premium|luxury\n(budget up to 50 coins · classic up to 500 · premium up to 5,000 · luxury above)', 'err');
+    return show(`${c[0].toUpperCase() + c.slice(1)} gifts`, keys.filter(k => giftCat(all[k].c) === c));
+  }
+  if (sub === 'display') {
+    const gd = giftDef(a.slice(1).join(' ')); if (!gd) return reply(ws, 'Gift not found. Try /gift search text', 'err');
+    const k = gd.key, rt = st.rate[k];
+    return reply(ws, `**${gd.n}**\nPrice: ${gd.c.toLocaleString()} coins · receiver gets ${gd.r.toLocaleString()} coins\nCategory: ${giftCat(gd.c)}\nSent ${st.sent[k] || 0} times · Rating: ${rt ? `⭐${rt.avg} (${rt.n} rating${rt.n > 1 ? 's' : ''})` : 'not rated yet'}\nSend: /gift username ${gd.n}`, 'info');
+  }
+  if (sub === 'rate') {
+    const n = parseInt(a[a.length - 1], 10), gd = giftDef(a.slice(1, -1).join(' '));
+    if (!gd || !(n >= 1 && n <= 5)) return reply(ws, 'Usage: /gift rate giftname 1-5', 'err');
+    const e = rateGift(u, gd.key, n); return reply(ws, e || `Thanks! You rated ${gd.n} ${n}/5.`, e ? 'err' : 'ok');
+  }
+  if (sub === 'gifts') {
+    const who = (a[1] || u).replace(/^@/, ''); if (!profile(who)) return reply(ws, 'User not found. Usage: /gift gifts [username]', 'err');
+    const rows = db.prepare("select title from txs where user=? and kind in ('gift','gs') and amount>0 order by id desc limit 12").all(who).map(x => x.title.replace(/ ·.*$/, ''));
+    return reply(ws, rows.length ? `**Gifts ${who} received recently**\n` + rows.join('\n') : `${who} has not received any gifts yet.`, 'info');
+  }
+  return null;
+}
+function rateGift(u, key, n) {
+  const had = db.prepare('select 1 from gift_inv where user=? and gift=? and n>0').get(u, key);
+  const g = allGiftsAny(key), sent = g && db.prepare("select 1 from txs where user=? and kind in ('gift','gs') and amount<0 and title like ? limit 1").get(u, `Sent ${g.n} to%`);
+  if (!had && !sent) return 'You can rate a gift after you have sent or received it.';
+  db.prepare('insert or replace into gift_rate(gift,user,rate,ts) values(?,?,?,?)').run(key, u, n, Date.now()); return '';
+}
+app.get('/api/gifts/stats', auth, ok((q, r) => { const st = giftStats(), o = {}; for (const k of Object.keys(allGifts())) o[k] = { sent: st.sent[k] || 0, avg: st.rate[k]?.avg || 0, n: st.rate[k]?.n || 0, mine: db.prepare('select rate from gift_rate where gift=? and user=?').get(k, q.user)?.rate || 0 }; r.json(o); }));
+app.post('/api/gifts/:key/rate', auth, ok((q, r) => {
+  const gd = giftDef(q.params.key), n = parseInt(q.body?.rate, 10); if (!gd || !(n >= 1 && n <= 5)) return bad(r, 'Pick 1 to 5 stars');
+  const e = rateGift(q.user, gd.key, n); if (e) return bad(r, e, 403); r.json({ ok: true });
+}));
+
+// ---------- verified artists & live chat (mig33: "chat, gift and join the conversation with popular stars") ----------
+const LIVE_TALLY = new Map();   // room -> Map(user -> coins gifted during the live session)
+const isArtist = u => !!db.prepare('select 1 from artists where user=?').get(u);
+function artistCmd(ws, a) {
+  if (!isSA(ws.user)) return reply(ws, 'Only staff can manage artists.', 'err');
+  const sub = (a[0] || '').toLowerCase(), t = db.prepare('select name from users where lower(name)=lower(?)').get((a[1] || '').replace(/^@/, ''))?.name;
+  if (sub === 'list') return reply(ws, '**Verified artists**\n' + (db.prepare('select user from artists order by ts').all().map(x => x.user).join(', ') || 'none yet'), 'info');
+  if (!['add', 'del'].includes(sub) || !t) return reply(ws, 'Usage: /artist add username · /artist del username · /artist list', 'err');
+  if (sub === 'del') { db.prepare('delete from artists where user=?').run(t); return reply(ws, `${t} is no longer an artist.`, 'ok'); }
+  db.prepare('insert or ignore into artists(user,title,ts) values(?,?,?)').run(t, '', Date.now()); db.prepare('update users set verified=1 where name=?').run(t);
+  let rn = `${t} Live`.replace(/[^A-Za-z0-9 ]/g, ''); if (rn.length < 5) rn = (rn + ' Live room').slice(0, 20); rn = rn.slice(0, 20);
+  if (!db.prepare('select 1 from rooms where lower(name)=lower(?)').get(rn)) db.prepare("insert into rooms(name,cat,owner,descr,minlv) values(?,?,?,?,0)").run(rn, 'user', t, `Live chat with ${t}`);
+  notify(t, 'system', `You are now a verified artist. Go to your room "${rn}" and type /live to start a live chat.`, 'room:' + rn);
+  reply(ws, `${t} is now a verified artist. Their room is "${rn}". They start a live chat with /live [title].`, 'ok');
+}
+function liveCmd(ws, a) {
+  const u = ws.user, room = ws.room;
+  if (!isArtist(u)) return reply(ws, 'Only verified artists can go live.', 'err');
+  if (/^dm:/.test(room) || ownerOf(room) !== u) return reply(ws, 'Go live in a room you own (your artist room).', 'err');
+  if ((a[0] || '').toLowerCase() === 'off') { if (!cfg(room).live) return reply(ws, 'You are not live.', 'err'); return liveEnd(room, `${u} ended the live chat.`); }
+  const title = a.join(' ').trim().slice(0, 80) || `${u} is live`;
+  setCfg(room, 'live', 1); setCfg(room, 'live_title', title); setCfg(room, 'live_at', Date.now()); LIVE_TALLY.set(room, new Map());
+  cast(room, { t: 'msg', room, user: '', text: `🔴 LIVE: ${u} is live now — ${title}. Send gifts to show your support!`, kind: 'notea', ts: Date.now() });
+  const fl = db.prepare('select a from friends where b=? limit 300').all(u);
+  fl.forEach(x => notify(x.a, 'social', `🔴 ${u} is live now: ${title}`, 'room:' + room));
+  reply(ws, `You are live in ${room}. Type /live off to end. Fans were notified.`, 'ok');
+}
+function liveEnd(room, why) {
+  const top = [...(LIVE_TALLY.get(room) || new Map()).entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  setCfg(room, 'live', 0); LIVE_TALLY.delete(room);
+  cast(room, { t: 'msg', room, user: '', text: `⚫ ${why}${top.length ? ' Top supporters: ' + top.map(([n, c], i) => `${['🥇', '🥈', '🥉'][i]} ${n} (${c.toLocaleString()})`).join('  ') : ''}`, kind: 'notea', ts: Date.now() });
+}
+function supportersCmd(ws) {
+  const t = LIVE_TALLY.get(ws.room); if (!cfg(ws.room).live || !t) return reply(ws, 'No live chat is running in this room.', 'err');
+  const top = [...t.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  reply(ws, top.length ? '**Top supporters tonight**\n' + top.map(([n, c], i) => `${i + 1}. ${n} — ${c.toLocaleString()} coins`).join('\n') : 'No gifts yet. Be the first!', 'info');
+}
+const liveGift = (room, from, coins) => { try { if (room && LIVE_TALLY.has(room)) { const m = LIVE_TALLY.get(room); m.set(from, (m.get(from) || 0) + coins); } } catch {} };
+
+// ---------- friend referrals (mig33: "Refer friends & earn free credits") ----------
+const REF_WELCOME = 200, REF_REWARD = 500, REF_LV = 5, REF_MAX = 50;
+function refRecord(invitee, inviterRaw) {
+  const inv = db.prepare('select name from users where lower(name)=lower(?)').get(String(inviterRaw || ''))?.name;
+  if (!inv || inv === invitee) return;
+  db.prepare('insert or ignore into referrals(invitee,inviter,ts) values(?,?,?)').run(invitee, inv, Date.now());
+  db.prepare('update users set coins=coins+? where name=?').run(REF_WELCOME, invitee); addTx(invitee, 'other', `Welcome bonus (invited by ${inv})`, REF_WELCOME);
+  notify(inv, 'social', `${invitee} joined with your invite link. You earn ${REF_REWARD} coins when they reach Level ${REF_LV}.`, 'user:' + invitee);
+}
+function refPay(name, level) {
+  const x = db.prepare('select * from referrals where invitee=? and paid=0').get(name); if (!x || level < REF_LV) return;
+  const same = db.prepare('select 1 from user_ips a join user_ips b on a.ip=b.ip where a.user=? and b.user=? limit 1').get(name, x.inviter);
+  const done = db.prepare('select count(*) n from referrals where inviter=? and paid=1').get(x.inviter).n;
+  if (same) { db.prepare("update referrals set paid=2,note='same network' where invitee=?").run(name); return; }
+  if (done >= REF_MAX) { db.prepare("update referrals set paid=2,note='limit reached' where invitee=?").run(name); return; }
+  db.prepare('update referrals set paid=1 where invitee=?').run(name);
+  db.prepare('update users set coins=coins+? where name=?').run(REF_REWARD, x.inviter); addTx(x.inviter, 'other', `Referral reward: ${name} reached Level ${REF_LV}`, REF_REWARD);
+  notify(x.inviter, 'rewards', `${name} reached Level ${REF_LV}! You earned ${REF_REWARD} coins for inviting them.`, 'user:' + name);
+  wss.clients.forEach(w => { if (w.user === x.inviter) send(w, { t: 'coins', coins: coins(x.inviter) }); });
+}
+app.get('/api/referral', auth, ok((q, r) => {
+  const rows = db.prepare('select invitee,paid,note from referrals where inviter=? order by ts desc limit 200').all(q.user).map(x => ({ name: x.invitee, level: lvOf(x.invitee), state: x.paid === 1 ? 'paid' : x.paid === 2 ? 'void' : 'waiting', note: x.note }));
+  r.json({ code: q.user, welcome: REF_WELCOME, reward: REF_REWARD, level: REF_LV, max: REF_MAX, list: rows, earned: rows.filter(x => x.state === 'paid').length * REF_REWARD, by: db.prepare('select inviter from referrals where invitee=?').get(q.user)?.inviter || '' });
+}));
+app.get('/api/ref/:name', (q, r) => { const n = db.prepare('select name from users where lower(name)=lower(?)').get(String(q.params.name)); r.json({ name: n ? n.name : '' }); });
+
+// ---------- level perks (mig33: higher levels bring free credits, exclusive gifts and new abilities) ----------
+const PERK_GIFT_LV = [[5, '#4aa8e8'], [10, '#2e9d4f'], [20, '#f7931e'], [30, '#9b59d0'], [40, '#e8431a'], [50, '#c0392b'], [60, '#14a3a3'], [70, '#d4a017'], [80, '#e8337a'], [90, '#3b7ddd'], [100, '#111827']];
+try {
+  fs.mkdirSync('public/levelgifts', { recursive: true });
+  for (const [L, col] of PERK_GIFT_LV) {
+    const f = `public/levelgifts/L${L}.svg`;
+    if (!fs.existsSync(f)) fs.writeFileSync(f, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="${col}"/><path d="M32 10l6.5 13.6 15 2-11 10.4 2.8 14.8L32 43.2 18.7 50.8l2.8-14.8-11-10.4 15-2z" fill="#fff"/><text x="32" y="38" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="${L >= 100 ? 11 : 14}" fill="${col}">${L}</text></svg>`);
+    db.prepare("insert or ignore into gifts(key,name,icon,cost,recv,active,ts) values(?,?,?,?,?,0,?)").run('lvl' + L, `Level ${L} Star`, `/levelgifts/L${L}.svg`, 0, 0, Date.now());
+  }
+} catch (e) { console.log('[perks]', e.message); }
+const perkGift = L => PERK_GIFT_LV.some(x => x[0] === L) ? { key: 'lvl' + L, name: `Level ${L} Star`, img: `/levelgifts/L${L}.svg` } : null;
+const abilityAt = L => {
+  const o = [];
+  if (L === GRP_MOD_LV) o.push('Can be a group moderator');
+  if (L === GRP_MIN_LV) o.push('Create chatrooms and groups', 'Transfer coins to friends', `Your rooms hold ${ROOM_CAP_BASE} people, +${ROOM_CAP_STEP} per level up to ${ROOM_CAP_MAX}`);
+  if (L > GRP_MIN_LV && GRP_MAX.some(x => x[0] === L)) o.push(`Own up to ${tier(L, GRP_MAX)} groups · link ${tier(L, GRP_ROOMS)} rooms per group · ${tier(L, GRP_MODS)} group moderators`);
+  return o;
+};
+function grantPerks(name, level) {
+  for (const [L] of PERK_GIFT_LV) {
+    if (L > level) continue; const k = 'gift' + L;
+    if (db.prepare('select 1 from perk_claimed where user=? and k=?').get(name, k)) continue;
+    db.prepare('insert into perk_claimed(user,k,ts) values(?,?,?)').run(name, k, Date.now());
+    db.prepare('insert into gift_inv(user,gift,n) values(?,?,1) on conflict(user,gift) do update set n=n+1').run(name, 'lvl' + L);
+    notify(name, 'rewards', `Level ${L} reward: you received the exclusive "Level ${L} Star" gift!`, 'user:' + name);
+  }
+}
+app.get('/api/levelperks', auth, ok((q, r) => {
+  const xp = xpOf(q.user), lv = level(xp); grantPerks(q.user, lv);
+  const list = []; for (let L = 1; L <= 120; L++) { const coins = levelReward(L), gift = perkGift(L), ab = abilityAt(L); if (coins || gift || ab.length) list.push({ level: L, coins, gift, abilities: ab }); }
+  const next = list.find(x => x.level > lv) || null;
+  r.json({ level: lv, xp, need: lvStep(lv), into: xp - CUM[lv], list, next: next && next.level });
+}));
+
 function command(ws, line) {
   const [raw, ...a] = line.slice(1).trim().split(/\s+/);
   const c = (raw || '').toLowerCase(), u = ws.user, room = ws.room, dm = room.startsWith('dm:');
@@ -3156,9 +3506,17 @@ function command(ws, line) {
     return speak(() => { const id = pollMake('room', room, u, p); say(room, u, '[poll:' + id + ']', 'poll'); });
   }
   if (c === 'balance') return reply(ws, `Your balance: ${coins(u)} coins.`);
+  if (c === 'invite') return inviteCmd(ws, tgt);
+  if (c === 'description' || c === 'desc') return descCmd(ws, line.replace(/^\/\w+\s*/, ''));
+  if (c === 'store') return send(ws, { t: 'open', page: 'gshop' });
+  if (c === 'artist') return artistCmd(ws, a);
+  if (c === 'live') return liveCmd(ws, a);
+  if (c === 'supporters') return supportersCmd(ws);
+  if (c === 'group') { const g = groupOfRoom(room); if (!g) return reply(ws, 'This room is not linked to a group.'); const o = grpOut(g); return reply(ws, `**Group: ${g.name}** (${g.type})\nOwner: ${g.owner}\nMembers: ${o.members} · Linked rooms: ${o.rooms}\n${g.descr || ''}`, 'info'); }
   if (c === 'packet' || c === 'luckypacket') return dropPacket(ws, +a[0], +a[1]);
   if (c === 'grab') return grabPacket(ws);
   if (c === 'gift' || c === 'g') {
+    if (c === 'gift' && a[0] && giftCmd(ws, a) !== null) return;
     const mi = a.indexOf('-m'), note = mi > -1 ? a.slice(mi + 1).join(' ').slice(0, 100) : '', p = mi > -1 ? a.slice(0, mi) : a;
     if (!p.length) return reply(ws, 'Usage: /gift username giftname   or   /gift all giftname');
     if (p[0].toLowerCase() === 'all') return dm ? reply(ws, 'Gift shower is unavailable in private chat.') : p[1] ? speak(() => shower(ws, p.slice(1).join(' '))) : reply(ws, 'Usage: /gift all giftname');
@@ -3196,7 +3554,7 @@ function command(ws, line) {
   if (c === 'unsilence') return tgt ? moderate(ws, 'unsilence', tgt) : moderate(ws, 'unsilenceall');
   if (c === 'lock' || c === 'unlock') return moderate(ws, c);
   if (c === 'broadcast') return moderate(ws, 'broadcast', null, 0, a.join(' '));
-  if (c === 'announcement') return moderate(ws, 'announce', null, 0, a[0] === 'off' ? '' : a.join(' '));
+  if (c === 'announce' || c === 'announcement') { const p = parseAnnounce(line); return moderate(ws, 'announce', null, p.iv, p.text); }
   // fun actions
   if (ACT_REQ.has(c) || ACT_SOLO.has(c) || ACT_OPT.has(c)) {
     if (ACT_REQ.has(c) && !tgt) return reply(ws, `Usage: /${c} username`);
@@ -3370,7 +3728,8 @@ function onWsMessage(ws, raw) {
       const bn = db.prepare('select until from bans where room=? and user=?').get(m.room, ws.user);
       if (bn) { if (bn.until === 0 || bn.until > Date.now()) return send(ws, { t: 'denied', room: m.room, error: bn.until ? (() => { const t = Math.round((bn.until - Date.now()) / 1000); return `You are suspended from this chatroom for ${Math.floor(t / 86400)} days ${Math.floor(t % 86400 / 3600)} hours ${Math.floor(t % 3600 / 60)} minutes ${t % 60} seconds.`; })() : 'You are banned from this chatroom.' }); db.prepare('delete from bans where room=? and user=?').run(m.room, ws.user); }
       if (!/^dm:/.test(m.room) && !isSA(ws.user)) {
-        const cap = db.prepare('select cap from rooms where name=?').get(m.room)?.cap || 0;
+        if (cfg(m.room).locked && !canMod(m.room, ws.user) && ![...(members.get(m.room) || [])].some(w => w.user === ws.user)) return send(ws, { t: 'denied', room: m.room, error: 'This chatroom is locked. Only the owner and moderators can enter.' });
+        const cap = roomCapFor(db.prepare('select name,cat,owner,cap from rooms where name=?').get(m.room));
         if (cap) { const here = new Set([...(members.get(m.room) || [])].filter(w => w !== ws).map(w => w.user)); if (!here.has(ws.user) && here.size >= cap) return send(ws, { t: 'denied', room: m.room, error: `This room is full (${cap} users).` }); }
       }
       if (!/^dm:/.test(m.room) && !canMod(m.room, ws.user)) {
