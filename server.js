@@ -3493,6 +3493,43 @@ app.get('/api/levelperks', auth, ok((q, r) => {
   r.json({ level: lv, xp, need: lvStep(lv), into: xp - CUM[lv], list, next: next && next.level });
 }));
 
+// ---------- Facebook friends (only friends who also joined Migv33: that is all Facebook's API allows) ----------
+db.exec(`create table if not exists fb_links(user text primary key, fbid text unique, name text, ts int);
+create table if not exists fb_edges(a text, b text, primary key(a,b))`);
+const FB_ID = process.env.FB_APP_ID || '', FB_SECRET = process.env.FB_APP_SECRET || '', FB_V = 'v19.0';
+const fbRedirect = q => process.env.FB_REDIRECT || `${String(q.headers['x-forwarded-proto'] || q.protocol).split(',')[0]}://${q.headers['x-forwarded-host'] || q.get('host')}/api/fb/callback`;
+app.get('/api/fb', auth, ok((q, r) => {
+  const link = db.prepare('select name from fb_links where user=?').get(q.user);
+  const friends = link ? db.prepare('select b from fb_edges where a=?').all(q.user).map(x => x.b).map(n => ({ ...withPres({ name: n, ...db.prepare('select presence,xp,status_text,role from users where name=?').get(n) }), friend: db.prepare("select 1 from friends where status='accepted' and ((a=? and b=?) or (a=? and b=?))").get(q.user, n, n, q.user) ? 1 : 0 })) : [];
+  r.json({ configured: !!(FB_ID && FB_SECRET), linked: !!link, fbName: link?.name || '', friends });
+}));
+app.get('/api/fb/start', auth, ok((q, r) => {
+  if (!(FB_ID && FB_SECRET)) return bad(r, 'Facebook connection is not set up on this server yet.', 503);
+  const state = jwt.sign({ fb: q.user }, SECRET, { expiresIn: '10m' });
+  r.json({ url: `https://www.facebook.com/${FB_V}/dialog/oauth?client_id=${encodeURIComponent(FB_ID)}&redirect_uri=${encodeURIComponent(fbRedirect(q))}&state=${encodeURIComponent(state)}&scope=public_profile,user_friends` });
+}));
+app.get('/api/fb/callback', async (q, r) => {
+  const done = s => r.redirect('/?fb=' + s);
+  try {
+    if (!(FB_ID && FB_SECRET) || !q.query.code) return done('no');
+    const user = jwt.verify(String(q.query.state || ''), SECRET).fb; if (!user) return done('no');
+    const g = async p => (await fetch(`https://graph.facebook.com/${FB_V}/${p}`)).json();
+    const tk = await g(`oauth/access_token?client_id=${encodeURIComponent(FB_ID)}&redirect_uri=${encodeURIComponent(fbRedirect(q))}&client_secret=${encodeURIComponent(FB_SECRET)}&code=${encodeURIComponent(String(q.query.code))}`);
+    if (!tk.access_token) return done('no');
+    const me = await g(`me?fields=id,name&access_token=${tk.access_token}`); if (!me.id) return done('no');
+    if (db.prepare('select 1 from fb_links where fbid=? and user!=?').get(me.id, user)) return done('used');
+    db.prepare('insert or replace into fb_links(user,fbid,name,ts) values(?,?,?,?)').run(user, me.id, String(me.name || '').slice(0, 60), Date.now());
+    let url = `me/friends?limit=200&access_token=${tk.access_token}`;
+    for (let i = 0; i < 10 && url; i++) {   // every friend who also uses Migv33 and allowed it; the access token is never stored
+      const d = await g(url);
+      for (const f of d.data || []) { const o = db.prepare('select user from fb_links where fbid=?').get(f.id); if (o && o.user !== user) { db.prepare('insert or ignore into fb_edges(a,b) values(?,?)').run(user, o.user); db.prepare('insert or ignore into fb_edges(a,b) values(?,?)').run(o.user, user); } }
+      url = d.paging?.next ? d.paging.next.replace(`https://graph.facebook.com/${FB_V}/`, '') : '';
+    }
+    done('ok');
+  } catch (e) { console.log('[fb]', e.message); done('no'); }
+});
+app.post('/api/fb/unlink', auth, ok((q, r) => { db.prepare('delete from fb_links where user=?').run(q.user); db.prepare('delete from fb_edges where a=? or b=?').run(q.user, q.user); r.json({ ok: true }); }));
+
 function command(ws, line) {
   const [raw, ...a] = line.slice(1).trim().split(/\s+/);
   const c = (raw || '').toLowerCase(), u = ws.user, room = ws.room, dm = room.startsWith('dm:');
