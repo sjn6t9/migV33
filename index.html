@@ -4803,8 +4803,12 @@ function songAudio(){const a=new Audio();a.preload='auto';a.setAttribute('playsi
   const blocked=()=>{songBlocked=true;try{songBar()}catch{}};
   const go=()=>{const p=a.play();if(p&&p.catch)p.catch(()=>blocked())};
   a.addEventListener('playing',()=>{if(songBlocked){songBlocked=false;try{songBar()}catch{}}});
-  a.addEventListener('ended',()=>{const w=ytWant;if(w)tx({t:'song_end',room:w.room,vid:w.vid})});
-  a.addEventListener('error',()=>{const w=ytWant;if(w)setTimeout(()=>{if(ytWant&&ytWant.vid===w.vid)tx({t:'song_end',room:w.room,vid:w.vid})},3200)});
+  const fin=w=>{if(w.room===room){tx({t:'song_end',room:w.room,vid:w.vid});return}
+    /* we are in another room: the server only listens to the room we are in, so play that room's next song here and keep the music going */
+    const S=SONG[w.room],l=S&&S.list||[];if(l.length<2){a.currentTime=0;go();return}
+    const i=(l.findIndex(x=>x.vid===w.vid)+1)%l.length,n=l[i];ytWant={...S,cur:i,vid:n.vid,url:n.url,title:n.title,playing:true,pos:0,_t:Date.now()};SONG[w.room]=ytWant;vid=n.vid;a.src=n.url;go()};
+  a.addEventListener('ended',()=>{const w=ytWant;if(w)fin(w)});
+  a.addEventListener('error',()=>{const w=ytWant;if(w)setTimeout(()=>{if(ytWant&&ytWant.vid===w.vid)fin(w)},3200)});
   return{loadVideoById(v,pos){vid=v;const u=ytWant&&ytWant.vid===v?ytWant.url:'';if(!u)return;a.src=u;const at=Math.max(0,pos||0);if(at>0){const f=()=>{a.removeEventListener('loadedmetadata',f);try{a.currentTime=at}catch{}};a.addEventListener('loadedmetadata',f)}go()},
     playVideo(){if(a.src)go()},stopVideo(){a.pause()},mute(){a.muted=true},unMute(){a.muted=false},setVolume(n){a.volume=Math.max(0,Math.min(1,n/100))},
     seekTo(p){try{a.currentTime=p}catch{}},getCurrentTime(){return a.currentTime||0},getVideoData(){return{video_id:vid}},
@@ -4818,7 +4822,7 @@ function songOn(m){m._t=Date.now();SONG[m.room]=m;
 /* unmute in room r: this room's song takes over the player (done inside the tap so phones allow sound) */
 function songTake(r){const m=SONG[r];if(!m||!m.vid||!m.playing)return;songMuted=false;const same=ytWant&&ytWant.room===r&&ytWant.vid===m.vid;ytWant=m;
   if(ytP&&ytReady){try{const pos=(m.pos||0)+(m._t?(Date.now()-m._t)/1000:0);if(same){ytP.unMute();ytP.playVideo()}else{ytP.unMute();ytP.loadVideoById(m.vid,pos)}songApplyVol()}catch{}}else songMake(m)}
-function songGo(){const m=ytWant;if(!m||!ytP)return;try{const pos=(m.pos||0)+(m._t?(Date.now()-m._t)/1000:0),id=ytP.getVideoData&&ytP.getVideoData().video_id;if(id!==m.vid)ytP.loadVideoById(m.vid,pos);else{const d=Math.abs((ytP.getCurrentTime?ytP.getCurrentTime():0)-pos);if(d>2.5||ytP.getPlayerState()===2||ytP.getPlayerState()===5)ytP.seekTo(pos,true);ytP.playVideo()}songMuted?ytP.mute():ytP.unMute();songApplyVol()}catch{}}
+function songGo(){const m=ytWant;if(!m||!ytP)return;try{const pos=(m.pos||0)+(m._t?(Date.now()-m._t)/1000:0),id=ytP.getVideoData&&ytP.getVideoData().video_id;if(id!==m.vid)ytP.loadVideoById(m.vid,pos);else{const d=Math.abs((ytP.getCurrentTime?ytP.getCurrentTime():0)-pos);const ps=ytP.getPlayerState();if(ps===1||ps===3?d>8:(d>2.5||ps===2||ps===5))ytP.seekTo(pos,true);ytP.playVideo()}songMuted?ytP.mute():ytP.unMute();songApplyVol()}catch{}}
 setInterval(()=>{if(ytWant&&!OPEN.includes(ytWant.room)){ytWant=null;songStop();songMuted=true;try{songBar()}catch{}return}
   if(ytWant&&ytReady&&ytP){try{const st=ytP.getPlayerState();if(st===2||st===5||st===-1)ytP.playVideo()}catch{}}},2500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ytWant&&ytReady&&ytP)try{ytP.playVideo()}catch{}});
