@@ -3176,7 +3176,7 @@ const effLv = n => isSA(n) ? 1000 : lvOf(n);
 const ROOM_CAP_BASE = 25, ROOM_CAP_MAX = 100, ROOM_CAP_STEP = 2;
 const roomCapFor = row => {   // people allowed in a room: set by staff, else grows with the owner's level (25 at level 20, +2 per level, 100 at most)
   if (!row) return 0; if (row.cap > 0) return row.cap;
-  if (row.cat === 'official' || row.cat === 'game' || !row.owner || isSA(row.owner) || gameOf(row.name)) return 0;
+  if (row.cat === 'official' || row.cat === 'game' || !row.owner || isSA(row.owner) || gameOf(row.name)) return ROOM_CAP_MAX;   // every room has a space limit (staff can set another one)
   return Math.min(ROOM_CAP_MAX, ROOM_CAP_BASE + Math.max(0, lvOf(row.owner) - GRP_MIN_LV) * ROOM_CAP_STEP);
 };
 const groupOfRoom = room => db.prepare('select g.* from grp g join grp_rooms r on r.gid=g.id where r.room=?').get(room);
