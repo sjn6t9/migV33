@@ -494,6 +494,36 @@ app.put('/api/bubble', auth, ok((q, r) => {
   if (k) db.prepare('insert or replace into kv(k,v) values(?,?)').run('bf:' + q.user, k); else db.prepare('delete from kv where k=?').run('bf:' + q.user);
   bfCache.t = 0; r.json({ ok: true, mine: k });
 }));
+/* ---------- Daily missions: finish an activity target today, tap Claim, coins are paid once per mission per day (resets at 12:00 midnight Bangladesh time) ---------- */
+db.exec('create table if not exists mission_claim(day text, user text, k text, coins int, ts int, primary key(day,user,k))');
+const MISSIONS = [   // k, label, description, activity kind, target, unit shown, coins  (change the numbers here to tune the economy)
+  { k: 'login',  label: 'Daily login',            desc: 'Open Migv33 on your phone or the web.',        kind: 'open',   need: 1,  unit: '',    coins: 50 },
+  { k: 'online', label: 'Active for 1 hour',      desc: 'Time with Migv33 open in front of you, today.', kind: 'online', need: 60, unit: 'min', coins: 150 },
+  { k: 'msg',    label: 'Send 30 messages',       desc: 'Chat in any chatroom.',                         kind: 'msg',    need: 30, unit: '',    coins: 100 },
+  { k: 'game',   label: 'Play 10 room games',     desc: 'Chatroom games that you join and that get played.', kind: 'game', need: 10, unit: '',  coins: 200 },
+  { k: 'gift',   label: 'Send 5 gifts',           desc: 'A gift shower counts every gift in it.',        kind: 'gs',     need: 5,  unit: '',    coins: 200 },
+  { k: 'post',   label: 'Post or comment 5 times', desc: 'On the Home feed.',                            kind: 'post',   need: 5,  unit: '',    coins: 100 },
+];
+const missionState = user => {
+  const day = dayKey(), have = Object.fromEntries(db.prepare('select kind,n from act_day where day=? and user=?').all(day, user).map(x => [x.kind, x.n]));
+  const done = new Set(db.prepare('select k from mission_claim where day=? and user=?').all(day, user).map(x => x.k));
+  return MISSIONS.map(m => { const n = Math.min(Math.floor(have[m.kind] || 0), m.need); return { k: m.k, label: m.label, desc: m.desc, unit: m.unit, need: m.need, n, coins: m.coins, ready: n >= m.need, claimed: done.has(m.k) }; });
+};
+app.get('/api/missions', auth, ok((q, r) => {
+  const list = missionState(q.user);
+  r.json({ now: Date.now(), endsAt: nextMidnight(), list, total: MISSIONS.reduce((t, m) => t + m.coins, 0), earned: list.filter(m => m.claimed).reduce((t, m) => t + m.coins, 0) });
+}));
+app.post('/api/missions/:k/claim', auth, ok((q, r) => {
+  const m = MISSIONS.find(x => x.k === q.params.k); if (!m) return bad(r, 'Unknown mission', 404);
+  const st = missionState(q.user).find(x => x.k === m.k);
+  if (!st.ready) return bad(r, 'This mission is not finished yet.', 400);
+  const day = dayKey();
+  const res = db.prepare('insert or ignore into mission_claim(day,user,k,coins,ts) values(?,?,?,?,?)').run(day, q.user, m.k, m.coins, Date.now());
+  if (!res.changes) return bad(r, 'Already claimed today.', 409);   // the unique key makes a double tap pay only once
+  db.prepare('update users set coins=coins+? where name=?').run(m.coins, q.user); addTx(q.user, 'other', `Daily mission: ${m.label}`, m.coins); pushCoins(q.user);
+  const list = missionState(q.user);
+  r.json({ ok: true, coins: coins(q.user), got: m.coins, list, earned: list.filter(x => x.claimed).reduce((t, x) => t + x.coins, 0) });
+}));
 app.get('/api/rewards', auth, ok((q, r) => {
   const per = periodOf(String(q.query.p || 'daily')), me = q.user, today = periodOf('daily');
   const mine = (pp) => { const rows = db.prepare('select kind,n from act_day where user=? and day>=? and day<=?').all(me, pp.from, pp.to); return rows; };

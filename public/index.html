@@ -3419,6 +3419,17 @@ input,textarea,select{border-radius:var(--r2)}
 @media (hover:hover){*{scrollbar-width:thin;scrollbar-color:rgba(128,140,160,.45) transparent}::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(128,140,160,.45);border-radius:var(--rp)}::-webkit-scrollbar-track{background:transparent}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
+<style id="mscss">
+html body #view#view#view .msn{margin:0 12px 10px;border-radius:var(--r3,20px);overflow:hidden;background:var(--mxbg,rgba(127,140,160,.10));box-shadow:var(--e1)}
+html body #view#view#view .msh{padding:10px 14px;font-size:12.5px;opacity:.8}html body #view#view#view .msh em{font-style:normal;font-weight:700;color:var(--axc,#2f95e0)}
+html body #view#view#view .msr{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid rgba(127,140,160,.18)}
+html body #view#view#view .msr .g{flex:1;min-width:0}html body #view#view#view .msr b{display:block;font-size:15px}html body #view#view#view .msr small{display:block;opacity:.7;font-size:12px;margin-top:1px}
+html body #view#view#view .msb{height:6px;border-radius:99px;background:rgba(127,140,160,.25);margin-top:8px;overflow:hidden}html body #view#view#view .msb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--axa,#2f95e0),var(--axb,#4aa8e8));transition:width .4s var(--ease,ease)}
+html body #view#view#view .msc{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}html body #view#view#view .msp{font-size:11.5px;opacity:.7;font-variant-numeric:tabular-nums}
+html body #view#view#view .msc button{min-width:96px;border-radius:99px;padding:8px 12px;font-size:13px;font-weight:700}
+html body #view#view#view .msc button:not(.o){background:rgba(127,140,160,.16)!important;color:var(--mxmu,#667085)!important;border:0!important;box-shadow:none!important;opacity:1!important;font-weight:700}html body #view#view#view .msr.dn .msc button{background:rgba(47,179,106,.14)!important;color:#1f9d5b!important}html body #view#view#view .msr.dn .msb i{background:#2fb36a}html body #view#view#view .msr.dn b{opacity:.75}
+</style>
+
 
 
 
@@ -6185,11 +6196,13 @@ let MXCT=0;function mxCtTick(){clearInterval(MXCT);MXCT=setInterval(()=>{if(cur!
 /* Rewards */
 const RWI={open:'📲',online:'⏱️',msg:'💬',game:'🎮',post:'✍️',gs:'🎁',gr:'🎀',gsc:'🪙',grc:'🪙'};
 V.rewards=async()=>{
-  const per=window.RWP||'daily',d=await api('GET','/rewards?p='+per),skew=d.now-Date.now();d.board.forEach(b=>ROLES[b.user]=b.role);
+  const per=window.RWP||'daily',[d,MS]=await Promise.all([api('GET','/rewards?p='+per),api('GET','/missions').catch(()=>null)]),skew=d.now-Date.now();d.board.forEach(b=>ROLES[b.user]=b.role);
   const PN={daily:'Daily',weekly:'Weekly',monthly:'Monthly'},TL={daily:'Today',weekly:'This week',monthly:'This month'},rs=k=>{const ms=d.resets[k]-(Date.now()+skew);return k==='daily'?clk2(ms):clk2(ms)};
   const A=Object.fromEntries(d.acts.map(a=>[a.k,a])),sub={open:a=>a.pts>=a.cap?'Done today':'Open the app today',online:a=>a.n+' min online',msg:a=>a.n+' message'+(a.n===1?'':'s'),game:a=>a.n+' game'+(a.n===1?'':'s'),post:a=>a.n+' posts & comments',gs:a=>(A.gsc.n).toLocaleString()+' coins gifted · no daily cap',gr:a=>(A.grc.n).toLocaleString()+' coins received · no daily cap'};
   const val=a=>a.cap?`${a.pts}/${a.cap}`:String(a.n),show=['open','online','msg','game','post','gs','gr'];
   view(`<div class="mxrw"><div class="mxtl">${['daily','weekly','monthly'].map(k=>`<button type="button" data-rp="${k}" class="${per===k?'on':''}"><small>${TL[k]}</small><b>${d.pts[k]}<i>pts</i></b><span>${d.rank[k]?'#'+d.rank[k]:'Not ranked'}</span><em data-rs="${k}">Resets in ${rs(k)}</em></button>`).join('')}</div>
+  ${MS?`<div class="mxsec">DAILY MISSIONS <b>${MS.earned.toLocaleString()} / ${MS.total.toLocaleString()} coins</b></div>
+  <div class="msn"><div class="msh">Finish a mission, tap Claim, and the coins are yours. <em data-rs="daily">Resets in ${rs('daily')}</em></div>${MS.list.map(m=>{const pc=Math.round(m.n/m.need*100);return `<div class="msr${m.claimed?' dn':''}"><div class="g"><b>${esc(m.label)}</b><small>${esc(m.desc)}</small><div class="msb"><i style="width:${pc}%"></i></div></div><div class="msc"><span class="msp">${m.n}${m.unit?' '+m.unit:''} / ${m.need}${m.unit?' '+m.unit:''}</span><button type="button" class="${m.ready&&!m.claimed?'o':''}" data-mc="${m.k}" ${m.ready&&!m.claimed?'':'disabled'}>${m.claimed?'✓ Claimed':m.ready?'Claim +'+m.coins:'+'+m.coins+' coins'}</button></div></div>`}).join('')}</div>`:''}
   <div class="mxsec">TODAY BY ACTIVITY <b>${d.pts.daily} pts</b></div>
   <div class="mxac2">${show.map(k=>{const a=A[k];return `<div class="mxar"><span class="mxi">${RWI[k]}</span><div class="g"><b>${a.label}</b><small>${sub[k]?sub[k](a):''}</small></div><span class="mxv ${a.cap&&a.pts>=a.cap?'full':''}">${val(a)}</span></div>`}).join('')}</div>
   <div class="mu" style="text-align:center;margin:8px 12px">Boards catch up with today's points every 30 seconds.</div>
@@ -6200,7 +6213,7 @@ V.rewards=async()=>{
   ${d.board.length?d.board.map(b=>`<div class="mxlr ${b.user===me?'me':''}" data-u="${esc(b.user)}"><span class="rk ${b.rank<=3?'t'+b.rank:''}">${b.rank}</span>${av(b.user,40)}<b style="color:${nc(b.user)}">${esc(b.user)}</b>${rt(b.role,b.user)}<span class="sc">${b.pts.toLocaleString()}<small> pts</small></span></div>`).join(''):'<div class="mu" style="text-align:center;margin:14px">Nobody has points yet.</div>'}
   ${d.myRank>30?`<div class="mxlr me"><span class="rk">${d.myRank}</span>${av(me,40)}<b style="color:${nc(me)}">${esc(me)}</b><span class="sc">${d.myPts.toLocaleString()}<small> pts</small></span></div>`:''}</div>`);
   clearInterval(window._rwt);window._rwt=setInterval(()=>{if(cur!=='rewards'){clearInterval(window._rwt);return}document.querySelectorAll('[data-rs]').forEach(x=>{const t=d.resets[x.dataset.rs]-(Date.now()+skew),w=x.tagName==='EM'?'Resets in ':'';x.textContent=w+clk2(t)})},1000);
-  $('view').onclick=e=>{const p=e.target.closest('[data-rp]');if(p){window.RWP=p.dataset.rp;return V.rewards()}const u=e.target.closest('[data-u]');if(u)go('profile',u.dataset.u)}};
+  $('view').onclick=async e=>{const c=e.target.closest('[data-mc]');if(c&&!c.disabled){c.disabled=true;try{const x=await api('POST','/missions/'+c.dataset.mc+'/claim');toast('+'+x.got.toLocaleString()+' coins claimed 🎉');if(x.coins!=null){ST.coins=x.coins;const cn0=$('coins');if(cn0)cn0.textContent=cn(x.coins)}}catch(er){fail(er)}return V.rewards()}const p=e.target.closest('[data-rp]');if(p){window.RWP=p.dataset.rp;return V.rewards()}const u=e.target.closest('[data-u]');if(u)go('profile',u.dataset.u)}};
 /* Home: live contest banner + friends' status row */
 async function homeExtras(){const host=document.querySelector('.srw');if(!host||$('hxt'))return;const box=document.createElement('div');box.id='hxt';host.after(box);
   const [cts,fr]=await Promise.all([api('GET','/contests?tab=active').catch(()=>[]),api('GET','/friends').catch(()=>({friends:[]}))]);if(!$('hxt')||cur!=='home')return;
