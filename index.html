@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" data-hd="1">
 <head>
-<link rel="manifest" href="/manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/Logo.PNG">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin.woff2" crossorigin><link rel="manifest" href="/manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/Logo.PNG">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#222">
@@ -3389,6 +3389,37 @@ html[data-theme=dark] body #view#view#view#view #log .rl.ann,html[data-theme=dar
 html[data-theme=dark] body #view#view#view#view #log .emo.p{color:#ff7ab0!important}
 </style>
 <style id="rspc">#view .rm .rr{display:inline-flex;align-items:center;gap:8px;flex:none}#view .rm .rsp{font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;white-space:nowrap}#view .rm .rsp.lo{background:#e3f4e8;color:#23803f}#view .rm .rsp.md{background:#fdf0d8;color:#b9770e}#view .rm .rsp.hi{background:#fbe1e1;color:#c23030}</style>
+<style id="dsys">
+/* ===== Design system layer (loaded last): fonts, tokens, shared feel. Change values here, not in the page rules above. ===== */
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Hind Siliguri";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/hind-bn-400.woff2) format("woff2");unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CF7,U+200C-200D,U+20B9,U+25CC}
+@font-face{font-family:"Hind Siliguri";font-style:normal;font-weight:500 600;font-display:swap;src:url(/fonts/hind-bn-500.woff2) format("woff2");unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CF7,U+200C-200D,U+20B9,U+25CC}
+@font-face{font-family:"Hind Siliguri";font-style:normal;font-weight:700 900;font-display:swap;src:url(/fonts/hind-bn-700.woff2) format("woff2");unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CF7,U+200C-200D,U+20B9,U+25CC}
+:root{
+  --font:"Inter","Hind Siliguri",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
+  /* spacing scale */--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  /* radius scale */--r1:10px;--r2:14px;--r3:20px;--rp:999px;
+  /* elevation */--e1:0 1px 2px rgba(10,20,40,.10),0 2px 8px rgba(10,20,40,.08);--e2:0 4px 14px rgba(10,20,40,.14),0 12px 32px rgba(10,20,40,.12);
+  /* motion */--ease:cubic-bezier(.2,.8,.2,1);--d1:.14s;--d2:.24s;
+}
+html,body,button,input,select,textarea{font-family:var(--font)!important;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+body{font-feature-settings:"cv11","ss03"}
+/* numbers line up (coins, counts, levels) */
+#coins,.n,.rsp,.rlv,.lvt,.ub,.big,.fzbal,.mu b{font-variant-numeric:tabular-nums}
+/* every tappable thing answers with the same soft press */
+button.o,.rm,.card.row,.dk,.rt,.mi,.fv,#bnav button{-webkit-tap-highlight-color:transparent;transition:transform var(--d1) var(--ease),box-shadow var(--d2) var(--ease),background-color var(--d2) var(--ease),opacity var(--d1) var(--ease)}
+button.o:active:not(:disabled),.rm:active,.card.row:active,.rt:active,#bnav button:active{transform:scale(.97)}
+button:disabled{opacity:.55}
+/* keyboard focus is visible, touch focus is not */
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--axc,var(--bl,#2f95e0));outline-offset:2px;border-radius:var(--r1)}
+input,textarea,select{border-radius:var(--r2)}
+::selection{background:color-mix(in srgb,var(--axc,var(--bl,#2f95e0)) 35%,transparent)}
+/* slim scrollbars on desktop */
+@media (hover:hover){*{scrollbar-width:thin;scrollbar-color:rgba(128,140,160,.45) transparent}::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(128,140,160,.45);border-radius:var(--rp)}::-webkit-scrollbar-track{background:transparent}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+</style>
+
 
 
 
