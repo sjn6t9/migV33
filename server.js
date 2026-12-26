@@ -462,6 +462,7 @@ const RW_ACT = {   // kind: [label, points per unit, daily cap in points (0 = no
 function actAdd(user, kind, n = 1) {
   if (!user || !RW_ACT[kind] || !(n > 0)) return;
   try { db.prepare('insert into act_day(day,user,kind,n) values(?,?,?,?) on conflict(day,user,kind) do update set n=n+?').run(dayKey(), user, kind, n, n); } catch (e) { console.log('[act]', e.message); }
+  try { missionNote(user, kind); } catch (e) { console.log('[mission-note]', e.message); }
 }
 function actFromTx(user, kind, title, amount) {
   if (kind === 'game' && amount < 0) return actAdd(user, 'game', 1);
@@ -525,6 +526,17 @@ const missionState = user => {
   const done = new Set(db.prepare('select k from mission_claim where day=? and user=?').all(day, user).map(x => x.k));
   return MISSIONS.map(m => { const n = Math.min(Math.floor(have[m.kind] || 0), m.need); return { k: m.k, label: m.label, desc: m.desc, unit: m.unit, need: m.need, n, coins: m.coins, ready: n >= m.need, claimed: done.has(m.k) }; });
 };
+// tell the player the moment a mission is finished (once per mission per day): bell + pop-up with a Claim button that opens Rewards
+db.exec('create table if not exists mission_note(day text, user text, k text, primary key(day,user,k))');
+function missionNote(user, kind) {
+  const ms = MISSIONS.filter(m => m.kind === kind); if (!ms.length) return;
+  const day = dayKey(), n = db.prepare('select n from act_day where day=? and user=? and kind=?').get(day, user, kind)?.n || 0;
+  for (const m of ms) {
+    if (n < m.need) continue;
+    if (db.prepare('insert or ignore into mission_note(day,user,k) values(?,?,?)').run(day, user, m.k).changes)
+      notify(user, 'rewards', `Mission complete: ${m.label}. Claim your ${m.coins} coins!`, 'rewards');
+  }
+}
 app.get('/api/missions', auth, ok((q, r) => {
   const list = missionState(q.user);
   r.json({ now: Date.now(), endsAt: nextMidnight(), list, total: MISSIONS.reduce((t, m) => t + m.coins, 0), earned: list.filter(m => m.claimed).reduce((t, m) => t + m.coins, 0) });
@@ -734,7 +746,7 @@ function notify(user, grp, text, ref = '') {
     db.prepare('insert into notifs(user,grp,text,ref,ts) values(?,?,?,?,?)').run(user, grp, String(text).slice(0, 200), ref, Date.now());
     db.prepare('delete from notifs where user=? and id not in (select id from notifs where user=? order by id desc limit 300)').run(user, user);
     const n = db.prepare('select count(*) n from notifs where user=? and read=0').get(user).n;
-    wss.clients.forEach(w => { if (w.user === user) send(w, { t: 'notif', unread: n, grp, text }); });
+    wss.clients.forEach(w => { if (w.user === user) send(w, { t: 'notif', unread: n, grp, text, ref }); });
   } catch (e) { console.log('[notify]', e.message); }
 }
 const mentionsOf = (text, by) => [...new Set([...String(text || '').matchAll(/(^|\s)@([A-Za-z0-9_]{2,20})/g)].map(m => m[2]))].filter(n => n.toLowerCase() !== String(by).toLowerCase()).slice(0, 5);

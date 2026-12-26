@@ -3421,6 +3421,15 @@ input,textarea,select{border-radius:var(--r2)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 <style id="mscss">
+html body #view#view#view .mxi .ei{margin:0!important;width:auto!important;height:auto!important;background:none!important;box-shadow:none!important;font-size:inherit!important;vertical-align:baseline}
+html body #view#view#view .mxi .ei-s{width:19px;height:19px;color:var(--mx,currentColor)}
+#mpop{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:100001;width:min(420px,calc(100vw - 20px));display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:18px;background:#fff;color:#1c2330;box-shadow:0 10px 30px rgba(15,25,50,.28),0 0 0 1px rgba(127,140,160,.25);animation:mpin .35s var(--ease,ease-out)}
+html[data-theme=dark] #mpop{background:#16243a;color:#eaf0ff}
+#mpop .mpi{font-size:24px;flex:none}#mpop .mpt{flex:1;min-width:0;font-weight:600;font-size:14px;line-height:1.3}
+#mpop button.o{flex:none;padding:8px 14px}#mpop .mpx{flex:none;border:0!important;background:none!important;box-shadow:none!important;padding:4px 6px!important;color:inherit!important;opacity:.55;font-size:16px}
+#mpop.out{opacity:0;transform:translate(-50%,-20px);transition:.3s}
+@keyframes mpin{from{opacity:0;transform:translate(-50%,-24px)}}
+.hpr .nclm,.nt .nclm{flex:none;padding:6px 12px;font-size:13px}
 html body #log .trb{display:inline-block;margin-left:6px;cursor:pointer;opacity:.5;font-size:13px;vertical-align:baseline;user-select:none}
 html body #log .trb:hover,html body #log .trb:active{opacity:1}
 html body #log .trx{margin-top:3px;padding:4px 8px;border-left:3px solid var(--axc,#2f7fe0);border-radius:4px;background:rgba(127,140,160,.12);font-size:.93em;opacity:.95;white-space:pre-wrap;word-break:break-word}
@@ -3615,7 +3624,7 @@ async function on(m){
   if(m.t==='announce')showAnn(m.a);
   if(m.t==='mail'){setMailN(m.n);menuPing('mail','New mail from '+m.from,m.subject||'');toast(`📧 New mail from ${m.from}: ${m.subject}`);if(cur==='mail'&&!MOPEN)V.mail()}
   if(m.t==='roomcfg'&&m.room===room&&RI){const ch=(RI.descr||'')!==m.descr;Object.assign(RI,{descr:m.descr,minlv:m.minlv,mods:m.mods,supers:m.supers});if(ch&&m.descr&&$('log'))L(m.room[0].toUpperCase()+m.room.slice(1),`📝 ${esc(m.descr)}`)}
-  if(m.t==='notif'){NUN=m.unread||0;paintBell();menuPing(notifItem(m.grp,m.text),'Migv33',m.text);if(cur==='notifs')V.notifs(window._ng);else toast('🔔 '+m.text)}
+  if(m.t==='notif'){NUN=m.unread||0;paintBell();menuPing(notifItem(m.grp,m.text),'Migv33',m.text);if(m.ref==='rewards')missionPop(m.text);if(cur==='notifs')V.notifs(window._ng);else if(m.ref!=='rewards')toast('🔔 '+m.text)}
   if(m.t==='levelup'){ST.xp=Math.max(ST.xp||0,CUM[m.level]);lvBanner(m.level,m.reward);if(m.reward>0)setTimeout(()=>lvReward(m.level,m.reward),700)}
   if(m.t==='ucol'){if(m.hex)UCOL[m.user]=m.hex;else delete UCOL[m.user];if(cur==='colors')try{V.colors()}catch{}else if(cur==='mycolors'&&m.user===me)try{V.mycolors()}catch{}}
   if(m.t==='ufx'){if(m.shadow)UFX[m.user]=m.shadow;else delete UFX[m.user];if(cur==='fxshop')try{V.fxshop()}catch{}}
@@ -6109,12 +6118,17 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if
 
 /* ---------- notifications, help, feedback, legal ---------- */
 const NG=[['all','All'],['social','Social'],['rewards','Rewards'],['mentions','Mentions'],['system','System']],NGI={social:'👥',rewards:'🎁',mentions:'@',system:'🔔'};
+const goRw=()=>{document.getElementById('mpop')?.remove();go('rewards')};
+function missionPop(text){document.getElementById('mpop')?.remove();const d=document.createElement('div');d.id='mpop';d.setAttribute('role','alert');
+  d.innerHTML=`<span class="mpi">🎁</span><span class="mpt">${esc(text)}</span><button type="button" class="o" data-mp="go">Claim</button><button type="button" class="mpx" data-mp="x" aria-label="Close">✕</button>`;
+  const end=()=>{d.classList.add('out');setTimeout(()=>d.remove(),320)};d.onclick=e=>{const b=e.target.closest('[data-mp]');if(!b)return;if(b.dataset.mp==='go')goRw();else end()};
+  document.body.append(d);setTimeout(()=>{if(d.isConnected)end()},9000)}
 V.notifs=async g=>{g=NG.some(x=>x[0]===g)?g:'all';window._ng=g;const d=await api('GET','/notifs?group='+g),c=d.counts||{};
   view(`<h2 style="margin-top:12px">Notifications</h2><nav class="chips ntabs">${NG.map(([k,n])=>`<button data-g="${k}" class="${k===g?'on':''}">${n}${k!=='all'&&c[k]?` <b class="nbd">${c[k]}</b>`:k==='all'&&d.unread?` <b class="nbd">${d.unread}</b>`:''}</button>`).join('')}</nav>
-  ${d.list.length?d.list.map(x=>`<div class="card row nt${x.read?'':' un'}" data-ref="${esc(x.ref||'')}"><span class="nti">${NGI[x.grp]||'🔔'}</span><div class="g"><div>${esc(x.text)}</div><div class="mu">${ago(x.ts)} ago · ${x.grp[0].toUpperCase()+x.grp.slice(1)}</div></div></div>`).join(''):'<div class="card mu" style="text-align:center">No notifications here yet.</div>'}`);
+  ${d.list.length?d.list.map(x=>`<div class="card row nt${x.read?'':' un'}" data-ref="${esc(x.ref||'')}"><span class="nti">${NGI[x.grp]||'🔔'}</span><div class="g"><div>${esc(x.text)}</div><div class="mu">${ago(x.ts)} ago · ${x.grp[0].toUpperCase()+x.grp.slice(1)}</div></div>${x.ref==='rewards'?'<button type="button" class="o nclm">Claim</button>':''}</div>`).join(''):'<div class="card mu" style="text-align:center">No notifications here yet.</div>'}`);
   if(d.unread){api('POST','/notifs/read').then(()=>{NUN=0;paintBell()}).catch(()=>{})}
   $('view').onclick=e=>{const t=e.target.closest('[data-g]');if(t)return V.notifs(t.dataset.g);const n=e.target.closest('[data-ref]');if(!n)return;const [k,v]=(n.dataset.ref||'').split(/:(.*)/);
-    if(k==='user'&&v)go('profile',v);else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}}};
+    if(k==='user'&&v)go('profile',v);else if(k==='rewards')goRw();else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}}};
 /* header popups: Mail box + Notifications (tap the icon: list opens under the header, with "Mark all read") */
 function paintMailB(){document.querySelectorAll('#hc .bbd').forEach(b=>{b.hidden=!MAILN;b.textContent=MAILN>99?'99+':MAILN})}
 function hpClose(){const p=document.getElementById('hpop');if(p)p.remove();['pointerdown','touchstart','mousedown'].forEach(n=>document.removeEventListener(n,hpOut,true))}
@@ -6126,14 +6140,14 @@ async function hpOpen(kind){const was=document.getElementById('hpop');if(was&&wa
   $('hpx').onclick=hpClose;$('hpf').onclick=()=>{hpClose();go(kind==='mail'?'mail':'notifs')};
   const L=$('hpl'),M=$('hpm');let items=[];
   const paint=()=>{const un=items.filter(x=>x.un).length;M.disabled=!un;
-    L.innerHTML=items.length?items.map((x,i)=>kind==='mail'?`<div class="hpr${x.un?' un':''}" data-i="${i}">${av(x.o,38)}<div class="hm"><b style="color:${nc(x.o)}">${esc(x.o)}</b><span>${esc(x.sub)}</span></div><span class="ht">${esc(x.t)}</span>${x.un?'<i class="hd"></i>':''}</div>`:`<div class="hpr nt${x.un?' un':''}" data-i="${i}"><span class="hi">${NGI[x.g]||'🔔'}</span><div class="hm"><b style="white-space:normal">${esc(x.text)}</b><span>${esc(x.t)} ago</span></div>${x.un?'<i class="hd"></i>':''}</div>`).join(''):`<div class="mu" style="padding:26px;text-align:center">${kind==='mail'?'Your inbox is empty.':'No notifications yet.'}</div>`};
+    L.innerHTML=items.length?items.map((x,i)=>kind==='mail'?`<div class="hpr${x.un?' un':''}" data-i="${i}">${av(x.o,38)}<div class="hm"><b style="color:${nc(x.o)}">${esc(x.o)}</b><span>${esc(x.sub)}</span></div><span class="ht">${esc(x.t)}</span>${x.un?'<i class="hd"></i>':''}</div>`:`<div class="hpr nt${x.un?' un':''}" data-i="${i}"><span class="hi">${NGI[x.g]||'🔔'}</span><div class="hm"><b style="white-space:normal">${esc(x.text)}</b><span>${esc(x.t)} ago</span></div>${x.ref==='rewards'?'<button type="button" class="o nclm">Claim</button>':''}${x.un?'<i class="hd"></i>':''}</div>`).join(''):`<div class="mu" style="padding:26px;text-align:center">${kind==='mail'?'Your inbox is empty.':'No notifications yet.'}</div>`};
   try{if(kind==='mail'){const d=await api('GET','/mail?box=inbox');setMailN(d.unread);items=d.items.slice(0,20).map(m=>({id:m.id,o:m.from_user,sub:m.subject||'(no subject)',t:mdate(m.ts),un:!m.read}))}
     else{const d=await api('GET','/notifs?group=all');NUN=d.unread||0;paintBell();items=d.list.slice(0,30).map(x=>({text:x.text,ref:x.ref||'',g:x.grp,t:ago(x.ts),un:!x.read}))}}catch(e){hpClose();return fail(e)}
   if(!document.getElementById('hpop'))return;paint();
   M.onclick=async()=>{M.disabled=true;try{if(kind==='mail'){const r=await api('POST','/mail/read-all');setMailN(r.unread||0)}else{await api('POST','/notifs/read');NUN=0;paintBell()}items.forEach(x=>x.un=false);paint()}catch(e){M.disabled=false;fail(e)}};
   L.onclick=e=>{const r=e.target.closest('[data-i]');if(!r)return;const x=items[+r.dataset.i];hpClose();
     if(kind==='mail')return go('mail',x.id);
-    const [k,v]=(x.ref||'').split(/:(.*)/);if(k==='user'&&v)go('profile',v);else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}else go('notifs')}}
+    const [k,v]=(x.ref||'').split(/:(.*)/);if(k==='user'&&v)go('profile',v);else if(k==='rewards')goRw();else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}else go('notifs')}}
 $('hc').onclick=()=>hpOpen('mail');$('hb').onclick=()=>hpOpen('notifs');
 setInterval(()=>{if(me&&!window._mf){window._mf=1;api('GET','/mail/unread').then(x=>setMailN(x.n||0)).catch(()=>{window._mf=0})}},1500);
 const supForm=(kind,title,sub,extra)=>`<h2 style="margin-top:12px">${title}</h2><form id="sf" class="card" style="display:grid;gap:8px"><small class="mu">${sub}</small>${extra||''}<input id="ssb" maxlength="120" placeholder="Subject (optional)" autocomplete="off"><textarea id="smg" rows="6" maxlength="3000" placeholder="Write your message…"></textarea><button class="o" id="ssd">Send</button></form>`;
