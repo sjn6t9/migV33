@@ -1123,6 +1123,48 @@ app.post('/api/admin/verify-requests/:id', auth, ok((q, r) => {
   alog(q.user, x.user, acc ? 'verify-approve' : 'verify-reject', note);
   r.json({ ok: true });
 }));
+// ---------- Evidence records: staff and admins save the proof behind a ban / kick / block. Only staff can delete a record. ----------
+db.exec(`create table if not exists evidence(id integer primary key autoincrement, user text, action text, reason text, notes text default '', files text default '[]', by text, ts int);
+create index if not exists evidence_u on evidence(user)`);
+fs.mkdirSync('evidence', { recursive: true });
+const EV_ACTIONS = ['ban', 'kick', 'block', 'mute', 'warn', 'other'], EV_FILE = /^[a-f0-9]{32}\.(jpg|png|gif|webp)$/;
+const evStaff = (q, r) => ['staff', 'admin'].includes(roleOf(q.user)) || (bad(r, 'Only staff and admins can use this.', 403), false);
+app.post('/api/admin/evidence/upload', auth, express.raw({ type: () => true, limit: '6mb' }), (q, r) => {
+  if (!evStaff(q, r)) return;
+  const b = q.body; if (!Buffer.isBuffer(b) || !b.length) return bad(r, 'No file received.');
+  const t = sniff(b); if (!t || t[0] !== 'image') return bad(r, 'Please upload a screenshot (JPG, PNG, WebP or GIF).');
+  if (b.length > 5e6) return bad(r, 'File is too large (max 5 MB).', 413);
+  const file = crypto.randomBytes(16).toString('hex') + '.' + t[1]; fs.writeFileSync(path.join('evidence', file), b); r.json({ file });
+});
+app.get('/api/admin/evidence/file/:name', auth, (q, r) => {
+  if (!evStaff(q, r)) return;
+  const n = String(q.params.name); if (!EV_FILE.test(n)) return bad(r, 'Not found', 404);
+  r.set('Cache-Control', 'private, max-age=3600'); r.set('X-Content-Type-Options', 'nosniff'); r.sendFile(n, { root: path.join(ROOT, 'evidence') }, e => { if (e && !r.headersSent) bad(r, 'Not found', 404); });
+});
+app.get('/api/admin/evidence', auth, ok((q, r) => {
+  if (!evStaff(q, r)) return;
+  const s = String(q.query.q || '').trim().slice(0, 40).toLowerCase();
+  const rows = db.prepare("select * from evidence where (@s='' or lower(user) like '%'||@s||'%' or lower(reason) like '%'||@s||'%') order by id desc limit 100").all({ s });
+  r.json({ canDelete: roleOf(q.user) === 'staff', list: rows.map(x => ({ ...x, files: JSON.parse(x.files || '[]') })) });
+}));
+app.post('/api/admin/evidence', auth, ok((q, r) => {
+  if (!evStaff(q, r)) return;
+  const b = q.body || {}, u = db.prepare('select name from users where lower(name)=lower(?)').get(String(b.user || '').trim());
+  if (!u) return bad(r, 'No user with that name. Check the spelling.', 404);
+  const action = EV_ACTIONS.includes(b.action) ? b.action : 'other', reason = String(b.reason || '').trim().slice(0, 300), notes = String(b.notes || '').trim().slice(0, 2000);
+  const files = [...new Set(Array.isArray(b.files) ? b.files : [])].filter(f => EV_FILE.test(f) && fs.existsSync(path.join('evidence', f))).slice(0, 8);
+  if (reason.length < 5) return bad(r, 'Write which rule the user broke (at least 5 characters).');
+  if (!files.length && !notes) return bad(r, 'Add at least one screenshot or a note as proof.');
+  const id = db.prepare('insert into evidence(user,action,reason,notes,files,by,ts) values(?,?,?,?,?,?,?)').run(u.name, action, reason, notes, JSON.stringify(files), q.user, Date.now()).lastInsertRowid;
+  alog(q.user, u.name, 'evidence-add', `${action}: ${reason}`); r.json({ ok: true, id });
+}));
+app.delete('/api/admin/evidence/:id', auth, ok((q, r) => {
+  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can delete evidence records.', 403);
+  const x = db.prepare('select * from evidence where id=?').get(+q.params.id); if (!x) return bad(r, 'Record not found.', 404);
+  db.prepare('delete from evidence where id=?').run(x.id);
+  for (const f of JSON.parse(x.files || '[]')) { if (EV_FILE.test(f)) { try { fs.unlinkSync(path.join('evidence', f)); } catch {} } }
+  alog(q.user, x.user, 'evidence-delete', `#${x.id} ${x.action}`); r.json({ ok: true });
+}));
 app.post('/api/admin/verify', auth, ok((q, r) => {
   if (!isStaffQ(q)) return bad(r, 'Only staff can verify accounts', 403);
   const { name = '', on } = q.body || {};
