@@ -1039,6 +1039,36 @@ app.post('/api/admin/role', auth, ok((q, r) => {
 }));
 app.get('/api/vips', auth, ok((q, r) => r.json(db.prepare('select name from users where vip=1').all().map(u => u.name))));
 app.get('/api/verified', auth, ok((q, r) => r.json(db.prepare('select name from users where verified=1').all().map(u => u.name))));
+// ---------- Chat translation: POST /api/translate {text,to}. Provider: LibreTranslate (LIBRE_URL, optional LIBRE_KEY) or the free MyMemory API (optional MYMEMORY_EMAIL raises its daily limit) ----------
+const TR_LANGS = new Set(['en', 'bn', 'hi', 'ur', 'ar', 'es', 'fr', 'de', 'id', 'ms', 'tr', 'ru', 'zh', 'ja', 'ko', 'fil', 'ne', 'ta', 'si', 'pt', 'it', 'th', 'vi']);
+const trCache = new Map(), trHits = new Map();
+async function trProvider(text, to) {
+  if (process.env.LIBRE_URL) {
+    const x = await fetch(process.env.LIBRE_URL.replace(/\/$/, '') + '/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: text, source: 'auto', target: to === 'fil' ? 'tl' : to, format: 'text', api_key: process.env.LIBRE_KEY || undefined }), signal: AbortSignal.timeout(8000) });
+    const d = await x.json(); if (!x.ok || typeof d.translatedText !== 'string') throw new Error(d.error || 'provider error');
+    return { text: d.translatedText, from: d.detectedLanguage?.language || '' };
+  }
+  const u = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=' + encodeURIComponent('Autodetect|' + (to === 'fil' ? 'tl' : to)) + (process.env.MYMEMORY_EMAIL ? '&de=' + encodeURIComponent(process.env.MYMEMORY_EMAIL) : '');
+  const x = await fetch(u, { signal: AbortSignal.timeout(8000) }); const d = await x.json();
+  if (!x.ok || +d.responseStatus !== 200 || typeof d.responseData?.translatedText !== 'string') throw new Error(String(d.responseDetails || 'provider error'));
+  return { text: d.responseData.translatedText, from: '' };
+}
+app.post('/api/translate', auth, async (q, r) => {
+  try {
+    const text = String(q.body?.text || '').trim().slice(0, 500), to = String(q.body?.to || 'en');
+    if (!text) return bad(r, 'Nothing to translate.');
+    if (!TR_LANGS.has(to)) return bad(r, 'Unsupported language.');
+    const now = Date.now(), h = (trHits.get(q.user) || []).filter(t => now - t < 3600e3);
+    const key = to + '\u0001' + text, hit = trCache.get(key);
+    if (hit) return r.json(hit);
+    if (h.length >= 120) return bad(r, 'Too many translations this hour. Try again later.', 429);
+    trHits.set(q.user, [...h, now]);
+    const o = await trProvider(text, to);
+    const out = { text: o.text, from: o.from, same: o.text.trim().toLowerCase() === text.toLowerCase() || o.from === to };
+    if (trCache.size > 3000) trCache.delete(trCache.keys().next().value);
+    trCache.set(key, out); r.json(out);
+  } catch (e) { console.log('[translate]', e.message); bad(r, 'Translation is not available right now.', 502); }
+});
 // ---------- Verified badge applications: users apply, staff/admins review ----------
 db.exec(`create table if not exists verify_req(id integer primary key autoincrement, user text, reason text, link text default '', status text default 'pending', note text default '', by text default '', ts int, decided int default 0);
 create index if not exists verify_req_u on verify_req(user)`);
