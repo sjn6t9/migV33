@@ -3421,6 +3421,38 @@ input,textarea,select{border-radius:var(--r2)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 <style id="mscss">
+/* ===== Store ===== */
+.stx{padding:10px 0 110px}
+.stx-c{width:18px;height:18px;vertical-align:-3px;margin-right:5px;display:inline-block}.stx-hd .stx-c{width:24px;height:24px;vertical-align:-4px}
+.stx-hd{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;padding:16px 18px;border-radius:18px;color:#fff;background:linear-gradient(135deg,var(--axa,#3f84d8),var(--axc,#2f7fe0))}
+.stx-hd small{display:block;opacity:.85;font-size:12px}.stx-hd b{font-size:24px;font-weight:700}
+.stx-tb{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}.stx-tb::-webkit-scrollbar{display:none}
+.stx-tb span{flex:none;padding:8px 15px;border-radius:99px;font-size:13px;font-weight:600;background:var(--mxs,#fff);color:var(--mxtx,#1c2330);border:1px solid var(--mxln,#d5dde8);cursor:pointer}
+.stx-tb span.on{background:var(--axc,#2f7fe0);border-color:var(--axc,#2f7fe0);color:#fff}
+.stx-hint{margin:2px 4px 10px;font-size:12.5px;opacity:.7}
+.stx-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:620px){.stx-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.stx-it{background:var(--mxs,#fff);border:1px solid var(--mxln,#d5dde8);border-radius:16px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:6px}
+.stx-pv{height:64px;border-radius:12px;background:#1f2a40;display:grid;place-items:center;overflow:hidden;font-size:16px}
+.stx-pv.bl{background:linear-gradient(135deg,#3f84d8,#7fb2f0);padding:0 6px}
+.stx-bub{display:inline-block;font-size:12.5px;color:#1c2330;padding:4px 10px;border-radius:12px;margin:0!important}.stx-bub.plain{background:rgba(255,255,255,.9)}
+.stx-nm{font-size:13.5px;font-weight:700;color:var(--mxtx,#1c2330)}.stx-nm .ri{height:16px;vertical-align:-3px}
+.stx-pr{font-size:12px;opacity:.7}
+.stx-two{display:flex;gap:6px}.stx-two .stx-b{flex:1}
+.stx-b{border:0;border-radius:99px;padding:8px 10px;font-size:13px;font-weight:700;background:var(--mxln,#e3e8f0);color:var(--mxtx,#1c2330);cursor:pointer;width:100%}
+.stx-b.o{background:var(--axc,#2f7fe0);color:#fff}.stx-b:disabled{opacity:.55;cursor:default}
+.stx-em{padding:26px 14px;text-align:center;opacity:.7;font-size:14px}
+.stx-gf{margin-top:6px;padding:26px 18px;text-align:center;border-radius:18px;background:var(--mxs,#fff);border:1px solid var(--mxln,#d5dde8)}
+.stx-gf p{opacity:.7;font-size:13px;margin:4px 0 14px}.stx-gi{font-size:40px;margin-bottom:6px}
+.stx-sh h3{margin:0 0 10px;font-size:17px}
+.stx-go{margin-top:14px;padding:12px;font-size:15px}.stx-fn{display:block;margin-top:8px;opacity:.6;font-size:12px}
+
+:root:root #sheet#sheet #sh#sh .stx-sh{display:block;text-align:center;padding:4px 6px 10px;background:none}
+:root:root #sheet#sheet #sh#sh .stx-gr{display:block;width:44px;height:4px;border-radius:2px;background:#cfd6e2;margin:0 auto 12px}
+:root:root #sheet#sheet #sh#sh .stx-big{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;height:92px;border-radius:14px;background:#1f2a40;color:#fff;margin:0 0 12px;font-size:18px}
+:root:root #sheet#sheet #sh#sh .stx-big span{font-size:12.5px;opacity:.75;color:#fff}
+:root:root #sheet#sheet #sh#sh .stx-ln{display:flex;justify-content:space-between;align-items:center;margin:0;padding:9px 4px;font-size:14px;border-bottom:1px solid rgba(128,128,128,.25);background:none}
+:root:root #sheet#sheet #sh#sh .stx-ln b{display:inline-flex;align-items:center}
 :root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh{width:calc(100% - 64px)!important;max-width:318px!important;border-radius:24px!important;padding:14px 14px 12px!important;gap:0!important}
 :root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #spsheet,:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh .card,:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #whw,:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #wh,:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #res{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important;max-width:none!important;display:block!important}
 :root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #whw{width:min(206px,100%)!important;margin:4px auto 2px!important}
@@ -3953,7 +3985,7 @@ V.home=async(tag)=>{homeTag=typeof tag==='string'?tag:'';postImg=null;let bgSel=
   loadHeadline();clearInterval(window._hlT);window._hlT=setInterval(()=>{if(cur==='home')loadHeadline();else clearInterval(window._hlT)},30000);
   $('feed').onclick=feedClick;
   $('stories').onclick=e=>{const b=e.target.closest('[data-sc]');if(!b)return;b.dataset.sc==='new'?openCreateStory():openStory(+b.dataset.sc)};
-  $('srt').onclick=e=>{const t=e.target.closest('[data-t]');if(!t)return;const r=t.dataset.t==='r';document.querySelectorAll('#srt [data-t]').forEach(x=>x.classList.toggle('on',x===t));$('stories').hidden=r;$('rlstrip').hidden=!r;try{sessionStorage.srt=r?'r':'s'}catch{}};try{if(sessionStorage.srt==='r')$('srt').querySelector('[data-t=r]').click()}catch{}
+  window.srtSet=(r,keep)=>{if(!$('srt'))return;document.querySelectorAll('#srt [data-t]').forEach(x=>x.classList.toggle('on',(x.dataset.t==='r')===r));$('stories').hidden=r;$('rlstrip').hidden=!r;if(keep)try{sessionStorage.srt=r?'r':'s'}catch{}};$('srt').onclick=e=>{const t=e.target.closest('[data-t]');if(!t)return;srtSet(t.dataset.t==='r',true)};try{if(sessionStorage.srt)srtSet(sessionStorage.srt==='r')}catch{}
   loadStories();loadReelStrip();
   await loadFeed()};
 // ---------- Reels ----------
@@ -4160,6 +4192,7 @@ async function loadHeadline(){try{const h=await api('GET','/headline');if(cur!==
   el.innerHTML=`<div class="tk"><span>${half}</span><span>${half}</span></div>`;
   el.querySelector('.tk').style.animationDuration=Math.max(20,Math.round(w*k/55))+'s'}catch{}}
 async function loadStories(){let g;try{g=await api('GET','/stories')}catch{return}if(!Array.isArray(g))return;STG=g;g.forEach(x=>ROLES[x.user]=x.role);const el=$('stories');if(!el)return;
+  try{if(!sessionStorage.srt&&window.srtSet)srtSet(!g.length)}catch{}
   const mine=g.find(x=>x.user===me);
   el.innerHTML=`<button class="sc mk" data-sc="new"><div class="top">${av(me,64)}</div><span class="pl">+</span><b>Create story</b></button>`+g.map((x,i)=>{const f=x.items[x.items.length-1];const bgs=f.image?`background-image:url('${esc(f.image)}');--sbg:url('${esc(f.image)}')`:`background:${SBG[f.bg]||SBG[0]};--sbg:${SBG[f.bg]||SBG[0]}`;
     return `<button class="sc${x.unseen?'':' seen'}" data-sc="${i}" style="${bgs}"><span class="rg">${av(x.user,34)}</span>${!f.image&&f.text?`<span class="stt">${esc(f.text.slice(0,60))}</span>`:''}<b>${x.user===me?'Your story':esc(x.user)}</b></button>`}).join('')}
@@ -5471,14 +5504,36 @@ V.explore=async()=>{const lb=await api('GET','/leaderboard');lb.forEach(u=>ROLES
       `);
   $('view').onclick=e=>{const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);const c=e.target.closest('[data-u]');if(c)go('profile',c.dataset.u)}};
 /* ---------- store ---------- */
+let STT='colors';const STC='<svg class="stx-c" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f7b731" stroke="#d98e04" stroke-width="1.6"/><circle cx="12" cy="12" r="6.3" fill="none" stroke="#d98e04" stroke-width="1.3"/></svg>';
 V.store=async()=>{
-  view(`<h2 style="margin-top:12px">Store</h2>
-  <div class="card row" data-go="gshop" style="cursor:pointer"><div class="g"><b>🎁 Gift store</b><div class="mu">All gifts, prices and what the receiver gets</div></div>›</div>
-  <div class="card row" data-go="mycolors" style="cursor:pointer"><div class="g"><b>🌈 My Colors</b><div class="mu">Pick which of your colours or badge colours shows on your ID</div></div>›</div>
-  <div class="card row" data-go="colors" style="cursor:pointer"><div class="g"><b>🎨 Color shop</b><div class="mu">Buy name colours, then apply one</div></div>›</div>
-  <div class="card row" data-go="fxshop" style="cursor:pointer"><div class="g"><b>✨ Effect shop</b><div class="mu">Animated glows for your name</div></div>›</div>
-  <div class="card row" id="avi" style="cursor:pointer"><div class="g"><b>🧑‍🎨 Avatar items</b><div class="mu">Avatar pictures for your profile</div></div>›</div>`);
-  $('view').onclick=e=>{const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);if(e.target.closest('#avi'))go('profile',me)}};
+  const [d,bf]=await Promise.all([api('GET','/colors'),api('GET','/bubbles')]);
+  const N=n=>Number(n).toLocaleString(),days=k=>Math.max(0,Math.ceil((d.expires[k]-Date.now())/86400000));
+  const TABS=[['colors','Colors'],['fx','Effects'],['frames','Chat frames'],['badges','Badges'],['gifts','Gifts']];
+  const shopCard=c=>{const fx=!!c.shadow,own=d.owned.includes(c.k),on=fx?d.fxActive===c.k:d.active===c.k,left=own?days(c.k):0,renew=own&&left<=d.renewDays;
+    const pv=fx?`<b style="color:#fff;animation:${esc(c.shadow)}">${esc(me)}</b>`:`<b style="color:${esc(c.hex)}">${esc(me)}</b>`;
+    return `<div class="stx-it"><div class="stx-pv">${pv}</div><div class="stx-nm">${esc(c.n)}</div><div class="stx-pr">${own?`${on?'In use · ':''}${left} day${left===1?'':'s'} left`:STC+N(c.c)}</div>${own?`<div class="stx-two">${renew?`<button class="stx-b" data-buy="${c.k}">Renew</button>`:''}<button class="stx-b ${on?'':'o'}" data-ap="${c.k}" data-on="${on?1:0}" data-fx="${fx?1:0}">${on?'Remove':'Apply'}</button></div>`:`<button class="stx-b o" data-buy="${c.k}">Buy</button>`}</div>`};
+  const frameCard=(k,n)=>{const on=(bf.mine||'')===k;return `<div class="stx-it"><div class="stx-pv bl">${k?`<span class="bf bf-${k} stx-bub">Hello everyone</span>`:`<span class="stx-bub plain">Hello everyone</span>`}</div><div class="stx-nm">${esc(n)}</div><div class="stx-pr">Free</div><button class="stx-b ${on?'':'o'}" data-bf="${k}" ${on?'disabled':''}>${on?'In use':'Use'}</button></div>`};
+  const badgeCard=b=>{const on=d.active==='badge:'+b.k,img=b.k==='vip'?'/badges/vip.png?v=2':`/badges/${b.k==='headmentor'?'hmt':b.k}.png?v=2`;return `<div class="stx-it"><div class="stx-pv"><b style="color:var(--nm-${b.k})">${esc(me)}</b></div><div class="stx-nm"><img class="ri" src="${img}" alt=""> ${esc(b.n)}</div><div class="stx-pr">Name in your badge colour</div><button class="stx-b ${on?'':'o'}" data-bd="${b.k}" data-on="${on?1:0}">${on?'Remove':'Use'}</button></div>`};
+  let body='';
+  if(STT==='colors')body=`<p class="stx-hint">A colour lasts ${d.days} days and shows on your username. You can renew it ${d.renewDays} days before it ends.</p><div class="stx-g">${Object.values(d.shop).filter(c=>!c.shadow).map(shopCard).join('')}</div>`;
+  else if(STT==='fx')body=`<p class="stx-hint">An effect animates the glow around your name for ${d.days} days. It works together with a colour.</p><div class="stx-g">${Object.values(d.shop).filter(c=>c.shadow).map(shopCard).join('')}</div>`;
+  else if(STT==='frames')body=`<p class="stx-hint">A frame around your chat lines, visible to everyone in the room.</p><div class="stx-g">${frameCard('','No frame')}${bf.frames.map(k=>frameCard(k,BFN[k]||k)).join('')}</div>`;
+  else if(STT==='badges')body=(d.badges||[]).length?`<p class="stx-hint">Use the colour of a badge you hold on your ID.</p><div class="stx-g">${d.badges.map(badgeCard).join('')}</div>`:`<div class="stx-em">You do not hold a badge yet. Badges come with a role, VIP or Verified status.</div>`;
+  else body=`<div class="stx-gf"><div class="stx-gi">🎁</div><b>Gift store</b><p>All gifts, prices and what the receiver gets.</p><button class="stx-b o" data-go="gshop">Open Gift store</button></div>`;
+  view(`<div class="stx"><div class="stx-hd"><div><small>Your coins</small><b>${STC}${N(d.coins)}</b></div></div>
+  <div class="stx-tb" id="stxt">${TABS.map(([k,n])=>`<span role="tab" data-st="${k}" class="${STT===k?'on':''}">${n}</span>`).join('')}</div>${body}</div>`);
+  const reload=()=>{const y=$('view').scrollTop;return V.store().then(()=>{$('view').scrollTop=y})};
+  const buySheet=k=>{const c=d.shop[k],fx=!!c.shadow,own=d.owned.includes(k),after=d.coins-c.c,verb=own?'Renew':'Buy';
+    sheetOpen(`<article class="stx-sh"><h3>${verb} ${esc(c.n)}</h3><section class="stx-big"><b style="color:${fx?'#fff':esc(c.hex)};${fx?'animation:'+esc(c.shadow):''}">${esc(me)}</b><span>Hello everyone</span></section>
+    <p class="stx-ln"><span>Price</span><b>${STC}${N(c.c)}</b></p><p class="stx-ln"><span>Your coins</span><b>${STC}${N(d.coins)}</b></p><p class="stx-ln"><span>After ${verb==='Buy'?'buying':'renewing'}</span><b>${after<0?'Not enough':STC+N(after)}</b></p>
+    <button class="stx-b o stx-go" id="stxgo" ${after<0?'disabled':''}>${after<0?'Not enough coins':`${verb} for ${N(c.c)} coins`}</button><small class="stx-fn">Lasts ${d.days} days. Coins are not refunded.</small></article>`);
+    $('stxgo').onclick=async()=>{$('stxgo').disabled=true;try{await api('POST','/colors/buy/'+k);$('sheet').classList.remove('open');toast('✔ '+c.n+(own?' renewed':' bought'));reload()}catch(er){fail(er);$('stxgo').disabled=false}}};
+  $('view').onclick=async e=>{const t=e.target.closest('[data-st]');if(t){STT=t.dataset.st;return reload()}
+    const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);
+    const b=e.target.closest('[data-buy]');if(b)return buySheet(b.dataset.buy);
+    const a=e.target.closest('[data-ap]');if(a){try{if(a.dataset.on==='1')await api('POST',a.dataset.fx==='1'?'/colors/fx/remove':'/colors/remove');else await api('POST','/colors/apply/'+a.dataset.ap);toast('✔ Saved');reload()}catch(er){fail(er)}return}
+    const f=e.target.closest('[data-bf]');if(f&&!f.disabled){try{await api('PUT','/bubble',{frame:f.dataset.bf});toast(f.dataset.bf?'Frame set':'Frame removed');bfLoad();reload()}catch(er){fail(er)}return}
+    const q=e.target.closest('[data-bd]');if(q){try{if(q.dataset.on==='1')await api('POST','/colors/remove');else await api('POST','/colors/badge/'+q.dataset.bd);toast('✔ Saved');reload()}catch(er){fail(er)}}}};
 /* ---------- peoples ---------- */
 V.peoples=async()=>{
   const G=await api('GET','/people');
