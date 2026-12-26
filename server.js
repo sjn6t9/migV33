@@ -232,11 +232,27 @@ app.post('/api/signup/verify', (q, r) => {
   if (String(code).trim() !== p.code) return bad(r, 'Wrong verification code.');
   try { r.json({ token: createUser(name, p) }); } catch { bad(r, 'That username or email is already registered.', 409); }
 });
+// ---------- Two-step verification (TOTP, RFC 6238: works with Google Authenticator, Authy, Microsoft Authenticator…) ----------
+for (const a of ["alter table users add column totp_secret text default ''", 'alter table users add column totp_on int default 0', "alter table users add column call_priv text default 'everyone'"]) { try { db.exec(a); } catch {} }
+const totpFails = new Map();
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const b32enc = buf => { let bits = '', o = ''; for (const x of buf) bits += x.toString(2).padStart(8, '0'); for (let i = 0; i < bits.length; i += 5) o += B32[parseInt(bits.slice(i, i + 5).padEnd(5, '0'), 2)]; return o; };
+const b32dec = str => { let bits = ''; for (const c of String(str).toUpperCase().replace(/[^A-Z2-7]/g, '')) bits += B32.indexOf(c).toString(2).padStart(5, '0'); const o = []; for (let i = 0; i + 8 <= bits.length; i += 8) o.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(o); };
+const totpAt = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(step)); const h = crypto.createHmac('sha1', b32dec(secret)).update(b).digest(); const o = h[19] & 15; return String(((h[o] & 127) << 24 | h[o + 1] << 16 | h[o + 2] << 8 | h[o + 3]) % 1e6).padStart(6, '0'); };
+const totpCheck = (secret, code) => { if (!/^[0-9]{6}$/.test(code)) return false; const n = Math.floor(Date.now() / 30e3); for (const d of [0, -1, 1]) { const a = Buffer.from(totpAt(secret, n + d)), b = Buffer.from(code); if (crypto.timingSafeEqual(a, b)) return true; } return false; };
 app.post('/api/login', (q, r) => {
   const { name, pass } = q.body || {};
   const u = db.prepare('select * from users where lower(name)=lower(?)').get(name || '');
   if (!u || !bcrypt.compareSync(pass || '', u.pass)) return bad(r, 'Wrong username or password', 401);
   if (u.banned) return bad(r, 'This account has been banned.' + (u.ban_reason ? ' Reason: ' + u.ban_reason : ''), 403);
+  if (u.totp_on && u.totp_secret) {   // two-step verification: the password alone is not enough
+    const code = String((q.body || {}).code || '').replace(/\s/g, '');
+    if (!code) return r.json({ need2fa: true });
+    const f = totpFails.get(u.name) || { n: 0, t: 0 };
+    if (f.n >= 5 && Date.now() - f.t < 600e3) return bad(r, 'Too many wrong codes. Try again in 10 minutes.', 429);
+    if (!totpCheck(u.totp_secret, code)) { totpFails.set(u.name, { n: (Date.now() - f.t < 600e3 ? f.n : 0) + 1, t: Date.now() }); return bad(r, 'Wrong authentication code.', 401); }
+    totpFails.delete(u.name);
+  }
   trackIp(u.name, cip(q), q.headers['user-agent'], 'login');
   r.json({ token: sign(u.id, u.name) });
 });
@@ -564,7 +580,7 @@ const fstate = (a, b) => {
   return !x ? 'none' : x.status === 'accepted' ? 'friends' : x.a === a ? 'sent' : 'incoming';
 };
 
-app.get('/api/me', auth, ok((q, r) => { const x = db.prepare('select email,mobile,mpin,sec_q from users where name=?').get(q.user); r.json({ ...selfProfile(q.user), email: x.email, mobile: x.mobile, hasPin: !!x.mpin, secQ: x.sec_q || '', secQs: SEC_QS, unlimited: isMain(q.user) }); }));
+app.get('/api/me', auth, ok((q, r) => { const x = db.prepare('select email,mobile,mpin,sec_q,totp_on,call_priv from users where name=?').get(q.user); r.json({ ...selfProfile(q.user), email: x.email, mobile: x.mobile, hasPin: !!x.mpin, totp: !!x.totp_on, callPriv: x.call_priv || 'everyone', secQ: x.sec_q || '', secQs: SEC_QS, unlimited: isMain(q.user) }); }));
 app.put('/api/me', auth, ok((q, r) => {
   const { bio, status_text, presence, full_name, gender } = q.body || {};
   if (typeof full_name === 'string' && full_name.trim()) db.prepare('update users set full_name=? where name=?').run(full_name.trim().slice(0, 40), q.user);
@@ -1765,6 +1781,32 @@ setInterval(() => {
 
 // ---------- Security: MPIN and security question (set from Settings) ----------
 const SEC_QS = ["What was the name of your first pet?", "In which city or village were you born?", "What was the name of your first school?", "What is your mother's first name?", "What is your favourite food?", "What was your childhood nickname?", "Who was your favourite teacher?", "What is the name of your best childhood friend?"];
+app.post('/api/security/2fa/setup', auth, ok((q, r) => {
+  const u = db.prepare('select totp_on from users where name=?').get(q.user);
+  if (u.totp_on) return bad(r, 'Two-step verification is already on.');
+  const secret = b32enc(crypto.randomBytes(20));
+  db.prepare('update users set totp_secret=? where name=?').run(secret, q.user);
+  r.json({ secret, uri: `otpauth://totp/Migv33:${encodeURIComponent(q.user)}?secret=${secret}&issuer=Migv33` });
+}));
+app.post('/api/security/2fa/enable', auth, ok((q, r) => {
+  const u = db.prepare('select totp_secret,totp_on from users where name=?').get(q.user);
+  if (u.totp_on) return bad(r, 'Two-step verification is already on.');
+  if (!u.totp_secret) return bad(r, 'Start the setup first.');
+  if (!totpCheck(u.totp_secret, String(q.body?.code || '').replace(/\s/g, ''))) return bad(r, 'That code is not right. Check your authenticator app and try again.', 403);
+  db.prepare('update users set totp_on=1 where name=?').run(q.user); r.json({ ok: true });
+}));
+app.post('/api/security/2fa/disable', auth, ok((q, r) => {
+  const u = db.prepare('select pass,totp_secret,totp_on from users where name=?').get(q.user);
+  if (!u.totp_on) return r.json({ ok: true });
+  if (!bcrypt.compareSync(String(q.body?.pass || ''), u.pass)) return bad(r, 'Wrong password.', 403);
+  if (!totpCheck(u.totp_secret, String(q.body?.code || '').replace(/\s/g, ''))) return bad(r, 'Wrong authentication code.', 403);
+  db.prepare("update users set totp_on=0, totp_secret='' where name=?").run(q.user); r.json({ ok: true });
+}));
+app.put('/api/call-privacy', auth, ok((q, r) => {
+  const w = String(q.body?.who || '');
+  if (!['everyone', 'friends', 'nobody'].includes(w)) return bad(r, 'Choose everyone, friends or nobody.');
+  db.prepare('update users set call_priv=? where name=?').run(w, q.user); r.json({ ok: true, who: w });
+}));
 app.post('/api/security/pin', auth, ok((q, r) => {
   const pin = String(q.body?.pin || ''), old = String(q.body?.old || '');
   if (!/^[0-9]{4,6}$/.test(pin)) return bad(r, 'MPIN must be 4 to 6 digits.');
@@ -3715,6 +3757,8 @@ function callMsg(ws, m) {
     const u = db.prepare('select name,banned from users where lower(name)=lower(?)').get(to);
     if (!u || u.banned || u.name === me) return fail('nouser');
     if (isBlocked(me, u.name)) return fail('blocked');
+    { const cp = db.prepare('select call_priv from users where name=?').get(u.name)?.call_priv || 'everyone';
+      if (cp === 'nobody' || (cp === 'friends' && !db.prepare("select 1 from friends where status='accepted' and ((a=? and b=?) or (a=? and b=?))").get(me, u.name, u.name, me))) return fail('private'); }
     if (callOf(me)) return fail('inacall');
     if (coins(me) < (CALL_RATE[kind] || 5)) return fail('nocoins');
     if (callOf(u.name)) return fail('busy');
