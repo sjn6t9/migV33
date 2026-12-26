@@ -3421,6 +3421,15 @@ input,textarea,select{border-radius:var(--r2)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 <style id="mscss">
+:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh{width:calc(100% - 64px)!important;max-width:318px!important;border-radius:24px!important;padding:14px 14px 12px!important;gap:0!important}
+:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #spsheet,:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh .card,:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #whw,:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #wh,:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #res{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important;max-width:none!important;display:block!important}
+:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #whw{width:min(206px,100%)!important;margin:4px auto 2px!important}
+:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #wh{position:absolute!important}
+:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh .spi{display:grid!important;place-items:center;width:40px;height:40px;margin:0 auto;border-radius:12px!important;background:#f59e0b!important;padding:0!important;box-shadow:0 4px 10px rgba(245,158,11,.4)!important}
+:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #res{min-height:20px!important;font-size:18px!important;margin:2px 0 6px!important}
+:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #go{display:block;width:100%;padding:10px 16px!important}
+:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh #dism{padding:7px 22px!important;font-size:13px!important;margin-top:6px!important}
+:root:root:root:root:root body #sheet#sheet#sheet.spn #sh#sh#sh p.mu{margin:8px 0 0!important;line-height:1.35}
 html body #view#view#view .mxi .ei{margin:0!important;width:auto!important;height:auto!important;background:none!important;box-shadow:none!important;font-size:inherit!important;vertical-align:baseline}
 html body #view#view#view .mxi .ei-s{width:19px;height:19px;color:var(--mx,currentColor)}
 #npops{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:100001;width:min(420px,calc(100vw - 20px));display:flex;flex-direction:column;gap:8px;pointer-events:none}
@@ -6090,7 +6099,7 @@ V.spin=async()=>{const d=await api('GET','/spin');const n=d.prizes.length;
     return `<path d="M${C} ${C}L${x0} ${y0}A${R} ${R} 0 ${a1-a0>180?1:0} 1 ${x1} ${y1}Z" fill="${col}" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/><text x="${flip?C-(R-18):C+(R-18)}" y="${C}" transform="${lab}" text-anchor="${flip?'start':'end'}" dominant-baseline="central" fill="#fff" font-size="${String(p).length>8?13:15}" font-weight="800" font-family="system-ui,sans-serif" style="paint-order:stroke;stroke:rgba(0,0,0,.28);stroke-width:2.5px">${esc(p)}</text>`}).join('');
   view(`<div class="cmp"><button id="sb">←</button><b>Daily Spin</b></div>
   <div class="card" style="text-align:center;padding:18px 14px">
-   <div style="display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#f59e0b;color:#fff;font-size:24px">🎲</div>
+   <div class="spi"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="#fff"/><circle cx="12" cy="12" r="1.1" fill="#fff"/><circle cx="15" cy="15" r="1.1" fill="#fff"/></svg></div>
    <h2 style="margin:8px 0 2px;font-size:18px">Daily Lucky Draw</h2>
    <p class="mu" id="sinfo" style="margin:0 0 6px"></p>
    <div id="whw" style="position:relative;width:min(252px,100%);aspect-ratio:1;margin:6px auto 4px;background:none!important;border:0!important;box-shadow:none!important;padding:0!important">
@@ -6126,19 +6135,21 @@ const NPI={rewards:'🎁',social:'👥',mentions:'@',system:'🔔',game:'🎲'};
 function notifGo(ref){document.getElementById('npops')?.querySelectorAll('.npc').forEach(x=>x.remove());const [k,v]=String(ref||'').split(/:(.*)/);
   if(k==='rewards')go('rewards');else if(k==='user'&&v)go('profile',v);else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}else go('notifs')}
 const goRw=()=>notifGo('rewards');
-function notifPop(m){let box=document.getElementById('npops');if(!box){box=document.createElement('div');box.id='npops';document.body.append(box)}
-  const k=String(m.ref||'').split(':')[0],lab=k==='rewards'?'Claim':(k==='room'||k==='group')?'Open':'View',ttl=k==='rewards'?'Mission complete':({social:'Friends',mentions:'Mention',system:'Notice',game:'Games'}[m.grp]||'Notification');
+async function claimMission(k){try{const r=await api('POST','/missions/'+encodeURIComponent(k)+'/claim');toast('+'+(r.got||'')+' coins claimed 🎉');if(cur==='rewards')V.rewards();return true}catch(e){fail(e);return false}}
+function notifPop(m,o){o=o||{};let box=document.getElementById('npops');if(!box){box=document.createElement('div');box.id='npops';document.body.append(box)}
+  const [k,v]=String(m.ref||'').split(/:(.*)/),claim=k==='rewards'&&v,lab=o.label||(k==='rewards'?'Claim':(k==='room'||k==='group')?'Open':'View'),ttl=o.title||(k==='rewards'?'Mission complete':({social:'Friends',mentions:'Mention',system:'Notice',game:'Games'}[m.grp]||'Notification'));
   const text=k==='rewards'?String(m.text).replace(/^Mission complete:\s*/,''):String(m.text);
-  const d=document.createElement('div');d.className='npc';d.setAttribute('role','alert');
-  d.innerHTML=`<span class="npi">${EIC(NPI[m.grp]||'🔔')}</span><div class="npt"><b>${esc(ttl)}</b><span>${esc(text)}</span></div><button type="button" class="npb">${lab}</button><button type="button" class="npx" aria-label="Close">✕</button><i class="npg"></i>`;
-  const end=()=>{d.classList.add('out');setTimeout(()=>d.remove(),320)};
-  d.onclick=e=>{if(e.target.closest('.npx'))return end();notifGo(m.ref)};
-  box.append(d);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>{if(d.isConnected)end()},9000)}
+  const d=document.createElement('div');d.className='npc';d.setAttribute('role','alert');if(o.id)d.dataset.id=o.id;
+  d.innerHTML=`<span class="npi">${o.icon||EIC(NPI[m.grp]||'🔔')}</span><div class="npt"><b>${esc(ttl)}</b><span>${esc(text)}</span></div><button type="button" class="npb">${lab}</button><button type="button" class="npx" aria-label="Close">✕</button><i class="npg"></i>`;
+  const end=()=>{d.classList.add('out');setTimeout(()=>{d.remove();if(o.onEnd)o.onEnd()},320)};
+  const open=o.open||(()=>notifGo(m.ref)),act=o.act||(claim?async()=>{if(await claimMission(v))end()}:open);
+  d.onclick=e=>{if(e.target.closest('.npx'))return end();if(e.target.closest('.npb'))return act();open()};
+  box.append(d);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>{if(d.isConnected)end()},o.ms||9000)}
 V.notifs=async g=>{g=NG.some(x=>x[0]===g)?g:'all';window._ng=g;const d=await api('GET','/notifs?group='+g),c=d.counts||{};
   view(`<h2 style="margin-top:12px">Notifications</h2><nav class="chips ntabs">${NG.map(([k,n])=>`<button data-g="${k}" class="${k===g?'on':''}">${n}${k!=='all'&&c[k]?` <b class="nbd">${c[k]}</b>`:k==='all'&&d.unread?` <b class="nbd">${d.unread}</b>`:''}</button>`).join('')}</nav>
-  ${d.list.length?d.list.map(x=>`<div class="card row nt${x.read?'':' un'}" data-ref="${esc(x.ref||'')}"><span class="nti">${NGI[x.grp]||'🔔'}</span><div class="g"><div>${esc(x.text)}</div><div class="mu">${ago(x.ts)} ago · ${x.grp[0].toUpperCase()+x.grp.slice(1)}</div></div>${x.ref==='rewards'?'<button type="button" class="o nclm">Claim</button>':''}</div>`).join(''):'<div class="card mu" style="text-align:center">No notifications here yet.</div>'}`);
+  ${d.list.length?d.list.map(x=>`<div class="card row nt${x.read?'':' un'}" data-ref="${esc(x.ref||'')}"><span class="nti">${NGI[x.grp]||'🔔'}</span><div class="g"><div>${esc(x.text)}</div><div class="mu">${ago(x.ts)} ago · ${x.grp[0].toUpperCase()+x.grp.slice(1)}</div></div>${/^rewards:/.test(x.ref||'')?'<button type="button" class="o nclm">Claim</button>':''}</div>`).join(''):'<div class="card mu" style="text-align:center">No notifications here yet.</div>'}`);
   if(d.unread){api('POST','/notifs/read').then(()=>{NUN=0;paintBell()}).catch(()=>{})}
-  $('view').onclick=e=>{const t=e.target.closest('[data-g]');if(t)return V.notifs(t.dataset.g);const n=e.target.closest('[data-ref]');if(!n)return;const [k,v]=(n.dataset.ref||'').split(/:(.*)/);
+  $('view').onclick=e=>{const t=e.target.closest('[data-g]');if(t)return V.notifs(t.dataset.g);const n=e.target.closest('[data-ref]');if(!n)return;const ck=/^rewards:(.+)/.exec(n.dataset.ref||'');if(ck&&e.target.closest('.nclm')){claimMission(ck[1]).then(ok=>{if(ok)V.notifs(window._ng)});return}const [k,v]=(n.dataset.ref||'').split(/:(.*)/);
     if(k==='user'&&v)go('profile',v);else if(k==='rewards')goRw();else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}}};
 /* header popups: Mail box + Notifications (tap the icon: list opens under the header, with "Mark all read") */
 function paintMailB(){document.querySelectorAll('#hc .bbd').forEach(b=>{b.hidden=!MAILN;b.textContent=MAILN>99?'99+':MAILN})}
@@ -6151,12 +6162,12 @@ async function hpOpen(kind){const was=document.getElementById('hpop');if(was&&wa
   $('hpx').onclick=hpClose;$('hpf').onclick=()=>{hpClose();go(kind==='mail'?'mail':'notifs')};
   const L=$('hpl'),M=$('hpm');let items=[];
   const paint=()=>{const un=items.filter(x=>x.un).length;M.disabled=!un;
-    L.innerHTML=items.length?items.map((x,i)=>kind==='mail'?`<div class="hpr${x.un?' un':''}" data-i="${i}">${av(x.o,38)}<div class="hm"><b style="color:${nc(x.o)}">${esc(x.o)}</b><span>${esc(x.sub)}</span></div><span class="ht">${esc(x.t)}</span>${x.un?'<i class="hd"></i>':''}</div>`:`<div class="hpr nt${x.un?' un':''}" data-i="${i}"><span class="hi">${NGI[x.g]||'🔔'}</span><div class="hm"><b style="white-space:normal">${esc(x.text)}</b><span>${esc(x.t)} ago</span></div>${x.ref==='rewards'?'<button type="button" class="o nclm">Claim</button>':''}${x.un?'<i class="hd"></i>':''}</div>`).join(''):`<div class="mu" style="padding:26px;text-align:center">${kind==='mail'?'Your inbox is empty.':'No notifications yet.'}</div>`};
+    L.innerHTML=items.length?items.map((x,i)=>kind==='mail'?`<div class="hpr${x.un?' un':''}" data-i="${i}">${av(x.o,38)}<div class="hm"><b style="color:${nc(x.o)}">${esc(x.o)}</b><span>${esc(x.sub)}</span></div><span class="ht">${esc(x.t)}</span>${x.un?'<i class="hd"></i>':''}</div>`:`<div class="hpr nt${x.un?' un':''}" data-i="${i}"><span class="hi">${NGI[x.g]||'🔔'}</span><div class="hm"><b style="white-space:normal">${esc(x.text)}</b><span>${esc(x.t)} ago</span></div>${/^rewards:/.test(x.ref||'')?'<button type="button" class="o nclm">Claim</button>':''}${x.un?'<i class="hd"></i>':''}</div>`).join(''):`<div class="mu" style="padding:26px;text-align:center">${kind==='mail'?'Your inbox is empty.':'No notifications yet.'}</div>`};
   try{if(kind==='mail'){const d=await api('GET','/mail?box=inbox');setMailN(d.unread);items=d.items.slice(0,20).map(m=>({id:m.id,o:m.from_user,sub:m.subject||'(no subject)',t:mdate(m.ts),un:!m.read}))}
     else{const d=await api('GET','/notifs?group=all');NUN=d.unread||0;paintBell();items=d.list.slice(0,30).map(x=>({text:x.text,ref:x.ref||'',g:x.grp,t:ago(x.ts),un:!x.read}))}}catch(e){hpClose();return fail(e)}
   if(!document.getElementById('hpop'))return;paint();
   M.onclick=async()=>{M.disabled=true;try{if(kind==='mail'){const r=await api('POST','/mail/read-all');setMailN(r.unread||0)}else{await api('POST','/notifs/read');NUN=0;paintBell()}items.forEach(x=>x.un=false);paint()}catch(e){M.disabled=false;fail(e)}};
-  L.onclick=e=>{const r=e.target.closest('[data-i]');if(!r)return;const x=items[+r.dataset.i];hpClose();
+  L.onclick=e=>{const r=e.target.closest('[data-i]');if(!r)return;const x=items[+r.dataset.i];const ck=/^rewards:(.+)/.exec(x.ref||'');if(ck&&e.target.closest('.nclm')){claimMission(ck[1]).then(ok=>{if(ok){x.ref='rewards';paint()}});return}hpClose();
     if(kind==='mail')return go('mail',x.id);
     const [k,v]=(x.ref||'').split(/:(.*)/);if(k==='user'&&v)go('profile',v);else if(k==='rewards')goRw();else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}else go('notifs')}}
 $('hc').onclick=()=>hpOpen('mail');$('hb').onclick=()=>hpOpen('notifs');
@@ -6358,9 +6369,10 @@ function openSpinSheet(){const host=document.createElement('div');host.id='spshe
 async function spinCheck(){let pill=$('spb');const off=()=>{if(pill)pill.remove()};
   if(!me||cur==='spin'||cur==='chat'||Date.now()<spinHide)return off();
   try{const d=await api('GET','/spin');if(!(d.free||d.spins>0))return off()}catch{return}
-  if($('spb'))return;pill=document.createElement('div');pill.id='spb';
-  pill.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg><span>Your daily spin is ready</span><button type="button" class="o" id="spg">Spin now</button><button type="button" id="spx" aria-label="Close">×</button>';
-  document.body.append(pill);$('spg').onclick=()=>{pill.remove();openSpinSheet()};$('spx').onclick=()=>{spinHide=Date.now()+30*60e3;pill.remove()}}
+  if(document.querySelector('#npops [data-id="spin"]'))return;
+  const ic='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>';
+  const go=()=>openSpinSheet();
+  notifPop({grp:'rewards',text:'Your daily spin is ready. Spin the wheel and win coins!',ref:'spin'},{id:'spin',title:'Daily spin',label:'Spin now',icon:ic,act:()=>{document.querySelectorAll('#npops [data-id="spin"]').forEach(x=>x.remove());spinHide=Date.now()+30*60e3;go()},open:()=>{document.querySelectorAll('#npops [data-id="spin"]').forEach(x=>x.remove());spinHide=Date.now()+30*60e3;go()},ms:12000,onEnd:()=>{spinHide=Date.now()+30*60e3}})}
 if(!EMB){setTimeout(spinCheck,4000);setInterval(spinCheck,45000)}
 
 /* Time spent in each room, kept in this browser, so the rooms you stay in most float to the top of their group */

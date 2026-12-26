@@ -534,7 +534,7 @@ function missionNote(user, kind) {
   for (const m of ms) {
     if (n < m.need) continue;
     if (db.prepare('insert or ignore into mission_note(day,user,k) values(?,?,?)').run(day, user, m.k).changes)
-      notify(user, 'rewards', `Mission complete: ${m.label}. Claim your ${m.coins} coins!`, 'rewards');
+      notify(user, 'rewards', `Mission complete: ${m.label}. Claim your ${m.coins} coins!`, 'rewards:' + m.k);
   }
 }
 app.get('/api/missions', auth, ok((q, r) => {
