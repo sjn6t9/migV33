@@ -1039,6 +1039,48 @@ app.post('/api/admin/role', auth, ok((q, r) => {
 }));
 app.get('/api/vips', auth, ok((q, r) => r.json(db.prepare('select name from users where vip=1').all().map(u => u.name))));
 app.get('/api/verified', auth, ok((q, r) => r.json(db.prepare('select name from users where verified=1').all().map(u => u.name))));
+// ---------- Verified badge applications: users apply, staff/admins review ----------
+db.exec(`create table if not exists verify_req(id integer primary key autoincrement, user text, reason text, link text default '', status text default 'pending', note text default '', by text default '', ts int, decided int default 0);
+create index if not exists verify_req_u on verify_req(user)`);
+const VER_MIN_LEVEL = 5, VER_RETRY_MS = 7 * 864e5;
+const verState = n => {
+  const u = db.prepare('select verified from users where name=?').get(n) || {};
+  const last = db.prepare('select id,status,note,ts,decided from verify_req where user=? order by id desc limit 1').get(n) || null;
+  const retryAt = last && last.status === 'rejected' ? last.decided + VER_RETRY_MS : 0;
+  return { verified: !!u.verified, minLevel: VER_MIN_LEVEL, level: lvOf(n), last, retryAt: retryAt > Date.now() ? retryAt : 0 };
+};
+app.get('/api/verify-request', auth, ok((q, r) => r.json(verState(q.user))));
+app.post('/api/verify-request', auth, ok((q, r) => {
+  const st = verState(q.user);
+  if (st.verified) return bad(r, 'Your account is already verified.');
+  if (st.level < VER_MIN_LEVEL) return bad(r, `You need to reach Level ${VER_MIN_LEVEL} before applying.`);
+  if (st.last && st.last.status === 'pending') return bad(r, 'Your application is already being reviewed.');
+  if (st.retryAt) return bad(r, 'You can apply again 7 days after a rejection.', 429);
+  const reason = String(q.body?.reason || '').trim().slice(0, 500), link = String(q.body?.link || '').trim().slice(0, 200);
+  if (reason.length < 20) return bad(r, 'Tell us in at least 20 characters why your account should be verified.');
+  if (link && !/^https?:\/\/[^\s]+$/i.test(link)) return bad(r, 'The link must start with http:// or https://');
+  db.prepare('insert into verify_req(user,reason,link,ts) values(?,?,?,?)').run(q.user, reason, link, Date.now());
+  r.json({ ok: true });
+}));
+app.delete('/api/verify-request', auth, ok((q, r) => { db.prepare("delete from verify_req where user=? and status='pending'").run(q.user); r.json({ ok: true }); }));
+const verStaff = (q, r) => ['staff', 'admin'].includes(roleOf(q.user)) || (bad(r, 'Not allowed', 403), false);
+app.get('/api/admin/verify-requests', auth, ok((q, r) => {
+  if (!verStaff(q, r)) return;
+  const st = q.query.s === 'done' ? "status!='pending'" : "status='pending'";
+  r.json(db.prepare(`select id,user,reason,link,status,note,by,ts,decided from verify_req where ${st} order by ${st.startsWith('status!') ? 'decided' : 'id'} ${st.startsWith('status!') ? 'desc limit 50' : ''}`).all()
+    .map(x => ({ ...x, level: lvOf(x.user), verified: !!db.prepare('select verified from users where name=?').get(x.user)?.verified, joined: db.prepare('select joined from users where name=?').get(x.user)?.joined || 0 })));
+}));
+app.post('/api/admin/verify-requests/:id', auth, ok((q, r) => {
+  if (!verStaff(q, r)) return;
+  const x = db.prepare("select * from verify_req where id=? and status='pending'").get(+q.params.id);
+  if (!x) return bad(r, 'This application was already handled.', 404);
+  const acc = !!q.body?.accept, note = String(q.body?.note || '').trim().slice(0, 200);
+  db.prepare('update verify_req set status=?, note=?, by=?, decided=? where id=?').run(acc ? 'approved' : 'rejected', note, q.user, Date.now(), x.id);
+  if (acc) db.prepare('update users set verified=1 where name=?').run(x.user);
+  notify(x.user, 'system', acc ? 'Your verified badge application was approved. Congratulations, your account is now verified ✔' : 'Your verified badge application was not approved.' + (note ? ' Reason: ' + note : '') + ' You can apply again after 7 days.', 'settings');
+  alog(q.user, x.user, acc ? 'verify-approve' : 'verify-reject', note);
+  r.json({ ok: true });
+}));
 app.post('/api/admin/verify', auth, ok((q, r) => {
   if (!isStaffQ(q)) return bad(r, 'Only staff can verify accounts', 403);
   const { name = '', on } = q.body || {};
@@ -1227,7 +1269,7 @@ app.get('/api/admin/delete-requests', auth, ok((q, r) => {
   r.json(db.prepare("select id,user,ts from del_requests where status='pending' order by id").all().map(x => ({ ...x, level: lvOf(x.user) })));
 }));
 function wipeUser(name) {
-  const T = [['favs', 'user'], ['blocks', 'a'], ['blocks', 'b'], ['call_log', 'a'], ['call_log', 'b'], ['friends', 'a'], ['friends', 'b'], ['txs', 'user'], ['gift_inv', 'user'], ['footprints', 'owner'], ['footprints', 'visitor'], ['notifs', 'user'],
+  const T = [['verify_req', 'user'], ['favs', 'user'], ['blocks', 'a'], ['blocks', 'b'], ['call_log', 'a'], ['call_log', 'b'], ['friends', 'a'], ['friends', 'b'], ['txs', 'user'], ['gift_inv', 'user'], ['footprints', 'owner'], ['footprints', 'visitor'], ['notifs', 'user'],
     ['user_photos', 'user'], ['story_views', 'user'], ['reacts', 'user'], ['comments', 'user'], ['post_shares', 'user'], ['post_hidden', 'user'], ['tags', 'user'], ['mevents', 'user'], ['xp_log', 'user'],
     ['user_colors', 'user'], ['user_color_active', 'user'], ['user_fx_active', 'user'], ['room_mods', 'user'], ['room_seen', 'user'], ['room_since', 'user'], ['mutes', 'user'], ['bans', 'user'],
     ['role_requests', 'from_user'], ['role_requests', 'to_user'], ['contest_scores', 'user'], ['gift_xp', 'user'], ['mails', 'to_user'], ['payouts', 'user'], ['role_history', 'user']];
@@ -1465,7 +1507,7 @@ app.delete('/api/admin/gifts/:k', auth, ok((q, r) => {
 // ---------- Staff admin panel ----------
 const COUNTRIES = ['Afghanistan','Albania','Algeria','Argentina','Armenia','Australia','Austria','Azerbaijan','Bahrain','Bangladesh','Belarus','Belgium','Bhutan','Bolivia','Bosnia and Herzegovina','Brazil','Brunei','Bulgaria','Cambodia','Cameroon','Canada','Chile','China','Colombia','Costa Rica','Croatia','Cuba','Cyprus','Czech Republic','Denmark','Dominican Republic','Ecuador','Egypt','El Salvador','Estonia','Ethiopia','Finland','France','Georgia','Germany','Ghana','Greece','Guatemala','Hong Kong','Hungary','Iceland','India','Indonesia','Iran','Iraq','Ireland','Israel','Italy','Ivory Coast','Jamaica','Japan','Jordan','Kazakhstan','Kenya','Kuwait','Kyrgyzstan','Laos','Latvia','Lebanon','Libya','Lithuania','Luxembourg','Malaysia','Maldives','Malta','Mexico','Moldova','Mongolia','Morocco','Myanmar','Nepal','Netherlands','New Zealand','Nigeria','North Macedonia','Norway','Oman','Pakistan','Palestine','Panama','Paraguay','Peru','Philippines','Poland','Portugal','Qatar','Romania','Russia','Saudi Arabia','Senegal','Serbia','Singapore','Slovakia','Slovenia','Somalia','South Africa','South Korea','Spain','Sri Lanka','Sudan','Sweden','Switzerland','Syria','Taiwan','Tajikistan','Tanzania','Thailand','Tunisia','Turkey','Turkmenistan','Uganda','Ukraine','United Arab Emirates','United Kingdom','United States','Uruguay','Uzbekistan','Venezuela','Vietnam','Yemen','Zambia','Zimbabwe'];
 const RENAME_COLS = [['user_ips', 'user'], ['msgs', 'user'], ['posts', 'user'], ['comments', 'user'], ['reacts', 'user'], ['txs', 'user'], ['favs', 'user'], ['bans', 'user'], ['bans', 'by'], ['room_mods', 'user'],
-  ['mutes', 'user'], ['tp_pending', 'user'], ['post_shares', 'user'], ['post_hidden', 'user'], ['stories', 'user'], ['story_views', 'user'], ['friends', 'a'], ['friends', 'b'], ['blocks', 'a'], ['blocks', 'b'], ['call_log', 'a'], ['call_log', 'b'], ['reels', 'user'], ['reel_likes', 'user'], ['reel_views', 'user'], ['reel_comments', 'user'], ['reel_files', 'user'], ['rooms', 'owner'], ['users', 'parent'], ['role_requests', 'from_user'], ['role_requests', 'to_user'], ['role_requests', 'decided_by'], ['tags', 'user'], ['tags', 'parent'], ['commissions', 'spender'], ['commissions', 'parent'], ['mevents', 'user'], ['payouts', 'user'], ['role_history', 'user'], ['role_history', 'by'], ['gift_inv', 'user'], ['lc_pending', 'user'], ['rb_pending', 'user']];   // room-name tables are handled by the room rename
+  ['verify_req', 'user'], ['mutes', 'user'], ['tp_pending', 'user'], ['post_shares', 'user'], ['post_hidden', 'user'], ['stories', 'user'], ['story_views', 'user'], ['friends', 'a'], ['friends', 'b'], ['blocks', 'a'], ['blocks', 'b'], ['call_log', 'a'], ['call_log', 'b'], ['reels', 'user'], ['reel_likes', 'user'], ['reel_views', 'user'], ['reel_comments', 'user'], ['reel_files', 'user'], ['rooms', 'owner'], ['users', 'parent'], ['role_requests', 'from_user'], ['role_requests', 'to_user'], ['role_requests', 'decided_by'], ['tags', 'user'], ['tags', 'parent'], ['commissions', 'spender'], ['commissions', 'parent'], ['mevents', 'user'], ['payouts', 'user'], ['role_history', 'user'], ['role_history', 'by'], ['gift_inv', 'user'], ['lc_pending', 'user'], ['rb_pending', 'user']];   // room-name tables are handled by the room rename
 const alog = (staff, target, action, detail = '') => db.prepare('insert into admin_log(staff,target,action,detail,ts) values(?,?,?,?,?)').run(staff, target, action, String(detail).slice(0, 200), Date.now());
 const kickUser = (name, why) => wss.clients.forEach(w => { if (w.user === name) { send(w, { t: 'error', error: why }); try { w.close(); } catch {} } });
 function staffTarget(q, r, name) {
