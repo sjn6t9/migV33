@@ -3423,12 +3423,16 @@ input,textarea,select{border-radius:var(--r2)}
 <style id="mscss">
 html body #view#view#view .mxi .ei{margin:0!important;width:auto!important;height:auto!important;background:none!important;box-shadow:none!important;font-size:inherit!important;vertical-align:baseline}
 html body #view#view#view .mxi .ei-s{width:19px;height:19px;color:var(--mx,currentColor)}
-#mpop{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:100001;width:min(420px,calc(100vw - 20px));display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:18px;background:#fff;color:#1c2330;box-shadow:0 10px 30px rgba(15,25,50,.28),0 0 0 1px rgba(127,140,160,.25);animation:mpin .35s var(--ease,ease-out)}
-html[data-theme=dark] #mpop{background:#16243a;color:#eaf0ff}
-#mpop .mpi{font-size:24px;flex:none}#mpop .mpt{flex:1;min-width:0;font-weight:600;font-size:14px;line-height:1.3}
-#mpop button.o{flex:none;padding:8px 14px}#mpop .mpx{flex:none;border:0!important;background:none!important;box-shadow:none!important;padding:4px 6px!important;color:inherit!important;opacity:.55;font-size:16px}
-#mpop.out{opacity:0;transform:translate(-50%,-20px);transition:.3s}
-@keyframes mpin{from{opacity:0;transform:translate(-50%,-24px)}}
+#npops{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:100001;width:min(420px,calc(100vw - 20px));display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#npops .npc{position:relative;pointer-events:auto;display:flex;align-items:center;gap:10px;padding:10px 10px 13px 12px;border-radius:18px;overflow:hidden;background:var(--axc,#2f7fe0);color:#fff;box-shadow:0 10px 26px rgba(15,25,50,.32);cursor:pointer;animation:npin .35s var(--ease,ease-out)}
+#npops .npi{width:38px;height:38px;border-radius:50%;background:#fff;color:#f7931e;display:grid;place-items:center;font-size:20px;flex:none}
+#npops .npi .ei,#npops .npi .ei-s{margin:0;width:1em;height:1em;background:none;box-shadow:none;font-size:inherit}
+#npops .npt{flex:1;min-width:0}#npops .npt b{display:block;font-size:14px;font-weight:700;line-height:1.25}#npops .npt span{display:block;font-size:13px;line-height:1.3;margin-top:2px;color:rgba(255,255,255,.9);overflow-wrap:anywhere}
+#npops button.npb{flex:none;border:0!important;background:#fff!important;color:var(--axc,#1f5fb8)!important;box-shadow:none!important;border-radius:99px;padding:8px 16px;font-size:13px;font-weight:700}
+#npops button.npx{flex:none;border:0!important;background:none!important;box-shadow:none!important;color:#fff!important;opacity:.75;padding:4px 6px!important;font-size:16px}
+#npops .npg{position:absolute;left:0;bottom:0;height:3px;background:rgba(255,255,255,.7);animation:npg 9s linear forwards}
+#npops .npc.out{opacity:0;transform:translateY(-16px);transition:.3s}
+@keyframes npin{from{opacity:0;transform:translateY(-22px)}}@keyframes npg{from{width:100%}to{width:0}}
 .hpr .nclm,.nt .nclm{flex:none;padding:6px 12px;font-size:13px}
 html body #log .trb{display:inline-block;margin-left:6px;cursor:pointer;opacity:.5;font-size:13px;vertical-align:baseline;user-select:none}
 html body #log .trb:hover,html body #log .trb:active{opacity:1}
@@ -3624,7 +3628,7 @@ async function on(m){
   if(m.t==='announce')showAnn(m.a);
   if(m.t==='mail'){setMailN(m.n);menuPing('mail','New mail from '+m.from,m.subject||'');toast(`📧 New mail from ${m.from}: ${m.subject}`);if(cur==='mail'&&!MOPEN)V.mail()}
   if(m.t==='roomcfg'&&m.room===room&&RI){const ch=(RI.descr||'')!==m.descr;Object.assign(RI,{descr:m.descr,minlv:m.minlv,mods:m.mods,supers:m.supers});if(ch&&m.descr&&$('log'))L(m.room[0].toUpperCase()+m.room.slice(1),`📝 ${esc(m.descr)}`)}
-  if(m.t==='notif'){NUN=m.unread||0;paintBell();menuPing(notifItem(m.grp,m.text),'Migv33',m.text);if(m.ref==='rewards')missionPop(m.text);if(cur==='notifs')V.notifs(window._ng);else if(m.ref!=='rewards')toast('🔔 '+m.text)}
+  if(m.t==='notif'){NUN=m.unread||0;paintBell();menuPing(notifItem(m.grp,m.text),'Migv33',m.text);notifPop(m);if(cur==='notifs')V.notifs(window._ng)}
   if(m.t==='levelup'){ST.xp=Math.max(ST.xp||0,CUM[m.level]);lvBanner(m.level,m.reward);if(m.reward>0)setTimeout(()=>lvReward(m.level,m.reward),700)}
   if(m.t==='ucol'){if(m.hex)UCOL[m.user]=m.hex;else delete UCOL[m.user];if(cur==='colors')try{V.colors()}catch{}else if(cur==='mycolors'&&m.user===me)try{V.mycolors()}catch{}}
   if(m.t==='ufx'){if(m.shadow)UFX[m.user]=m.shadow;else delete UFX[m.user];if(cur==='fxshop')try{V.fxshop()}catch{}}
@@ -6118,11 +6122,18 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if
 
 /* ---------- notifications, help, feedback, legal ---------- */
 const NG=[['all','All'],['social','Social'],['rewards','Rewards'],['mentions','Mentions'],['system','System']],NGI={social:'👥',rewards:'🎁',mentions:'@',system:'🔔'};
-const goRw=()=>{document.getElementById('mpop')?.remove();go('rewards')};
-function missionPop(text){document.getElementById('mpop')?.remove();const d=document.createElement('div');d.id='mpop';d.setAttribute('role','alert');
-  d.innerHTML=`<span class="mpi">🎁</span><span class="mpt">${esc(text)}</span><button type="button" class="o" data-mp="go">Claim</button><button type="button" class="mpx" data-mp="x" aria-label="Close">✕</button>`;
-  const end=()=>{d.classList.add('out');setTimeout(()=>d.remove(),320)};d.onclick=e=>{const b=e.target.closest('[data-mp]');if(!b)return;if(b.dataset.mp==='go')goRw();else end()};
-  document.body.append(d);setTimeout(()=>{if(d.isConnected)end()},9000)}
+const NPI={rewards:'🎁',social:'👥',mentions:'@',system:'🔔',game:'🎲'};
+function notifGo(ref){document.getElementById('npops')?.querySelectorAll('.npc').forEach(x=>x.remove());const [k,v]=String(ref||'').split(/:(.*)/);
+  if(k==='rewards')go('rewards');else if(k==='user'&&v)go('profile',v);else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}else go('notifs')}
+const goRw=()=>notifGo('rewards');
+function notifPop(m){let box=document.getElementById('npops');if(!box){box=document.createElement('div');box.id='npops';document.body.append(box)}
+  const k=String(m.ref||'').split(':')[0],lab=k==='rewards'?'Claim':(k==='room'||k==='group')?'Open':'View',ttl=k==='rewards'?'Mission complete':({social:'Friends',mentions:'Mention',system:'Notice',game:'Games'}[m.grp]||'Notification');
+  const text=k==='rewards'?String(m.text).replace(/^Mission complete:\s*/,''):String(m.text);
+  const d=document.createElement('div');d.className='npc';d.setAttribute('role','alert');
+  d.innerHTML=`<span class="npi">${EIC(NPI[m.grp]||'🔔')}</span><div class="npt"><b>${esc(ttl)}</b><span>${esc(text)}</span></div><button type="button" class="npb">${lab}</button><button type="button" class="npx" aria-label="Close">✕</button><i class="npg"></i>`;
+  const end=()=>{d.classList.add('out');setTimeout(()=>d.remove(),320)};
+  d.onclick=e=>{if(e.target.closest('.npx'))return end();notifGo(m.ref)};
+  box.append(d);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>{if(d.isConnected)end()},9000)}
 V.notifs=async g=>{g=NG.some(x=>x[0]===g)?g:'all';window._ng=g;const d=await api('GET','/notifs?group='+g),c=d.counts||{};
   view(`<h2 style="margin-top:12px">Notifications</h2><nav class="chips ntabs">${NG.map(([k,n])=>`<button data-g="${k}" class="${k===g?'on':''}">${n}${k!=='all'&&c[k]?` <b class="nbd">${c[k]}</b>`:k==='all'&&d.unread?` <b class="nbd">${d.unread}</b>`:''}</button>`).join('')}</nav>
   ${d.list.length?d.list.map(x=>`<div class="card row nt${x.read?'':' un'}" data-ref="${esc(x.ref||'')}"><span class="nti">${NGI[x.grp]||'🔔'}</span><div class="g"><div>${esc(x.text)}</div><div class="mu">${ago(x.ts)} ago · ${x.grp[0].toUpperCase()+x.grp.slice(1)}</div></div>${x.ref==='rewards'?'<button type="button" class="o nclm">Claim</button>':''}</div>`).join(''):'<div class="card mu" style="text-align:center">No notifications here yet.</div>'}`);
