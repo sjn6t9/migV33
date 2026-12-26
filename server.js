@@ -2419,7 +2419,7 @@ const cast = (room, o) => {
 // Live presence: the status the user picked (online / away / busy), but 'offline' once their browser is closed
 // (no open connection for 15 seconds; the short grace keeps a quick reconnect from flashing offline).
 const goneAt = new Map();
-const AWAY_MS = 15 * 60e3;   // minimised / dropped: shown Away this long, then Offline; rooms are kept for one more AWAY_MS
+const AWAY_MS = 40 * 60e3;   // minimised / dropped: shown Away this long, then Offline; rooms are kept for one more AWAY_MS
 const hasSock = n => [...wss.clients].some(w => w.user === n && !w.emb && w.readyState === 1 && !(w.hiddenAt && Date.now() - w.hiddenAt > AWAY_MS));
 // 'invisible' (staff/admin only): looks offline to everyone else, but the user can still use every room and feature
 const isInv = n => db.prepare('select presence from users where name=?').get(n)?.presence === 'invisible';
@@ -2432,13 +2432,13 @@ const online = () => {
   wss.clients.forEach(w => send(w, { t: 'online', list: l }));
 };
 const coins = n => db.prepare('select coins from users where name=?').get(n).coins;
-// Normal users are removed from a public room after 30 minutes without chatting (joining or talking restarts the timer). Staff/admins and the room's admin/moderators stay.
-const ROOM_STAY_MS = 30 * 60e3;
+// Normal users are removed from a public room after 60 minutes without chatting (joining or talking restarts the timer). Staff/admins and the room's admin/moderators stay.
+const ROOM_STAY_MS = 60 * 60e3;
 setInterval(() => {
   const now = Date.now();
   wss.clients.forEach(w => {
     if (!w.room || !w.user || w.room.startsWith('dm:') || !w.roomAt) return;
-    const mod = canMod(w.room, w.user); if (w._m && !mod) w.roomAt = now; w._m = mod;   // a moderator who loses the role starts the 30 minutes from that moment
+    const mod = canMod(w.room, w.user); if (w._m && !mod) w.roomAt = now; w._m = mod;   // a moderator who loses the role starts the 60 minutes from that moment
     if (now - w.roomAt < ROOM_STAY_MS) return;
     if (canMod(w.room, w.user)) return;
     const r = w.room; leaveRoom(w); send(w, { t: 'kicked', room: r, by: 'system', auto: true, why: 'idle' });
@@ -2457,15 +2457,15 @@ const dropAllRooms = (w, why) => {
   }
   rooms.forEach(x => send(w, { t: 'kicked', room: x, by: 'system', auto: true, why }));
 };
-// App minimised with the connection still open: Away at once (client), Offline after 15 min, rooms reset after 30 min hidden in total
+// App minimised with the connection still open: Away at once (client), Offline after 40 min, rooms reset after 60 min hidden in total
 setInterval(() => {
   const now = Date.now(), seen = new Set();
   wss.clients.forEach(w => {
     if (!w.user || !w.hiddenAt || w.emb) return;
     const t = now - w.hiddenAt;
     if (t > AWAY_MS && t < AWAY_MS + 61e3 && !seen.has(w.user)) { seen.add(w.user); online(); userRooms(w.user).forEach(castRoster); }
-    if (t >= AWAY_MS && !w._bgOut) { w._bgOut = 1; dropAllRooms(w, 'bg'); }   // 15 minutes minimised: out of every room (moderators too); the tabs stay with Rejoin/Leave
-    if (t >= 2 * AWAY_MS && !w._bgAll) { w._bgAll = 1; send(w, { t: 'tabsclosed' }); }   // 30 minutes: every room tab is closed
+    if (t >= AWAY_MS && !w._bgOut) { w._bgOut = 1; dropAllRooms(w, 'bg'); }   // 40 minutes minimised: out of every room (moderators too); the tabs stay with Rejoin/Leave
+    if (t >= 60 * 60e3 && !w._bgAll) { w._bgAll = 1; send(w, { t: 'tabsclosed' }); }   // 60 minutes: every room tab is closed
   });
 }, 60e3).unref();
 // Everyone who is in a room: joined right now OR has the room open as a tab (an open tab means they are still in that room)
@@ -3630,7 +3630,7 @@ db.exec('create table if not exists room_since(user text, room text, ts int, pri
 const seenUp = db.transaction(() => { const st = db.prepare('insert into room_seen(user,room,ts) values(?,?,?) on conflict(user,room) do update set ts=excluded.ts'); for (const w of wss.clients) if (w.user && w.room && !w.room.startsWith('dm:')) st.run(w.user, w.room, Date.now()); });
 setInterval(() => { try { seenUp(); } catch {} }, 1e3).unref();
 setInterval(() => { try { db.prepare('delete from room_seen where ts<?').run(Date.now() - 3600e3); db.exec('delete from room_since where not exists(select 1 from room_seen s where s.user=room_since.user and s.room=room_since.room)'); } catch {} }, 60e3).unref();
-const recentlyIn = (u, room) => db.prepare('select 1 from room_seen where user=? and room=? and ts>?').get(u, room, Date.now() - 1800e3);
+const recentlyIn = (u, room) => db.prepare('select 1 from room_seen where user=? and room=? and ts>?').get(u, room, Date.now() - 3600e3);
 setInterval(() => { for (const w of wss.clients) { if (w._alive === false && !(w.hiddenAt && Date.now() - w.hiddenAt < AWAY_MS)) { try { w.terminate(); } catch {} continue; } w._alive = false; try { w.ping(); } catch {} } }, 30e3).unref();
 wss.on('connection', (ws, req) => {
   ws.ip = wsIp(req); ws.ua = String(req.headers['user-agent'] || '').slice(0, 200);
@@ -3735,7 +3735,7 @@ function onWsMessage(ws, raw) {
       try { const t = jwt.verify(m.token, SECRET), u = db.prepare('select name,banned from users where id=?').get(t.id); if (!u || u.banned) throw 0; ws.user = u.name; trackIp(u.name, ws.ip, ws.ua, 'ws'); ws.emb = !!m.emb; ws.vis = m.vis !== 0; } catch { return send(ws, { t: 'error', error: 'auth' }); }
       if (m.offline) db.prepare("update users set presence='offline' where name=?").run(ws.user);
       else db.prepare("update users set presence='online' where name=? and presence='offline'").run(ws.user);
-      // The phone's connection dropped and came back (e.g. while the user was on Home/Friends): put them back in the room they were in, with the same 30-minute timer
+      // The phone's connection dropped and came back (e.g. while the user was on Home/Friends): put them back in the room they were in, with the same 60-minute timer
       const gh = ghosts.get(ws.user);
       if (gh) { ghosts.delete(ws.user); clearTimeout(gh._ghostT); if (gh.room && !ws.room && members.has(gh.room)) { members.get(gh.room).delete(gh); ws.room = gh.room; ws.roomAt = gh.roomAt; members.get(gh.room).add(ws); gh.room = null; } }
       send(ws, { t: 'ready', user: ws.user, coins: coins(ws.user), gifts: allGifts(), ucols: activeColors(), ufx: activeFx() });
@@ -3793,7 +3793,7 @@ function onWsMessage(ws, raw) {
         if (need && level(xpOf(ws.user)) < need) return send(ws, { t: 'denied', room: m.room, error: `This room needs level ${need} or higher to enter.` });
       }
       const sameRoom = ws.room === m.room;
-      leaveRoom(ws, true);   // switching tabs/rooms is not leaving: no 'left' line, and the 30-minute 'entered' memory is kept
+      leaveRoom(ws, true);   // switching tabs/rooms is not leaving: no 'left' line, and the 60-minute 'entered' memory is kept
       ws.room = m.room; ws.roomAt = Date.now();
       if (!members.has(m.room)) members.set(m.room, new Set());
       // Tapping Rejoin is a fresh entry: everyone sees 'has entered' and the old chat is not shown again
@@ -3814,7 +3814,7 @@ function onWsMessage(ws, raw) {
       if (games.has(m.room)) send(ws, unoState(games.get(m.room), ws.user));
     } else if (!ws.room) return;
     else if (m.t === 'msg') {
-      ws.roomAt = Date.now();   // talking restarts the 30-minute idle timer
+      ws.roomAt = Date.now();   // talking restarts the 60-minute idle timer
       const text = String(m.text || '').trim().slice(0, 500);
       if (!text) return;
       if (/^\/botlimit(\s|$)/i.test(text)) return botLimit(ws, text);
