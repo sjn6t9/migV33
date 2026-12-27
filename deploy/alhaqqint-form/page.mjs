@@ -25601,15 +25601,22 @@ function App({ site }) {
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("nav", {
 									"aria-label": L$1("Footer", "নিচের মেনু"),
-									children: [NAV().map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
-										href: h,
-										children: t
-									}, h)), contact.facebook && /* @__PURE__ */ import_jsx_runtime.jsx("a", {
-										href: contact.facebook,
-										target: "_blank",
-										rel: "noopener",
-										children: "Facebook"
-									})]
+									children: [
+										NAV().map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+											href: h,
+											children: t
+										}, h)),
+										contact.facebook && /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+											href: contact.facebook,
+											target: "_blank",
+											rel: "noopener",
+											children: "Facebook"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+											href: "/privacy.html",
+											children: L$1("Privacy", "গোপনীয়তা")
+										})
+									]
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
 									"© ",

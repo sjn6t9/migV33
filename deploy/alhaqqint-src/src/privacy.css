@@ -1,0 +1,5 @@
+/* /privacy.html: a plain page to read, in the site's own colours, type and Day/Night and English/Bangla choices */
+@import "./style.css";
+html.night body { background: #0a1230; } .p-h { background: var(--lapis); color: #fff; } .p-h .bar a.back { margin-left: auto; font-weight: 600; min-height: 44px; display: flex; align-items: center; } html.night .p-h { background: #0b1538; }
+.p-b { max-width: 760px; margin: 0 auto; padding: 56px 24px 80px; } .p-b h1 { font-size: 2.7rem; line-height: 1.15; } .p-b h2 { font-size: 1.55rem; line-height: 1.3; margin: 40px 0 10px; letter-spacing: 0; } .p-b p, .p-b li { font-size: 18px; line-height: 1.7; } .p-b p + p { margin-top: 12px; } .p-b ul { list-style: disc; padding-left: 22px; display: grid; gap: 8px; margin-top: 10px; } .p-b a { color: var(--royal); } html.night .p-b { color: #e8edfb; } html.night .p-b a { color: #9db9ff; } .p-b .when { color: var(--soft); margin-top: 10px; } html.night .p-b .when { color: #b3bfe0; }
+html:not(.bn) [lang=bn], html.bn [lang=en] { display: none !important; } @media (max-width: 860px) { body { padding-bottom: 0; } .p-b { padding: 36px 20px 60px; } .p-b h1 { font-size: 2.1rem; } }
