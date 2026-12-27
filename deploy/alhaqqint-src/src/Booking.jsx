@@ -1,0 +1,20 @@
+import { useEffect, useRef } from "react"; import { useSite } from "./site.js"; import Flights, { load } from "./Flights.jsx"; import Hotels from "./Hotels.jsx"; import Jobs from "./Jobs.jsx";
+export const TABS = [["flights", "Flights"], ["hotels", "Hotels"], ["visa", "Visa"]];
+/* Flights, hotels and visa jobs open over the page as one window with three tabs. Its addresses are /#flights, /#hotels and /#visa, so each can be
+   shared and the phone's back button closes it. All three stay in place while it is open, so a search is not lost by looking at another tab. */
+export default function Booking({ tab, go, want, onClose, ...p }) {
+  const dlg = useRef(null), body = useRef(null), open = !!tab, last = useRef("flights"); if (tab) last.current = tab; const now = last.current;
+  useEffect(() => { const d = dlg.current; if (open && !d.open) { d.showModal(); document.documentElement.classList.add("lock"); } if (!open && d.open) d.close(); if (!open) document.documentElement.classList.remove("lock"); }, [open]);
+  useEffect(() => { if (tab === "flights") load(); if (tab && body.current) body.current.scrollTop = 0; }, [tab]);
+  const key = e => { const i = TABS.findIndex(t => t[0] === now), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!n) return; const t = TABS[(i + n + 3) % 3][0]; go(t); document.getElementById("tab-" + t).focus(); };
+  const pane = (k, x) => <div role="tabpanel" id={"pane-" + k} aria-labelledby={"tab-" + k} hidden={now !== k}>{x}</div>;
+  return <dialog ref={dlg} className="flights" aria-label="Flights, hotels and visa" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dlg.current) onClose(); }}><div className="win">
+    <div className="win-h"><div className="tabs" role="tablist" onKeyDown={key}>{TABS.map(([k, t]) => <button type="button" key={k} id={"tab-" + k} role="tab" aria-selected={now === k} aria-controls={"pane-" + k} tabIndex={now === k ? 0 : -1} onClick={() => go(k)}>{t}</button>)}</div><button type="button" className="burger x" aria-label="Close" onClick={onClose}><i /><i /></button></div>
+    <div className="win-b" ref={body}>{pane("flights", <Flights want={want?.code ? want : null} {...p} />)}{pane("hotels", <Hotels want={want?.place ? want : null} {...p} />)}{pane("visa", <Jobs shown={tab === "visa"} plan={p.plan} />)}</div></div></dialog>;
+}
+const I = { flights: "M21 15.500 13.500 11V5.500a1.500 1.500 0 0 0-3 0V11L3 15.500v2l7.500-2.300V19L8.500 20.500V22l3.500-1 3.500 1v-1.500L13.500 19v-3.800L21 17.500z", hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0", visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6" };
+const BOX = [["flights", "Search flights", "Times and guide prices to more than 4,000 airports.", [["Dubai", { code: "DXB" }], ["Jeddah", { code: "JED" }], ["Kuala Lumpur", { code: "KUL" }]]], ["hotels", "Search hotels", "Hotels in any city, with guide prices for your dates.", [["Makkah", { place: "Makkah, Saudi Arabia" }], ["Dubai", { place: "Dubai, United Arab Emirates" }], ["Cox’s Bazar", { place: "Cox's Bazar, Bangladesh" }]]], ["visa", "See visa jobs", "Open jobs abroad with a work visa, from AL-HAQQ OVERSEAS.", []]];
+export const Launch = ({ open }) => { const { text } = useSite(); return <section className="launch"><div className="wrap">
+  <div className="two"><h2>{text.flightsTitle}</h2><p>{text.flightsLead}</p></div>
+  <div className="trio">{BOX.map(([k, b, t, L]) => <div key={k}><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={I[k]} /></svg>{TABS.find(x => x[0] === k)[1]}</h3><p>{t}</p>{!!L.length && <ul>{L.map(([n, w]) => <li key={n}><button type="button" className="link" onClick={() => open(k, w)}>{n}</button></li>)}</ul>}<button type="button" className="btn blue" onClick={() => open(k)}>{b}</button></div>)}</div>
+</div></section>; };

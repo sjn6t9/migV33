@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
-import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Flights, { Launch } from "./Flights.jsx"; import Rates from "./Rates.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, SiteCtx, km, map, photo, tel, useSite, wa } from "./site.js";
+import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, SiteCtx, km, map, photo, tel, useSite, wa } from "./site.js";
 
 const Chat = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>;
 const Phone = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" /></svg>;
-const NAV = [["Flights", "#flights"], ["Destinations", "#destinations"], ["Services", "#services"], ["Exchange rates", "#rates"], ["How it works", "#how"], ["Contact", "#contact"]];
+const NAV = [["Flights", "#flights"], ["Hotels", "#hotels"], ["Visa", "#visa"], ["Destinations", "#destinations"], ["Services", "#services"], ["Rates", "#rates"], ["How it works", "#how"], ["Contact", "#contact"]];
 
 function Header({ plan }) {
   const { contact, notice, text } = useSite();
@@ -101,17 +101,17 @@ export default function App({ site }) {
   }, []);
   const [rates, setRates] = useState(undefined), [money, setMoneyRaw] = useState("BDT"), setMoney = c => { setMoneyRaw(c); keepCur(c); };
   useEffect(() => { setMoneyRaw(firstCur()); loadRates().then(setRates); }, []);
-  const [air, setAir] = useState(false), mine = useRef(false);
-  useEffect(() => { const f = () => { const on = location.hash === "#flights"; if (!on) mine.current = false; setAir(on); }; f(); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
-  const fly = code => { if (code) setWant({ code }); mine.current = true; location.hash = "flights"; };
-  const shut = () => { if (mine.current) history.back(); else { history.replaceState(null, "", "/"); setAir(false); } };
-  const planFlight = (t, m) => { history.replaceState(null, "", "/"); mine.current = false; setAir(false); setTimeout(() => plan(t, m), 30); };
+  const [air, setAir] = useState(""), mine = useRef(false);
+  useEffect(() => { const f = () => { const h = location.hash.slice(1), on = TABS.some(t => t[0] === h) ? h : ""; if (!on) mine.current = false; setAir(on); }; f(); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
+  const book = (tab, w) => { if (w) setWant({ ...w }); mine.current = true; location.hash = tab; }, fly = code => book("flights", code && { code }), turn = tab => { history.replaceState(null, "", "#" + tab); setAir(tab); };
+  const shut = () => { if (mine.current) history.back(); else { history.replaceState(null, "", "/"); setAir(""); } };
+  const planFlight = (t, m) => { history.replaceState(null, "", "/"); mine.current = false; setAir(""); setTimeout(() => plan(t, m), 30); };
   const plan = (t, m) => { if (t) setDest(t); if (m) setMsg(m); document.getElementById("contact").scrollIntoView(); setTimeout(() => document.querySelector("#contact input[name=name]")?.focus({ preventScroll: true }), 700); };
   return <SiteCtx.Provider value={site}><LazyMotion features={domAnimation} strict><MotionConfig reducedMotion="user">
     <a className="skip" href="#destinations">Skip to content</a>
-    <Header plan={plan} /><main><Hero i={i} setI={setI} fly={fly} PLACES={PLACES} /><Launch fly={fly} /><Places plan={plan} PLACES={PLACES} /><Services place={PLACES[i]} plan={plan} /><How /><Rates data={rates} home={money} /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
+    <Header plan={plan} /><main><Hero i={i} setI={setI} fly={fly} PLACES={PLACES} /><Launch open={book} /><Places plan={plan} PLACES={PLACES} /><Services place={PLACES[i]} plan={plan} /><How /><Rates data={rates} home={money} /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
     <footer><div className="wrap foot"><div className="logo"><Mark /><span className="nm"><span>AL-HAQQ <b>INTERNATIONAL</b></span><small>{site.text.slogan}</small></span></div><nav aria-label="Footer">{NAV.map(([t, h]) => <a key={h} href={h}>{t}</a>)}{contact.facebook && <a href={contact.facebook} target="_blank" rel="noopener">Facebook</a>}</nav><p>© {new Date().getFullYear()} AL-HAQQ INTERNATIONAL. All rights reserved.</p></div></footer>
-    <Flights open={air} want={want} onClose={shut} plan={planFlight} data={rates} money={money} setMoney={setMoney} />
+    <Booking tab={air} go={turn} want={want} onClose={shut} plan={planFlight} data={rates} money={money} setMoney={setMoney} />
     <div className={"dock" + (dock ? " show" : "")}><a href={tel(contact.phone)} className="only-m"><Phone />Call</a><a href={wa(contact)} target="_blank" rel="noopener"><Chat />WhatsApp</a></div>
   </MotionConfig></LazyMotion></SiteCtx.Provider>;
 }

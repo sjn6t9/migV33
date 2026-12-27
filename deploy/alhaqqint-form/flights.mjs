@@ -9,7 +9,7 @@ const get = async (url, headers) => { const r = await fetch(url, { headers, sign
 
 /* ---- limits: the free plan is small, so one visitor cannot use it up ---- */
 const used = new Map(), HOUR = 3600e3;
-function limited(ip) { const t = Date.now(); for (const [k, v] of used) if (v.every(x => t - x > 24 * HOUR)) used.delete(k);
+export function limited(ip) { const t = Date.now(); for (const [k, v] of used) if (v.every(x => t - x > 24 * HOUR)) used.delete(k);
   const v = (used.get(ip) || []).filter(x => t - x < 24 * HOUR); if (v.filter(x => t - x < HOUR).length >= 10 || v.length >= 25) return true; used.set(ip, [...v, t]); return false; }
 
 /* ---- exchange rates: exchangerate-api.com, new once a day; the owner's own key when there is one, else the same service's open address ---- */
@@ -28,15 +28,15 @@ export async function rates() { // yesterday's rates stay in use while a new try
 const taka = async () => (await rates())?.rates.BDT || 0;
 
 /* ---- the agency's own dollar rate and charge, put on top here, so the page only ever gets the final guide price ---- */
-export const FARES = { on: true, rate: 0, pct: 0, fee: 0 };
-export const cleanFares = f => { const n = (v, b) => Math.max(0, Math.min(b, Math.round((Number(v) || 0) * 100) / 100)), rate = n(f?.rate, 1000); return { on: f?.on !== false, rate: rate >= 50 ? rate : 0, pct: n(f?.pct, 100), fee: n(f?.fee, 100000) }; };
+export const FARES = { on: true, rate: 0, pct: 0, fee: 0, hotels: true, hotelPct: 0 };
+export const cleanFares = f => { const n = (v, b) => Math.max(0, Math.min(b, Math.round((Number(v) || 0) * 100) / 100)), rate = n(f?.rate, 1000); return { on: f?.on !== false, rate: rate >= 50 ? rate : 0, pct: n(f?.pct, 100), fee: n(f?.fee, 100000), hotels: f?.hotels !== false, hotelPct: n(f?.hotelPct, 100) }; };
 async function priced(v, q, f) {
   const bdt = f.rate || await taka(), heads = v.mode === "live" ? q.adults + q.children + q.infants : 1, add = bdt ? f.fee * heads / bdt : 0;
   return { ...v, bdt, list: v.list.map(x => ({ ...x, price: Math.round((x.price * (1 + f.pct / 100) + add) * 100) / 100 })) };
 }
 /* searches by month and route, for the panel */
 let stats = read("stats.json", {}), dirty = null;
-function count(q) { const k = day().slice(0, 7), s = stats[k] ||= { n: 0, routes: {} }, r = `${q.from} ${q.to}`; s.n++; if (s.routes[r] || Object.keys(s.routes).length < 500) s.routes[r] = (s.routes[r] || 0) + 1; for (const m of Object.keys(stats).sort().slice(0, -3)) delete stats[m];
+export function count(kind, r) { const k = day().slice(0, 7), s = stats[k] ||= { n: 0, routes: {} }, m = kind === "hotel" ? s.places ||= {} : s.routes; if (kind === "hotel") s.h = (s.h || 0) + 1; else s.n++; if (Object.hasOwn(m, r) || Object.keys(m).length < 500) m[r] = (Object.hasOwn(m, r) ? m[r] : 0) + 1; for (const m of Object.keys(stats).sort().slice(0, -3)) delete stats[m];
   dirty ||= setTimeout(() => { dirty = null; try { write("stats.json", stats); } catch { /* next time */ } }, 5000); }
 
 const day = (n = 0) => new Date(Date.now() + 6 * HOUR + n * 864e5).toISOString().slice(0, 10), DATE = /^\d{4}-\d\d-\d\d$/, int = (v, a, b) => Math.max(a, Math.min(b, Math.trunc(Number(v)) || 0));
@@ -48,13 +48,7 @@ export function query(d) {
 }
 
 async function live(q) {
-  const p = new URLSearchParams({ engine: "google_flights", departure_id: q.from, arrival_id: q.to, outbound_date: q.out, type: q.back ? "1" : "2", travel_class: String(q.cabin), adults: String(q.adults), children: String(q.children), infants_on_lap: String(q.infants), currency: "USD", hl: "en", gl: "bd", api_key: keys.serpapi });
-  if (q.back) p.set("return_date", q.back);
-  let r = await get(`${SERP}/search.json?${p}`);
-  if (/`?gl`?\b/.test(r.body?.error || "")) { p.delete("gl"); r = await get(`${SERP}/search.json?${p}`); }
-  const err = String(r.body?.error || "");
-  if (/hasn't returned any results|no results/i.test(err)) return [];
-  if (err || !r.ok) throw new Error(`live source: ${r.status} ${/run out|limit|throughput/i.test(err) ? "searches used up" : "refused"}`);
+  const r = { body: await serp({ engine: "google_flights", departure_id: q.from, arrival_id: q.to, outbound_date: q.out, type: q.back ? "1" : "2", travel_class: String(q.cabin), adults: String(q.adults), children: String(q.children), infants_on_lap: String(q.infants), currency: "USD", hl: "en", gl: "bd", ...(q.back && { return_date: q.back }) }) }; if (!r.body) return [];
   const seg = f => ({ from: f.departure_airport?.id, fromName: f.departure_airport?.name, dep: f.departure_airport?.time, to: f.arrival_airport?.id, toName: f.arrival_airport?.name, arr: f.arrival_airport?.time, min: f.duration, airline: f.airline, no: f.flight_number, plane: f.airplane });
   return [...(r.body.best_flights || []).map(x => [x, 1]), ...(r.body.other_flights || []).map(x => [x, 0])].filter(([x]) => x.price && x.flights?.length).slice(0, 40)
     .map(([x, best]) => ({ price: x.price, best: !!best, min: x.total_duration, legs: x.flights.map(seg), stops: (x.layovers || []).map(l => ({ at: l.id, name: l.name, min: l.duration, night: !!l.overnight })) }));
@@ -66,9 +60,18 @@ async function recent(q) {
   return a.map(x => ({ price: x.price, code: x.airline, no: x.flight_number, out: String(x.departure_at || "").slice(0, 10), back: String(x.return_at || "").slice(0, 10), stops: x.transfers, min: x.duration_to || x.duration, from: x.origin_airport, to: x.destination_airport }));
 }
 
+/* one SerpApi search, also used for hotels: the answer, null when nothing was found, or an error */
+export const near = day, on = () => !!keys.serpapi;
+export async function serp(q) {
+  const p = new URLSearchParams({ ...q, api_key: keys.serpapi }); let r = await get(`${SERP}/search.json?${p}`);
+  if (/`?gl`?\b/.test(r.body?.error || "")) { p.delete("gl"); r = await get(`${SERP}/search.json?${p}`); }
+  const err = String(r.body?.error || ""); if (/hasn't returned any results|no results/i.test(err)) return null;
+  if (err || !r.ok) throw new Error(`live source: ${r.status} ${/run out|limit|throughput/i.test(err) ? "searches used up" : "refused"}`); return r.body;
+}
+
 const cache = new Map(), busy = new Map();
 export async function search(d, ip, fares) {
-  const q = query(d); if (!q) return [400, { ok: false, why: "input" }]; count(q);
+  const q = query(d); if (!q) return [400, { ok: false, why: "input" }]; count("flight", `${q.from} ${q.to}`);
   if (!fares.on || (!keys.serpapi && !keys.travelpayouts)) return [503, { ok: false, why: "off" }];
   const id = JSON.stringify(q), c = cache.get(id); if (c && Date.now() - c.at < 3 * HOUR) return [200, await priced(c.v, q, fares)];
   if (!busy.has(id)) {

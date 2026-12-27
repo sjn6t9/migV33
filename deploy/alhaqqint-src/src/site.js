@@ -9,7 +9,7 @@ export const DEFAULTS = {
     slogan: "True to every journey",
     seoTitle: "AL-HAQQ INTERNATIONAL | Air tickets, visas, Umrah and holidays from Dhaka", seoDesc: "Travel agency in Naya Paltan, Dhaka. International air tickets, visa support, Umrah packages, corporate travel and private holidays.",
     heroTitle: "Wherever you’re headed, it starts in Dhaka.", heroLead: "Air tickets, visas, Umrah and private holidays, arranged by one team in Naya Paltan.",
-    flightsTitle: "Flights to any country", flightsLead: "Times and guide prices in your own currency, for more than 4,000 airports.",
+    flightsTitle: "Search flights, hotels and visa jobs", flightsLead: "Guide prices in your own currency. We confirm and book with you.",
     placesTitle: "Five places to start from", placesLead: "Have somewhere else in mind? Tell us and we will plan that instead.",
     servicesTitle: "One office for the whole journey", howTitle: "From first message to take-off",
     ratesTitle: "Check an exchange rate", ratesLead: "For the money of any country, before you travel or send money home.",

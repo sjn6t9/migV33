@@ -4,7 +4,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
-import { rates, search } from "./flights.mjs"; import { page } from "./page.mjs"; import { admin, fares, keep, media, roomFor, site, version } from "./admin.mjs";
+import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { page } from "./page.mjs"; import { admin, fares, keep, media, roomFor, site, version } from "./admin.mjs";
 
 const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@aho.bd";
 let key = ""; try { key = fs.readFileSync(`${env.CREDENTIALS_DIRECTORY}/dkim`, "utf8"); } catch { /* unsigned */ }
@@ -47,6 +47,8 @@ http.createServer((req, res) => {
     if (url.startsWith("/media/")) { const f = media(url); if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
     if (url.startsWith("/api/admin/")) return admin(req, {}, ip).then(r => send(res, ...r)).catch(e => { console.error("panel:", e.message); send(res, 502, { ok: false, why: "down" }); });
   } catch (e) { console.error("page:", e.message); return send(res, 503, { ok: false }); }
+  if (req.method === "GET" && url === "/api/jobs") return jobs().then(r => send(res, ...r)).catch(() => send(res, 503, { ok: false }));
+  if (req.method === "GET" && url.startsWith("/api/jobs/pic/")) return jobPhoto(url.slice(14)).catch(() => null).then(f => { if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff" }); res.end(f.body); });
   if (req.method === "GET" && url === "/api/rates") return rates().then(r => send(res, r ? 200 : 503, r || { ok: false }));
   if (req.method === "GET") return send(res, 200, { ok: true });
   if (req.method !== "POST") return send(res, 405, { ok: false });
@@ -60,6 +62,7 @@ http.createServer((req, res) => {
     if (!d || typeof d !== "object") return send(res, 400, { ok: false });
     try {
       if (url === "/api/flights") return send(res, ...await search(d, ip, fares));
+      if (url === "/api/hotels") return send(res, ...await hotels(d, ip, fares));
       if (url.startsWith("/api/admin/")) return send(res, ...await admin(req, d, ip, ask));
     } catch (e) { console.error("request failed:", e.message); return send(res, 502, { ok: false, why: "down" }); }
     if (url !== "/api/inquiry") return send(res, 404, { ok: false });

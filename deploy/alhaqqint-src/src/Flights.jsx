@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react"; import { useSite, wa } from "./site.js"; import { CUR, TOP as MONEY, cur, fare } from "./money.js";
 let data = null, wait = null;
-const load = () => wait ||= fetch("/airports.json").then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => data = j.a.map(([code, city, name, cc, more]) => ({ code, city, name, country: j.c[cc] || cc, key: plain(`${city}|${name}|${j.c[cc]}|${more || ""}`) }))).catch(() => { wait = null; return []; });
-const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const load = () => wait ||= fetch("/airports.json").then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => data = j.a.map(([code, city, name, cc, more]) => ({ code, city, name, country: j.c[cc] || cc, key: plain(`${city}|${name}|${j.c[cc]}|${more || ""}`) }))).catch(() => { wait = null; return []; });
+export const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const TOP = ["DAC", "CGP", "ZYL", "DXB", "JED", "MED", "RUH", "DOH", "KUL", "SIN", "BKK", "LHR"], byCode = c => data?.find(a => a.code === c);
+export const cities = () => { const s = new Set(); return (data || []).filter(a => { const k = a.city + a.country; return !s.has(k) && s.add(k); }); };
 function match(t) {
   const q = plain(t.trim()); if (!q) return TOP.map(byCode).filter(Boolean);
   const s = []; for (const [i, a] of data.entries()) { const c = a.code.toLowerCase(), n = c === q ? 0 : a.key.startsWith(q) ? 1 : c.startsWith(q) && q.length > 1 ? 2 : a.key.includes("|" + q) ? 3 : a.key.includes(" " + q) ? 4 : q.length > 2 && a.key.includes(q) ? 5 : -1; if (n >= 0) s.push([n * 1e5 + i, a]); }
@@ -21,13 +22,14 @@ function Airport({ label, value, set, bad }) {
       list.map((a, k) => <li key={a.code} id={id + a.code} role="option" aria-selected={k === i} onPointerDown={e => e.preventDefault()} onClick={e => { pick(a); e.currentTarget.closest(".field").querySelector("input").blur(); }}><span><b>{a.city}</b>, {a.country}<small>{a.name}</small></span><i>{a.code}</i></li>)}</ul>}
   </div>;
 }
-const CABIN = ["", "Economy", "Premium economy", "Business", "First"], many = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+export const many = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+const CABIN = ["", "Economy", "Premium economy", "Business", "First"];
 const people = q => [many(q.adults, "adult", "adults"), q.children && many(q.children, "child", "children"), q.infants && many(q.infants, "infant", "infants")].filter(Boolean).join(", ");
-const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const date = s => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }), hm = m => m ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : "";
+export const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const date = s => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }), hm = m => m ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : "";
 const time = s => { const [h, m] = (s || "").slice(-5).split(":"); return `${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"}`; }, plus = (a, b) => Math.round((Date.parse(b?.slice(0, 10)) - Date.parse(a?.slice(0, 10))) / 864e5) || 0;
-const Money = ({ v, m }) => { const a = fare(v, m.cur, m.rates), b = m.cur === "USD" ? fare(v, "BDT", m.rates) : fare(v, "USD"); return a ? <><b>{a}</b><span>{b}</span></> : <b>{fare(v, "USD")}</b>; };
-const cost = (v, m) => [...new Set([fare(v, m.cur, m.rates), fare(v, "BDT", m.rates), fare(v, "USD")].filter(Boolean))].join(", ");
+export const Money = ({ v, m }) => { const a = fare(v, m.cur, m.rates), b = m.cur === "USD" ? fare(v, "BDT", m.rates) : fare(v, "USD"); return a ? <><b>{a}</b><span>{b}</span></> : <b>{fare(v, "USD")}</b>; };
+export const cost = (v, m) => [...new Set([fare(v, m.cur, m.rates), fare(v, "BDT", m.rates), fare(v, "USD")].filter(Boolean))].join(", ");
 const Stop = n => n ? many(n, "stop", "stops") : "Direct";
 
 function People({ q, put }) {
@@ -51,10 +53,11 @@ function Fare({ f, m, ask, chat, tag }) {
   </li>;
 }
 
-/* The search opens over the page as its own window; its address is /#flights, so it can be shared and the phone's back button closes it. */
-export default function Flights({ open, want, onClose, plan, data, money, setMoney }) {
-  const dlg = useRef(null), { contact } = useSite();
-  useEffect(() => { const d = dlg.current; if (open && !d.open) { d.showModal(); load(); document.documentElement.classList.add("lock"); } if (!open && d.open) d.close(); if (!open) document.documentElement.classList.remove("lock"); }, [open]);
+export const MoneyPick = ({ money, setMoney, has }) => <label className="pickl">Prices in<select value={money} onChange={e => setMoney(e.target.value)}><optgroup label="Often used">{MONEY.filter(has).map(c => <option key={c} value={c}>{c}, {cur(c).name}</option>)}</optgroup><optgroup label="All currencies">{CUR.filter(c => has(c.code) && !MONEY.includes(c.code)).map(c => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</optgroup></select></label>;
+
+/* the flight part of the search window (Booking.jsx) */
+export default function Flights({ want, plan, data, money, setMoney }) {
+  const { contact } = useSite();
   const [q, setQ] = useState({ from: { code: "DAC", city: "Dhaka", name: "Hazrat Shahjalal International", country: "Bangladesh" }, to: null, out: "", back: "", round: false, adults: 1, children: 0, infants: 0, cabin: 1 });
   const [st, setSt] = useState({ s: "idle" }), [bad, setBad] = useState(false), [sort, setSort] = useState("best"), [direct, setDirect] = useState(false), [line, setLine] = useState(""), [min, setMin] = useState(""), res = useRef(null), run = useRef(0);
   const put = p => { setQ(x => ({ ...x, ...p })); setBad(false); };
@@ -77,8 +80,7 @@ export default function Flights({ open, want, onClose, plan, data, money, setMon
   const tag = f => [f.price === low && "Lowest price", f.min === quick && "Fastest"].filter(Boolean).join(", ");
   const about = f => (live ? `${f.legs.map(l => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${date(f.out)}\nGuide price seen: ${cost(f.price, m)}`), ask = f => send(x, about(f)), chat = f => wa(contact, "Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)));
   const same = bad && q.from && q.to && q.from.code === q.to.code;
-  return <dialog ref={dlg} className="flights" aria-labelledby="fh" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dlg.current) onClose(); }}><div className="win">
-    <div className="win-h"><h2 id="fh">Search flights</h2><button type="button" className="burger x" aria-label="Close flight search" onClick={onClose}><i /><i /></button></div><div className="win-b">
+  return <>
     <form className="fly" onSubmit={go} noValidate>
       <div className="seg trip" role="group" aria-label="Trip type"><button type="button" aria-pressed={!q.round} onClick={() => put({ round: false })}>One way</button><button type="button" aria-pressed={q.round} onClick={() => put({ round: true, back: q.back < q.out ? q.out : q.back })}>Round trip</button></div>
       <div className="row"><Airport label="From" value={q.from} set={a => put({ from: a })} bad={bad && !q.from} />
@@ -94,15 +96,10 @@ export default function Flights({ open, want, onClose, plan, data, money, setMon
       {st.s === "no" && <div className="ask"><h3>{x.from.city} to {x.to.city}: let us check this for you</h3><p>{st.why === "limit" ? "You have searched many times in a short while, so online results are paused for you." : "Online fares are not available right now."} Send us these dates and we will reply with flights and prices.</p><button type="button" className="btn blue" onClick={() => send(x)}>Send this request</button></div>}
       {st.s === "ok" && !st.list.length && <div className="ask"><h3>No flights found on these dates</h3><p>Try a day earlier or later, or a bigger airport nearby. We can also check for you.</p><button type="button" className="btn blue" onClick={() => send(x)}>Ask us to check</button></div>}
       {st.s === "ok" && !!st.list.length && <><div className="res-h"><h3>{x.from.city} to {x.to.city}<small>{date(x.out)}{x.round ? ` to ${date(x.back)}` : ""}, {people(x)}</small></h3>
-        <div className="sort">{live && <div className="seg" role="group" aria-label="Sort">{[["best", "Best"], ["price", "Cheapest"], ["time", "Fastest"]].map(([k, t]) => <button type="button" key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{t}</button>)}</div>}<label className="pickl">Prices in<select value={money} onChange={e => setMoney(e.target.value)}><optgroup label="Often used">{MONEY.filter(has).map(c => <option key={c} value={c}>{c}, {cur(c).name}</option>)}</optgroup><optgroup label="All currencies">{CUR.filter(c => has(c.code) && !MONEY.includes(c.code)).map(c => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</optgroup></select></label>{lines.length > 1 && <label className="pickl">Airline<select value={line} onChange={e => setLine(e.target.value)}><option value="">All airlines</option>{lines.map(l => <option key={l}>{l}</option>)}</select></label>}<label className="chk"><input type="checkbox" checked={direct} onChange={e => setDirect(e.target.checked)} />Direct only</label></div></div>
+        <div className="sort">{live && <div className="seg" role="group" aria-label="Sort">{[["best", "Best"], ["price", "Cheapest"], ["time", "Fastest"]].map(([k, t]) => <button type="button" key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{t}</button>)}</div>}<MoneyPick money={money} setMoney={setMoney} has={has} />{lines.length > 1 && <label className="pickl">Airline<select value={line} onChange={e => setLine(e.target.value)}><option value="">All airlines</option>{lines.map(l => <option key={l}>{l}</option>)}</select></label>}<label className="chk"><input type="checkbox" checked={direct} onChange={e => setDirect(e.target.checked)} />Direct only</label></div></div>
         <ul className="fares">{list.map((f, k) => live ? <Fare key={x.out + sort + k + f.price} f={f} m={m} ask={ask} chat={chat} tag={tag(f)} /> : <li className="fare" key={k}><div className="fare-m rec"><div className="al"><b>{f.code} {f.no}</b><span>{f.from} to {f.to}</span></div><div className="al"><b>{date(f.out)}{f.back ? ` to ${date(f.back)}` : ""}</b><span>{Stop(f.stops)}{f.min ? `, ${hm(f.min)}` : ""}</span></div><div className="pr"><Money v={f.price} m={m} /></div><div className="go"><button type="button" className="btn blue small" onClick={() => ask(f)}>Ask for this fare</button></div></div></li>)}</ul>
         {!list.length && <p className="tip">No flights match these filters. Untick “Direct only” or choose “All airlines” to see the rest.</p>}
         <p className="tip">{live ? `Guide prices${x.round ? " for the whole round trip" : ""}, for everyone in your search.${x.round ? " Times shown are for the outbound flight; we confirm the return with you." : ""}` : "Lowest prices found by other travellers in the last few days, for one adult in economy. They may have changed."} The final fare is confirmed when we book.{m.rates && money !== "USD" ? <> Prices in {cur(money).name} are converted from US dollars at today’s rate, <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">rates by Exchange Rate API</a>.</> : ""}</p></>}
-    </div></div></div></dialog>;
+    </div></>;
 }
 
-const HOT = [["DXB", "Dubai"], ["JED", "Jeddah"], ["RUH", "Riyadh"], ["DOH", "Doha"], ["KUL", "Kuala Lumpur"], ["SIN", "Singapore"], ["BKK", "Bangkok"], ["LHR", "London"]];
-export const Launch = ({ fly }) => { const { text } = useSite(); return <section className="launch"><div className="wrap">
-  <div><h2>{text.flightsTitle}</h2><p>{text.flightsLead}</p></div>
-  <div><button type="button" className="btn blue" onClick={() => fly()}>Search flights</button><ul>{HOT.map(([c, n]) => <li key={c}><button type="button" className="link" onClick={() => fly(c)}>Dhaka to {n}</button></li>)}</ul></div>
-</div></section>; };
