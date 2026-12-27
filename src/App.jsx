@@ -43,6 +43,7 @@ function useHash() {
 export default function App() {
   useSyncExternalStore(subscribe, getVersion);
   useEffect(() => onLang(() => touch()), []);
+  useAppleReturn();
   const h = useHash();
   let page = h, arg = null;
   if (h.startsWith("job-")) { page = "job"; arg = h.slice(4); }
@@ -512,6 +513,22 @@ function ModalHost() {
   );
 }
 
+/* Continue with Apple (public site only). The page leaves for Apple and comes back signed in, so a job being applied for is remembered. */
+function AppleButton() {
+  if (!store.S.appleSignIn) return null;
+  const keep = () => { try { store.ui.apply?.jobId ? sessionStorage.setItem("mam_apply", JSON.stringify(store.ui.apply)) : sessionStorage.removeItem("mam_apply"); } catch {} };
+  return <><a className="btn btn-apple" href="/api/auth/apple" onClick={keep}><svg viewBox="0 0 256 315" aria-hidden="true"><path fill="currentColor" d="M213.803 167.03c.442 47.58 41.74 63.413 42.197 63.615c-.35 1.116-6.599 22.563-21.757 44.716c-13.104 19.153-26.705 38.235-48.13 38.63c-21.05.388-27.82-12.483-51.888-12.483c-24.061 0-31.582 12.088-51.51 12.871c-20.68.783-36.428-20.71-49.64-39.793c-27-39.033-47.633-110.3-19.928-158.406c13.763-23.89 38.36-39.017 65.056-39.405c20.307-.387 39.475 13.662 51.889 13.662c12.406 0 35.699-16.895 60.186-14.414c10.25.427 39.026 4.14 57.503 31.186c-1.49.923-34.335 20.044-33.978 59.822M174.24 50.199c10.98-13.29 18.369-31.79 16.353-50.199c-15.826.636-34.962 10.546-46.314 23.828c-10.173 11.763-19.082 30.589-16.678 48.633c17.64 1.365 35.66-8.964 46.64-22.262" /></svg> <span>Continue with Apple</span></a><div className="or-line"><span>or</span></div></>;
+}
+const SIGNIN_MSG = { again: "The sign-in with Apple did not finish. Please try again.", email: "Apple did not share an email address. Try again and allow the email.", password: "Sign in with your email and password for this account.", suspended: "This account is suspended. Contact the agency." };
+function useAppleReturn() {
+  useEffect(() => {
+    const why = new URLSearchParams(location.search).get("signin");
+    if (why) { history.replaceState(null, "", location.pathname + (location.hash || "#home")); if (SIGNIN_MSG[why]) { toast(SIGNIN_MSG[why]); if (!me()) openModal("auth", { mode: "login" }); } return; }
+    let a = null; try { a = JSON.parse(sessionStorage.getItem("mam_apply")); sessionStorage.removeItem("mam_apply"); } catch {}
+    if (a?.jobId && me()?.role === "candidate" && location.hash.startsWith("#dashboard")) { store.ui.apply = a; setTab("candidate", "applications"); }
+  }, []);
+}
+
 function Auth({ mode, role: initialRole }) {
   const [role, setRole] = useState(initialRole);
   const busy = store.ui.busy;
@@ -541,6 +558,7 @@ function Auth({ mode, role: initialRole }) {
       <div className="modal-brand"><Logo size={56} /></div>
       <h3>{mode === "login" ? "Sign in" : "Create an account"}</h3>
       <div className="tabs2">{tabBtn("login", "Sign in")}{tabBtn("register", "Register")}</div>
+      {(mode === "login" || role === "candidate" || !role) && <AppleButton />}
       {mode === "login" ? (
         <form className="stack12" onSubmit={login}>
           <label className="f">Email or username<input type="text" name="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus /></label>
@@ -613,7 +631,7 @@ function ChangePassword() {
     <>
       <h3><LuKeyRound /> Change password</h3>
       <form className="stack12 mt14" onSubmit={submit}>
-        <label className="f">Current password<input type="password" name="old" required autoComplete="current-password" autoFocus /></label>
+        {me()?.noPass ? <p className="muted small">You sign in with Apple. Set a password here if you also want to sign in with your email.</p> : <label className="f">Current password<input type="password" name="old" required autoComplete="current-password" autoFocus /></label>}
         <div className="fgrid">
           <label className="f">New password<input type="password" name="pass" minLength={8} required autoComplete="new-password" /><span className="hint">At least 8 characters</span></label>
           <label className="f">Confirm new password<input type="password" name="pass2" minLength={8} required autoComplete="new-password" /></label>

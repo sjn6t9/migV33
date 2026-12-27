@@ -6,16 +6,18 @@ import fs from "node:fs";
 import nodemailer from "nodemailer";
 import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { arrive, leave, me, ticketOf, whoIs } from "./users.mjs"; import { page } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
 
-const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@aho.bd";
-let key = ""; try { key = fs.readFileSync(`${env.CREDENTIALS_DIRECTORY}/dkim`, "utf8"); } catch { /* unsigned */ }
+const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@alhaqqint.com";
+// the signing key is published at mail._domainkey.aho.bd; alhaqqint.com itself allows this server in its SPF record. Once
+// mail._domainkey.alhaqqint.com is there too, SIGN can become alhaqqint.com
+const SIGN = env.DKIM_DOMAIN || "aho.bd"; let key = ""; try { key = fs.readFileSync(`${env.CREDENTIALS_DIRECTORY}/dkim`, "utf8"); } catch { /* unsigned */ }
 const mailer = nodemailer.createTransport({
   host: env.SMTP_HOST || "201.18.199.223", port: Number(env.SMTP_PORT || 25), secure: false, ignoreTLS: true, name: "www.alhaqqint.com",
   connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
-  ...(key ? { dkim: { domainName: FROM.split("@")[1], keySelector: "mail", privateKey: key } } : {}),
+  ...(key ? { dkim: { domainName: SIGN, keySelector: "mail", privateKey: key } } : {}),
 });
 
 // tickets go to customers anywhere, so they leave through this server's own mail program, which sends out only what comes from inside the server
-const outside = nodemailer.createTransport({ host: env.OUT_HOST || "127.0.0.1", port: Number(env.OUT_PORT || 25), secure: false, ignoreTLS: true, name: "www.alhaqqint.com", connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 30000, ...(key ? { dkim: { domainName: FROM.split("@")[1], keySelector: "mail", privateKey: key } } : {}) });
+const outside = nodemailer.createTransport({ host: env.OUT_HOST || "127.0.0.1", port: Number(env.OUT_PORT || 25), secure: false, ignoreTLS: true, name: "www.alhaqqint.com", connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 30000, ...(key ? { dkim: { domainName: SIGN, keySelector: "mail", privateKey: key } } : {}) });
 const deliver = m => outside.sendMail({ from: { name: "AL-HAQQ INTERNATIONAL", address: FROM }, replyTo: site.contact.email, ...m });
 const clean = () => { try { tidyBookings(); } catch (e) { console.error("tidy:", e.message); } }; clean(); setInterval(clean, 36e5);
 
