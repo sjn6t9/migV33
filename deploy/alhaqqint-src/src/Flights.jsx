@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"; import { wa } from "./data.js"; import { CUR, TOP as MONEY, cur, fare } from "./money.js";
+import { useEffect, useId, useRef, useState } from "react"; import { useSite, wa } from "./site.js"; import { CUR, TOP as MONEY, cur, fare } from "./money.js";
 let data = null, wait = null;
 const load = () => wait ||= fetch("/airports.json").then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => data = j.a.map(([code, city, name, cc, more]) => ({ code, city, name, country: j.c[cc] || cc, key: plain(`${city}|${name}|${j.c[cc]}|${more || ""}`) }))).catch(() => { wait = null; return []; });
 const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -53,7 +53,7 @@ function Fare({ f, m, ask, chat, tag }) {
 
 /* The search opens over the page as its own window; its address is /#flights, so it can be shared and the phone's back button closes it. */
 export default function Flights({ open, want, onClose, plan, data, money, setMoney }) {
-  const dlg = useRef(null);
+  const dlg = useRef(null), { contact } = useSite();
   useEffect(() => { const d = dlg.current; if (open && !d.open) { d.showModal(); load(); document.documentElement.classList.add("lock"); } if (!open && d.open) d.close(); if (!open) document.documentElement.classList.remove("lock"); }, [open]);
   const [q, setQ] = useState({ from: { code: "DAC", city: "Dhaka", name: "Hazrat Shahjalal International", country: "Bangladesh" }, to: null, out: "", back: "", round: false, adults: 1, children: 0, infants: 0, cabin: 1 });
   const [st, setSt] = useState({ s: "idle" }), [bad, setBad] = useState(false), [sort, setSort] = useState("best"), [direct, setDirect] = useState(false), [line, setLine] = useState(""), [min, setMin] = useState(""), res = useRef(null), run = useRef(0);
@@ -70,12 +70,12 @@ export default function Flights({ open, want, onClose, plan, data, money, setMon
       if (n === run.current) { setSt(j.ok ? { s: "ok", q: at, ...j } : { s: "no", why: j.why, q: at }); show(); }
     } catch { if (n === run.current) setSt({ s: "no", why: "down", q: at }); }
   }
-  const m = { cur: money, rates: data?.rates || (st.bdt ? { BDT: st.bdt } : null) }, has = c => c === "USD" || m.rates?.[c];
+  const m = { cur: money, rates: data?.rates || st.bdt ? { ...data?.rates, ...(st.bdt && { BDT: st.bdt }) } : null }, has = c => c === "USD" || m.rates?.[c];
   const x = st.q, live = st.mode === "live", len = f => live ? f.stops.length : f.stops;
   let list = st.s === "ok" ? st.list.filter(f => (!direct || !len(f)) && (!line || !live || f.legs.some(l => l.airline === line))) : []; if (sort === "price" || !live) list = [...list].sort((a, b) => a.price - b.price); else if (sort === "time") list = [...list].sort((a, b) => a.min - b.min);
   const lines = live ? [...new Set(st.list.flatMap(f => f.legs.map(l => l.airline)))].sort() : [], low = live ? Math.min(...st.list.map(f => f.price)) : 0, quick = live ? Math.min(...st.list.map(f => f.min)) : 0;
   const tag = f => [f.price === low && "Lowest price", f.min === quick && "Fastest"].filter(Boolean).join(", ");
-  const about = f => (live ? `${f.legs.map(l => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${date(f.out)}\nGuide price seen: ${cost(f.price, m)}`), ask = f => send(x, about(f)), chat = f => wa("Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)));
+  const about = f => (live ? `${f.legs.map(l => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${date(f.out)}\nGuide price seen: ${cost(f.price, m)}`), ask = f => send(x, about(f)), chat = f => wa(contact, "Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)));
   const same = bad && q.from && q.to && q.from.code === q.to.code;
   return <dialog ref={dlg} className="flights" aria-labelledby="fh" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dlg.current) onClose(); }}><div className="win">
     <div className="win-h"><h2 id="fh">Search flights</h2><button type="button" className="burger x" aria-label="Close flight search" onClick={onClose}><i /><i /></button></div><div className="win-b">
@@ -102,7 +102,7 @@ export default function Flights({ open, want, onClose, plan, data, money, setMon
 }
 
 const HOT = [["DXB", "Dubai"], ["JED", "Jeddah"], ["RUH", "Riyadh"], ["DOH", "Doha"], ["KUL", "Kuala Lumpur"], ["SIN", "Singapore"], ["BKK", "Bangkok"], ["LHR", "London"]];
-export const Launch = ({ fly }) => <section className="launch"><div className="wrap">
-  <div><h2>Flights to any country</h2><p>Times and guide prices in your own currency, for more than 4,000 airports.</p></div>
+export const Launch = ({ fly }) => { const { text } = useSite(); return <section className="launch"><div className="wrap">
+  <div><h2>{text.flightsTitle}</h2><p>{text.flightsLead}</p></div>
   <div><button type="button" className="btn blue" onClick={() => fly()}>Search flights</button><ul>{HOT.map(([c, n]) => <li key={c}><button type="button" className="link" onClick={() => fly(c)}>Dhaka to {n}</button></li>)}</ul></div>
-</div></section>;
+</div></section>; };

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import land from "./land.json"; import { DHAKA } from "./data.js";
+import land from "./land.json"; import { DHAKA } from "./site.js";
 const R = Math.PI / 180, vec = (lon, lat) => { const c = Math.cos(lat * R); return [c * Math.sin(lon * R), Math.sin(lat * R), c * Math.cos(lon * R)]; };
 const DOTS = []; for (let i = 0; i < land.length; i += 2) DOTS.push(vec(land[i] / 10, land[i + 1] / 10));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

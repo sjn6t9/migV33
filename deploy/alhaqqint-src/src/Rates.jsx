@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"; import { CUR, TOP, cur, exact } from "./money.js";
+import { useEffect, useId, useRef, useState } from "react"; import { useSite } from "./site.js"; import { CUR, TOP, cur, exact } from "./money.js";
 const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function find(t, rates) {
   const all = CUR.filter(c => !rates || rates[c.code]), q = plain(t.trim()); if (!q) return [...TOP.map(cur), ...all.filter(c => !TOP.includes(c.code))];
@@ -16,12 +16,12 @@ function Pick({ label, value, set, rates }) {
   </div>;
 }
 export default function Rates({ data, home }) {
-  const [amt, setAmt] = useState("1"), [a, setA] = useState("USD"), [b, setB] = useState("BDT"), touched = useRef(false), r = data?.rates;
+  const { text } = useSite(), [amt, setAmt] = useState("1"), [a, setA] = useState("USD"), [b, setB] = useState("BDT"), touched = useRef(false), r = data?.rates;
   useEffect(() => { if (!touched.current) { setB(home); setA(home === "USD" ? "BDT" : "USD"); } }, [home]);
   const put = f => x => { touched.current = true; f(x); }, n = parseFloat(amt.replace(/,/g, "")) || 0, one = r ? r[b] / r[a] : NaN, day = data?.at ? new Date(data.at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
   const side = TOP.filter(c => c !== b).slice(0, 10);
   return <section id="rates" className="rates"><div className="wrap">
-    <div className="two"><h2>Check an exchange rate</h2><p>For the money of any country, before you travel or send money home.</p></div>
+    <div className="two"><h2>{text.ratesTitle}</h2><p>{text.ratesLead}</p></div>
     <div className="rt"><div className="conv">
       <div className="field"><label htmlFor="amt">Amount</label><input id="amt" inputMode="decimal" autoComplete="off" value={amt} maxLength="14" onChange={e => setAmt(e.target.value.replace(/[^\d.,]/g, ""))} onFocus={e => e.target.select()} /></div>
       <Pick label="From" value={a} set={put(setA)} rates={r} />

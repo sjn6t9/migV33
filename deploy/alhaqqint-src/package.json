@@ -18,6 +18,7 @@
     "country-to-currency": "^3.0.2",
     "d3-geo": "^3.1.2",
     "topojson-client": "^3.1.0",
+    "tz-lookup": "^6.1.25",
     "vite": "^8.4.6",
     "world-atlas": "^2.0.2"
   }

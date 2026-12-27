@@ -1,4 +1,4 @@
-import { useState } from "react"; import { AnimatePresence, m } from "motion/react";
+import { useState } from "react"; import { useSite } from "./site.js"; import { AnimatePresence, m } from "motion/react";
 const CABINS = [["Economy", "34K"], ["Business", "7A"], ["First", "1A"]];
 const Bars = ({ x, y, h }) => { let p = x; return [3, 1, 2, 4, 1, 3, 1, 1, 4, 2, 1, 3, 2, 1, 4, 1, 2, 3, 1, 2].map((w, i) => { const r = <rect key={i} x={p} y={y} width={w * 1.25} height={h} />; p += w * 1.25 + 2; return r; }); };
 
@@ -41,21 +41,16 @@ const Work = () => <svg viewBox="0 0 520 320" role="img" aria-label="A week of c
   {ROWS.map(([n, s, l, c], i) => <g key={n}><text x="22" y={98 + i * 58} fontSize="15" fontWeight="600" fill="#0d1a42">{n}</text>
     <m.rect x={126 + s * 53} y={74 + i * 58} height="38" rx="8" fill={c} initial={{ width: 0 }} animate={{ width: l * 53 - 8 }} transition={{ delay: .1 + i * .09, duration: .5, ease: [.2, .8, .2, 1] }} /></g>)}
 </svg>;
-const LIST = [
-  { t: "Air tickets", a: Pass, ask: "Air ticket", d: "Economy, business and first class on international airlines. We compare routes and fares, and explain the change and refund rules before you pay." },
-  { t: "Visa support", a: Visa, ask: "Visa support", d: "A clear document list, form filling, appointment booking and a check of the whole file before it goes to the embassy. The decision is always the embassy's." },
-  { t: "Umrah", a: Umrah, ask: "Umrah package", d: "Guided packages for individuals, families and groups, with visa, flights, hotels and transport handled together." },
-  { t: "Company travel", a: Work, ask: "Company travel", d: "One contact for your team's tickets, visas and hotels, with every trip kept on a single schedule." },
-];
+const ART = { air: Pass, visa: Visa, umrah: Umrah, work: Work };
 export default function Services({ place, plan }) {
-  const [i, setI] = useState(0), Art = LIST[i].a;
+  const site = useSite(), LIST = site.services.filter(s => s.on), [i, setI] = useState(0); if (!LIST.length) return null; const Art = ART[LIST[i].id];
   return <section id="services" className="services"><div className="wrap">
-    <h2>One office for the whole journey</h2>
+    <h2>{site.text.servicesTitle}</h2>
     <div className="svc">
       <div className="svc-art"><AnimatePresence mode="wait" initial={false}><m.div key={i} className="svc-in" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: .22 }}><Art place={place} /></m.div></AnimatePresence></div>
-      <ul className="svc-list">{LIST.map((s, k) => <li key={s.t} className={k === i ? "on" : ""}>
+      <ul className="svc-list">{LIST.map((s, k) => <li key={s.id} className={k === i ? "on" : ""}>
         <h3><button type="button" aria-expanded={k === i} aria-controls={"svc" + k} onClick={() => setI(k)}>{s.t}<span className="plus" aria-hidden="true" /></button></h3>
-        <div className="fold" id={"svc" + k} inert={k !== i}><div><p>{s.d}</p><button type="button" className="link" onClick={() => plan(s.ask)}>Ask about {s.t === "Umrah" ? s.t : s.t.toLowerCase()}</button></div></div>
+        <div className="fold" id={"svc" + k} inert={k !== i}><div><p>{s.d}</p><button type="button" className="link" onClick={() => plan(s.t)}>Ask about {s.id === "umrah" ? s.t : s.t[0].toLowerCase() + s.t.slice(1)}</button></div></div>
       </li>)}</ul>
     </div></div></section>;
 }
