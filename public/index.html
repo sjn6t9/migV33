@@ -3421,6 +3421,28 @@ input,textarea,select{border-radius:var(--r2)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 <style id="mscss">
+/* ===== Avatar frames ===== */
+@property --afa{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes afspin{to{--afa:360deg}}
+@keyframes afglow{0%,100%{filter:drop-shadow(0 0 2px var(--afg,#fff))}50%{filter:drop-shadow(0 0 7px var(--afg,#fff))}}
+@keyframes affl{0%,100%{filter:drop-shadow(0 0 3px #ff7a1a) brightness(1)}40%{filter:drop-shadow(0 0 8px #ff3d00) brightness(1.2)}70%{filter:drop-shadow(0 0 4px #ffb300) brightness(.95)}}
+.av.af{position:relative;overflow:visible}
+.av.af::before{content:"";position:absolute;inset:calc(-1*max(2px,9%));padding:max(2px,9%);border-radius:inherit;pointer-events:none;z-index:2;background:var(--afb,#f5c542);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.av.af::after{content:"";position:absolute;pointer-events:none;z-index:3;background-repeat:no-repeat;background-size:contain;background-position:center;display:none}
+.af-gold{--afb:linear-gradient(135deg,#fff3b0,#f5c542 35%,#b8860b 65%,#ffe27a);--afg:#f5c542}
+.av.af-gold::before{filter:drop-shadow(0 0 3px #f5c54288)}
+.af-neon{--afb:linear-gradient(135deg,#22d3ee,#3b82f6 60%,#22d3ee);--afg:#22d3ee}.av.af-neon::before{animation:afglow 1.8s ease-in-out infinite}
+.af-flame{--afb:linear-gradient(0deg,#ffd000,#ff7a1a 45%,#e11d1d)}.av.af-flame::before{animation:affl 1.3s ease-in-out infinite}
+.af-ice{--afb:linear-gradient(135deg,#ffffff,#a5e8ff 40%,#4aa8e8 75%,#e8fbff);--afg:#8be0ff}.av.af-ice::before{animation:afglow 2.6s ease-in-out infinite}
+.af-sakura{--afb:linear-gradient(135deg,#ffd1e3,#ff7eb3 50%,#f43f8e);--afg:#ff7eb3}.av.af-sakura::before{animation:afglow 2.4s ease-in-out infinite}
+.av.af-sakura::after{display:block;width:36%;height:36%;right:-14%;bottom:-14%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-8-5.2-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 5.8-8 11-8 11z' fill='%23f43f8e' stroke='%23fff' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.af-aurora{--afb:conic-gradient(from var(--afa),#22d3ee,#a855f7,#ec4899,#22d3ee)}.av.af-aurora::before{animation:afspin 3.5s linear infinite}
+.af-rainbow{--afb:conic-gradient(from var(--afa),#ff3b3b,#ffb300,#ffee00,#38d96b,#2f9bff,#9b5cff,#ff3b3b)}.av.af-rainbow::before{animation:afspin 4s linear infinite}
+.af-royal{--afb:linear-gradient(135deg,#7c3aed,#4c1d95 45%,#f5c542 55%,#ffe27a);--afg:#f5c542}
+.av.af-royal::before{filter:drop-shadow(0 0 3px #7c3aed99)}
+.av.af-royal::after{display:block;width:58%;height:38%;left:21%;top:-30%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 20'%3E%3Cpath d='M2 18L4 5l7 7 5-10 5 10 7-7 2 13z' fill='%23f5c542' stroke='%23b8860b' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='3' r='2' fill='%23ec4899'/%3E%3C/svg%3E")}
+.stx-pv.af{height:84px}
+:root:root #sheet#sheet #sh#sh .stx-big .av{margin:4px 0}
 /* ===== Store ===== */
 .stx{padding:10px 0 110px}
 .stx-c{width:18px;height:18px;vertical-align:-3px;margin-right:5px;display:inline-block}.stx-hd .stx-c{width:24px;height:24px;vertical-align:-4px}
@@ -3538,7 +3560,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const col=(n,l=38)=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h} 55% ${l}%)`};
 let AV={};
 const th=(u,w)=>{u=String(u||'');const m=/^\/uploads\/((?:reels\/)?[A-Za-z0-9_-]+\.(?:jpe?g|png|webp))$/i.exec(u);return m?'/thumb?u='+encodeURIComponent(u)+'&w='+w:u};
-const av=(n,s=40)=>AV[n]?`<span class="av" style="width:${s}px;height:${s}px;background:#cfd8e6 url(${esc(th(AV[n],s>48?160:96))}) center/cover" role="img" aria-label="${esc(n)}"></span>`:`<span class="av" style="width:${s}px;height:${s}px;background:${col(n)};font-size:${s/2.2}px">${esc(n[0]||'?').toUpperCase()}</span>`;
+let AF={};const av=(n,s=40,f)=>{const h=avB(n,s),k=f===undefined?AF[n]:f;return k?h.replace('class="av"',`class="av af af-${esc(k)}"`):h};
+const avB=(n,s=40)=>AV[n]?`<span class="av" style="width:${s}px;height:${s}px;background:#cfd8e6 url(${esc(th(AV[n],s>48?160:96))}) center/cover" role="img" aria-label="${esc(n)}"></span>`:`<span class="av" style="width:${s}px;height:${s}px;background:${col(n)};font-size:${s/2.2}px">${esc(n[0]||'?').toUpperCase()}</span>`;
 const ROLES={},RC={admin:'#f37124',staff:'#68bd45',mentor:'#f5434a',headmentor:'#1fb5b2',merchant:'#9b82d8',vip:'#f6d05f'},RL={admin:'#d9540f',staff:'#3f9a2a',mentor:'#c4141b',headmentor:'#0f7472',merchant:'#5d4596',vip:'#b58a0a'};
 let UCOL={},UFX={};// personal name colours (hex) and name effects (glow) from the colour shop
 const NMH={admin:'#f37124',staff:'#68bd45',mentor:'#f5434a',headmentor:'#1fb5b2',merchant:'#9b82d8',vip:'#f6d05f',user:'#6db3ff'};const nc=n=>{const rk=RC[ROLES[n]]?ROLES[n]:(typeof VIPS!=='undefined'&&VIPS.has(n)?'vip':'user');const c=UCOL[n]||`var(--nm-${rk},${NMH[rk]})`;const fx=UFX[n]||(c==='var(--nm-vip)'?'vipOrbit 2.6s linear infinite':'');return fx?`${c};animation:${fx}`:c};
@@ -5506,31 +5529,36 @@ V.explore=async()=>{const lb=await api('GET','/leaderboard');lb.forEach(u=>ROLES
 /* ---------- store ---------- */
 let STT='colors';const STC='<svg class="stx-c" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f7b731" stroke="#d98e04" stroke-width="1.6"/><circle cx="12" cy="12" r="6.3" fill="none" stroke="#d98e04" stroke-width="1.3"/></svg>';
 V.store=async()=>{
-  const [d,bf]=await Promise.all([api('GET','/colors'),api('GET','/bubbles')]);
+  const [d,bf,fr]=await Promise.all([api('GET','/colors'),api('GET','/bubbles'),api('GET','/frames')]);
   const N=n=>Number(n).toLocaleString(),days=k=>Math.max(0,Math.ceil((d.expires[k]-Date.now())/86400000));
-  const TABS=[['colors','Colors'],['fx','Effects'],['frames','Chat frames'],['badges','Badges'],['gifts','Gifts']];
+  const TABS=[['colors','Colors'],['fx','Effects'],['af','Avatar frames'],['frames','Chat frames'],['badges','Badges'],['gifts','Gifts']];
   const shopCard=c=>{const fx=!!c.shadow,own=d.owned.includes(c.k),on=fx?d.fxActive===c.k:d.active===c.k,left=own?days(c.k):0,renew=own&&left<=d.renewDays;
     const pv=fx?`<b style="color:#fff;animation:${esc(c.shadow)}">${esc(me)}</b>`:`<b style="color:${esc(c.hex)}">${esc(me)}</b>`;
     return `<div class="stx-it"><div class="stx-pv">${pv}</div><div class="stx-nm">${esc(c.n)}</div><div class="stx-pr">${own?`${on?'In use · ':''}${left} day${left===1?'':'s'} left`:STC+N(c.c)}</div>${own?`<div class="stx-two">${renew?`<button class="stx-b" data-buy="${c.k}">Renew</button>`:''}<button class="stx-b ${on?'':'o'}" data-ap="${c.k}" data-on="${on?1:0}" data-fx="${fx?1:0}">${on?'Remove':'Apply'}</button></div>`:`<button class="stx-b o" data-buy="${c.k}">Buy</button>`}</div>`};
+  const afCard=c=>{const own=fr.owned.includes(c.k),on=fr.active===c.k,left=own?Math.max(0,Math.ceil((fr.expires[c.k]-Date.now())/86400000)):0,renew=own&&left<=fr.renewDays;
+    return `<div class="stx-it"><div class="stx-pv af">${av(me,52,c.k)}</div><div class="stx-nm">${esc(c.n)}</div><div class="stx-pr">${own?`${on?'In use · ':''}${left} day${left===1?'':'s'} left`:STC+N(c.c)}</div>${own?`<div class="stx-two">${renew?`<button class="stx-b" data-abuy="${c.k}">Renew</button>`:''}<button class="stx-b ${on?'':'o'}" data-aap="${c.k}" data-on="${on?1:0}">${on?'Remove':'Apply'}</button></div>`:`<button class="stx-b o" data-abuy="${c.k}">Buy</button>`}</div>`};
   const frameCard=(k,n)=>{const on=(bf.mine||'')===k;return `<div class="stx-it"><div class="stx-pv bl">${k?`<span class="bf bf-${k} stx-bub">Hello everyone</span>`:`<span class="stx-bub plain">Hello everyone</span>`}</div><div class="stx-nm">${esc(n)}</div><div class="stx-pr">Free</div><button class="stx-b ${on?'':'o'}" data-bf="${k}" ${on?'disabled':''}>${on?'In use':'Use'}</button></div>`};
   const badgeCard=b=>{const on=d.active==='badge:'+b.k,img=b.k==='vip'?'/badges/vip.png?v=2':`/badges/${b.k==='headmentor'?'hmt':b.k}.png?v=2`;return `<div class="stx-it"><div class="stx-pv"><b style="color:var(--nm-${b.k})">${esc(me)}</b></div><div class="stx-nm"><img class="ri" src="${img}" alt=""> ${esc(b.n)}</div><div class="stx-pr">Name in your badge colour</div><button class="stx-b ${on?'':'o'}" data-bd="${b.k}" data-on="${on?1:0}">${on?'Remove':'Use'}</button></div>`};
   let body='';
   if(STT==='colors')body=`<p class="stx-hint">A colour lasts ${d.days} days and shows on your username. You can renew it ${d.renewDays} days before it ends.</p><div class="stx-g">${Object.values(d.shop).filter(c=>!c.shadow).map(shopCard).join('')}</div>`;
   else if(STT==='fx')body=`<p class="stx-hint">An effect animates the glow around your name for ${d.days} days. It works together with a colour.</p><div class="stx-g">${Object.values(d.shop).filter(c=>c.shadow).map(shopCard).join('')}</div>`;
+  else if(STT==='af')body=`<p class="stx-hint">A ring around your profile picture, shown to everyone. It lasts ${fr.days} days.</p><div class="stx-g">${Object.values(fr.shop).map(afCard).join('')}</div>`;
   else if(STT==='frames')body=`<p class="stx-hint">A frame around your chat lines, visible to everyone in the room.</p><div class="stx-g">${frameCard('','No frame')}${bf.frames.map(k=>frameCard(k,BFN[k]||k)).join('')}</div>`;
   else if(STT==='badges')body=(d.badges||[]).length?`<p class="stx-hint">Use the colour of a badge you hold on your ID.</p><div class="stx-g">${d.badges.map(badgeCard).join('')}</div>`:`<div class="stx-em">You do not hold a badge yet. Badges come with a role, VIP or Verified status.</div>`;
   else body=`<div class="stx-gf"><div class="stx-gi">🎁</div><b>Gift store</b><p>All gifts, prices and what the receiver gets.</p><button class="stx-b o" data-go="gshop">Open Gift store</button></div>`;
   view(`<div class="stx"><div class="stx-hd"><div><small>Your coins</small><b>${STC}${N(d.coins)}</b></div></div>
   <div class="stx-tb" id="stxt">${TABS.map(([k,n])=>`<span role="tab" data-st="${k}" class="${STT===k?'on':''}">${n}</span>`).join('')}</div>${body}</div>`);
   const reload=()=>{const y=$('view').scrollTop;return V.store().then(()=>{$('view').scrollTop=y})};
-  const buySheet=k=>{const c=d.shop[k],fx=!!c.shadow,own=d.owned.includes(k),after=d.coins-c.c,verb=own?'Renew':'Buy';
-    sheetOpen(`<article class="stx-sh"><h3>${verb} ${esc(c.n)}</h3><section class="stx-big"><b style="color:${fx?'#fff':esc(c.hex)};${fx?'animation:'+esc(c.shadow):''}">${esc(me)}</b><span>Hello everyone</span></section>
-    <p class="stx-ln"><span>Price</span><b>${STC}${N(c.c)}</b></p><p class="stx-ln"><span>Your coins</span><b>${STC}${N(d.coins)}</b></p><p class="stx-ln"><span>After ${verb==='Buy'?'buying':'renewing'}</span><b>${after<0?'Not enough':STC+N(after)}</b></p>
-    <button class="stx-b o stx-go" id="stxgo" ${after<0?'disabled':''}>${after<0?'Not enough coins':`${verb} for ${N(c.c)} coins`}</button><small class="stx-fn">Lasts ${d.days} days. Coins are not refunded.</small></article>`);
-    $('stxgo').onclick=async()=>{$('stxgo').disabled=true;try{await api('POST','/colors/buy/'+k);$('sheet').classList.remove('open');toast('✔ '+c.n+(own?' renewed':' bought'));reload()}catch(er){fail(er);$('stxgo').disabled=false}}};
+  const buySheet=(k,isAf)=>{const D=isAf?fr:d,c=D.shop[k],fx=!isAf&&!!c.shadow,own=D.owned.includes(k),after=D.coins-c.c,verb=own?'Renew':'Buy';
+    sheetOpen(`<article class="stx-sh"><h3>${verb} ${esc(c.n)}</h3><section class="stx-big">${isAf?av(me,56,k):`<b style="color:${fx?'#fff':esc(c.hex)};${fx?'animation:'+esc(c.shadow):''}">${esc(me)}</b>`}<span>${isAf?esc(me):'Hello everyone'}</span></section>
+    <p class="stx-ln"><span>Price</span><b>${STC}${N(c.c)}</b></p><p class="stx-ln"><span>Your coins</span><b>${STC}${N(D.coins)}</b></p><p class="stx-ln"><span>After ${verb==='Buy'?'buying':'renewing'}</span><b>${after<0?'Not enough':STC+N(after)}</b></p>
+    <button class="stx-b o stx-go" id="stxgo" ${after<0?'disabled':''}>${after<0?'Not enough coins':`${verb} for ${N(c.c)} coins`}</button><small class="stx-fn">Lasts ${D.days} days. Coins are not refunded.</small></article>`);
+    $('stxgo').onclick=async()=>{$('stxgo').disabled=true;try{await api('POST',(isAf?'/frames/buy/':'/colors/buy/')+k);$('sheet').classList.remove('open');toast('✔ '+c.n+(own?' renewed':' bought'));reload()}catch(er){fail(er);$('stxgo').disabled=false}}};
   $('view').onclick=async e=>{const t=e.target.closest('[data-st]');if(t){STT=t.dataset.st;return reload()}
     const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);
     const b=e.target.closest('[data-buy]');if(b)return buySheet(b.dataset.buy);
+    const ab=e.target.closest('[data-abuy]');if(ab)return buySheet(ab.dataset.abuy,true);
+    const aa=e.target.closest('[data-aap]');if(aa){try{if(aa.dataset.on==='1'){await api('POST','/frames/remove');delete AF[me]}else{await api('POST','/frames/apply/'+aa.dataset.aap);AF[me]=aa.dataset.aap}toast('✔ Saved');reload()}catch(er){fail(er)}return}
     const a=e.target.closest('[data-ap]');if(a){try{if(a.dataset.on==='1')await api('POST',a.dataset.fx==='1'?'/colors/fx/remove':'/colors/remove');else await api('POST','/colors/apply/'+a.dataset.ap);toast('✔ Saved');reload()}catch(er){fail(er)}return}
     const f=e.target.closest('[data-bf]');if(f&&!f.disabled){try{await api('PUT','/bubble',{frame:f.dataset.bf});toast(f.dataset.bf?'Frame set':'Frame removed');bfLoad();reload()}catch(er){fail(er)}return}
     const q=e.target.closest('[data-bd]');if(q){try{if(q.dataset.on==='1')await api('POST','/colors/remove');else await api('POST','/colors/badge/'+q.dataset.bd);toast('✔ Saved');reload()}catch(er){fail(er)}}}};
@@ -6312,6 +6340,8 @@ function bfCls(u){const k=BF.all[u];return k&&localStorage.bfx!=='0'?' bf bf-'+k
 function bfApply(){document.documentElement.classList.toggle('bf-noanim',localStorage.bfa==='0');document.querySelectorAll('#log .b[data-bfu]').forEach(d=>{d.className=d.className.replace(/\s*\bbf(-\w+)?\b/g,'')+bfCls(d.dataset.bfu)})}
 async function bfLoad(){try{BF=await api('GET','/bubbles');bfApply()}catch{}}
 function bfPaint(){const g=$('bfg');if(!g)return;api('GET','/bubbles').then(d=>{BF=d;if(!$('bfg'))return;$('bfg').innerHTML=`<button type="button" class="bfo${d.mine?'':' on'}" data-bf="">None</button>`+d.frames.map(k=>`<button type="button" class="bfo bf bf-${k}${d.mine===k?' on':''}" data-bf="${k}">${BFN[k]||k}</button>`).join('');$('bfg').onclick=async e=>{const b=e.target.closest('[data-bf]');if(!b)return;try{await api('PUT','/bubble',{frame:b.dataset.bf});toast(b.dataset.bf?'Frame set':'Frame removed');bfLoad().then(bfPaint)}catch(er){fail(er)}}}).catch(()=>{})}
+async function afLoad(){try{AF=await api('GET','/frames/all')}catch{}}
+setTimeout(()=>{try{if(me)afLoad()}catch{}},1200);setInterval(()=>{try{if(me&&!document.hidden)afLoad()}catch{}},45000);
 setTimeout(()=>{try{if(me)bfLoad()}catch{}},2500);setInterval(()=>{try{if(me&&!document.hidden)bfLoad()}catch{}},45000);
 (()=>{const st=document.createElement('style');st.id='bfcss';st.textContent=`
 .bfg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}

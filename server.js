@@ -1355,7 +1355,7 @@ app.get('/api/admin/delete-requests', auth, ok((q, r) => {
 function wipeUser(name) {
   const T = [['verify_req', 'user'], ['favs', 'user'], ['blocks', 'a'], ['blocks', 'b'], ['call_log', 'a'], ['call_log', 'b'], ['friends', 'a'], ['friends', 'b'], ['txs', 'user'], ['gift_inv', 'user'], ['footprints', 'owner'], ['footprints', 'visitor'], ['notifs', 'user'],
     ['user_photos', 'user'], ['story_views', 'user'], ['reacts', 'user'], ['comments', 'user'], ['post_shares', 'user'], ['post_hidden', 'user'], ['tags', 'user'], ['mevents', 'user'], ['xp_log', 'user'],
-    ['user_colors', 'user'], ['user_color_active', 'user'], ['user_fx_active', 'user'], ['room_mods', 'user'], ['room_seen', 'user'], ['room_since', 'user'], ['mutes', 'user'], ['bans', 'user'],
+    ['user_colors', 'user'], ['user_color_active', 'user'], ['user_fx_active', 'user'], ['user_frames', 'user'], ['user_frame_active', 'user'], ['room_mods', 'user'], ['room_seen', 'user'], ['room_since', 'user'], ['mutes', 'user'], ['bans', 'user'],
     ['role_requests', 'from_user'], ['role_requests', 'to_user'], ['contest_scores', 'user'], ['gift_xp', 'user'], ['mails', 'to_user'], ['payouts', 'user'], ['role_history', 'user']];
   db.transaction(() => {
     try { for (const x of db.prepare('select id from reels where user=?').all(name)) reelDrop(x.id); } catch {}
@@ -1553,6 +1553,56 @@ app.post('/api/colors/remove', auth, ok((q, r) => {
   db.prepare('delete from user_color_active where user=?').run(q.user);
   bcastColors(q.user, null); r.json({ ok: true });
 }));
+
+/* ---------- Avatar frames: a ring around the profile picture, bought with coins for 30 days, shown to everyone ---------- */
+db.exec('create table if not exists user_frames(user text, frame text, expires int, primary key(user,frame)); create table if not exists user_frame_active(user text primary key, frame text)');
+const AFRAMES = {
+  gold:    { n: 'Golden Ring',  c: 120000 },
+  neon:    { n: 'Neon Blue',    c: 140000 },
+  flame:   { n: 'Flame',        c: 160000 },
+  ice:     { n: 'Frost',        c: 150000 },
+  sakura:  { n: 'Sakura',       c: 170000 },
+  aurora:  { n: 'Aurora',       c: 200000 },
+  rainbow: { n: 'Rainbow',      c: 220000 },
+  royal:   { n: 'Royal Crown',  c: 250000 }
+};
+for (const k of Object.keys(AFRAMES)) AFRAMES[k].k = k;
+const purgeFrames = () => {
+  db.prepare('delete from user_frames where expires<=?').run(Date.now());
+  db.prepare('delete from user_frame_active where not exists (select 1 from user_frames f where f.user=user_frame_active.user and f.frame=user_frame_active.frame)').run();
+};
+let afCache = { t: 0, m: {} };
+app.get('/api/frames', auth, ok((q, r) => {
+  purgeFrames();
+  const rows = db.prepare('select frame, expires from user_frames where user=?').all(q.user);
+  r.json({ shop: AFRAMES, owned: rows.map(x => x.frame), expires: Object.fromEntries(rows.map(x => [x.frame, x.expires])), active: db.prepare('select frame from user_frame_active where user=?').get(q.user)?.frame || null, coins: coins(q.user), days: COL_DAYS, renewDays: COL_RENEW_DAYS });
+}));
+app.get('/api/frames/all', auth, ok((q, r) => {
+  if (Date.now() - afCache.t > 15000) { purgeFrames(); const m = {}; for (const x of db.prepare('select user, frame from user_frame_active').all()) if (AFRAMES[x.frame]) m[x.user] = x.frame; afCache = { t: Date.now(), m }; }
+  r.json(afCache.m);
+}));
+app.post('/api/frames/buy/:k', auth, ok((q, r) => {
+  purgeFrames();
+  const c = AFRAMES[q.params.k]; if (!c) return bad(r, 'Frame not found', 404);
+  const now = Date.now(), row = db.prepare('select expires from user_frames where user=? and frame=?').get(q.user, c.k);
+  if (row && row.expires - now > COL_RENEW_DAYS * DAY_MS) return bad(r, `You can renew this frame ${COL_RENEW_DAYS} days before it ends.`, 409);
+  const paid = db.transaction(() => {
+    if (!db.prepare('update users set coins=coins-? where name=? and coins>=?').run(c.c, q.user, c.c).changes) throw new Error('funds');
+    if (row) db.prepare('update user_frames set expires=max(expires,?)+? where user=? and frame=?').run(now, COL_DAYS * DAY_MS, q.user, c.k);
+    else db.prepare('insert into user_frames(user,frame,expires) values(?,?,?)').run(q.user, c.k, now + COL_DAYS * DAY_MS);
+    addTx(q.user, 'shop', `${row ? 'Renewed' : 'Bought'} ${c.n} avatar frame for ${COL_DAYS} days`, -c.c);
+  });
+  try { paid(); } catch (e) { if (e.message === 'funds') return bad(r, 'Not enough coins for this frame.'); throw e; }
+  r.json({ ok: true, coins: coins(q.user) });
+}));
+app.post('/api/frames/apply/:k', auth, ok((q, r) => {
+  purgeFrames();
+  const c = AFRAMES[q.params.k]; if (!c) return bad(r, 'Frame not found', 404);
+  if (!db.prepare('select 1 from user_frames where user=? and frame=?').get(q.user, c.k)) return bad(r, 'Buy this frame first.', 403);
+  db.prepare('insert into user_frame_active(user,frame) values(?,?) on conflict(user) do update set frame=excluded.frame').run(q.user, c.k);
+  afCache.t = 0; r.json({ ok: true });
+}));
+app.post('/api/frames/remove', auth, ok((q, r) => { db.prepare('delete from user_frame_active where user=?').run(q.user); afCache.t = 0; r.json({ ok: true }); }));
 
 // ---------- Staff: custom gifts ----------
 const staffOnly = (q, r) => isStaffQ(q) || (bad(r, 'Only staff can manage gifts', 403), false);
