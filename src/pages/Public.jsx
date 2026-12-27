@@ -1,3 +1,4 @@
+import { AirSearch } from "../AirSearch.jsx";
 import { Captcha, captchaOk, resetCaptcha } from "../Captcha.jsx";
 import React from "react";
 import { SCENES } from "../scenery.js";
@@ -8,7 +9,6 @@ import {
   LuFileSearch, LuTicket, LuPlaneTakeoff, LuShieldCheck, LuScale, LuNetwork, LuHeadset, LuSearchCheck, LuQuote, LuBriefcase, LuLanguages
 } from "react-icons/lu";
 import { FaWhatsapp } from "react-icons/fa6";
-import { LuPlaneLanding, LuArrowLeftRight, LuCalendarDays, LuArmchair } from "react-icons/lu";
 import { LuAward, LuUsersRound, LuGlobe, LuChevronLeft, LuChevronRight, LuFileText, LuEye, LuDownload, LuX, LuReceipt, LuWallet } from "react-icons/lu";
 import {
   store, touch, me, user, job, live, money, num, bdtMin, bdtMax, isHourly, HOURS_PER_MONTH, fdate, filteredJobs,
@@ -24,43 +24,24 @@ const ui = store.ui;
 const setF = patch => { ui.F = { ...ui.F, ...patch }; touch(); };
 
 /* ---------------- Home ---------------- */
-// airports workers fly to most; any other airport can be typed as "City (CODE)"
-const AIRPORTS = [["Dhaka", "DAC"], ["Chattogram", "CGP"], ["Sylhet", "ZYL"], ["Riyadh", "RUH"], ["Jeddah", "JED"], ["Dammam", "DMM"], ["Madinah", "MED"], ["Dubai", "DXB"], ["Abu Dhabi", "AUH"], ["Sharjah", "SHJ"],
-  ["Doha", "DOH"], ["Kuwait", "KWI"], ["Muscat", "MCT"], ["Bahrain", "BAH"], ["Kuala Lumpur", "KUL"], ["Singapore", "SIN"], ["Male", "MLE"], ["Nadi", "NAN"], ["Bucharest", "OTP"], ["Belgrade", "BEG"], ["Tokyo", "NRT"], ["Seoul", "ICN"]].map(([c, k]) => `${c} (${k})`);
-const isoDay = (n = 0) => { const d = new Date(Date.now() + n * 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
-/* the home page's flight search: the search itself runs in the Air tickets section, after sign-in */
+/* the home page's flight search: the same search as www.alhaqqint.com (any airport, fares in taka first) in its own window;
+   "Ask for this fare" opens the Air tickets section with the search filled in (after sign-in) */
+const HOT = [["RUH", "Riyadh"], ["JED", "Jeddah"], ["DXB", "Dubai"], ["DOH", "Doha"], ["KWI", "Kuwait"], ["KUL", "Kuala Lumpur"], ["SIN", "Singapore"], ["NAN", "Fiji"]];
 function HeroFlight() {
-  const [q, setQ] = React.useState({ round: false, from: "Dhaka (DAC)", to: "", date: "", returnDate: "", adults: 1, cabin: "economy" });
-  const set = p => setQ(x => ({ ...x, ...p }));
-  const submit = e => {
-    e.preventDefault();
-    if (!/\([A-Z]{3}\)\s*$/.test(q.from.trim()) && !/^[A-Za-z]{3}$/.test(q.from.trim())) return toast("Choose where you fly from, e.g. Dhaka (DAC).");
-    if (!/\([A-Z]{3}\)\s*$/.test(q.to.trim()) && !/^[A-Za-z]{3}$/.test(q.to.trim())) return toast("Choose where to fly, e.g. Riyadh (RUH).");
-    if (!q.date) return toast("Choose the travel date.");
-    if (q.round && !q.returnDate) return toast("Choose the return date.");
-    const fix = v => /^[A-Za-z]{3}$/.test(v.trim()) ? `(${v.trim().toUpperCase()})` : v.trim();
-    ui.flQ = { ...q, from: fix(q.from), to: fix(q.to), returnDate: q.round ? q.returnDate : "", children: 0, infants: 0 };
-    if (me()) { if (flightTab()) go("dashboard"); else toast("Flight search is for job seekers and agents."); }
-    else { toast("Sign in to see live fares — your search opens right after."); openModal("auth", { mode: "login" }); }
+  const [open, setOpen] = React.useState(false), [want, setWant] = React.useState(null);
+  const fly = c => { setWant(c ? `${c}:${Date.now()}` : null); setOpen(true); };
+  const onAsk = (text, x) => {
+    setOpen(false);
+    ui.flQ = { from: `${x.from.city} (${x.from.code})`, to: `${x.to.city} (${x.to.code})`, date: x.out, returnDate: x.round ? x.back : "", round: x.round, adults: x.adults, children: x.children, infants: x.infants, cabin: ["", "economy", "premium", "business", "first"][x.cabin] || "economy" };
+    if (me()) { if (flightTab()) go("dashboard"); else toast("Flight requests are for job seekers and agents. Please call or WhatsApp the office."); }
+    else { toast("Sign in to send this request — your search opens right after."); openModal("auth", { mode: "login" }); }
   };
-  return <form className="hf" role="search" aria-label="Search flights" onSubmit={submit} noValidate>
-    <div className="hf-top">
-      <span className="hf-tag"><LuPlane /> Air tickets</span>
-      <div className="hf-trip" role="radiogroup" aria-label="Trip type">{[[false, "One way"], [true, "Round trip"]].map(([v, l]) =>
-        <button key={l} type="button" role="radio" aria-checked={q.round === v} className={q.round === v ? "on" : ""} onClick={() => set({ round: v })}>{l}</button>)}</div>
-    </div>
-    <datalist id="hf-airports">{AIRPORTS.map(a => <option key={a} value={a} />)}</datalist>
-    <div className={`hf-row${q.round ? " rt" : ""}`}>
-      <label className="hf-f hf-from"><span><LuPlaneTakeoff /> From</span><input type="text" list="hf-airports" value={q.from} onChange={e => set({ from: e.target.value })} placeholder="City or airport" autoComplete="off" /></label>
-      <button type="button" className="hf-swap" aria-label="Swap From and To" onClick={() => set({ from: q.to, to: q.from })}><LuArrowLeftRight /></button>
-      <label className="hf-f hf-to"><span><LuPlaneLanding /> To</span><input type="text" list="hf-airports" value={q.to} onChange={e => set({ to: e.target.value })} placeholder="City or airport" autoComplete="off" /></label>
-      <label className="hf-f hf-date"><span><LuCalendarDays /> Travel date</span><input type="date" min={isoDay()} value={q.date} onChange={e => set({ date: e.target.value })} /></label>
-      {q.round && <label className="hf-f"><span><LuCalendarDays /> Return</span><input type="date" min={q.date || isoDay()} value={q.returnDate} onChange={e => set({ returnDate: e.target.value })} /></label>}
-      <label className="hf-f"><span><LuUsers /> Adults</span><select value={q.adults} onChange={e => set({ adults: +e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
-      <label className="hf-f"><span><LuArmchair /> Class</span><select value={q.cabin} onChange={e => set({ cabin: e.target.value })}><option value="economy">Economy</option><option value="premium">Premium economy</option><option value="business">Business</option><option value="first">First</option></select></label>
-      <button className="btn pri hf-go" type="submit"><LuSearch /> Search flights</button>
-    </div>
-  </form>;
+  return <div className="hf afl-launch">
+    <div className="hf-top"><span className="hf-tag"><LuPlane /> Air tickets</span><span className="afl-launch-sub">Any airport in the world · fares in taka</span></div>
+    <button type="button" className="btn pri afl-launch-go" onClick={() => fly()}><LuSearch /> Search flights</button>
+    <ul className="afl-hot">{HOT.map(([c, n]) => <li key={c}><button type="button" onClick={() => fly(c)}>Dhaka to {n}</button></li>)}</ul>
+    <AirSearch open={open} want={want?.split(":")[0]} onClose={() => setOpen(false)} onAsk={onAsk} />
+  </div>;
 }
 
 export function Home() {

@@ -33,8 +33,15 @@ function front(res) {
 const ask = v => mailer.sendMail({ from: { name: "AL-HAQQ INTERNATIONAL Website", address: FROM }, to: TO, subject: `Admin panel sign-in code: ${v}`,
   text: `Your sign-in code for admin.alhaqqint.com is ${v}\n\nIt works for 15 minutes, only in the browser that asked for it. If you did not ask for it, ignore this email and do not share the code.\n` });
 
+// the flight search and exchange rates are also used by the home page of www.mamandmam.bd (same owner); nothing else is open to other sites
+const SHARE = /^https:\/\/(www\.)?mamandmam\.bd$/, SHARED = new Set(["/api/flights", "/api/rates"]);
 http.createServer((req, res) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",").pop().trim(), url = req.url.split("?")[0];
+  const origin = String(req.headers.origin || "");
+  if (SHARED.has(url) && SHARE.test(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin); res.setHeader("Vary", "Origin");
+    if (req.method === "OPTIONS") { res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400" }); return res.end(); }
+  }
   if (req.method === "GET" || req.method === "HEAD") try {
     if (url === "/" || url === "/index.html") return front(res);
     if (url.startsWith("/media/")) { const f = media(url); if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
