@@ -3,6 +3,7 @@
 //   2. Travelpayouts (Aviasales data): lowest fares other people found in the last days; free, used when 1 is off or used up
 // The keys are typed in the admin panel and kept only on the server.
 import crypto from "node:crypto"; import { read, write } from "./store.mjs";
+const NOT_SOLD = new Set(["TLV", "HFA", "ETM"]); // the airports of Israel are not in the search
 const E = process.env, SERP = E.SERP_URL || "https://serpapi.com", TP = E.TP_URL || "https://api.travelpayouts.com", FX = E.FX_URL || "https://open.er-api.com/v6/latest/USD";
 let keys = read("keys.json", {});
 const get = async (url, headers) => { const r = await fetch(url, { headers, signal: AbortSignal.timeout(45000) }); return { ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) }; };
@@ -44,7 +45,7 @@ const day = (n = 0) => new Date(Date.now() + 6 * HOUR + n * 864e5).toISOString()
 export function query(d) {
   const q = { from: String(d.from || "").toUpperCase(), to: String(d.to || "").toUpperCase(), out: String(d.out || ""), back: d.back ? String(d.back) : "", adults: int(d.adults, 1, 9), children: int(d.children, 0, 8), infants: int(d.infants, 0, 4), cabin: int(d.cabin, 1, 4) || 1 };
   const okDay = x => DATE.test(x) && !isNaN(Date.parse(x)) && x >= day(-1) && x <= day(360);
-  if (!/^[A-Z]{3}$/.test(q.from) || !/^[A-Z]{3}$/.test(q.to) || q.from === q.to || !okDay(q.out) || (q.back && (!okDay(q.back) || q.back < q.out)) || q.adults + q.children + q.infants > 9 || q.infants > q.adults) return null;
+  if (!/^[A-Z]{3}$/.test(q.from) || !/^[A-Z]{3}$/.test(q.to) || NOT_SOLD.has(q.from) || NOT_SOLD.has(q.to) || q.from === q.to || !okDay(q.out) || (q.back && (!okDay(q.back) || q.back < q.out)) || q.adults + q.children + q.infants > 9 || q.infants > q.adults) return null;
   return q;
 }
 

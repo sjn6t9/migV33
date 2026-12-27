@@ -1,4 +1,4 @@
-// public/airports.json from the open OurAirports list (public domain): every airport with scheduled flights.
+// public/airports.json from the open OurAirports list (public domain): every airport with scheduled flights, apart from those in Israel, which the agency does not sell.
 // Usage: node scripts/airports.mjs airports.csv countries.csv   -> { c: {BD: "Bangladesh"}, a: [[code, city, name, country, extra search words]] }, busiest first
 import fs from "node:fs";
 function csv(f) { const s = fs.readFileSync(f, "utf8"), rows = []; let r = [], v = "", q = false;
@@ -8,7 +8,7 @@ const CITY = { KUL: "Kuala Lumpur", SZB: "Kuala Lumpur", NRT: "Tokyo", HND: "Tok
 const MORE = { JED: "makkah mecca umrah hajj", MED: "medina umrah hajj", CGP: "chittagong", DAC: "dacca", CCU: "calcutta", BOM: "bombay", MAA: "madras", SGN: "saigon", DEL: "new delhi", AUH: "uae emirates", DXB: "uae emirates", SHJ: "uae emirates", LHR: "uk england", LGW: "uk england", MAN: "uk england", JFK: "usa america", MLE: "male maldives" };
 const HUB = "DAC DXB AUH JED RUH MED DOH KWI MCT BAH KUL SIN BKK LHR JFK CGP ZYL HND NRT ICN HKG CAN PEK PVG DEL CCU BOM MAA KTM CMB MLE IST CDG FRA AMS FCO MAD BCN MUC ZRH VIE LGW MAN YYZ YVR LAX SFO ORD IAD ATL DFW SYD MEL PER AKL JNB NBO CAI GRU MEX CGK DPS MNL SGN HAN DMM SHJ KHI ISB LHE LIS ARN CPH OSL HEL WAW ATH KIX TPE".split(" ");
 const T = { large_airport: 0, medium_airport: 1 }, C = Object.fromEntries(csv(process.argv[3]).map(r => [r.code, r.name])), used = {};
-const a = csv(process.argv[2]).filter(r => /^[A-Z]{3}$/.test(r.iata_code) && r.scheduled_service === "yes" && r.type !== "closed").sort((x, y) => (HUB.indexOf(x.iata_code) + 1 || 999) - (HUB.indexOf(y.iata_code) + 1 || 999) || (T[x.type] ?? 2) - (T[y.type] ?? 2) || x.iata_code.localeCompare(y.iata_code))
+const a = csv(process.argv[2]).filter(r => /^[A-Z]{3}$/.test(r.iata_code) && r.scheduled_service === "yes" && r.iso_country !== "IL" && r.type !== "closed").sort((x, y) => (HUB.indexOf(x.iata_code) + 1 || 999) - (HUB.indexOf(y.iata_code) + 1 || 999) || (T[x.type] ?? 2) - (T[y.type] ?? 2) || x.iata_code.localeCompare(y.iata_code))
   .map(r => { used[r.iso_country] = C[r.iso_country]; const name = r.name.replace(/\s*(International)?\s*Airport$/i, m => /Inter/.test(m) ? " International" : "").trim();
     return [r.iata_code, CITY[r.iata_code] || r.municipality.replace(/\s*[(,/].*$/, "") || name, name, r.iso_country, ...(MORE[r.iata_code] ? [MORE[r.iata_code]] : [])]; });
 fs.writeFileSync("public/airports.json", JSON.stringify({ c: used, a })); console.log(a.length, "airports in", Object.keys(used).length, "countries");
