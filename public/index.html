@@ -3258,7 +3258,15 @@ html[data-acc][data-acc][data-acc][data-acc][data-acc] body #srow #rbt{backgroun
 </style>
 </head>
 <body>
-<script>try{var d=document.documentElement,st=window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone,tw=(document.referrer||'').indexOf('android-app://')==0,w=new URLSearchParams(location.search).get('w');if(!(localStorage.tk||sessionStorage.tk)&&!w&&!st&&!tw&&location.hash!=='#login'){d.classList.add('lnd0');if(!sessionStorage.lnd)d.classList.add('lnd')}}catch(e){}window.splHide=function(){var s=document.getElementById('spl');if(!s||s._h)return;s._h=1;s.classList.add('out');setTimeout(function(){s.remove()},450)};setTimeout(splHide,9000)</script>
+<script>(function(){try{var d=document.documentElement,L=location,hn=L.hostname.toLowerCase(),hm=hn.match(/^(www\.|app\.)?(migv33\.com)$/),st=window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone,tw=(document.referrer||'').indexOf('android-app://')==0,w=new URLSearchParams(L.search).get('w'),pt=L.port?':'+L.port:'';
+/* two sites: migv33.com = welcome + log in, app.migv33.com = the app. The installed Android/PWA app keeps working on one site. */
+window.SPLIT=!!(hm&&!st&&!tw&&!w);window.ISAPP=!!(hm&&hm[1]==='app.');if(SPLIT){window.ROOTU=L.protocol+'//'+hm[2]+pt;window.APPU=L.protocol+'//app.'+hm[2]+pt}
+var tk=localStorage.tk||sessionStorage.tk,hh=/^#h=/.test(L.hash)?new URLSearchParams(L.hash.slice(1)):null,rest=L.pathname+L.search;
+window.HOLD=0;
+if(SPLIT&&ISAPP&&hh&&hh.get('h')){window.HOLD=1;d.classList.add('hold');fetch('/api/handoff/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:hh.get('h')})}).then(function(r){return r.json().then(function(j){if(!r.ok||!j.token)throw 0;var k=hh.get('k')==='1',s=k?localStorage:sessionStorage,o=k?sessionStorage:localStorage;try{o.removeItem('tk');o.removeItem('off')}catch(e){}s.tk=j.token;s.off=hh.get('o')==='1'?'1':'';L.replace(rest)})}).catch(function(){L.replace(ROOTU+'/')})}
+else if(SPLIT&&ISAPP&&!tk){window.HOLD=1;d.classList.add('hold');L.replace(ROOTU+rest)}
+else if(SPLIT&&!ISAPP&&tk){window.HOLD=1;d.classList.add('hold');var kp=!!localStorage.tk,of=(localStorage.off||sessionStorage.off)?1:0;fetch('/api/handoff',{method:'POST',headers:{Authorization:'Bearer '+tk}}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(r.status===401){try{localStorage.removeItem('tk');sessionStorage.removeItem('tk')}catch(e){}L.reload();return}if(!r.ok||!j.code)throw 0;try{localStorage.removeItem('tk');sessionStorage.removeItem('tk');localStorage.removeItem('off');sessionStorage.removeItem('off')}catch(e){}L.replace(APPU+rest+'#h='+j.code+'&k='+(kp?1:0)+'&o='+of)})}).catch(function(){window.HOLD=0;d.classList.remove('hold');if(window.__boot)window.__boot()})}
+if(!HOLD&&!tk&&!w&&!st&&!tw&&L.hash!=='#login'){d.classList.add('lnd0');if(!sessionStorage.lnd)d.classList.add('lnd')}}catch(e){}window.splHide=function(){var s=document.getElementById('spl');if(!s||s._h)return;s._h=1;s.classList.add('out');setTimeout(function(){s.remove()},450)};setTimeout(splHide,9000)})()</script>
 <div id="spl" aria-hidden="true"><div class="lg" role="img" aria-label="MigV33"></div><div class="d"><i></i><i></i><i></i></div><small>Chat. Play. Make friends.</small></div>
 <div id="lnd">
 <div class="nav"><div class="w"><div class="lg" role="img" aria-label="MigV33"></div><div class="r"><button class="nl" data-l="login" type="button">Log in</button><button class="nb" data-l="signup" type="button">Sign up</button></div></div></div>
@@ -3477,7 +3485,7 @@ input,textarea,select{border-radius:var(--r2)}
 #offb{position:fixed;left:0;right:0;top:0;z-index:9600;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;text-align:center;background:#d93a3a;color:#fff;font-size:13px;font-weight:600;transform:translateY(-110%);transition:transform .3s}#offb.on{transform:none}
 /* ===== Landing page, splash, skeleton, first-time guide ===== */
 #lnd,#spl,#obv{display:none}
-html.lnd #lnd{display:block}html.lnd #auth{display:none!important}html.lnd body{overflow:hidden}
+html.hold #auth,html.hold #lnd{display:none!important}html.hold #spl{display:flex}html.lnd #lnd{display:block}html.lnd #auth{display:none!important}html.lnd body{overflow:hidden}
 html:not(.lnd0) #abk{display:none}
 #abk{position:absolute;left:14px;top:calc(12px + env(safe-area-inset-top));z-index:5;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:99px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;width:auto;animation:none!important}
 #lnd{position:fixed;inset:0;z-index:9000;overflow-y:auto;overflow-x:hidden;background:#f3f6fb;color:#1c2a3f;-webkit-overflow-scrolling:touch;font-family:Inter,system-ui,sans-serif;scroll-behavior:smooth}
@@ -3791,7 +3799,8 @@ const view=h=>{try{window.splHide&&splHide()}catch{}const t=window.VIEW_TARGET||
 function show(w){['lf','s1','s2','fp'].forEach(k=>$(k).style.display=k===w?'grid':'none');$('tl').style.display=w==='lf'?'none':'';$('ts').style.display=w==='lf'?'':'none';$('auth').querySelector('h1').textContent=w==='lf'?'Join the Fun!':w==='s1'?'Create Account':w==='fp'?'Reset Password':'Verify Email';$('err').textContent=''}
 $('tl').onclick=()=>show('lf');$('ts').onclick=()=>show('s1');$('ce').onclick=()=>show('s1');
 const post=async(u,b)=>{try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});let d;try{d=await r.json()}catch{d={error:'Server error ('+r.status+'). Please try again in a moment.'}}return[r,d]}catch{return[{ok:false},{error:'Cannot reach the server. Check your internet and try again.'}]}};
-function done(d){const keep=$('auto').checked,s=keep?localStorage:sessionStorage,o=keep?sessionStorage:localStorage;try{delete o.tk;delete o.off}catch{}s.tk=d.token;s.off=$('off').checked?'1':'';try{if(keep)localStorage.ru=$('lu').value.trim();else delete localStorage.ru}catch{}connect()}
+async function goApp(token,keep,off){document.documentElement.classList.add('hold');try{const r=await fetch('/api/handoff',{method:'POST',headers:{Authorization:'Bearer '+token}}),j=await r.json();if(!r.ok||!j.code)throw new Error(j.error||'x');location.href=APPU+'/#h='+j.code+'&k='+(keep?1:0)+'&o='+(off?1:0)}catch(e){document.documentElement.classList.remove('hold');$('err').textContent='Could not open the app. Check your connection and try again.'}}
+function done(d){if(window.SPLIT&&!window.ISAPP){try{if($('auto').checked)localStorage.ru=$('lu').value.trim();else delete localStorage.ru}catch{}return goApp(d.token,$('auto').checked,$('off').checked)}const keep=$('auto').checked,s=keep?localStorage:sessionStorage,o=keep?sessionStorage:localStorage;try{delete o.tk;delete o.off}catch{}s.tk=d.token;s.off=$('off').checked?'1':'';try{if(keep)localStorage.ru=$('lu').value.trim();else delete localStorage.ru}catch{}connect()}
 try{if(localStorage.ru)$('lu').value=localStorage.ru}catch{}
 $('fgt').onclick=()=>{show('fp');$('fpb').style.display='none';$('fpgo').textContent='Send code';$('fpi').disabled=false;$('fpi').value=$('lu').value;$('fpm').textContent='Enter your username or email and we will send a 6-digit code.';$('fpgo').dataset.s='';$('fpc').value='';$('fpc')._pv='';$('fpp').value='';$('fpp2').value='';otpPaint($('fpc'),$('fpo'))};
 $('fp').onsubmit=async e=>{e.preventDefault();const b=$('fpgo');$('err').textContent='';
@@ -6650,7 +6659,7 @@ const curK=()=>{const d=document.documentElement.dataset;return d.look==='glass'
 $('tn').onclick=()=>{const k=curK();setSkin(k==='clear'||k==='glass'?'night':'day');paintTn();if(cur==='settings')V.settings()};
 paintTn();
 {let ct;$('coins').onclick=()=>{const c=$('coins');c.classList.add('show');clearTimeout(ct);ct=setTimeout(()=>c.classList.remove('show'),3000)}}
-if(tok())connect();
+window.__boot=()=>{if(tok())connect()};if(!window.HOLD)window.__boot();
 
 /* auto-hide bars on scroll (phones/tablets): down = hide, up = show */
 (()=>{const v=$('view');let last=0,lock=0;

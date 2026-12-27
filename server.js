@@ -95,6 +95,9 @@ app.get('/api/version', (q, r) => {
     if (k !== VK) { VK = k; VH = crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex').slice(0, 12); } } catch {}
   r.set('Cache-Control', 'no-store'); r.json({ v: VH, boot: BOOT });
 });
+
+// the app site is not for search engines (the welcome page on migv33.com is)
+app.use((q, r, next) => { if (/^app\./i.test(String(q.headers['x-forwarded-host'] || q.headers.host || ''))) r.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
 // Speed: gzip the bigger API answers (lists, feeds). Small answers are sent as they are.
 app.use('/api', (q, r, next) => {
   if (!/\bgzip\b/.test(String(q.headers['accept-encoding'] || ''))) return next();
@@ -505,6 +508,28 @@ function actBoard(per) {
 const selfProfile = n => { const p = profile(n); if (p && isInv(n)) p.presence = 'invisible'; return p; };
 const profile = n => { const u = db.prepare('select name,full_name,gender,country,bio,status_text,presence,xp,coins,role,joined,cover,avatar,avatar_art,avatar_mode from users where name=?').get(n); if (!u) return u; const { avatar, avatar_art, avatar_mode, ...rest } = u; return { ...rest, presence: livePres(u.name, u.presence), level: level(u.xp), hasPhoto: !!avatar, hasArt: !!avatar_art, avatarMode: avatar_mode === 'avatar' && avatar_art ? 'avatar' : 'photo' }; };
 const ok = fn => (q, r) => { const f = e => { console.error(e); if (!r.headersSent) bad(r, 'Server error', 500); }; try { const x = fn(q, r); if (x && x.catch) x.catch(f); } catch (e) { f(e); } };
+/* ---------- Two sites: migv33.com (welcome + log in) and app.migv33.com (the app) ----------
+   Log in happens on migv33.com. To open the app, the browser gets a one-time code (valid 60 seconds, usable once)
+   and trades it on app.migv33.com for a login token. The token itself never travels in a link. */
+const HANDOFF = new Map(), HO_HITS = new Map();
+const hoClean = () => { const n = Date.now(); for (const [k, v] of HANDOFF) if (v.exp < n) HANDOFF.delete(k); for (const [k, v] of HO_HITS) if (v.t < n) HO_HITS.delete(k); };
+setInterval(hoClean, 30000).unref?.();
+const hoLimit = (q, max) => { const k = cip(q), n = Date.now(), v = HO_HITS.get(k); if (!v || v.t < n) { HO_HITS.set(k, { t: n + 60000, c: 1 }); return false; } return ++v.c > max; };
+app.post('/api/handoff', auth, ok((q, r) => {
+  if (hoLimit(q, 20)) return bad(r, 'Too many tries. Wait a minute.', 429);
+  const u = db.prepare('select id,name from users where name=?').get(q.user); if (!u) return bad(r, 'Please log in again', 401);
+  const code = crypto.randomBytes(24).toString('base64url');
+  HANDOFF.set(code, { id: u.id, name: u.name, exp: Date.now() + 60000 });
+  r.set('Cache-Control', 'no-store'); r.json({ code });
+}));
+app.post('/api/handoff/redeem', ok((q, r) => {
+  if (hoLimit(q, 40)) return bad(r, 'Too many tries. Wait a minute.', 429);
+  const code = String(q.body?.code || ''), h = HANDOFF.get(code);
+  HANDOFF.delete(code);
+  if (!h || h.exp < Date.now()) return bad(r, 'This sign-in link has expired. Please log in again.', 401);
+  const u = db.prepare('select banned from users where id=?').get(h.id); if (!u || u.banned) return bad(r, 'Please log in again', 401);
+  r.set('Cache-Control', 'no-store'); r.json({ token: sign(h.id, h.name) });
+}));
 app.get('/api/notif-prefs', auth, ok((q, r) => { const m = notifMuted(q.user); r.json(Object.fromEntries(NGRP.map(g => [g, !m.includes(g)]))); }));
 app.put('/api/notif-prefs', auth, ok((q, r) => {
   const b = q.body || {}, m = notifMuted(q.user).filter(g => NGRP.includes(g));
@@ -3789,7 +3814,7 @@ app.get('/api/fb/start', auth, ok((q, r) => {
   r.json({ url: `https://www.facebook.com/${FB_V}/dialog/oauth?client_id=${encodeURIComponent(FB_ID)}&redirect_uri=${encodeURIComponent(fbRedirect(q))}&state=${encodeURIComponent(state)}&scope=public_profile,user_friends` });
 }));
 app.get('/api/fb/callback', async (q, r) => {
-  const done = s => r.redirect('/?fb=' + s);
+  const hostN = String(q.headers['x-forwarded-host'] || q.get('host') || '').toLowerCase(), done = s => r.redirect((/^(www\.)?migv33\.com$/.test(hostN) ? 'https://app.migv33.com' : '') + '/?fb=' + s);
   try {
     if (!(FB_ID && FB_SECRET) || !q.query.code) return done('no');
     const user = jwt.verify(String(q.query.state || ''), SECRET).fb; if (!user) return done('no');
