@@ -3474,6 +3474,7 @@ input,textarea,select{border-radius:var(--r2)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 <style id="mscss">
+#offb{position:fixed;left:0;right:0;top:0;z-index:9600;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;text-align:center;background:#d93a3a;color:#fff;font-size:13px;font-weight:600;transform:translateY(-110%);transition:transform .3s}#offb.on{transform:none}
 /* ===== Landing page, splash, skeleton, first-time guide ===== */
 #lnd,#spl,#obv{display:none}
 html.lnd #lnd{display:block}html.lnd #auth{display:none!important}html.lnd body{overflow:hidden}
@@ -3775,7 +3776,7 @@ const lvBanner=(L,rw)=>{document.querySelectorAll('.lvb').forEach(x=>x.remove())
  document.body.append(d);requestAnimationFrame(()=>d.classList.add('in'));const out=()=>{d.classList.remove('in');d.classList.add('out');setTimeout(()=>d.remove(),400)};d.onclick=out;setTimeout(out,4800)};
 const logout=()=>{if(window._lo)return;window._lo=1;try{tx({t:'logout',endpoint:localStorage.pushe||''});delete localStorage.pushe;api('PUT','/me',{presence:'offline'}).catch(()=>{})}catch(e){}setTimeout(logout2,350)};
 const logout2=()=>{const t=localStorage.theme,n=localStorage.navoff,s=localStorage.skin,fz=localStorage.fs;localStorage.clear();sessionStorage.clear();try{if(t)localStorage.theme=t;if(n)localStorage.navoff=n;if(s)localStorage.skin=s;if(fz)localStorage.fs=fz}catch(e){}location.reload()};
-const apiRaw=async(m,u,b)=>{const r=await fetch('/api'+u,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:b?JSON.stringify(b):undefined});
+const apiRaw=async(m,u,b)=>{const _f=()=>fetch('/api'+u,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:b?JSON.stringify(b):undefined});let r;try{r=await _f()}catch(e){if(m==='GET'&&navigator.onLine!==false){await new Promise(z=>setTimeout(z,700));try{r=await _f()}catch{}}if(!r)throw new Error(navigator.onLine===false?'No internet connection. Check your Wi-Fi or mobile data.':'Cannot reach the server. Please try again.')}
   const d=await r.json().catch(()=>({}));if(r.status===401&&tok())logout();if(!r.ok)throw new Error(d.error||(r.status===404?'Server is old: '+u+' not found. Upload the new server.js and restart the service.':'Server error '+r.status+' on '+u));return d};
 /* Instant page opening: every successful GET is remembered. While a page is opening (SWR=1) a remembered answer is returned at once and refreshed in the background; if the fresh answer differs the page is painted again quietly. Any write (POST/PUT/DELETE) clears the memory. */
 const APIC=new Map();let SWR=0,SWRP=[],SWRCH=0;
@@ -4132,6 +4133,12 @@ function obShow(){const o=$('obv');if(!o||EMB)return;let i=0;const draw=()=>{con
   draw();o.classList.add('on')}
 function obMaybe(){try{if(localStorage.ob||EMB)return;if(lv(ST.xp||0)>2){localStorage.ob='1';return}obShow()}catch{}}
 
+
+/* ---- reliability: offline banner, lazy images ---- */
+(()=>{let bar=null,t=0;const show=on=>{if(on){if(!bar){bar=document.createElement('div');bar.id='offb';bar.setAttribute('role','status');bar.textContent='You are offline. Waiting for the connection\u2026';document.body.appendChild(bar)}requestAnimationFrame(()=>bar&&bar.classList.add('on'))}else if(bar){bar.classList.remove('on');const b=bar;bar=null;setTimeout(()=>b.remove(),300)}};
+  addEventListener('offline',()=>{clearTimeout(t);show(true)});addEventListener('online',()=>{show(false);try{toast('Back online')}catch{}});if(navigator.onLine===false)show(true);
+  const fix=n=>{if(n.nodeType!==1)return;const l=n.tagName==='IMG'?[n]:n.querySelectorAll('img:not([loading])');l.forEach(i=>{if(!i.hasAttribute('loading')){i.loading='lazy';i.decoding='async'}})};
+  new MutationObserver(ms=>{for(const m of ms)m.addedNodes.forEach(fix)}).observe(document.body,{childList:true,subtree:true})})();
 /* ---------- OTP boxes ---------- */
 let otpPrev='';
 function otpPaint(inp,wrap){inp=inp&&inp.nodeType?inp:$('sc');wrap=wrap&&wrap.nodeType?wrap:$('otp');const v=inp.value.replace(/\D/g,'').slice(0,6),ds=wrap.querySelectorAll('.od'),foc=document.activeElement===inp,prev=inp._pv||'';inp.value=v;

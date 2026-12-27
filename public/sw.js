@@ -1,6 +1,23 @@
-/* Service worker: call notifications (also when Migv33 is closed, via Web Push). No caching. */
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+/* Service worker: call notifications (also when Migv33 is closed, via Web Push), a friendly offline page,
+   and a small cache for static pictures and fonts so repeat visits are faster. Pages, scripts and API answers are never cached here. */
+const CV = 'migv33-static-v1';
+const OFFLINE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title><body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;font-family:system-ui,sans-serif;color:#fff;background:linear-gradient(160deg,#2f86e0,#1d56b8)"><h1 style="margin:0;font-size:26px">You are offline</h1><p style="margin:0;opacity:.9;max-width:300px;line-height:1.5">Check your Wi-Fi or mobile data. MigV33 will work again as soon as you are back online.</p><button onclick="location.reload()" style="border:0;border-radius:99px;padding:13px 28px;font-size:16px;font-weight:700;background:#f7931e;color:#fff">Try again</button></body>';
+const STATIC = /^\/(fonts|icons|avatar|tb|badges)\/|^\/Logo\.PNG$/i;
+self.addEventListener('install', e => e.waitUntil(caches.open(CV).then(c => c.put('/__offline', new Response(OFFLINE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))).catch(() => {}).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CV).map(k => caches.delete(k)))).catch(() => {}).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const q = e.request;
+  if (q.method !== 'GET') return;
+  let u; try { u = new URL(q.url); } catch { return; }
+  if (u.origin !== location.origin) return;
+  if (q.mode === 'navigate') { e.respondWith(fetch(q).catch(() => caches.match('/__offline').then(r => r || new Response('Offline', { status: 503 })))); return; }
+  if (STATIC.test(u.pathname)) {
+    e.respondWith(caches.open(CV).then(c => c.match(q).then(hit => {
+      const net = fetch(q).then(r => { if (r && r.ok) c.put(q, r.clone()).catch(() => {}); return r; }).catch(() => hit);
+      return hit || net;
+    })));
+  }
+});
 
 const mainWin = l => l.find(x => !x.url.includes('?w=') && !x.url.includes('&w='));
 

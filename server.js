@@ -47,6 +47,7 @@ const STAFF_EMAIL = (process.env.STAFF_EMAIL || '').toLowerCase();
 const SECRET = process.env.JWT_SECRET || 'change-me-now';
 const PORT = process.env.PORT || 3000;
 const db = new Database('migv33.db');
+try { db.pragma('journal_mode = WAL'); db.pragma('synchronous = NORMAL'); db.pragma('busy_timeout = 5000'); db.pragma('temp_store = MEMORY'); db.pragma('cache_size = -20000'); } catch (e) { console.error('[pragma]', e.message); }  // faster writes and reads, safe with a crash
 db.exec(`create table if not exists users(id integer primary key, name text unique, pass text, coins int default 0, full_name text, email text unique, gender text, bio text default '', status_text text default '', presence text default 'online', xp int default 0, role text default 'user', verified int default 0, spins int default 0, last_spin text default '');
 create table if not exists msgs(id integer primary key, room text, user text, text text, kind text default 'msg', ts int)`);
 
@@ -94,6 +95,18 @@ app.get('/api/version', (q, r) => {
     if (k !== VK) { VK = k; VH = crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex').slice(0, 12); } } catch {}
   r.set('Cache-Control', 'no-store'); r.json({ v: VH, boot: BOOT });
 });
+// Speed: gzip the bigger API answers (lists, feeds). Small answers are sent as they are.
+app.use('/api', (q, r, next) => {
+  if (!/\bgzip\b/.test(String(q.headers['accept-encoding'] || ''))) return next();
+  const orig = r.json.bind(r);
+  r.json = obj => {
+    let s; try { s = JSON.stringify(obj); } catch { return orig(obj); }
+    if (typeof s !== 'string' || s.length < 1400 || r.headersSent) return orig(obj);
+    zlib.gzip(s, { level: 5 }, (e, b) => { if (e || r.headersSent) return orig(obj); r.set({ 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding', 'Content-Type': 'application/json; charset=utf-8' }); r.end(b); });
+    return r;
+  };
+  next();
+});
 // Speed: gzip/brotli for text assets (cached per file version) + browser caching for images
 const ZC = new Map();
 app.use((q, r, next) => {
@@ -108,7 +121,7 @@ app.use((q, r, next) => {
   let st; try { st = fs.statSync(f); if (!st.isFile()) return next(); } catch { return next(); }
   const k = f + (br ? ':br' : ':gz'), hit = ZC.get(k);
   let buf = hit && hit.m === st.mtimeMs ? hit.b : null;
-  if (!buf) { const raw = fs.readFileSync(f); buf = br ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }) : zlib.gzipSync(raw, { level: 6 }); ZC.set(k, { m: st.mtimeMs, b: buf }); }
+  if (!buf) { const raw = fs.readFileSync(f); buf = br ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) : zlib.gzipSync(raw, { level: 6 }); ZC.set(k, { m: st.mtimeMs, b: buf }); }
   const etag = `W/"${st.mtimeMs.toString(36)}-${st.size.toString(36)}${br ? 'b' : 'g'}"`;
   r.set({ 'Content-Encoding': br ? 'br' : 'gzip', Vary: 'Accept-Encoding', ETag: etag, 'Cache-Control': /\.html$/i.test(p) ? 'no-cache' : 'public, max-age=3600', 'Content-Type': (r.type(path.extname(p)), r.get('Content-Type')) });
   if (q.headers['if-none-match'] === etag) return r.status(304).end();
@@ -4471,6 +4484,8 @@ function closeWs(ws) {
   else setTimeout(() => { if (hasSock(ws.user)) { try { leaveRoom(ws, true); } catch {} return; } doLeave(); }, ROOM_GRACE);
   online();
 }
+// Faster lookups for the busiest pages (rooms, friends, profiles, wallet). Safe to run on every start.
+for (const sql of ['create index if not exists msgs_room on msgs(room,id)', 'create index if not exists friends_b on friends(b)', 'create index if not exists footprints_o on footprints(owner,ts)', 'create index if not exists posts_user on posts(user,id)', 'create index if not exists txs_user on txs(user,id)', 'create index if not exists comments_post on comments(post)']) { try { db.exec(sql); } catch (e) { console.error('[index]', e.message); } }
 process.on('uncaughtException', e => console.error('[uncaught]', e));
 process.on('unhandledRejection', e => console.error('[unhandled]', e));
 
