@@ -22124,7 +22124,7 @@ function Air({ no }) {
 		className: "mk",
 		"aria-hidden": "true",
 		children: c && bad !== c ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
-			src: `/air/${c}.svg`,
+			src: `/air/${c}.svg?2`,
 			alt: "",
 			loading: "lazy",
 			decoding: "async",

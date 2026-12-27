@@ -44,7 +44,7 @@ function People({ q, put }) {
 }
 
 /* an airline's mark, found by the two letters of its flight number; its code is shown when there is no mark for it */
-export function Air({ no }) { const c = /^([A-Z\d]{2}) ?\d/.exec(no || "")?.[1], [bad, setBad] = useState(""); return <span className="mk" aria-hidden="true">{c && bad !== c ? <img src={`/air/${c}.svg`} alt="" loading="lazy" decoding="async" onError={() => setBad(c)} /> : c}</span>; }
+export function Air({ no }) { const c = /^([A-Z\d]{2}) ?\d/.exec(no || "")?.[1], [bad, setBad] = useState(""); return <span className="mk" aria-hidden="true">{c && bad !== c ? <img src={`/air/${c}.svg?2`} alt="" loading="lazy" decoding="async" onError={() => setBad(c)} /> : c}</span>; }
 export const Lines = ({ legs }) => <ul className="lines">{legs.filter((l, i) => legs.findIndex(k => k.airline === l.airline) === i).map(l => <li key={l.airline}><Air no={l.no} /><b>{l.airline}</b></li>)}</ul>;
 export const Legs = ({ f }) => <ol className="legs">{f.legs.map((l, k) => <li key={k}><b>{time(l.dep)} {l.fromName} ({l.from})</b><span>{l.airline} {l.no}, {hm(l.min)}{l.plane ? `, ${l.plane}` : ""}</span><b>{time(l.arr)} {l.toName} ({l.to})</b>{f.stops[k] && <em>{hm(f.stops[k].min)} between flights in {f.stops[k].name}{f.stops[k].night ? ", overnight" : ""}</em>}</li>)}</ol>;
 function Fare({ f, m, book, chat, tag }) {
