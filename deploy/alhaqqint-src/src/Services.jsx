@@ -55,7 +55,7 @@ export default function Services({ place, plan }) {
       <div className="svc-art"><AnimatePresence mode="wait" initial={false}><m.div key={i} className="svc-in" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: .22 }}><Art place={place} /></m.div></AnimatePresence></div>
       <ul className="svc-list">{LIST.map((s, k) => <li key={s.t} className={k === i ? "on" : ""}>
         <h3><button type="button" aria-expanded={k === i} aria-controls={"svc" + k} onClick={() => setI(k)}>{s.t}<span className="plus" aria-hidden="true" /></button></h3>
-        <div className="fold" id={"svc" + k} inert={k !== i}><div><p>{s.d}</p><button type="button" className="link" onClick={() => plan(s.ask)}>Ask about {s.t.toLowerCase()}</button></div></div>
+        <div className="fold" id={"svc" + k} inert={k !== i}><div><p>{s.d}</p><button type="button" className="link" onClick={() => plan(s.ask)}>Ask about {s.t === "Umrah" ? s.t : s.t.toLowerCase()}</button></div></div>
       </li>)}</ul>
     </div></div></section>;
 }
