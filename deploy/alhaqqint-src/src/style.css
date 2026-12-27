@@ -1,12 +1,13 @@
 @import "@fontsource/marcellus/latin-400.css";
 @import "@fontsource-variable/albert-sans/wght.css";
-:root { --lapis: #14265c; --deep: #0d1a42; --royal: #1f3c96; --mist: #e9eef9; --line: #cbd5ee; --soft: #50608c; --gold: #f0c063; --brass: #a87211; --pale: #f3dfae; --disp: "Marcellus", "Palatino Linotype", serif; --ease: cubic-bezier(.2, .8, .2, 1); }
+@import "@fontsource/noto-sans-bengali/bengali-400.css"; @import "@fontsource/noto-sans-bengali/bengali-600.css"; /* only its Bangla letters; downloaded when Bangla shows */
+:root { --lapis: #14265c; --deep: #0d1a42; --royal: #1f3c96; --mist: #e9eef9; --line: #cbd5ee; --soft: #50608c; --gold: #f0c063; --brass: #a87211; --pale: #f3dfae; --disp: "Marcellus", "Noto Sans Bengali", "Palatino Linotype", serif; --ease: cubic-bezier(.2, .8, .2, 1); }
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
 /* The size of everything follows the window: 16px at a 1440 wide window, larger on big screens (but the first screen must still fit the height), a little smaller
    on small laptops. The fixed 25% part keeps the browser's own zoom (Ctrl + and -) working, which a pure vw size would cancel. */
 html { font-size: clamp(93.75%, 82.5% + .72vw, 109%); } @media (min-width: 861px) { html { font-size: clamp(92%, min(25% + .833vw, 62.5% + 1.01vh), 180%); } }
 html { scroll-behavior: smooth; scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; }
-body { font: 400 17px/1.6 "Albert Sans Variable", system-ui, sans-serif; color: var(--deep); background: #fff; -webkit-font-smoothing: antialiased; }
+body { font: 400 17px/1.6 "Albert Sans Variable", "Noto Sans Bengali", system-ui, sans-serif; color: var(--deep); background: #fff; -webkit-font-smoothing: antialiased; }
 h1, h2, .disp { font-family: var(--disp); font-weight: 400; }
 h2 { font-size: clamp(2.1rem, 4.6vw, 3.6rem); line-height: 1.1; letter-spacing: -.015em; text-wrap: balance; max-width: 15em; }
 a { color: inherit; } ul, ol { list-style: none; padding: 0; } svg { display: block; max-width: 100%; }
@@ -24,7 +25,7 @@ button, input, textarea { font: inherit; color: inherit; } button { cursor: poin
 .head { position: fixed; inset: 0 0 auto; z-index: 20; color: #fff; transition: background .25s; } .head.solid { background: var(--lapis); }
 .bar { display: flex; align-items: center; gap: 32px; height: 76px; }
 .logo { display: flex; align-items: center; gap: 12px; font: 400 19px/1 var(--disp); letter-spacing: .02em; text-decoration: none; margin-right: auto; white-space: nowrap; } .logo b { font-weight: 400; color: var(--gold); } .mark { width: 60px; height: 39px; color: #fff; flex: none; overflow: visible; }
-.nm { display: grid; gap: 6px; } .nm small { font: 500 14.500px/1 "Albert Sans Variable", sans-serif; letter-spacing: .01em; color: #d5def7; } @media (min-width: 1290px) { .head .nm { display: flex; align-items: center; } .head .nm small { font-size: 15.500px; border-left: 1.5px solid var(--gold); margin-left: 8px; padding: 4px 0 4px 14px; } }
+.nm { display: grid; gap: 6px; } .nm small { font: 500 14.500px/1 "Albert Sans Variable", "Noto Sans Bengali", sans-serif; letter-spacing: .01em; color: #d5def7; } @media (min-width: 1290px) { .head .nm { display: flex; align-items: center; } .head .nm small { font-size: 15.500px; border-left: 1.5px solid var(--gold); margin-left: 8px; padding: 4px 0 4px 14px; } }
 @media (prefers-reduced-motion: no-preference) { .head .lg-r { animation: fly-in .9s .25s cubic-bezier(.5, 0, .3, 1) both; } .head .lg-s { transform-origin: 1044px 214px; animation: land .5s .95s var(--ease) both; } } @keyframes fly-in { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% 0 -20% 0); } } @keyframes land { from { transform: scale(0) rotate(-90deg); } }
 .head nav { display: flex; gap: 30px; } .head nav a { text-decoration: none; font-weight: 500; padding: 8px 0; box-shadow: 0 0 0 var(--gold); transition: box-shadow .2s; } .head nav a:hover { box-shadow: 0 2px 0 var(--gold); }
 .notice { background: var(--gold); color: var(--deep); text-align: center; font-weight: 600; font-size: 16px; line-height: 1.4; padding: 8px 20px; }
@@ -139,3 +140,9 @@ footer { background: var(--deep); color: #b7c5ee; padding: 48px 0; font-size: 16
 .part { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; } .part h4 { font-size: 1.05rem; font-weight: 650; } .part form { margin-top: 14px; } .part > .link { margin-top: 14px; } .acct .acts { margin: 0; display: flex; flex-wrap: wrap; gap: 10px; } .btn.red { background: #a3261b; color: #fff; } .btn.red:hover { background: #7f1c13; } .acct .heed { margin: 0 0 18px; } .part .heed { margin: 16px 0 0; } .part .heed .acts { margin-top: 12px; }
 .trips { display: grid; gap: 10px; } .trips > li { background: #fff; border-radius: 6px; padding: 6px 20px; } .trip-h { display: flex; width: 100%; min-height: 60px; align-items: center; justify-content: space-between; gap: 14px; } .trip-h small { display: block; color: var(--soft); font-size: 15px; } .trip-h em { font-style: normal; font-weight: 600; font-size: 16px; color: var(--royal); text-align: right; } .trip-h .done, .trip-h .paid { color: #17653f; } .trip-h .off { color: #a3261b; } .acct .pnr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 0 0 12px; } .pnr b { font-size: 1.25rem; letter-spacing: .06em; } .trip-b { border-top: 1px solid var(--line); padding: 14px 0; display: grid; gap: 12px; font-size: 16px; } .pre { white-space: pre-wrap; } .nil .btn { margin-top: 18px; } .bk .hint { margin-top: 14px !important; } .hint .link { display: inline; margin: 0; }
 @media (max-width: 860px) { .acct { width: 100vw; } .acct .win-b { padding: 20px 20px 32px; } }
+
+/* English / Bangla button in the header; Bangla text needs a little more line height and no Latin letter-spacing */
+.lng { display: flex; align-items: center; min-height: 44px; padding: 0 12px; margin-right: 10px; color: #fff; font-weight: 600; border-radius: 6px; white-space: nowrap; } .lng:hover { color: var(--gold); }
+.lng:lang(bn) { font-family: "Noto Sans Bengali", sans-serif; }
+html:lang(bn) body { line-height: 1.7; } html:lang(bn) h1, html:lang(bn) h2 { letter-spacing: 0; line-height: 1.35; }
+@media (max-width: 860px) { .bar > .lng { display: none; } } .lng-m { align-self: start; font-weight: 600; color: var(--gold); padding: 6px 14px; margin-bottom: 6px; border: 1.5px solid var(--gold); border-radius: 6px; } .head nav.open { overflow-y: auto; } .lng-m:lang(bn) { font-family: "Noto Sans Bengali", sans-serif; }

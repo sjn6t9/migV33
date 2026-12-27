@@ -25,3 +25,10 @@ dialog { margin: auto; border: 0; border-radius: 6px; padding: 28px; max-width: 
 .bkg em { color: var(--soft); } .bkg .paid em { color: #17653f; } .bl { display: grid; gap: 6px; margin: 10px 0 14px; } .inq .bl li { background: none; margin: 0; } .more .sp { margin-top: 20px; } @media (min-width: 861px) { .inq.bkg .row { grid-template-columns: 1.2fr 1.4fr 110px 170px; } }
 .px p { margin-top: 4px; } .px .links { margin: 4px 0; } .px + .px { border-top: 1px solid var(--line) !important; padding-top: 12px; } .px .warn { padding: 8px 14px; } .tkt { margin: 20px 0; padding: 20px 22px 14px; background: #f3f6fd; border-radius: 6px; } .tkt.ok { background: #e6f3ec; } .pnr { font-size: 1.5rem; letter-spacing: .08em; margin-right: 12px; } .up { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 18px; } .up .file { width: auto; margin: 0; background: #fff; color: var(--royal); box-shadow: inset 0 0 0 1.5px var(--royal); } .tkt .go { margin: 20px 16px 0 0; } .tkt .bad { margin-top: 8px; font-weight: 600; }
 .usr small { overflow-wrap: anywhere; } .usr .links { flex: none; margin: 0; align-items: center; } section > .card { margin-top: 30px; } .card .go { margin-top: 18px; } @media (max-width: 560px) { .usr li { display: block; } }
+
+/* English / Bangla button; staff sign-in */
+.lang { color: #d5def7; font-weight: 600; min-height: 40px; } .lang:hover { color: #fff; } .login .brand .lang { margin-left: auto; color: #fff; }
+.login label.tx { margin-top: 14px; } .login label.tx input { font-size: 1.05rem; letter-spacing: 0; }
+.login .other { margin-top: 18px; border-top: 1px solid #e3e8f4; padding-top: 12px; } .who { padding: 0 22px 12px; color: #d5def7; font-size: 15px; }
+.bnl { font-size: 13px; font-weight: 600; background: #fff3d6; color: #6b4a00; padding: 1px 8px; border-radius: 10px; margin-left: 4px; }
+@media (max-width: 860px) { .who { display: none; } }

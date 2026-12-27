@@ -16,6 +16,26 @@ const codes = new Map(), asked = new Map();
 function tooMany(ip) { const t = Date.now(); for (const [k, v] of asked) { const r = v.filter(x => t - x < 36e5); r.length ? asked.set(k, r) : asked.delete(k); } const mine = asked.get(ip) || []; if (mine.length >= 5 || [...asked.values()].flat().length >= 30) return true; asked.set(ip, [...mine, t]); return false; }
 const cookie = (v, age) => ({ "Set-Cookie": `__Host-s=${v}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict` });
 function who(req) { const c = /(?:^|;\s*)__Host-s=([\w-]{43})(?:;|$)/.exec(req.headers.cookie || ""); if (!c) return null; const h = hash(c[1]), s = sessions.find(x => x.h === h && Date.now() - x.at < 30 * DAY); if (s && Date.now() - s.seen > 36e5) { s.seen = Date.now(); write("sessions.json", sessions); } return s || null; }
+/* MAM's admin and staff (the IDs of admin.mamandmam.bd) sign in with their own password and a code to their own email. The MAM program
+   checks both; it answers only this service (deploy/alhaqqint-staff.sh sets MAM_STAFF_URL and STAFF_KEY). */
+const STAFF_URL = process.env.MAM_STAFF_URL || "", STAFF_KEY = process.env.STAFF_KEY || "";
+async function mam(op, body) {
+  if (!STAFF_URL || !STAFF_KEY) return { why: "nostaff" };
+  try {
+    const r = await fetch(STAFF_URL + "/api/internal/staff", { method: "POST", headers: { "Content-Type": "application/json", "X-Staff-Key": STAFF_KEY }, body: JSON.stringify({ op, ...body }), signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ({})); if (r.ok && j.ok) return j;
+    const e = String(j.error || ""); return { why: /password is wrong/i.test(e) ? "pass" : /not active/i.test(e) ? "inactive" : /expired|Sign in again/i.test(e) ? "expired" : /not correct/i.test(e) ? "code" : /Too many/i.test(e) ? "limit" : /Wait a minute/i.test(e) ? "wait" : /emailed/i.test(e) ? "mail" : "down" };
+  } catch { return { why: "down" }; }
+}
+const open = (req, who) => { const s = crypto.randomBytes(32).toString("base64url"), t = Date.now(); sessions = [{ h: hash(s), at: t, seen: t, ua: text(req.headers["user-agent"], 160), ...who }, ...sessions.filter(x => t - x.at < 30 * DAY)].slice(0, 60); write("sessions.json", sessions); return [200, { ok: true }, cookie(s, 30 * 86400)]; };
+// a staff sign-in ends when that ID is suspended or deleted on admin.mamandmam.bd (checked every 10 minutes; kept if MAM cannot be reached)
+async function still(me) {
+  if (!me.uid || Date.now() - (me.chk || 0) < 6e5) return true;
+  const r = await mam("alive", { id: me.uid }); if (r.why) return true;
+  me.chk = Date.now(); if (r.name) me.name = text(r.name, 80);
+  if (!r.active) { sessions = sessions.filter(s => s !== me); write("sessions.json", sessions); return false; }
+  write("sessions.json", sessions); return true;
+}
 export const isAdmin = req => req.headers.host === HOST;
 export const roomFor = req => isAdmin(req) && ["/api/admin/photo", "/api/admin/ticket"].includes(req.url) && who(req) ? 3.8e6 : isAdmin(req) && who(req) ? 2e5 : 16384; // largest body
 export const doc = (req, id) => isAdmin(req) && who(req) ? openDoc(id) : null;
@@ -30,7 +50,7 @@ function photo(d) {
 function tidy() { const used = JSON.stringify(site); for (const f of fs.readdirSync(MEDIA)) try { const p = path.join(MEDIA, f); if (!used.includes(f) && Date.now() - fs.statSync(p).mtimeMs > DAY) fs.rmSync(p); } catch { /* next time */ } }
 export function media(url) { const f = /^\/media\/([a-f0-9]{32}\.(webp|jpg))$/.exec(url); try { return f && { type: f[2] === "webp" ? "image/webp" : "image/jpeg", body: fs.readFileSync(path.join(MEDIA, f[1])) }; } catch { return null; } }
 
-const all = async me => ({ ok: true, site, defaults: DEFAULTS, fares, inbox, bookings, users: forPanel(), ways, ...await status(), devices: sessions.filter(s => Date.now() - s.at < 30 * DAY).map(s => ({ id: s.h.slice(0, 12), at: s.at, seen: s.seen, ua: s.ua, me: s === me })) });
+const all = async me => ({ ok: true, me: { name: me.name || "", email: me.email || "", staff: !!me.uid }, site, defaults: DEFAULTS, fares, inbox, bookings, users: forPanel(), ways, ...await status(), devices: sessions.filter(s => Date.now() - s.at < 30 * DAY).map(s => ({ id: s.h.slice(0, 12), at: s.at, seen: s.seen, ua: s.ua, name: s.name || "", me: s === me })) });
 // -> [code, body, extra headers]
 export async function admin(req, d, ip, mail, deliver) {
   const no = (c, why) => [c, { ok: false, why }], url = req.url.split("?")[0].slice(11); // after /api/admin/
@@ -42,9 +62,18 @@ export async function admin(req, d, ip, mail, deliver) {
   if (req.method === "POST" && url === "login") {
     const c = codes.get(String(d.id)), v = String(d.code || "").replace(/\D/g, ""); if (!c || Date.now() > c.until || c.tries >= 5) return no(403, "expired");
     c.tries++; if (v.length !== 8 || !crypto.timingSafeEqual(Buffer.from(v), Buffer.from(c.v))) return no(403, "code"); codes.delete(String(d.id));
-    const s = crypto.randomBytes(32).toString("base64url"), t = Date.now(); sessions = [{ h: hash(s), at: t, seen: t, ua: text(req.headers["user-agent"], 160) }, ...sessions.filter(x => t - x.at < 30 * DAY)].slice(0, 30); write("sessions.json", sessions); return [200, { ok: true }, cookie(s, 30 * 86400)];
+    return open(req, {});
   }
-  const me = who(req); if (!me) return no(401, "login");
+  if (req.method === "POST" && url === "staff") { // step 1: email or username and password -> a code to that person's email
+    const r = await mam("login", { email: text(d.email, 200), pass: String(d.pass ?? "").slice(0, 200), ip }); if (r.why) return no(r.why === "limit" ? 429 : 403, r.why);
+    return [200, { ok: true, ticket: r.ticket, email: r.email, ...(r.code ? { code: r.code } : {}) }];
+  }
+  if (req.method === "POST" && url === "staffcode") { // step 2: the code
+    const r = await mam(d.again ? "resend" : "otp", { ticket: text(d.ticket, 80), code: text(d.code, 12), ip }); if (r.why) return no(r.why === "limit" || r.why === "wait" ? 429 : 403, r.why);
+    if (d.again) return [200, { ok: true, email: r.email, ...(r.code ? { code: r.code } : {}) }];
+    const u = r.user || {}; return open(req, { uid: text(u.id, 80), name: text(u.name, 80), email: text(u.email, 200), chk: Date.now() });
+  }
+  const me = who(req); if (!me || !await still(me)) return no(401, "login");
   if (req.method === "GET") return url === "data" ? [200, await all(me)] : no(404, "none");
   if (url === "logout") { sessions = d.all ? [] : sessions.filter(s => s !== me); write("sessions.json", sessions); return [200, { ok: true }, cookie("", 0)]; }
   if (url === "device") { sessions = sessions.filter(s => s === me || s.h.slice(0, 12) !== d.id); write("sessions.json", sessions); return [200, await all(me)]; }

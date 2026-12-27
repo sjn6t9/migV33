@@ -9,6 +9,7 @@
   "dependencies": {
     "@fontsource-variable/albert-sans": "^6.0.0",
     "@fontsource/marcellus": "^6.0.0",
+    "@fontsource/noto-sans-bengali": "^6.0.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

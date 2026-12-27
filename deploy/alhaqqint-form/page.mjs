@@ -19567,6 +19567,43 @@ var DEFAULTS = {
 		}
 	]
 };
+var BN = {
+	address: "৫০, নয়াপল্টন, ডিআইটি এক্সটেনশন রোড, ঢাকা-১০০০",
+	text: {
+		slogan: "প্রতিটি যাত্রায় বিশ্বস্ত",
+		heroTitle: "যেখানেই যান, শুরু ঢাকা থেকে।",
+		heroLead: "এয়ার টিকিট, ভিসা, উমরাহ আর পারিবারিক ভ্রমণ, নয়াপল্টনের এক টিমের হাতে।",
+		flightsTitle: "ফ্লাইট, হোটেল আর ভিসার চাকরি খুঁজুন",
+		flightsLead: "আপনার নিজের মুদ্রায় আনুমানিক দাম। নিশ্চিত করে বুক করি আপনার সঙ্গে কথা বলে।",
+		placesTitle: "শুরু করার মতো পাঁচটি জায়গা",
+		placesLead: "অন্য কোথাও যেতে চান? জানান, সেটাই সাজিয়ে দেব।",
+		servicesTitle: "পুরো যাত্রার জন্য এক অফিস",
+		howTitle: "প্রথম মেসেজ থেকে উড়ে যাওয়া পর্যন্ত",
+		ratesTitle: "মুদ্রার রেট দেখুন",
+		ratesLead: "যেকোনো দেশের টাকার রেট, ভ্রমণের আগে বা দেশে টাকা পাঠানোর আগে।",
+		contactTitle: "আপনার ভ্রমণের কথা বলুন",
+		contactLead: "মূল তথ্যগুলো পাঠান, আমরা কয়েকটা উপায় জানিয়ে উত্তর দেব। কথা বলতে চাইলে ফোন করুন বা অফিসে আসুন।"
+	},
+	places: {
+		DXB: ["দুবাই", "সিটি হোটেল, মরুভূমির সাফারি আর ইয়ট ক্রুজ, এয়ারপোর্টে পৌঁছানো পর্যন্ত সাহায্যসহ।"],
+		MED: ["মদিনা ও মক্কা", "গাইডসহ উমরাহ প্যাকেজ: ভিসা, ফ্লাইট, হোটেল আর দুই শহরের মাঝে যাতায়াত।"],
+		MLE: ["মালদ্বীপ", "পানির উপরের ভিলা আর নিজস্ব দ্বীপ, সি-প্লেন বা স্পিডবোটের ব্যবস্থাসহ।"],
+		CDG: ["প্যারিস", "শেনজেন ভিসায় সাহায্য, ফ্লাইট আর দেখার জায়গার কাছে হেঁটে যাওয়ার দূরত্বে ছোট হোটেল।"],
+		ZRH: ["সুইস আল্পস", "ট্রেনে পাহাড়ি গ্রাম, আবহাওয়া আর আপনার পরিবারের পছন্দমতো গতিতে সাজানো।"]
+	},
+	services: {
+		air: ["এয়ার টিকিট", "আন্তর্জাতিক এয়ারলাইন্সে ইকোনমি, বিজনেস ও ফার্স্ট ক্লাস। রুট আর ভাড়া মিলিয়ে দেখি, টাকা দেওয়ার আগে বদল ও রিফান্ডের নিয়ম বুঝিয়ে বলি।"],
+		visa: ["ভিসা সহায়তা", "কাগজের পরিষ্কার তালিকা, ফর্ম পূরণ, অ্যাপয়েন্টমেন্ট আর দূতাবাসে জমার আগে পুরো ফাইল যাচাই। সিদ্ধান্ত সবসময় দূতাবাসের।"],
+		umrah: ["উমরাহ", "একা, পরিবার বা দলের জন্য গাইডসহ প্যাকেজ; ভিসা, ফ্লাইট, হোটেল আর যাতায়াত একসঙ্গে।"],
+		work: ["কোম্পানি ট্রাভেল", "আপনার টিমের টিকিট, ভিসা আর হোটেলের জন্য একজন যোগাযোগকারী, সব সফর এক তালিকায়।"]
+	},
+	steps: [
+		["ভ্রমণের কথা বলুন", "কোথায়, কবে, কতজন। একটা মেসেজ বা ফোনই যথেষ্ট।"],
+		["উপায়গুলো মিলিয়ে দেখুন", "ফ্লাইট, হোটেল আর পরিষ্কার দাম পাঠাই। যা খুশি বদলাতে পারেন।"],
+		["কাগজ ও ভিসা", "কাগজের তালিকা দিই, অ্যাপয়েন্টমেন্ট নিই, জমার আগে ফাইল যাচাই করি।"],
+		["উড়ে যান", "টিকিট আর ভ্রমণসূচি আপনার হাতে, পরিকল্পনা বদলালে ফোন করার নম্বরও।"]
+	]
+};
 var str = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ").trim().slice(0, n), url = (v) => {
 	const s = str(v, 400);
 	return /^https:\/\/[^\s"'<>\\]+$/.test(s) ? s : "";
@@ -19594,6 +19631,8 @@ function clean(s) {
 		pos: Math.max(0, Math.min(100, Math.round(+p.pos) || 0)),
 		alt: or(p.alt, or(p.title, p.city, 60), 160),
 		text: str(p.text, 260),
+		titleBn: str(p.titleBn, 60) || (BN.places[p.code] && p.title === D.places.find((d) => d.code === p.code)?.title ? BN.places[p.code][0] : ""),
+		textBn: str(p.textBn, 260) || (BN.places[p.code] && str(p.text, 260) === D.places.find((d) => d.code === p.code)?.text ? BN.places[p.code][1] : ""),
 		on: p.on !== false
 	}));
 	return {
@@ -19604,14 +19643,17 @@ function clean(s) {
 			address: or(c.address, D.contact.address, 200),
 			map: url(c.map),
 			hours: str(c.hours, 120),
-			facebook: url(c.facebook)
+			facebook: url(c.facebook),
+			hoursBn: str(c.hoursBn, 120),
+			addressBn: str(c.addressBn, 200) || (or(c.address, D.contact.address, 200) === D.contact.address ? BN.address : "")
 		},
 		notice: {
 			on: n.on === true && !!str(n.text, 200),
 			text: str(n.text, 200),
+			textBn: str(n.textBn, 200),
 			link: url(n.link)
 		},
-		text: Object.fromEntries(Object.entries(D.text).map(([k, d]) => [k, or(t[k], d, k === "slogan" ? 48 : 320)])),
+		text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN.text[k] : "")]]])),
 		places: places.some((p) => p.on) ? places : D.places,
 		services: D.services.map((d) => {
 			const x = (Array.isArray(s.services) ? s.services : []).find((y) => y?.id === d.id) || d;
@@ -19619,6 +19661,8 @@ function clean(s) {
 				id: d.id,
 				t: or(x.t, d.t, 50),
 				d: or(x.d, d.d, 400),
+				tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.services[d.id][0] : ""),
+				dBn: str(x.dBn, 500) || (or(x.d, d.d, 400) === d.d ? BN.services[d.id][1] : ""),
 				on: x.on !== false
 			};
 		}),
@@ -19626,7 +19670,9 @@ function clean(s) {
 			const x = (Array.isArray(s.steps) ? s.steps : [])[i] || d;
 			return {
 				t: or(x.t, d.t, 50),
-				d: or(x.d, d.d, 200)
+				d: or(x.d, d.d, 200),
+				tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.steps[i][0] : ""),
+				dBn: str(x.dBn, 260) || (or(x.d, d.d, 200) === d.d ? BN.steps[i][1] : "")
 			};
 		})
 	};
@@ -19645,6 +19691,21 @@ function km(a, b) {
 }
 var SiteCtx = import_react.createContext(DEFAULTS);
 var useSite = () => import_react.useContext(SiteCtx);
+var lang = {
+	now: "en",
+	set: () => {}
+};
+var L$1 = (en, bn) => lang.now === "bn" ? bn : en, isBn = () => lang.now === "bn";
+var bnOf = (o, k) => lang.now === "bn" && o?.[k + "Bn"] || o?.[k];
+var num = (n, o) => Number(n).toLocaleString(lang.now === "bn" ? "bn-BD" : "en-US", o);
+function setLang(v) {
+	lang.now = v === "bn" ? "bn" : "en";
+	try {
+		localStorage.setItem("ahi_lang", lang.now);
+	} catch {}
+	if (typeof document !== "undefined") document.documentElement.lang = lang.now;
+	lang.set(lang.now);
+}
 // src/Globe.jsx
 var R$1 = Math.PI / 180, vec = (lon, lat) => {
 	const c = Math.cos(lat * R$1);
@@ -19965,7 +20026,7 @@ function Pass({ place }) {
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 			viewBox: "0 0 520 250",
 			role: "img",
-			"aria-label": `Sample boarding pass, Dhaka to ${place.city}, ${CABINS[c][0]}`,
+			"aria-label": L$1(`Sample boarding pass, Dhaka to ${place.city}, ${CABINS[c][0]}`, `নমুনা বোর্ডিং পাস, ঢাকা থেকে ${place.city}, ${CABINS[c][0]}`),
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
 					d: "M18 0H362a14 14 0 0 0 28 0H502a18 18 0 0 1 18 18V232a18 18 0 0 1-18 18H390a14 14 0 0 0-28 0H18a18 18 0 0 1-18-18V18A18 18 0 0 1 18 0Z",
@@ -20037,7 +20098,7 @@ function Pass({ place }) {
 						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
 							x: "26",
 							y: "156",
-							children: "Dhaka"
+							children: L$1("Dhaka", "ঢাকা")
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
 							x: "348",
@@ -20048,17 +20109,17 @@ function Pass({ place }) {
 						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
 							x: "26",
 							y: "196",
-							children: "Passenger"
+							children: L$1("Passenger", "যাত্রী")
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
 							x: "178",
 							y: "196",
-							children: "Seat"
+							children: L$1("Seat", "সিট")
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
 							x: "398",
 							y: "138",
-							children: "Seat"
+							children: L$1("Seat", "সিট")
 						})
 					]
 				}),
@@ -20070,7 +20131,7 @@ function Pass({ place }) {
 						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
 							x: "26",
 							y: "218",
-							children: "Your name"
+							children: L$1("Your name", "আপনার নাম")
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
 							x: "178",
@@ -20108,7 +20169,7 @@ function Pass({ place }) {
 		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 			className: "seg",
 			role: "group",
-			"aria-label": "Cabin",
+			"aria-label": L$1("Cabin", "ক্লাস"),
 			children: CABINS.map((x, i) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
 				"aria-pressed": i === c,
@@ -20121,7 +20182,7 @@ function Pass({ place }) {
 var Visa = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 	viewBox: "0 0 520 320",
 	role: "img",
-	"aria-label": "An open passport with entry stamps",
+	"aria-label": L$1("An open passport with entry stamps", "এন্ট্রি সিল দেওয়া খোলা পাসপোর্ট"),
 	children: [
 		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
 			d: "M30 26H250Q260 26 260 38V300Q260 290 246 290H30Q14 290 14 274V42Q14 26 30 26Z",
@@ -20266,7 +20327,7 @@ var Visa = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 				fill: "#6b7bb0",
 				stroke: "none",
 				textAnchor: "middle",
-				children: "File checked"
+				children: L$1("File checked", "ফাইল যাচাই হয়েছে")
 			})]
 		})
 	]
@@ -20274,7 +20335,7 @@ var Visa = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 var Umrah = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 	viewBox: "0 0 520 340",
 	role: "img",
-	"aria-label": "The Kaaba seen through a mosque arch at dusk",
+	"aria-label": L$1("The Kaaba seen through a mosque arch at dusk", "সন্ধ্যায় মসজিদের খিলানের ভেতর দিয়ে কাবা"),
 	children: [
 		/* @__PURE__ */ import_jsx_runtime.jsxs("defs", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("clipPath", {
 			id: "arch",
@@ -20378,27 +20439,27 @@ var Umrah = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 		})
 	]
 });
-var ROWS = [
+var ROWS = () => [
 	[
-		"Sales team",
+		L$1("Sales team", "সেলস টিম"),
 		0,
 		3,
 		"#c08a1e"
 	],
 	[
-		"Engineers",
+		L$1("Engineers", "ইঞ্জিনিয়ার"),
 		1,
 		5,
 		"#1f3c96"
 	],
 	[
-		"Directors",
+		L$1("Directors", "ডিরেক্টর"),
 		3,
 		2,
 		"#6f86cf"
 	],
 	[
-		"Visitors",
+		L$1("Visitors", "অতিথি"),
 		4,
 		3,
 		"#14265c"
@@ -20407,7 +20468,7 @@ var ROWS = [
 var Work = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 	viewBox: "0 0 520 320",
 	role: "img",
-	"aria-label": "A week of company trips on one calendar",
+	"aria-label": L$1("A week of company trips on one calendar", "এক ক্যালেন্ডারে কোম্পানির এক সপ্তাহের সফর"),
 	children: [
 		/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
 			width: "520",
@@ -20418,7 +20479,7 @@ var Work = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 		/* @__PURE__ */ import_jsx_runtime.jsx("g", {
 			fill: "#50608c",
 			fontSize: "14",
-			children: [
+			children: L$1([
 				"Sun",
 				"Mon",
 				"Tue",
@@ -20426,7 +20487,15 @@ var Work = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 				"Thu",
 				"Fri",
 				"Sat"
-			].map((d, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+			], [
+				"রবি",
+				"সোম",
+				"মঙ্গল",
+				"বুধ",
+				"বৃহঃ",
+				"শুক্র",
+				"শনি"
+			]).map((d, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
 				x: 148 + i * 53,
 				y: "42",
 				textAnchor: "middle",
@@ -20446,7 +20515,7 @@ var Work = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 				7
 			].map((i) => /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: `M${122 + i * 53} 58V296` }, i))
 		}),
-		ROWS.map(([n, s, l, c], i) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+		ROWS().map(([n, s, l, c], i) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("text", {
 			x: "22",
 			y: 98 + i * 58,
 			fontSize: "15",
@@ -20489,7 +20558,7 @@ function Services({ place, plan }) {
 		className: "services",
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "wrap",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: site.text.servicesTitle }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(site.text, "servicesTitle") }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "svc",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 					className: "svc-art",
@@ -20523,7 +20592,7 @@ function Services({ place, plan }) {
 							"aria-expanded": k === i,
 							"aria-controls": "svc" + k,
 							onClick: () => setI(k),
-							children: [s.t, /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							children: [bnOf(s, "t"), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 								className: "plus",
 								"aria-hidden": "true"
 							})]
@@ -20531,11 +20600,11 @@ function Services({ place, plan }) {
 							className: "fold",
 							id: "svc" + k,
 							inert: k !== i,
-							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: s.d }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(s, "d") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								className: "link",
 								onClick: () => plan(s.t),
-								children: ["Ask about ", s.id === "umrah" ? s.t : s.t[0].toLowerCase() + s.t.slice(1)]
+								children: L$1(`Ask about ${s.id === "umrah" ? s.t : s.t[0].toLowerCase() + s.t.slice(1)}`, `${bnOf(s, "t")} নিয়ে জানতে চান`)
 							})] })
 						})]
 					}, s.id))
@@ -21453,9 +21522,15 @@ var age = (dob, on) => {
 };
 var day$1 = (v) => DATE.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 var KIND = {
-	adult: "Adult",
-	child: "Child",
-	infant: "Infant"
+	get adult() {
+		return L$1("Adult", "প্রাপ্তবয়স্ক");
+	},
+	get child() {
+		return L$1("Child", "শিশু");
+	},
+	get infant() {
+		return L$1("Infant", "কোলের শিশু");
+	}
 }, TITLES = {
 	adult: [
 		"Mr",
@@ -21477,7 +21552,7 @@ var halfYear = (d) => {
 };
 var s = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n), doc = (v) => /^[a-f0-9]{32}$/.test(v) ? v : "";
 function checkTrip(d, q, today) {
-	const wrong = {}, list = Array.isArray(d.people) ? d.people : [], end = q.back || q.out, far = abroad(q), latin = "Use English letters, as in the passport.";
+	const wrong = {}, list = Array.isArray(d.people) ? d.people : [], end = q.back || q.out, far = abroad(q), latin = L$1("Use English letters, as in the passport.", "পাসপোর্টের মতো ইংরেজি অক্ষরে লিখুন।");
 	const people = seats(q).map((kind, i) => {
 		const p = list[i] || {}, title = TITLES[kind].includes(p.title) ? p.title : "", bad = (k, t) => {
 			wrong[`${k}${i}`] = t;
@@ -21492,15 +21567,15 @@ function checkTrip(d, q, today) {
 			ffAir: s(p.ffAir, 60),
 			ffNo: s(p.ffNo, 30)
 		};
-		if (!title) bad("title", "Choose one.");
+		if (!title) bad("title", L$1("Choose one.", "একটা বাছুন।"));
 		if (x.given && !NAME.test(x.given)) bad("given", latin);
-		if (!NAME.test(x.last)) bad("last", x.last ? latin : "Enter the surname.");
-		if (!day$1(x.dob) || x.dob > today || x.dob < "1900-01-01") bad("dob", "Enter the date of birth.");
+		if (!NAME.test(x.last)) bad("last", x.last ? latin : L$1("Enter the surname.", "পদবি (Surname) লিখুন।"));
+		if (!day$1(x.dob) || x.dob > today || x.dob < "1900-01-01") bad("dob", L$1("Enter the date of birth.", "জন্মতারিখ দিন।"));
 		else {
 			const a = age(x.dob, q.out);
-			if (kind === "adult" && a < 12) bad("dob", "Under 12 on the day of travel. Search again with this person as a child.");
-			if (kind === "child" && (a < 2 || a > 11)) bad("dob", "A child must be 2 to 11 on the day of travel.");
-			if (kind === "infant" && age(x.dob, end) > 1) bad("dob", "An infant must be under 2 for the whole trip.");
+			if (kind === "adult" && a < 12) bad("dob", L$1("Under 12 on the day of travel. Search again with this person as a child.", "যাত্রার দিন বয়স ১২-র কম। এঁকে শিশু হিসেবে নিয়ে আবার খুঁজুন।"));
+			if (kind === "child" && (a < 2 || a > 11)) bad("dob", L$1("A child must be 2 to 11 on the day of travel.", "যাত্রার দিন শিশুর বয়স ২ থেকে ১১ বছর হতে হবে।"));
+			if (kind === "infant" && age(x.dob, end) > 1) bad("dob", L$1("An infant must be under 2 for the whole trip.", "পুরো যাত্রায় কোলের শিশুর বয়স ২-এর কম থাকতে হবে।"));
 		}
 		if (far) {
 			Object.assign(x, {
@@ -21510,11 +21585,11 @@ function checkTrip(d, q, today) {
 				passDoc: doc(p.passDoc),
 				visaDoc: doc(p.visaDoc)
 			});
-			if (!x.nation) bad("nation", "Choose the nationality.");
-			if (!/^[A-Z0-9]{5,15}$/.test(x.pass)) bad("pass", x.pass ? "Use only the letters and digits of the passport number." : "Enter the passport number.");
-			if (!day$1(x.exp)) bad("exp", "Enter the expiry date.");
-			else if (x.exp <= end) bad("exp", "This passport expires before the trip ends.");
-			if (!x.passDoc) bad("passDoc", "Add a copy of the passport.");
+			if (!x.nation) bad("nation", L$1("Choose the nationality.", "জাতীয়তা বাছুন।"));
+			if (!/^[A-Z0-9]{5,15}$/.test(x.pass)) bad("pass", x.pass ? L$1("Use only the letters and digits of the passport number.", "পাসপোর্ট নম্বরের শুধু অক্ষর আর সংখ্যা দিন।") : L$1("Enter the passport number.", "পাসপোর্ট নম্বর দিন।"));
+			if (!day$1(x.exp)) bad("exp", L$1("Enter the expiry date.", "মেয়াদ শেষের তারিখ দিন।"));
+			else if (x.exp <= end) bad("exp", L$1("This passport expires before the trip ends.", "যাত্রা শেষের আগেই এই পাসপোর্টের মেয়াদ শেষ।"));
+			if (!x.passDoc) bad("passDoc", L$1("Add a copy of the passport.", "পাসপোর্টের কপি দিন।"));
 		}
 		return x;
 	});
@@ -21523,8 +21598,8 @@ function checkTrip(d, q, today) {
 		phone: s(d.phone, 40),
 		note: String(d.note ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ").trim().slice(0, 1e3)
 	};
-	if (!/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(contact.email)) wrong.email = "Enter an email address, such as name@example.com.";
-	if (!/^[+\d][\d ()-]{6,}$/.test(contact.phone)) wrong.phone = "Enter a phone number with digits only.";
+	if (!/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(contact.email)) wrong.email = L$1("Enter an email address, such as name@example.com.", "একটা ইমেইল ঠিকানা দিন, যেমন name@example.com।");
+	if (!/^[+\d][\d ()-]{6,}$/.test(contact.phone)) wrong.phone = L$1("Enter a phone number with digits only.", "শুধু সংখ্যা দিয়ে ফোন নম্বর দিন।");
 	return {
 		people,
 		contact,
@@ -21544,22 +21619,22 @@ var post = async (p, b = {}) => {
 		body: JSON.stringify(b)
 	})).json();
 };
-var WHY = {
-	limit: "Too many codes in the last hour. Try again later.",
-	email: "Enter an email address, such as name@example.com.",
-	name: "Enter your full name.",
-	phone: "Enter a mobile number with digits only.",
-	code: "That code is not right. Check the email and type it again.",
-	expired: "This code no longer works. Send a new one.",
-	used: "Another account already uses this email.",
-	login: "You were logged out. Log in again.",
-	down: "This did not go through. Check your connection and try again."
-}, why = (r) => WHY[r?.why] || WHY.down;
-var BACK = {
-	again: "The sign-in was not finished. Try again.",
-	stopped: "The sign-in was stopped before it finished.",
-	email: "That account did not share a verified email. Use another one, or log in with an email code."
-};
+var WHY = () => ({
+	limit: L$1("Too many codes in the last hour. Try again later.", "গত এক ঘণ্টায় অনেক কোড চাওয়া হয়েছে। পরে আবার চেষ্টা করুন।"),
+	email: L$1("Enter an email address, such as name@example.com.", "একটা ইমেইল ঠিকানা দিন, যেমন name@example.com।"),
+	name: L$1("Enter your full name.", "আপনার পুরো নাম দিন।"),
+	phone: L$1("Enter a mobile number with digits only.", "শুধু সংখ্যা দিয়ে মোবাইল নম্বর দিন।"),
+	code: L$1("That code is not right. Check the email and type it again.", "কোডটা ঠিক নয়। ইমেইল দেখে আবার লিখুন।"),
+	expired: L$1("This code no longer works. Send a new one.", "এই কোড আর কাজ করে না। নতুন কোড নিন।"),
+	used: L$1("Another account already uses this email.", "এই ইমেইল অন্য একটা account-এ আছে।"),
+	login: L$1("You were logged out. Log in again.", "আপনি লগআউট হয়ে গেছেন। আবার লগইন করুন।"),
+	down: L$1("This did not go through. Check your connection and try again.", "কাজটা হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।")
+}), why = (r) => WHY()[r?.why] || WHY().down;
+var BACK = () => ({
+	again: L$1("The sign-in was not finished. Try again.", "লগইন শেষ হয়নি। আবার চেষ্টা করুন।"),
+	stopped: L$1("The sign-in was stopped before it finished.", "লগইন শেষ হওয়ার আগেই থেমে গেছে।"),
+	email: L$1("That account did not share a verified email. Use another one, or log in with an email code.", "ওই account যাচাই করা ইমেইল দেয়নি। অন্যটা ব্যবহার করুন, বা ইমেইল কোড দিয়ে লগইন করুন।")
+});
 var In = ({ label, hint, id, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 	className: "field",
 	children: [/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
@@ -21573,13 +21648,13 @@ var In = ({ label, hint, id, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsxs(
 });
 var Name = (p) => /* @__PURE__ */ import_jsx_runtime.jsx(In, {
 	id: "u-n",
-	label: "Full name",
+	label: L$1("Full name", "পুরো নাম"),
 	maxLength: 100,
 	autoComplete: "name",
 	...p
 }), Phone$1 = (p) => /* @__PURE__ */ import_jsx_runtime.jsx(In, {
 	id: "u-p",
-	label: "Mobile number",
+	label: L$1("Mobile number", "মোবাইল নম্বর"),
 	type: "tel",
 	maxLength: 40,
 	autoComplete: "tel",
@@ -21587,7 +21662,7 @@ var Name = (p) => /* @__PURE__ */ import_jsx_runtime.jsx(In, {
 	...p
 }), Mail = (p) => /* @__PURE__ */ import_jsx_runtime.jsx(In, {
 	id: "u-e",
-	label: "Email",
+	label: L$1("Email", "ইমেইল"),
 	type: "email",
 	maxLength: 150,
 	autoComplete: "email",
@@ -21601,7 +21676,7 @@ function Code({ email, sent, again, back }) {
 		try {
 			setMsg(await f() || "");
 		} catch {
-			setMsg(WHY.down);
+			setMsg(WHY().down);
 		}
 		setBusy(false);
 	};
@@ -21611,15 +21686,15 @@ function Code({ email, sent, again, back }) {
 			run(() => sent(v));
 		},
 		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: "Check your email" }),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+			/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("Check your email", "ইমেইল দেখুন") }),
+			/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(/* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 				"We sent a 6-digit code to ",
 				/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: email }),
 				". If it is not there in a minute, look in Spam."
-			] }),
+			] }), /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: email }), "-এ ৬ সংখ্যার কোড পাঠিয়েছি। এক মিনিটে না এলে Spam দেখুন।"] })) }),
 			/* @__PURE__ */ import_jsx_runtime.jsx(In, {
 				id: "u-c",
-				label: "Code",
+				label: L$1("Code", "কোড"),
 				inputMode: "numeric",
 				autoComplete: "one-time-code",
 				maxLength: 7,
@@ -21631,7 +21706,7 @@ function Code({ email, sent, again, back }) {
 			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				className: "btn gold",
 				disabled: busy || v.replace(/\D/g, "").length < 6,
-				children: busy ? "Checking…" : "Confirm"
+				children: busy ? L$1("Checking…", "দেখা হচ্ছে…") : L$1("Confirm", "নিশ্চিত করুন")
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 				className: "note fail",
@@ -21647,14 +21722,14 @@ function Code({ email, sent, again, back }) {
 					onClick: () => run(async () => {
 						const e = await again();
 						if (!e) setV("");
-						return e || "A new code is on its way.";
+						return e || L$1("A new code is on its way.", "নতুন কোড আসছে।");
 					}),
-					children: "Send a new code"
+					children: L$1("Send a new code", "নতুন কোড পাঠান")
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					className: "link",
 					onClick: back,
-					children: "Use another email"
+					children: L$1("Use another email", "অন্য ইমেইল দিন")
 				})]
 			})
 		]
@@ -21685,7 +21760,7 @@ function Door({ first, note }) {
 		try {
 			setMsg(await fn() || "");
 		} catch {
-			setMsg(WHY.down);
+			setMsg(WHY().down);
 		}
 		setBusy(false);
 	};
@@ -21714,8 +21789,8 @@ function Door({ first, note }) {
 			set(r.user);
 		}),
 		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: "One more step" }),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [f.email, " is new here. Add your name and mobile number to open the account."] }),
+			/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("One more step", "আর একটা ধাপ") }),
+			/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`${f.email} is new here. Add your name and mobile number to open the account.`, `${f.email} এখানে নতুন। account খুলতে নাম ও মোবাইল নম্বর দিন।`) }),
 			/* @__PURE__ */ import_jsx_runtime.jsx(Name, {
 				value: f.name,
 				onChange: put("name"),
@@ -21728,7 +21803,7 @@ function Door({ first, note }) {
 			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				className: "btn gold",
 				disabled: busy,
-				children: busy ? "Opening…" : "Open my account"
+				children: busy ? L$1("Opening…", "খোলা হচ্ছে…") : L$1("Open my account", "আমার account খুলুন")
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 				className: "note fail",
@@ -21744,8 +21819,8 @@ function Door({ first, note }) {
 			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "seg",
 				role: "group",
-				"aria-label": "Log in or sign up",
-				children: [[false, "Log in"], [true, "Sign up"]].map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				"aria-label": L$1("Log in or sign up", "লগইন বা নতুন account"),
+				children: [[false, L$1("Log in", "লগইন")], [true, L$1("Sign up", "নতুন account")]].map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					"aria-pressed": join === k,
 					onClick: () => {
@@ -21755,8 +21830,8 @@ function Door({ first, note }) {
 					children: t
 				}, t))
 			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: join ? "Open an account" : "Welcome back" }),
-			/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: join ? "See your bookings and tickets in one place, and fill in forms faster." : "No password needed. We email you a code." }),
+			/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: join ? L$1("Open an account", "account খুলুন") : L$1("Welcome back", "আবার স্বাগতম") }),
+			/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: join ? L$1("See your bookings and tickets in one place, and fill in forms faster.", "সব বুকিং ও টিকিট এক জায়গায় দেখুন, আর ফর্ম তাড়াতাড়ি পূরণ করুন।") : L$1("No password needed. We email you a code.", "পাসওয়ার্ড লাগবে না। আমরা ইমেইলে একটা কোড পাঠাব।") }),
 			any && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "ways",
 				children: [ways.google && /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
@@ -21765,18 +21840,18 @@ function Door({ first, note }) {
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
 						src: "/ways/google.svg",
 						alt: ""
-					}), "Continue with Google"]
+					}), L$1("Continue with Google", "Google দিয়ে চালিয়ে যান")]
 				}), ways.apple && /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
 					className: "way",
 					href: "/api/auth/apple",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
 						src: "/ways/apple.svg",
 						alt: ""
-					}), "Continue with Apple"]
+					}), L$1("Continue with Apple", "Apple দিয়ে চালিয়ে যান")]
 				})]
 			}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 				className: "or",
-				children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "or use your email" })
+				children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: L$1("or use your email", "বা ইমেইল দিয়ে") })
 			})] }),
 			join && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Name, {
 				value: f.name,
@@ -21792,7 +21867,7 @@ function Door({ first, note }) {
 			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				className: "btn gold",
 				disabled: busy,
-				children: busy ? "Sending…" : "Email me a code"
+				children: busy ? L$1("Sending…", "পাঠানো হচ্ছে…") : L$1("Email me a code", "ইমেইলে কোড পাঠান")
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 				className: "note fail",
@@ -21802,32 +21877,32 @@ function Door({ first, note }) {
 		]
 	});
 }
-var ST = {
-	new: "Checking the fare",
-	talk: "In touch with you",
-	paid: "Payment received",
-	done: "Ticket confirmed",
-	off: "Cancelled"
-}, taka = (n) => "৳" + n.toLocaleString("en-IN");
+var ST = () => ({
+	new: L$1("Checking the fare", "ভাড়া দেখা হচ্ছে"),
+	talk: L$1("In touch with you", "আপনার সঙ্গে কথা চলছে"),
+	paid: L$1("Payment received", "টাকা পেয়েছি"),
+	done: L$1("Ticket confirmed", "টিকিট কনফার্ম"),
+	off: L$1("Cancelled", "বাতিল")
+}), taka = (n) => "৳" + n.toLocaleString(L$1("en-IN", "bn-BD"));
 function Trips({ find }) {
 	const [l, setL] = import_react.useState(null), [open, setOpen] = import_react.useState(""), load = () => fetch("/api/me/bookings").then((r) => r.json()).then((j) => setL(j.ok ? j.list : false)).catch(() => setL(false));
 	import_react.useEffect(() => {
 		load();
 	}, []);
-	if (l === null) return /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Loading your bookings…" });
-	if (l === false) return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Your bookings did not load." }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+	if (l === null) return /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Loading your bookings…", "আপনার বুকিং আসছে…") });
+	if (l === false) return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Your bookings did not load.", "বুকিং আনা যায়নি।") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 		type: "button",
 		className: "btn blue small",
 		onClick: load,
-		children: "Try again"
+		children: L$1("Try again", "আবার চেষ্টা করুন")
 	})] });
 	if (!l.length) return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "nil",
-		children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "No bookings yet. Flights you book with this account, or with this email, show here." }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+		children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("No bookings yet. Flights you book with this account, or with this email, show here.", "এখনো কোনো বুকিং নেই। এই account বা এই ইমেইল দিয়ে বুক করা ফ্লাইট এখানে দেখাবে।") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 			type: "button",
 			className: "btn blue",
 			onClick: find,
-			children: "Search flights"
+			children: L$1("Search flights", "ফ্লাইট খুঁজুন")
 		})]
 	});
 	return /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
@@ -21840,34 +21915,41 @@ function Trips({ find }) {
 				onClick: () => setOpen(open === b.id ? "" : b.id),
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [
 					b.from,
-					" to ",
+					" ",
+					L$1("to", "থেকে"),
+					" ",
 					b.to
 				] }), /* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [
 					date(b.out),
 					" ",
 					b.out.slice(0, 4),
-					b.back ? `, back ${date(b.back)}` : ""
+					b.back ? L$1(`, back ${date(b.back)}`, `, ফেরা ${date(b.back)}`) : ""
 				] })] }), /* @__PURE__ */ import_jsx_runtime.jsx("em", {
 					className: b.status,
-					children: ST[b.status]
+					children: ST()[b.status]
 				})]
 			}),
 			b.ticket && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
 				className: "pnr",
 				children: [
-					"Airline booking code ",
+					L$1("Airline booking code", "এয়ারলাইন্সের বুকিং কোড"),
+					" ",
 					/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: b.ticket.pnr }),
 					b.ticket.pdf && /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 						className: "link",
 						href: "/api/me/ticket/" + b.id,
-						children: "Download ticket"
+						children: L$1("Download ticket", "টিকিট নামান")
 					})
 				]
 			}),
 			open === b.id && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "trip-b",
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: ["Booking number ", b.ref] }),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+						L$1("Booking number", "বুকিং নম্বর"),
+						" ",
+						b.ref
+					] }),
 					/* @__PURE__ */ import_jsx_runtime.jsx(Lines$1, { legs: b.legs }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: b.legs.map((g, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [
 						g.no,
@@ -21875,17 +21957,19 @@ function Trips({ find }) {
 						g.from,
 						" ",
 						g.dep.slice(-5),
-						" to ",
+						" ",
+						L$1("to", "→"),
+						" ",
 						g.to,
 						" ",
 						(g.arr || "").slice(-5)
 					] }, i)) }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: b.people.map((p, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [p, b.ticket?.nums[i] ? `, ticket ${b.ticket.nums[i]}` : ""] }, i)) }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: b.people.map((p, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [p, b.ticket?.nums[i] ? L$1(`, ticket ${b.ticket.nums[i]}`, `, টিকিট ${b.ticket.nums[i]}`) : ""] }, i)) }),
 					b.ticket?.info && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "pre",
 						children: b.ticket.info
 					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: b.ticket?.price ? `Total ${taka(b.ticket.price)}` : b.bdt ? `Guide price ${taka(b.bdt)}${b.each ? " for one adult" : ""}` : "" })
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: b.ticket?.price ? L$1(`Total ${taka(b.ticket.price)}`, `মোট ${taka(b.ticket.price)}`) : b.bdt ? L$1(`Guide price ${taka(b.bdt)}${b.each ? " for one adult" : ""}`, `আনুমানিক দাম ${taka(b.bdt)}${b.each ? ", একজন প্রাপ্তবয়স্কের" : ""}`) : "" })
 				]
 			})
 		] }, b.id))
@@ -21912,7 +21996,7 @@ function Profile() {
 			if (r.why === "login") set(null);
 			setMsg(["", why(r)]);
 		} catch {
-			setMsg(["", WHY.down]);
+			setMsg(["", WHY().down]);
 		}
 	};
 	const ask = async () => {
@@ -21939,18 +22023,18 @@ function Profile() {
 			set(r.user);
 			setStep("");
 			setMail("");
-			setMsg(["Email changed.", ""]);
+			setMsg([L$1("Email changed.", "ইমেইল বদলানো হয়েছে।"), ""]);
 		}
 	});
 	return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 		!user.phone && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 			className: "heed",
-			children: "Add your mobile number so we can reach you about your bookings."
+			children: L$1("Add your mobile number so we can reach you about your bookings.", "মোবাইল নম্বর দিন, যাতে বুকিং নিয়ে আপনার সঙ্গে যোগাযোগ করতে পারি।")
 		}),
 		/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
 			onSubmit: async (e) => {
 				e.preventDefault();
-				const r = await run(() => post("save", f), "Profile saved.");
+				const r = await run(() => post("save", f), L$1("Profile saved.", "প্রোফাইল সেভ হয়েছে।"));
 				if (r) set(r.user);
 			},
 			children: [
@@ -21965,7 +22049,7 @@ function Profile() {
 				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					className: "btn gold",
 					disabled: f.name === user.name && f.phone === user.phone,
-					children: "Save profile"
+					children: L$1("Save profile", "প্রোফাইল সেভ করুন")
 				})
 			]
 		}),
@@ -21977,17 +22061,17 @@ function Profile() {
 		/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "part",
 			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsx("h4", { children: "Email" }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("h4", { children: L$1("Email", "ইমেইল") }),
 				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: user.email }),
 				step === "mail" ? /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
 					onSubmit: async (e) => {
 						e.preventDefault();
-						const x = await ask().catch(() => WHY.down);
+						const x = await ask().catch(() => WHY().down);
 						if (x) setMsg(["", x]);
 					},
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx(In, {
 						id: "u-m",
-						label: "New email",
+						label: L$1("New email", "নতুন ইমেইল"),
 						type: "email",
 						maxLength: 150,
 						autoFocus: true,
@@ -21997,32 +22081,36 @@ function Profile() {
 						className: "acts",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							className: "btn blue small",
-							children: "Email a code to it"
+							children: L$1("Email a code to it", "সেখানে কোড পাঠান")
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							className: "btn pale small",
 							onClick: () => setStep(""),
-							children: "Keep the old one"
+							children: L$1("Keep the old one", "আগেরটাই থাক")
 						})]
 					})]
 				}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					className: "link",
 					onClick: () => setStep("mail"),
-					children: "Change email"
+					children: L$1("Change email", "ইমেইল বদলান")
 				})
 			]
 		}),
 		(user.google || user.apple || ways.google || ways.apple) && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "part",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsx("h4", { children: "Other ways to log in" }), [["google", "Google"], ["apple", "Apple"]].filter(([k]) => user[k] || ways[k]).map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("h4", { children: L$1("Other ways to log in", "লগইনের অন্য উপায়") }), [["google", "Google"], ["apple", "Apple"]].filter(([k]) => user[k] || ways[k]).map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
 				t,
 				": ",
-				user[k] ? "connected" : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+				user[k] ? L$1("connected", "যুক্ত আছে") : L$1(/* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 					"not connected. Choose Continue with ",
 					t,
 					" next time, with this same email."
-				] })
+				] }), /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+					"যুক্ত নেই। পরের বার এই একই ইমেইল দিয়ে ",
+					t,
+					" দিয়ে চালিয়ে যান বেছে নিন।"
+				] }))
 			] }, k))]
 		}),
 		/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -22033,38 +22121,34 @@ function Profile() {
 					type: "button",
 					className: "btn pale small",
 					onClick: () => out(["logout"]),
-					children: "Log out"
+					children: L$1("Log out", "লগআউট")
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					className: "btn pale small",
 					onClick: () => out(["logout", { all: true }]),
-					children: "Log out on all devices"
+					children: L$1("Log out on all devices", "সব যন্ত্র থেকে লগআউট")
 				})]
 			}), sure ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "heed",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
-					"Delete the account of ",
-					user.email,
-					"? You are logged out everywhere. Bookings already sent to us stay with our office."
-				] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`Delete the account of ${user.email}? You are logged out everywhere. Bookings already sent to us stay with our office.`, `${user.email}-এর account মুছবেন? সব জায়গা থেকে লগআউট হয়ে যাবেন। আগে পাঠানো বুকিং আমাদের অফিসে থাকবে।`) }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "acts",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn red small",
 						onClick: () => out(["delete"]),
-						children: "Delete account"
+						children: L$1("Delete account", "account মুছুন")
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn pale small",
 						onClick: () => setSure(false),
-						children: "Keep it"
+						children: L$1("Keep it", "থাক")
 					})]
 				})]
 			}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
 				className: "link",
 				onClick: () => setSure(true),
-				children: "Delete account"
+				children: L$1("Delete account", "account মুছুন")
 			})]
 		})
 	] });
@@ -22084,7 +22168,7 @@ function Account({ show, close, find }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsx("dialog", {
 		ref: dlg,
 		className: "flights acct",
-		"aria-label": "Your account",
+		"aria-label": L$1("Your account", "আপনার account"),
 		onCancel: (e) => {
 			e.preventDefault();
 			close();
@@ -22096,10 +22180,10 @@ function Account({ show, close, find }) {
 			className: "win",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "win-h",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: user ? user.name || "Your account" : "Your account" }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: user ? user.name || L$1("Your account", "আপনার account") : L$1("Your account", "আপনার account") }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
 					className: "burger x",
-					"aria-label": "Close",
+					"aria-label": L$1("Close", "বন্ধ করুন"),
 					onClick: close,
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("i", {}), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
 				})]
@@ -22109,7 +22193,7 @@ function Account({ show, close, find }) {
 					className: "seg",
 					role: "group",
 					"aria-label": "Account",
-					children: [["trips", "Bookings"], ["profile", "Profile"]].map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					children: [["trips", L$1("Bookings", "বুকিং")], ["profile", L$1("Profile", "প্রোফাইল")]].map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						"aria-pressed": tab === k,
 						onClick: () => setTab(k),
@@ -22117,14 +22201,10 @@ function Account({ show, close, find }) {
 					}, k))
 				}), tab === "trips" ? /* @__PURE__ */ import_jsx_runtime.jsx(Trips, { find }) : /* @__PURE__ */ import_jsx_runtime.jsx(Profile, {})] }) : /* @__PURE__ */ import_jsx_runtime.jsx(Door, {
 					first: show,
-					note: show.startsWith("fail:") ? BACK[show.slice(5)] || BACK.again : ""
-				})), open && !user && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+					note: show.startsWith("fail:") ? BACK()[show.slice(5)] || BACK().again : ""
+				})), open && !user && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "tip",
-					children: [
-						"Trouble logging in? Call ",
-						contact.phone,
-						"."
-					]
+					children: L$1(`Trouble logging in? Call ${contact.phone}.`, `লগইনে সমস্যা? ${contact.phone} নম্বরে ফোন করুন।`)
 				})]
 			})]
 		})
@@ -22187,14 +22267,14 @@ var asUrl = (b) => new Promise((ok, no) => {
 });
 async function ready(f) {
 	if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
-		if (f.size > 2621440) throw "This PDF is over 2.5 MB. Add a photo of the page instead.";
+		if (f.size > 2621440) throw L$1("This PDF is over 2.5 MB. Add a photo of the page instead.", "PDF-টা ২.৫ MB-র বেশি। এর বদলে পাতার একটা ছবি দিন।");
 		return asUrl(f);
 	}
 	let b;
 	try {
 		b = await createImageBitmap(f, { imageOrientation: "from-image" });
 	} catch {
-		throw "This file cannot be read. Use a JPG, PNG, WebP or PDF.";
+		throw L$1("This file cannot be read. Use a JPG, PNG, WebP or PDF.", "ফাইলটা পড়া যাচ্ছে না। JPG, PNG, WebP বা PDF দিন।");
 	}
 	for (const [side, q] of [
 		[2200, .85],
@@ -22211,7 +22291,7 @@ async function ready(f) {
 		const u = c.toDataURL("image/jpeg", q);
 		if (u.length < 32e5) return u;
 	}
-	throw "This photo is too large. Take a new one of the page.";
+	throw L$1("This photo is too large. Take a new one of the page.", "ছবিটা অনেক বড়। পাতার নতুন একটা ছবি তুলুন।");
 }
 function Copy({ id, label, hint, value, fname, set, wrong }) {
 	const [st, setSt] = import_react.useState(""), input = import_react.useRef(null), busy = st === "busy";
@@ -22226,11 +22306,11 @@ function Copy({ id, label, hint, value, fname, set, wrong }) {
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ data: await ready(f) })
 			})).json().catch(() => ({}));
-			if (!j.ok) throw j.why === "limit" ? "Too many files in the last hour. Send the copy on WhatsApp." : j.why === "file" ? "This file cannot be read. Use a JPG, PNG, WebP or PDF." : 0;
+			if (!j.ok) throw j.why === "limit" ? L$1("Too many files in the last hour. Send the copy on WhatsApp.", "গত এক ঘণ্টায় অনেক ফাইল এসেছে। কপিটা WhatsApp-এ পাঠান।") : j.why === "file" ? L$1("This file cannot be read. Use a JPG, PNG, WebP or PDF.", "ফাইলটা পড়া যাচ্ছে না। JPG, PNG, WebP বা PDF দিন।") : 0;
 			set(j.id, f.name);
 			setSt("");
 		} catch (x) {
-			setSt(typeof x === "string" ? x : "The file was not added. Check your connection and try again.");
+			setSt(typeof x === "string" ? x : L$1("The file was not added. Check your connection and try again.", "ফাইল যোগ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।"));
 		}
 	};
 	const bad = st && !busy && st || wrong;
@@ -22260,20 +22340,24 @@ function Copy({ id, label, hint, value, fname, set, wrong }) {
 				onClick: () => input.current.click(),
 				children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 					id: id + "v",
-					children: busy ? "Adding…" : value ? fname : "Choose a file"
+					children: busy ? L$1("Adding…", "যোগ হচ্ছে…") : value ? fname : L$1("Choose a file", "ফাইল বাছুন")
 				})
 			}),
 			value && !busy ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 				className: "sub",
-				children: ["Added. ", /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					className: "link",
-					onClick: () => set("", ""),
-					children: "Remove"
-				})]
+				children: [
+					L$1("Added.", "যোগ হয়েছে।"),
+					" ",
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						className: "link",
+						onClick: () => set("", ""),
+						children: L$1("Remove", "সরান")
+					})
+				]
 			}) : !bad && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 				className: "sub",
-				children: "JPG, PNG, WebP or PDF, up to 2.5 MB"
+				children: L$1("JPG, PNG, WebP or PDF, up to 2.5 MB", "JPG, PNG, WebP বা PDF, ২.৫ MB পর্যন্ত")
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 				className: "err",
@@ -22413,19 +22497,21 @@ function Book({ x, f, m, live, trip, back }) {
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsxs("h4", { children: [
 				x.from.city,
-				" to ",
+				" ",
+				L$1("to", "থেকে"),
+				" ",
 				x.to.city
 			] }),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [date(x.out), x.round ? ` to ${date(x.back)}` : ""] }),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [date(x.out), x.round ? L$1(` to ${date(x.back)}`, ` – ${date(x.back)}`) : ""] }),
 			/* @__PURE__ */ import_jsx_runtime.jsx(Lines$1, { legs: f.legs }),
 			live ? /* @__PURE__ */ import_jsx_runtime.jsx(Legs, { f }) : null,
-			x.round && /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "We choose the return flight with you." }),
+			x.round && /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("We choose the return flight with you.", "ফেরার ফ্লাইট আপনার সঙ্গে কথা বলে ঠিক করব।") }),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "pr",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx(Money, {
 					v: f.price,
 					m
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: live ? `Guide price for ${n === 1 ? "1 traveller" : `all ${n} travellers`}` : "Guide price for one adult" })]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: live ? L$1(`Guide price for ${n === 1 ? "1 traveller" : `all ${n} travellers`}`, `${n === 1 ? "১ জন যাত্রীর" : `${num(n)} জন যাত্রীর`} আনুমানিক দাম`) : L$1("Guide price for one adult", "একজন প্রাপ্তবয়স্কের আনুমানিক দাম") })]
 			})
 		]
 	});
@@ -22437,21 +22523,12 @@ function Book({ x, f, m, live, trip, back }) {
 				/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
 					tabIndex: "-1",
 					ref: top,
-					children: "Booking request sent"
+					children: L$1("Booking request sent", "বুকিংয়ের অনুরোধ পাঠানো হয়েছে")
 				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Your booking number is" }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Your booking number is", "আপনার বুকিং নম্বর") }),
 				/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: ref }),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
-					"We check the fare and seats, then call or message you on ",
-					c.phone,
-					". No seat is held and nothing is paid until you agree to the final price."
-				] }),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
-					"When the ticket is confirmed, we email it to ",
-					c.email,
-					user ? " and show it in your account" : "",
-					"."
-				] }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`We check the fare and seats, then call or message you on ${c.phone}. No seat is held and nothing is paid until you agree to the final price.`, `আমরা ভাড়া ও সিট দেখে ${c.phone} নম্বরে ফোন বা মেসেজ দেব। চূড়ান্ত দামে আপনি রাজি না হওয়া পর্যন্ত কোনো সিট ধরা হয় না, কোনো টাকাও লাগে না।`) }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`When the ticket is confirmed, we email it to ${c.email}${user ? " and show it in your account" : ""}.`, `টিকিট কনফার্ম হলে ${c.email}-এ ইমেইল করব${user ? ", আর আপনার account-এও দেখাবে" : ""}।`) }),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "acts",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("a", {
@@ -22459,12 +22536,12 @@ function Book({ x, f, m, live, trip, back }) {
 						href: chat,
 						target: "_blank",
 						rel: "noopener",
-						children: "Send the number on WhatsApp"
+						children: L$1("Send the number on WhatsApp", "নম্বরটা WhatsApp-এ পাঠান")
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn pale",
 						onClick: back,
-						children: "Back to flights"
+						children: L$1("Back to flights", "ফ্লাইটে ফিরে যান")
 					})]
 				})
 			]
@@ -22482,22 +22559,31 @@ function Book({ x, f, m, live, trip, back }) {
 					type: "button",
 					className: "link",
 					onClick: back,
-					children: "Back to flights"
+					children: L$1("Back to flights", "ফ্লাইটে ফিরে যান")
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
 					tabIndex: "-1",
 					ref: top,
-					children: "Book this flight"
+					children: L$1("Book this flight", "এই ফ্লাইট বুক করুন")
 				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Write everything exactly as in the passport. We confirm the fare with you before anything is paid." }),
-				!user && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Write everything exactly as in the passport. We confirm the fare with you before anything is paid.", "সবকিছু হুবহু পাসপোর্টের মতো লিখুন। কোনো টাকা দেওয়ার আগে আমরা আপনার সঙ্গে ভাড়া নিশ্চিত করব।") }),
+				!user && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "hint",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					children: isBn() ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+						"এই বুকিং দেখতে আর পরে টিকিট খুঁজে পেতে ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "link",
+							onClick: () => account(),
+							children: "লগইন বা নতুন account"
+						}),
+						" করুন। account ছাড়াও বুক করা যায়।"
+					] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "link",
 						onClick: () => account(),
 						children: "Log in or sign up"
-					}), " to follow this booking and find your ticket later. You can also book without an account."]
+					}), " to follow this booking and find your ticket later. You can also book without an account."] })
 				}),
 				who.map((k, i) => {
 					const p = people[i], w = (y) => wrong[y + i], on = (y) => (e) => put(i, { [y]: e.target.value }), open = !shut[i];
@@ -22513,11 +22599,7 @@ function Book({ x, f, m, live, trip, back }) {
 									...o,
 									[i]: open
 								})),
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-									"Traveller ",
-									i + 1,
-									/* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [KIND[k], !open && name(p) ? `, ${name(p)}` : ""] })
-								] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [L$1(`Traveller ${i + 1}`, `যাত্রী ${num(i + 1)}`), /* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [KIND[k], !open && name(p) ? `, ${name(p)}` : ""] })] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {
 									className: "plus" + (open ? " less" : ""),
 									"aria-hidden": "true"
 								})]
@@ -22530,14 +22612,14 @@ function Book({ x, f, m, live, trip, back }) {
 									className: "old",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 										id: "bv" + i,
-										label: "Use a saved traveller",
+										label: L$1("Use a saved traveller", "সেভ করা যাত্রী"),
 										children: (a) => /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
 											...a,
 											value: "",
 											onChange: (e) => use(i, e.target.value),
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
 												value: "",
-												children: "Choose a name"
+												children: L$1("Choose a name", "নাম বাছুন")
 											}), mine.map((o, y) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
 												value: y,
 												children: name(o)
@@ -22550,7 +22632,7 @@ function Book({ x, f, m, live, trip, back }) {
 											store([]);
 											setMine([]);
 										},
-										children: "Forget saved travellers"
+										children: L$1("Forget saved travellers", "সেভ করা যাত্রী মুছুন")
 									})]
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -22558,7 +22640,7 @@ function Book({ x, f, m, live, trip, back }) {
 									children: [
 										/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 											id: "bt" + i,
-											label: "Title",
+											label: L$1("Title", "সম্বোধন"),
 											wrong: w("title"),
 											children: (a) => /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
 												...a,
@@ -22566,13 +22648,13 @@ function Book({ x, f, m, live, trip, back }) {
 												onChange: on("title"),
 												children: [!p.title && /* @__PURE__ */ import_jsx_runtime.jsx("option", {
 													value: "",
-													children: "Choose"
+													children: L$1("Choose", "বাছুন")
 												}), TITLES[k].map((t) => /* @__PURE__ */ import_jsx_runtime.jsx("option", { children: t }, t))]
 											})
 										}),
 										/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 											id: "bg" + i,
-											label: "Given name",
+											label: L$1("Given name", "নামের প্রথম অংশ (Given name)"),
 											value: p.given,
 											maxLength: 60,
 											autoComplete: i ? "off" : "given-name",
@@ -22582,7 +22664,7 @@ function Book({ x, f, m, live, trip, back }) {
 										}),
 										/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 											id: "bl" + i,
-											label: "Surname",
+											label: L$1("Surname", "পদবি (Surname)"),
 											value: p.last,
 											maxLength: 60,
 											autoComplete: i ? "off" : "family-name",
@@ -22592,7 +22674,7 @@ function Book({ x, f, m, live, trip, back }) {
 										}),
 										/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 											id: "bd" + i,
-											label: "Date of birth",
+											label: L$1("Date of birth", "জন্মতারিখ"),
 											type: "date",
 											min: "1900-01-01",
 											max: iso(0),
@@ -22605,7 +22687,7 @@ function Book({ x, f, m, live, trip, back }) {
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 									className: "sub",
-									children: "Only one name in the passport? Write it under Surname and leave Given name empty."
+									children: L$1("Only one name in the passport? Write it under Surname and leave Given name empty.", "পাসপোর্টে নাম একটাই? সেটা Surname-এর ঘরে লিখুন, Given name খালি রাখুন।")
 								}),
 								far && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -22613,7 +22695,7 @@ function Book({ x, f, m, live, trip, back }) {
 										children: [
 											/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 												id: "bn" + i,
-												label: "Nationality",
+												label: L$1("Nationality", "জাতীয়তা"),
 												wrong: w("nation"),
 												children: (a) => /* @__PURE__ */ import_jsx_runtime.jsx(Nation, {
 													...a,
@@ -22624,7 +22706,7 @@ function Book({ x, f, m, live, trip, back }) {
 											}),
 											/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 												id: "bp" + i,
-												label: "Passport number",
+												label: L$1("Passport number", "পাসপোর্ট নম্বর"),
 												value: p.pass,
 												maxLength: 20,
 												autoComplete: "off",
@@ -22635,7 +22717,7 @@ function Book({ x, f, m, live, trip, back }) {
 											}),
 											/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 												id: "bx" + i,
-												label: "Passport expiry date",
+												label: L$1("Passport expiry date", "পাসপোর্টের মেয়াদ শেষের তারিখ"),
 												type: "date",
 												min: iso(0),
 												value: p.exp,
@@ -22647,13 +22729,13 @@ function Book({ x, f, m, live, trip, back }) {
 									}),
 									p.exp > end && p.exp < halfYear(end) && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 										className: "heed",
-										children: "This passport has less than 6 months left after the trip. Many countries refuse entry then, so renew it or ask us first."
+										children: L$1("This passport has less than 6 months left after the trip. Many countries refuse entry then, so renew it or ask us first.", "যাত্রার পর এই পাসপোর্টের মেয়াদ ৬ মাসের কম থাকবে। অনেক দেশ তখন ঢুকতে দেয় না, তাই নবায়ন করুন বা আগে আমাদের জিজ্ঞেস করুন।")
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "g2",
 										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Copy, {
 											id: "bc" + i,
-											label: "Passport copy",
+											label: L$1("Passport copy", "পাসপোর্টের কপি"),
 											value: p.passDoc,
 											fname: p.passName,
 											wrong: w("passDoc"),
@@ -22663,8 +22745,8 @@ function Book({ x, f, m, live, trip, back }) {
 											})
 										}), /* @__PURE__ */ import_jsx_runtime.jsx(Copy, {
 											id: "bz" + i,
-											label: "Visa copy",
-											hint: "optional",
+											label: L$1("Visa copy", "ভিসার কপি"),
+											hint: L$1("optional", "না দিলেও চলে"),
 											value: p.visaDoc,
 											fname: p.visaName,
 											wrong: w("visaDoc"),
@@ -22679,16 +22761,16 @@ function Book({ x, f, m, live, trip, back }) {
 									className: "g2",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 										id: "ba" + i,
-										label: "Frequent flyer airline",
-										hint: "optional",
+										label: L$1("Frequent flyer airline", "Frequent flyer এয়ারলাইন্স"),
+										hint: L$1("optional", "না দিলেও চলে"),
 										value: p.ffAir,
 										maxLength: 60,
 										autoComplete: "off",
 										onChange: on("ffAir")
 									}), /* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 										id: "bf" + i,
-										label: "Frequent flyer number",
-										hint: "optional",
+										label: L$1("Frequent flyer number", "Frequent flyer নম্বর"),
+										hint: L$1("optional", "না দিলেও চলে"),
 										value: p.ffNo,
 										maxLength: 30,
 										autoComplete: "off",
@@ -22702,13 +22784,13 @@ function Book({ x, f, m, live, trip, back }) {
 				/* @__PURE__ */ import_jsx_runtime.jsxs("fieldset", {
 					className: "pax",
 					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("legend", { children: "Contact" }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("legend", { children: L$1("Contact", "যোগাযোগ") }),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "g2",
 							children: [
 								/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 									id: "bp",
-									label: "Phone or WhatsApp",
+									label: L$1("Phone or WhatsApp", "ফোন বা WhatsApp"),
 									type: "tel",
 									maxLength: 40,
 									autoComplete: "tel",
@@ -22718,7 +22800,7 @@ function Book({ x, f, m, live, trip, back }) {
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
 									id: "be",
-									label: "Email",
+									label: L$1("Email", "ইমেইল"),
 									type: "email",
 									maxLength: 150,
 									autoComplete: "email",
@@ -22730,8 +22812,9 @@ function Book({ x, f, m, live, trip, back }) {
 									className: "full",
 									htmlFor: "bn",
 									children: [
-										"Anything else ",
-										/* @__PURE__ */ import_jsx_runtime.jsx("small", { children: "optional" }),
+										L$1("Anything else", "আর কিছু বলার থাকলে"),
+										" ",
+										/* @__PURE__ */ import_jsx_runtime.jsx("small", { children: L$1("optional", "না দিলেও চলে") }),
 										/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
 											id: "bn",
 											rows: "3",
@@ -22749,11 +22832,11 @@ function Book({ x, f, m, live, trip, back }) {
 								type: "checkbox",
 								checked: keep,
 								onChange: (e) => setKeep(e.target.checked)
-							}), "Save these travellers for next time"]
+							}), L$1("Save these travellers for next time", "পরের বারের জন্য যাত্রীদের সেভ করুন")]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 							className: "sub wrap-t",
-							children: "Saved only in this browser, without the copies. Leave it off on a shared computer."
+							children: L$1("Saved only in this browser, without the copies. Leave it off on a shared computer.", "শুধু এই ব্রাউজারে সেভ হয়, কপি ছাড়া। অন্যের সঙ্গে ভাগ করা কম্পিউটারে এটা বন্ধ রাখুন।")
 						})
 					]
 				}),
@@ -22768,28 +22851,27 @@ function Book({ x, f, m, live, trip, back }) {
 				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					className: "btn gold",
 					disabled: st === "busy",
-					children: st === "busy" ? "Sending…" : "Send booking request"
+					children: st === "busy" ? L$1("Sending…", "পাঠানো হচ্ছে…") : L$1("Send booking request", "বুকিংয়ের অনুরোধ পাঠান")
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
 					className: "note fail",
 					role: "alert",
-					children: [st === "fields" && !!Object.keys(wrong).length && "Correct the marked boxes, then send again.", (st === "fail" || st === "limit") && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
-						st === "limit" ? "Too many requests from this connection in the last hour." : "Your booking request was not sent.",
+					children: [st === "fields" && !!Object.keys(wrong).length && L$1("Correct the marked boxes, then send again.", "চিহ্নিত ঘরগুলো ঠিক করে আবার পাঠান।"), (st === "fail" || st === "limit") && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+						st === "limit" ? L$1("Too many requests from this connection in the last hour.", "গত এক ঘণ্টায় এই সংযোগ থেকে অনেক অনুরোধ এসেছে।") : L$1("Your booking request was not sent.", "বুকিংয়ের অনুরোধ পাঠানো যায়নি।"),
 						" ",
 						/* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							href: chat,
 							target: "_blank",
 							rel: "noopener",
-							children: "Send it on WhatsApp"
+							children: L$1("Send it on WhatsApp", "WhatsApp-এ পাঠান")
 						}),
-						" or call ",
-						contact.phone,
-						"."
+						" ",
+						L$1(`or call ${contact.phone}.`, `বা ${contact.phone} নম্বরে ফোন করুন।`)
 					] })]
 				}),
 				far && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "tip",
-					children: "Passport details are used only to issue your ticket. Copies are stored encrypted, and everything from the passport is deleted 30 days after the trip."
+					children: L$1("Passport details are used only to issue your ticket. Copies are stored encrypted, and everything from the passport is deleted 30 days after the trip.", "পাসপোর্টের তথ্য শুধু টিকিট করার কাজে লাগে। কপিগুলো এনক্রিপ্ট করে রাখা হয়, আর যাত্রার ৩০ দিন পর পাসপোর্টের সব তথ্য মুছে ফেলা হয়।")
 				})
 			]
 		}), flight]
@@ -22891,7 +22973,7 @@ function Airport({ label, value, set, bad }) {
 				"aria-invalid": bad || void 0,
 				autoComplete: "off",
 				spellCheck: "false",
-				placeholder: t !== null && value ? value.city : "City, country or airport",
+				placeholder: t !== null && value ? value.city : L$1("City, country or airport", "শহর, দেশ বা এয়ারপোর্ট"),
 				value: t !== null ? t : value ? `${value.city} (${value.code})` : "",
 				onFocus: open,
 				onClick: (e) => t === null && open(e),
@@ -22917,14 +22999,10 @@ function Airport({ label, value, set, bad }) {
 				ref: ul,
 				children: !ready ? /* @__PURE__ */ import_jsx_runtime.jsx("li", {
 					className: "none",
-					children: "Loading airports…"
-				}) : !list.length ? /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
+					children: L$1("Loading airports…", "এয়ারপোর্টের তালিকা আসছে…")
+				}) : !list.length ? /* @__PURE__ */ import_jsx_runtime.jsx("li", {
 					className: "none",
-					children: [
-						"No airport matches “",
-						t,
-						"”. Try the city or country."
-					]
+					children: L$1(`No airport matches “${t}”. Try the city or country.`, `“${t}” নামে কোনো এয়ারপোর্ট নেই। শহর বা দেশের নাম (ইংরেজিতে) লিখে দেখুন।`)
 				}) : list.map((a, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
 					id: id + a.code,
 					role: "option",
@@ -22945,29 +23023,44 @@ function Airport({ label, value, set, bad }) {
 		]
 	});
 }
-var many = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-var CABIN = [
+var many = (n, a, b, bn) => isBn() && bn ? `${num(n)} ${bn}` : `${n} ${n === 1 ? a : b}`;
+var CAB = [
 	"",
 	"Economy",
 	"Premium economy",
 	"Business",
 	"First"
-];
+], CABIN_BN = [
+	"",
+	"ইকোনমি",
+	"প্রিমিয়াম ইকোনমি",
+	"বিজনেস",
+	"ফার্স্ট"
+], cabin = (k) => L$1(CAB[k], CABIN_BN[k]);
 var people = (q) => [
-	many(q.adults, "adult", "adults"),
-	q.children && many(q.children, "child", "children"),
-	q.infants && many(q.infants, "infant", "infants")
+	many(q.adults, "adult", "adults", "জন প্রাপ্তবয়স্ক"),
+	q.children && many(q.children, "child", "children", "জন শিশু"),
+	q.infants && many(q.infants, "infant", "infants", "জন কোলের শিশু")
+].filter(Boolean).join(", ");
+var peopleEn = (q) => [
+	`${q.adults} ${q.adults === 1 ? "adult" : "adults"}`,
+	q.children && `${q.children} ${q.children === 1 ? "child" : "children"}`,
+	q.infants && `${q.infants} ${q.infants === 1 ? "infant" : "infants"}`
 ].filter(Boolean).join(", ");
 var iso = (n) => {
 	const d = /* @__PURE__ */ new Date();
 	d.setDate(d.getDate() + n);
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-var date = (s) => (/* @__PURE__ */ new Date(s + "T12:00:00")).toLocaleDateString("en-GB", {
+var date = (s) => (/* @__PURE__ */ new Date(s + "T12:00:00")).toLocaleDateString(L$1("en-GB", "bn-BD"), {
 	weekday: "short",
 	day: "numeric",
 	month: "short"
-}), hm = (m) => m ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : "";
+}), dateEn = (s) => (/* @__PURE__ */ new Date(s + "T12:00:00")).toLocaleDateString("en-GB", {
+	weekday: "short",
+	day: "numeric",
+	month: "short"
+}), hm = (m) => m ? L$1(`${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`, `${num(Math.floor(m / 60))} ঘ${m % 60 ? ` ${num(m % 60)} মি` : ""}`) : "";
 var time = (s) => {
 	const [h, m] = (s || "").slice(-5).split(":");
 	return `${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"}`;
@@ -23009,7 +23102,7 @@ var names = {
 	OV: "SalamAir",
 	OD: "Batik Air Malaysia"
 };
-var Stop = (n) => n ? many(n, "stop", "stops") : "Direct";
+var Stop = (n) => n ? many(n, "stop", "stops", "স্টপ") : L$1("Direct", "সরাসরি");
 function People({ q, put }) {
 	const [open, setOpen] = import_react.useState(false), box = import_react.useRef(null);
 	import_react.useEffect(() => {
@@ -23031,7 +23124,7 @@ function People({ q, put }) {
 			/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [t, /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: s })] }),
 			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
-				"aria-label": `Fewer ${t.toLowerCase()}`,
+				"aria-label": L$1(`Fewer ${t.toLowerCase()}`, `${t} কমান`),
 				disabled: q[k] <= min,
 				onClick: () => put({
 					[k]: q[k] - 1,
@@ -23039,10 +23132,10 @@ function People({ q, put }) {
 				}),
 				children: "−"
 			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("output", { children: q[k] }),
+			/* @__PURE__ */ import_jsx_runtime.jsx("output", { children: num(q[k]) }),
 			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
-				"aria-label": `More ${t.toLowerCase()}`,
+				"aria-label": L$1(`More ${t.toLowerCase()}`, `${t} বাড়ান`),
 				disabled: q[k] >= max || total >= 9,
 				onClick: () => put({ [k]: q[k] + 1 }),
 				children: "+"
@@ -23056,7 +23149,7 @@ function People({ q, put }) {
 			/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 				className: "lab",
 				id: "pl",
-				children: "Travellers and cabin"
+				children: L$1("Travellers and cabin", "যাত্রী ও ক্লাস")
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
@@ -23071,30 +23164,30 @@ function People({ q, put }) {
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 				className: "sub",
-				children: CABIN[q.cabin]
+				children: cabin(q.cabin)
 			}),
 			open && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "drop pop",
 				children: [
-					row("adults", "Adults", "12 and over", 1, 9),
-					row("children", "Children", "2 to 11", 0, 8),
-					row("infants", "Infants", "Under 2, on lap", 0, q.adults),
+					row("adults", L$1("Adults", "প্রাপ্তবয়স্ক"), L$1("12 and over", "১২ বছর বা বেশি"), 1, 9),
+					row("children", L$1("Children", "শিশু"), L$1("2 to 11", "২ থেকে ১১ বছর"), 0, 8),
+					row("infants", L$1("Infants", "কোলের শিশু"), L$1("Under 2, on lap", "২ বছরের কম, কোলে"), 0, q.adults),
 					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "cab",
 						role: "group",
-						"aria-label": "Cabin",
-						children: CABIN.slice(1).map((c, k) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						"aria-label": L$1("Cabin", "ক্লাস"),
+						children: CAB.slice(1).map((c, k) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							"aria-pressed": q.cabin === k + 1,
 							onClick: () => put({ cabin: k + 1 }),
-							children: c
+							children: cabin(k + 1)
 						}, c))
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn blue small",
 						onClick: () => setOpen(false),
-						children: "Done"
+						children: L$1("Done", "ঠিক আছে")
 					})
 				]
 			})
@@ -23146,12 +23239,7 @@ var Legs = ({ f }) => /* @__PURE__ */ import_jsx_runtime.jsx("ol", {
 			l.to,
 			")"
 		] }),
-		f.stops[k] && /* @__PURE__ */ import_jsx_runtime.jsxs("em", { children: [
-			hm(f.stops[k].min),
-			" between flights in ",
-			f.stops[k].name,
-			f.stops[k].night ? ", overnight" : ""
-		] })
+		f.stops[k] && /* @__PURE__ */ import_jsx_runtime.jsx("em", { children: L$1(`${hm(f.stops[k].min)} between flights in ${f.stops[k].name}${f.stops[k].night ? ", overnight" : ""}`, `${f.stops[k].name}-এ দুই ফ্লাইটের মাঝে ${hm(f.stops[k].min)}${f.stops[k].night ? ", রাতে থাকতে হবে" : ""}`) })
 	] }, k))
 });
 function Fare({ f, m, book, chat, tag }) {
@@ -23181,10 +23269,10 @@ function Fare({ f, m, book, chat, tag }) {
 							children: [
 								/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: hm(f.min) }),
 								/* @__PURE__ */ import_jsx_runtime.jsx("i", { children: f.stops.map((s, k) => /* @__PURE__ */ import_jsx_runtime.jsx("u", {}, k)) }),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [Stop(f.stops.length), f.stops.length ? ` in ${f.stops.map((s) => s.at).join(", ")}` : ""] })
+								/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [Stop(f.stops.length), f.stops.length ? L$1(` in ${f.stops.map((s) => s.at).join(", ")}`, `, ${f.stops.map((s) => s.at).join(", ")}`) : ""] })
 							]
 						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [time(z.arr), d > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("sup", { children: ["+", d] })] }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: z.to })] })
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [time(z.arr), d > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("sup", { children: ["+", num(d)] })] }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: z.to })] })
 					]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -23200,7 +23288,7 @@ function Fare({ f, m, book, chat, tag }) {
 						type: "button",
 						className: "btn blue small",
 						onClick: () => book(f),
-						children: "Book this flight"
+						children: L$1("Book this flight", "এই ফ্লাইট বুক করুন")
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("a", {
 						className: "link",
 						href: chat(f),
@@ -23212,7 +23300,7 @@ function Fare({ f, m, book, chat, tag }) {
 						className: "link",
 						"aria-expanded": open,
 						onClick: () => setOpen(!open),
-						children: open ? "Hide details" : "Details"
+						children: open ? L$1("Hide details", "বিস্তারিত লুকান") : L$1("Details", "বিস্তারিত")
 					})] })]
 				})
 			]
@@ -23221,11 +23309,11 @@ function Fare({ f, m, book, chat, tag }) {
 }
 var MoneyPick = ({ money, setMoney, has }) => /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
 	className: "pickl",
-	children: ["Prices in", /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+	children: [L$1("Prices in", "দাম যে মুদ্রায়"), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
 		value: money,
 		onChange: (e) => setMoney(e.target.value),
 		children: [/* @__PURE__ */ import_jsx_runtime.jsx("optgroup", {
-			label: "Often used",
+			label: L$1("Often used", "বেশি ব্যবহৃত"),
 			children: TOP$2.filter(has).map((c) => /* @__PURE__ */ import_jsx_runtime.jsxs("option", {
 				value: c,
 				children: [
@@ -23235,7 +23323,7 @@ var MoneyPick = ({ money, setMoney, has }) => /* @__PURE__ */ import_jsx_runtime
 				]
 			}, c))
 		}), /* @__PURE__ */ import_jsx_runtime.jsx("optgroup", {
-			label: "All currencies",
+			label: L$1("All currencies", "সব মুদ্রা"),
 			children: CUR.filter((c) => has(c.code) && !TOP$2.includes(c.code)).map((c) => /* @__PURE__ */ import_jsx_runtime.jsxs("option", {
 				value: c.code,
 				children: [
@@ -23288,7 +23376,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 			if (a) put({ to: a });
 		});
 	}, [want]);
-	const text = (x, extra) => `${x.round ? "Round trip" : "One way"}: ${x.from.city} (${x.from.code}) to ${x.to.city} (${x.to.code})\nLeaving ${date(x.out)} ${x.out.slice(0, 4)}${x.round ? `, returning ${date(x.back)} ${x.back.slice(0, 4)}` : ""}\n${people(x)}, ${CABIN[x.cabin].toLowerCase()}${extra ? "\n" + extra : ""}`;
+	const text = (x, extra) => `${x.round ? "Round trip" : "One way"}: ${x.from.city} (${x.from.code}) to ${x.to.city} (${x.to.code})\nLeaving ${dateEn(x.out)} ${x.out.slice(0, 4)}${x.round ? `, returning ${dateEn(x.back)} ${x.back.slice(0, 4)}` : ""}\n${peopleEn(x)}, ${CAB[x.cabin].toLowerCase()}${extra ? "\n" + extra : ""}`;
 	const send = (x, extra) => plan(`Flight ${x.from.code} to ${x.to.code}`, text(x, extra));
 	async function go(e) {
 		e.preventDefault();
@@ -23350,8 +23438,8 @@ function Flights({ want, plan, data, money, setMoney }) {
 	if (sort === "price" || !live) list = [...list].sort((a, b) => a.price - b.price);
 	else if (sort === "time") list = [...list].sort((a, b) => a.min - b.min);
 	const lines = live ? [...new Set(st.list.flatMap((f) => f.legs.map((l) => l.airline)))].sort() : [], low = live ? Math.min(...st.list.map((f) => f.price)) : 0, quick = live ? Math.min(...st.list.map((f) => f.min)) : 0;
-	const tag = (f) => [f.price === low && "Lowest price", f.min === quick && "Fastest"].filter(Boolean).join(", ");
-	const about = (f) => live ? `${f.legs.map((l) => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${date(f.out)}\nGuide price seen: ${cost(f.price, m)}`, chat = (f) => wa(contact, "Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)));
+	const tag = (f) => [f.price === low && L$1("Lowest price", "সবচেয়ে কম দাম"), f.min === quick && L$1("Fastest", "সবচেয়ে কম সময়")].filter(Boolean).join(", ");
+	const about = (f) => live ? `${f.legs.map((l) => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${dateEn(f.out)}\nGuide price seen: ${cost(f.price, m)}`, chat = (f) => wa(contact, "Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)));
 	const same = bad && q.from && q.to && q.from.code === q.to.code;
 	const book = (f) => {
 		at.current = res.current.closest(".win-b").scrollTop;
@@ -23388,12 +23476,12 @@ function Flights({ want, plan, data, money, setMoney }) {
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "seg trip",
 					role: "group",
-					"aria-label": "Trip type",
+					"aria-label": L$1("Trip type", "যাত্রার ধরন"),
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						"aria-pressed": !q.round,
 						onClick: () => put({ round: false }),
-						children: "One way"
+						children: L$1("One way", "শুধু যাওয়া")
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						"aria-pressed": q.round,
@@ -23401,14 +23489,14 @@ function Flights({ want, plan, data, money, setMoney }) {
 							round: true,
 							back: q.back < q.out ? q.out : q.back
 						}),
-						children: "Round trip"
+						children: L$1("Round trip", "যাওয়া-আসা")
 					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "row",
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsx(Airport, {
-							label: "From",
+							label: L$1("From", "কোথা থেকে"),
 							value: q.from,
 							set: (a) => put({ from: a }),
 							bad: bad && !q.from
@@ -23416,7 +23504,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							className: "swap",
-							"aria-label": "Swap from and to",
+							"aria-label": L$1("Swap from and to", "যাওয়া-আসার জায়গা উল্টে দিন"),
 							onClick: () => put({
 								from: q.to,
 								to: q.from
@@ -23435,7 +23523,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 							})
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx(Airport, {
-							label: "To",
+							label: L$1("To", "কোথায়"),
 							value: q.to,
 							set: (a) => put({ to: a }),
 							bad: bad && (!q.to || same)
@@ -23450,7 +23538,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 							children: [
 								/* @__PURE__ */ import_jsx_runtime.jsx("label", {
 									htmlFor: "fo",
-									children: "Leaving"
+									children: L$1("Leaving", "যাওয়ার দিন")
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 									id: "fo",
@@ -23473,7 +23561,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 							children: [
 								/* @__PURE__ */ import_jsx_runtime.jsx("label", {
 									htmlFor: "fb",
-									children: "Returning"
+									children: L$1("Returning", "ফেরার দিন")
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 									id: "fb",
@@ -23495,14 +23583,14 @@ function Flights({ want, plan, data, money, setMoney }) {
 						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							className: "btn gold find",
 							disabled: st.s === "busy",
-							children: st.s === "busy" ? "Searching…" : "Search flights"
+							children: st.s === "busy" ? L$1("Searching…", "খোঁজা হচ্ছে…") : L$1("Search flights", "ফ্লাইট খুঁজুন")
 						})
 					]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "note fail",
 					role: "alert",
-					children: bad && (same ? "From and To are the same airport. Change one of them." : !q.to ? "Choose where you are flying to." : !q.from ? "Choose where you are flying from." : "Check the dates. The return must be on or after the day you leave.")
+					children: bad && (same ? L$1("From and To are the same airport. Change one of them.", "যাওয়া আর আসার এয়ারপোর্ট একই। একটা বদলান।") : !q.to ? L$1("Choose where you are flying to.", "কোথায় যাবেন বেছে নিন।") : !q.from ? L$1("Choose where you are flying from.", "কোথা থেকে যাবেন বেছে নিন।") : L$1("Check the dates. The return must be on or after the day you leave.", "তারিখ দেখুন। ফেরার দিন যাওয়ার দিনের সমান বা পরে হতে হবে।"))
 				})
 			]
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -23512,42 +23600,35 @@ function Flights({ want, plan, data, money, setMoney }) {
 			children: [
 				st.s === "busy" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "load",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
-						"Looking for flights from ",
-						x.from.city,
-						" to ",
-						x.to.city,
-						". This can take up to 30 seconds."
-					] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`Looking for flights from ${x.from.city} to ${x.to.city}. This can take up to 30 seconds.`, `${x.from.city} থেকে ${x.to.city} যাওয়ার ফ্লাইট খোঁজা হচ্ছে। ৩০ সেকেন্ড পর্যন্ত লাগতে পারে।`) }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
 				}),
 				st.s === "no" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "ask",
 					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [
-							x.from.city,
-							" to ",
-							x.to.city,
-							": let us check this for you"
+						/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1(`${x.from.city} to ${x.to.city}: let us check this for you`, `${x.from.city} থেকে ${x.to.city}: আমরা দেখে জানাই`) }),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+							st.why === "limit" ? L$1("You have searched many times in a short while, so online results are paused for you.", "অল্প সময়ে অনেকবার খুঁজেছেন, তাই আপনার জন্য অনলাইন ফল আপাতত বন্ধ।") : L$1("Online fares are not available right now.", "এখন অনলাইনে ভাড়া দেখা যাচ্ছে না।"),
+							" ",
+							L$1("Send us these dates and we will reply with flights and prices.", "তারিখগুলো পাঠান, আমরা ফ্লাইট ও দাম জানিয়ে দেব।")
 						] }),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [st.why === "limit" ? "You have searched many times in a short while, so online results are paused for you." : "Online fares are not available right now.", " Send us these dates and we will reply with flights and prices."] }),
 						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							className: "btn blue",
 							onClick: () => send(x),
-							children: "Send this request"
+							children: L$1("Send this request", "অনুরোধ পাঠান")
 						})
 					]
 				}),
 				st.s === "ok" && !st.list.length && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "ask",
 					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: "No flights found on these dates" }),
-						/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Try a day earlier or later, or a bigger airport nearby. We can also check for you." }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("No flights found on these dates", "এই তারিখে কোনো ফ্লাইট পাওয়া যায়নি") }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Try a day earlier or later, or a bigger airport nearby. We can also check for you.", "এক দিন আগে বা পরে, বা কাছের বড় এয়ারপোর্ট দিয়ে দেখুন। আমরাও দেখে দিতে পারি।") }),
 						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							className: "btn blue",
 							onClick: () => send(x),
-							children: "Ask us to check"
+							children: L$1("Ask us to check", "আমাদের দেখতে বলুন")
 						})
 					]
 				}),
@@ -23556,11 +23637,13 @@ function Flights({ want, plan, data, money, setMoney }) {
 						className: "res-h",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [
 							x.from.city,
-							" to ",
+							" ",
+							L$1("to", "থেকে"),
+							" ",
 							x.to.city,
 							/* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [
 								date(x.out),
-								x.round ? ` to ${date(x.back)}` : "",
+								x.round ? L$1(` to ${date(x.back)}`, ` – ${date(x.back)}`) : "",
 								", ",
 								people(x)
 							] })
@@ -23570,11 +23653,11 @@ function Flights({ want, plan, data, money, setMoney }) {
 								live && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 									className: "seg",
 									role: "group",
-									"aria-label": "Sort",
+									"aria-label": L$1("Sort", "সাজান"),
 									children: [
-										["best", "Best"],
-										["price", "Cheapest"],
-										["time", "Fastest"]
+										["best", L$1("Best", "সেরা")],
+										["price", L$1("Cheapest", "সস্তা")],
+										["time", L$1("Fastest", "দ্রুত")]
 									].map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 										type: "button",
 										"aria-pressed": sort === k,
@@ -23589,12 +23672,12 @@ function Flights({ want, plan, data, money, setMoney }) {
 								}),
 								lines.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
 									className: "pickl",
-									children: ["Airline", /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+									children: [L$1("Airline", "এয়ারলাইন্স"), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
 										value: line,
 										onChange: (e) => setLine(e.target.value),
 										children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
 											value: "",
-											children: "All airlines"
+											children: L$1("All airlines", "সব এয়ারলাইন্স")
 										}), lines.map((l) => /* @__PURE__ */ import_jsx_runtime.jsx("option", { children: l }, l))]
 									})]
 								}),
@@ -23604,7 +23687,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 										type: "checkbox",
 										checked: direct,
 										onChange: (e) => setDirect(e.target.checked)
-									}), "Direct only"]
+									}), L$1("Direct only", "শুধু সরাসরি")]
 								})
 							]
 						})]
@@ -23633,13 +23716,15 @@ function Flights({ want, plan, data, money, setMoney }) {
 											f.no,
 											", ",
 											f.from,
-											" to ",
+											" ",
+											L$1("to", "→"),
+											" ",
 											f.to
 										] })]
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "al",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [date(f.out), f.back ? ` to ${date(f.back)}` : ""] }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [Stop(f.stops), f.min ? `, ${hm(f.min)}` : ""] })]
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [date(f.out), f.back ? L$1(` to ${date(f.back)}`, ` – ${date(f.back)}`) : ""] }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [Stop(f.stops), f.min ? `, ${hm(f.min)}` : ""] })]
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 										className: "pr",
@@ -23654,7 +23739,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 											type: "button",
 											className: "btn blue small",
 											onClick: () => book(f),
-											children: "Book this flight"
+											children: L$1("Book this flight", "এই ফ্লাইট বুক করুন")
 										})
 									})
 								]
@@ -23663,11 +23748,27 @@ function Flights({ want, plan, data, money, setMoney }) {
 					}),
 					!list.length && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "tip",
-						children: "No flights match these filters. Untick “Direct only” or choose “All airlines” to see the rest."
+						children: L$1("No flights match these filters. Untick “Direct only” or choose “All airlines” to see the rest.", "এই বাছাইয়ে কোনো ফ্লাইট নেই। বাকিগুলো দেখতে “শুধু সরাসরি” তুলে দিন বা “সব এয়ারলাইন্স” বাছুন।")
 					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "tip",
-						children: [
+						children: isBn() ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+							live ? `আনুমানিক দাম${x.round ? ", পুরো যাওয়া-আসার" : ""}, আপনার সার্চের সব যাত্রীর।${x.round ? " সময়গুলো যাওয়ার ফ্লাইটের; ফেরার ফ্লাইট আপনার সঙ্গে কথা বলে ঠিক করব।" : ""}` : "গত কয়েক দিনে অন্য যাত্রীরা যে সবচেয়ে কম দাম পেয়েছেন, একজন প্রাপ্তবয়স্কের ইকোনমি ভাড়া। এখন বদলে থাকতে পারে।",
+							" বুক করার সময় চূড়ান্ত ভাড়া নিশ্চিত করা হয়।",
+							m.rates && money !== "USD" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+								" ",
+								cur(money).name,
+								"-এ দাম আজকের রেটে মার্কিন ডলার থেকে হিসাব করা, ",
+								/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+									href: "https://www.exchangerate-api.com",
+									target: "_blank",
+									rel: "noopener",
+									children: "rates by Exchange Rate API"
+								}),
+								"।"
+							] }) : "",
+							" এয়ারলাইন্সের নাম ও লোগো তাদের নিজেদের।"
+						] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 							live ? `Guide prices${x.round ? " for the whole round trip" : ""}, for everyone in your search.${x.round ? " Times shown are for the outbound flight; we confirm the return with you." : ""}` : "Lowest prices found by other travellers in the last few days, for one adult in economy. They may have changed.",
 							" The final fare is confirmed when we book.",
 							m.rates && money !== "USD" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
@@ -23683,7 +23784,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 								"."
 							] }) : "",
 							" Airline names and logos belong to the airlines."
-						]
+						] })
 					})
 				] })
 			]
@@ -23747,7 +23848,7 @@ function Place({ value, set, bad }) {
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsx("label", {
 				htmlFor: id,
-				children: "City, area or hotel name"
+				children: L$1("City, area or hotel name", "শহর, এলাকা বা হোটেলের নাম")
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 				id,
@@ -23777,7 +23878,7 @@ function Place({ value, set, bad }) {
 				className: "drop",
 				id: id + "l",
 				role: "listbox",
-				"aria-label": "Places",
+				"aria-label": L$1("Places", "জায়গা"),
 				children: list.map((a, k) => /* @__PURE__ */ import_jsx_runtime.jsx("li", {
 					id: id + k,
 					role: "option",
@@ -23797,7 +23898,8 @@ function Place({ value, set, bad }) {
 		]
 	});
 }
-var guests = (q) => [many(q.adults, "adult", "adults"), q.ages.length && many(q.ages.length, "child", "children")].filter(Boolean).join(", ");
+var guests = (q) => [many(q.adults, "adult", "adults", "জন প্রাপ্তবয়স্ক"), q.ages.length && many(q.ages.length, "child", "children", "জন শিশু")].filter(Boolean).join(", ");
+var en = (n, a, b) => `${n} ${n === 1 ? a : b}`, guestsEn = (q) => [en(q.adults, "adult", "adults"), q.ages.length && en(q.ages.length, "child", "children")].filter(Boolean).join(", "), nts = (n) => many(n, "night", "nights", "রাত");
 function Guests({ q, put }) {
 	const [open, setOpen] = import_react.useState(false), box = import_react.useRef(null), n = q.ages.length;
 	import_react.useEffect(() => {
@@ -23819,15 +23921,15 @@ function Guests({ q, put }) {
 			/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [t, /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: s })] }),
 			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
-				"aria-label": `Fewer ${t.toLowerCase()}`,
+				"aria-label": L$1(`Fewer ${t.toLowerCase()}`, `${t} কমান`),
 				disabled: v <= min,
 				onClick: () => to(-1),
 				children: "−"
 			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("output", { children: v }),
+			/* @__PURE__ */ import_jsx_runtime.jsx("output", { children: num(v) }),
 			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
-				"aria-label": `More ${t.toLowerCase()}`,
+				"aria-label": L$1(`More ${t.toLowerCase()}`, `${t} বাড়ান`),
 				disabled: v >= max,
 				onClick: () => to(1),
 				children: "+"
@@ -23841,7 +23943,7 @@ function Guests({ q, put }) {
 			/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 				className: "lab",
 				id: "gl",
-				children: "Guests, one room"
+				children: L$1("Guests, one room", "অতিথি, একটা রুম")
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
@@ -23857,29 +23959,24 @@ function Guests({ q, put }) {
 			open && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "drop pop",
 				children: [
-					row("Adults", "18 and over", q.adults, 1, 6, (d) => put({ adults: q.adults + d })),
-					row("Children", "1 to 17", n, 0, 4, (d) => put({ ages: d > 0 ? [...q.ages, 8] : q.ages.slice(0, -1) })),
+					row(L$1("Adults", "প্রাপ্তবয়স্ক"), L$1("18 and over", "১৮ বছর বা বেশি"), q.adults, 1, 6, (d) => put({ adults: q.adults + d })),
+					row(L$1("Children", "শিশু"), L$1("1 to 17", "১ থেকে ১৭ বছর"), n, 0, 4, (d) => put({ ages: d > 0 ? [...q.ages, 8] : q.ages.slice(0, -1) })),
 					!!n && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "ages",
-						children: q.ages.map((a, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: [
-							"Child ",
-							k + 1,
-							" age",
-							/* @__PURE__ */ import_jsx_runtime.jsx("select", {
-								value: a,
-								onChange: (e) => put({ ages: q.ages.map((x, j) => j === k ? +e.target.value : x) }),
-								children: Array.from({ length: 17 }, (_, y) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
-									value: y + 1,
-									children: y + 1
-								}, y))
-							})
-						] }, k))
+						children: q.ages.map((a, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: [L$1(`Child ${k + 1} age`, `শিশু ${num(k + 1)}-এর বয়স`), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
+							value: a,
+							onChange: (e) => put({ ages: q.ages.map((x, j) => j === k ? +e.target.value : x) }),
+							children: Array.from({ length: 17 }, (_, y) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+								value: y + 1,
+								children: num(y + 1)
+							}, y))
+						})] }, k))
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn blue small",
 						onClick: () => setOpen(false),
-						children: "Done"
+						children: L$1("Done", "ঠিক আছে")
 					})
 				]
 			})
@@ -23916,7 +24013,7 @@ function Hotels({ want, plan, data, money, setMoney }) {
 		if (want) put({ place: want.place });
 	}, [want]);
 	const nights = q.in && q.out ? Math.round((Date.parse(q.out) - Date.parse(q.in)) / 864e5) : 0, okPlace = q.place.trim().length > 1, okDays = nights >= 1 && nights <= 30;
-	const text = (x, extra) => `Hotel in ${x.place}\n${date(x.in)} to ${date(x.out)} ${x.out.slice(0, 4)}, ${many(x.nights, "night", "nights")}\n${guests(x)}${extra ? "\n" + extra : ""}`, send = (x, extra) => plan(`Hotel, ${x.place}`, text(x, extra));
+	const text = (x, extra) => `Hotel in ${x.place}\n${dateEn(x.in)} to ${dateEn(x.out)} ${x.out.slice(0, 4)}, ${en(x.nights, "night", "nights")}\n${guestsEn(x)}${extra ? "\n" + extra : ""}`, send = (x, extra) => plan(`Hotel, ${x.place}`, text(x, extra));
 	async function go(e) {
 		e.preventDefault();
 		if (!okPlace || !okDays) return setBad(true);
@@ -23974,7 +24071,7 @@ function Hotels({ want, plan, data, money, setMoney }) {
 	let list = st.s === "ok" ? st.list.filter((h) => h.stars >= stars) : [];
 	if (sort === "price") list = [...list].sort((a, b) => a.total - b.total);
 	if (sort === "rate") list = [...list].sort((a, b) => b.rate - a.rate || b.votes - a.votes);
-	const about = (h) => `${h.name}${h.stars ? `, ${h.stars} star` : ""}\nGuide price seen for ${many(x.nights, "night", "nights")}: ${cost(h.total, m)}`, chat = (h) => wa(contact, "Assalamu Alaikum, please confirm this hotel.\n" + text(x, about(h)));
+	const about = (h) => `${h.name}${h.stars ? `, ${h.stars} star` : ""}\nGuide price seen for ${en(x.nights, "night", "nights")}: ${cost(h.total, m)}`, chat = (h) => wa(contact, "Assalamu Alaikum, please confirm this hotel.\n" + text(x, about(h)));
 	return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
 		className: "fly",
 		onSubmit: go,
@@ -23993,7 +24090,7 @@ function Hotels({ want, plan, data, money, setMoney }) {
 						children: [
 							/* @__PURE__ */ import_jsx_runtime.jsx("label", {
 								htmlFor: "hi",
-								children: "Check in"
+								children: L$1("Check in", "চেক-ইন")
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 								id: "hi",
@@ -24016,7 +24113,7 @@ function Hotels({ want, plan, data, money, setMoney }) {
 						children: [
 							/* @__PURE__ */ import_jsx_runtime.jsx("label", {
 								htmlFor: "ho",
-								children: "Check out"
+								children: L$1("Check out", "চেক-আউট")
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 								id: "ho",
@@ -24027,7 +24124,7 @@ function Hotels({ want, plan, data, money, setMoney }) {
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 								className: "sub",
-								children: nights > 0 ? `${date(q.out)}, ${many(nights, "night", "nights")}` : "\xA0"
+								children: nights > 0 ? `${date(q.out)}, ${many(nights, "night", "nights", "রাত")}` : "\xA0"
 							})
 						]
 					}),
@@ -24038,14 +24135,14 @@ function Hotels({ want, plan, data, money, setMoney }) {
 					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						className: "btn gold find",
 						disabled: st.s === "busy",
-						children: st.s === "busy" ? "Searching…" : "Search hotels"
+						children: st.s === "busy" ? L$1("Searching…", "খোঁজা হচ্ছে…") : L$1("Search hotels", "হোটেল খুঁজুন")
 					})
 				]
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 				className: "note fail",
 				role: "alert",
-				children: bad && (!okPlace ? "Write a city, an area or a hotel’s name." : nights > 30 ? "Choose 30 nights or fewer. For a longer stay, send us a message." : "Check out must be after check in.")
+				children: bad && (!okPlace ? L$1("Write a city, an area or a hotel’s name.", "শহর, এলাকা বা হোটেলের নাম লিখুন।") : nights > 30 ? L$1("Choose 30 nights or fewer. For a longer stay, send us a message.", "৩০ রাত বা কম বাছুন। বেশি দিন থাকতে চাইলে আমাদের মেসেজ দিন।") : L$1("Check out must be after check in.", "চেক-আউট চেক-ইনের পরে হতে হবে।"))
 			})
 		]
 	}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -24055,35 +24152,35 @@ function Hotels({ want, plan, data, money, setMoney }) {
 		children: [
 			st.s === "busy" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "load",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
-					"Looking for hotels in ",
-					x.place,
-					". This can take up to 30 seconds."
-				] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`Looking for hotels in ${x.place}. This can take up to 30 seconds.`, `${x.place}-এ হোটেল খোঁজা হচ্ছে। ৩০ সেকেন্ড পর্যন্ত লাগতে পারে।`) }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
 			}),
 			st.s === "no" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "ask",
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [x.place, ": let us check this for you"] }),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [st.why === "limit" ? "You have searched many times in a short while, so online results are paused for you." : "Online hotel prices are not available right now.", " Send us these dates and we will reply with hotels and prices."] }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1(`${x.place}: let us check this for you`, `${x.place}: আমরা দেখে জানাই`) }),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+						st.why === "limit" ? L$1("You have searched many times in a short while, so online results are paused for you.", "অল্প সময়ে অনেকবার খুঁজেছেন, তাই আপনার জন্য অনলাইন ফল আপাতত বন্ধ।") : L$1("Online hotel prices are not available right now.", "এখন অনলাইনে হোটেলের দাম দেখা যাচ্ছে না।"),
+						" ",
+						L$1("Send us these dates and we will reply with hotels and prices.", "তারিখগুলো পাঠান, আমরা হোটেল ও দাম জানিয়ে দেব।")
+					] }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn blue",
 						onClick: () => send(x),
-						children: "Send this request"
+						children: L$1("Send this request", "অনুরোধ পাঠান")
 					})
 				]
 			}),
 			st.s === "ok" && !st.list.length && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "ask",
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: "No hotels found for these dates" }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Try a bigger city nearby or other dates. We can also check for you." }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("No hotels found for these dates", "এই তারিখে কোনো হোটেল পাওয়া যায়নি") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Try a bigger city nearby or other dates. We can also check for you.", "কাছের বড় শহর বা অন্য তারিখ দিয়ে দেখুন। আমরাও দেখে দিতে পারি।") }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn blue",
 						onClick: () => send(x),
-						children: "Ask us to check"
+						children: L$1("Ask us to check", "আমাদের দেখতে বলুন")
 					})
 				]
 			}),
@@ -24092,10 +24189,12 @@ function Hotels({ want, plan, data, money, setMoney }) {
 					className: "res-h",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [x.place, /* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [
 						date(x.in),
-						" to ",
+						" ",
+						L$1("to", "–"),
+						" ",
 						date(x.out),
 						", ",
-						many(x.nights, "night", "nights"),
+						nts(x.nights),
 						", ",
 						guests(x)
 					] })] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -24104,11 +24203,11 @@ function Hotels({ want, plan, data, money, setMoney }) {
 							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 								className: "seg",
 								role: "group",
-								"aria-label": "Sort",
+								"aria-label": L$1("Sort", "সাজান"),
 								children: [
-									["best", "Best"],
-									["price", "Cheapest"],
-									["rate", "Top rated"]
+									["best", L$1("Best", "সেরা")],
+									["price", L$1("Cheapest", "সস্তা")],
+									["rate", L$1("Top rated", "সেরা রেটিং")]
 								].map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
 									"aria-pressed": sort === k,
@@ -24123,19 +24222,19 @@ function Hotels({ want, plan, data, money, setMoney }) {
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
 								className: "pickl",
-								children: ["Stars", /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+								children: [L$1("Stars", "স্টার"), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
 									value: stars,
 									onChange: (e) => setStars(+e.target.value),
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
 										value: "0",
-										children: "Any"
+										children: L$1("Any", "যেকোনো")
 									}), [
 										3,
 										4,
 										5
 									].map((n) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
 										value: n,
-										children: n === 5 ? "5 stars" : `${n} stars or more`
+										children: n === 5 ? L$1("5 stars", "৫ স্টার") : L$1(`${n} stars or more`, `${num(n)} স্টার বা বেশি`)
 									}, n))]
 								})]
 							})
@@ -24163,7 +24262,10 @@ function Hotels({ want, plan, data, money, setMoney }) {
 								className: "stay-t",
 								children: [
 									/* @__PURE__ */ import_jsx_runtime.jsx("h4", { children: h.name }),
-									/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: [h.stars ? `${h.stars} star hotel` : h.rent ? "Holiday rental" : "", h.rate ? `${h.rate.toFixed(1)} out of 5${h.votes ? ` from ${h.votes.toLocaleString("en-US")} reviews` : ""}` : ""].filter(Boolean).join(", ") }),
+									/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: [h.stars ? L$1(`${h.stars} star hotel`, `${num(h.stars)} স্টার হোটেল`) : h.rent ? L$1("Holiday rental", "ছুটির ভাড়া বাসা") : "", h.rate ? L$1(`${h.rate.toFixed(1)} out of 5${h.votes ? ` from ${h.votes.toLocaleString("en-US")} reviews` : ""}`, `৫-এর মধ্যে ${num(h.rate, {
+										minimumFractionDigits: 1,
+										maximumFractionDigits: 1
+									})}${h.votes ? `, ${num(h.votes)}টা রিভিউ` : ""}`) : ""].filter(Boolean).join(", ") }),
 									h.near.map((n) => /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: n }, n)),
 									!!h.has.length && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 										className: "am",
@@ -24171,7 +24273,7 @@ function Hotels({ want, plan, data, money, setMoney }) {
 									}),
 									h.free && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 										className: "ok",
-										children: "Free cancellation offered"
+										children: L$1("Free cancellation offered", "বিনা খরচে বাতিল করা যায়")
 									})
 								]
 							}),
@@ -24179,8 +24281,8 @@ function Hotels({ want, plan, data, money, setMoney }) {
 								className: "pr",
 								children: [
 									/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: show(h.total) }),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["for ", many(st.nights, "night", "nights")] }),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [show(h.total / st.nights), " a night"] })
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: L$1(`for ${many(st.nights, "night", "nights")}`, `${nts(st.nights)}ের জন্য`) }),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: L$1(`${show(h.total / st.nights)} a night`, `প্রতি রাত ${show(h.total / st.nights)}`) })
 								]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -24189,7 +24291,7 @@ function Hotels({ want, plan, data, money, setMoney }) {
 									type: "button",
 									className: "btn blue small",
 									onClick: () => send(x, about(h)),
-									children: "Ask for this hotel"
+									children: L$1("Ask for this hotel", "এই হোটেল চাই")
 								}), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 									className: "link",
 									href: chat(h),
@@ -24203,27 +24305,27 @@ function Hotels({ want, plan, data, money, setMoney }) {
 				}),
 				!list.length && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "tip",
-					children: "No hotel here has that many stars. Choose “Any” to see the rest."
+					children: L$1("No hotel here has that many stars. Choose “Any” to see the rest.", "এখানে এত স্টারের কোনো হোটেল নেই। বাকিগুলো দেখতে “যেকোনো” বাছুন।")
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "tip",
-					children: "Guide prices from Google Hotels for one room. The room, its price and the cancellation rules are confirmed when we book."
+					children: L$1("Guide prices from Google Hotels for one room. The room, its price and the cancellation rules are confirmed when we book.", "Google Hotels থেকে একটা রুমের আনুমানিক দাম। রুম, দাম আর বাতিলের নিয়ম বুক করার সময় নিশ্চিত করা হয়।")
 				})
 			] })
 		]
 	})] });
 }
 // src/Jobs.jsx
-var day = (s) => (/* @__PURE__ */ new Date(s + "T12:00:00")).toLocaleDateString("en-GB", {
+var day = (s) => (/* @__PURE__ */ new Date(s + "T12:00:00")).toLocaleDateString(L$1("en-GB", "bn-BD"), {
 	day: "numeric",
 	month: "long",
 	year: "numeric"
-}), n = (v) => v.toLocaleString("en-US");
-var pay = (j) => j.min ? `${j.cur} ${n(j.min)}${j.max > j.min ? ` to ${n(j.max)}` : ""}` : "Ask us", TAG = {
-	urgent: "Urgent",
-	new: "New",
-	upcoming: "Upcoming"
-}, link = (j) => "https://www.aho.bd/job/" + j.id;
+}), n = (v) => num(v);
+var pay = (j) => j.min ? `${j.cur} ${n(j.min)}${j.max > j.min ? L$1(` to ${n(j.max)}`, ` থেকে ${n(j.max)}`) : ""}` : L$1("Ask us", "জিজ্ঞেস করুন"), TAG = () => ({
+	urgent: L$1("Urgent", "জরুরি"),
+	new: L$1("New", "নতুন"),
+	upcoming: L$1("Upcoming", "আসছে")
+}), link = (j) => "https://www.aho.bd/job/" + j.id;
 var Lines = ({ t }) => {
 	const L = t.split("\n").map((x) => x.trim()).filter(Boolean);
 	return /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
@@ -24252,29 +24354,37 @@ function Job({ j }) {
 				children: [
 					j.tag && /* @__PURE__ */ import_jsx_runtime.jsx("em", {
 						className: "tag " + j.tag,
-						children: TAG[j.tag]
+						children: TAG()[j.tag]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsx("h4", { children: j.title }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: [j.city, j.country].filter(Boolean).join(", ") }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: [
-						many(j.seats, "place", "places"),
-						j.years && `${many(j.years, "year", "years")} contract`,
-						j.exp > 0 && `${j.exp} years’ experience or more`,
-						j.age && `age ${j.age}`
+						many(j.seats, "place", "places", "জন নেওয়া হবে"),
+						j.years && L$1(`${many(j.years, "year", "years")} contract`, `${num(j.years)} বছরের চুক্তি`),
+						j.exp > 0 && L$1(`${j.exp} years’ experience or more`, `অন্তত ${num(j.exp)} বছরের অভিজ্ঞতা`),
+						j.age && L$1(`age ${j.age}`, `বয়স ${j.age}`)
 					].filter(Boolean).join(", ") }),
 					!!j.has.length && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
 						className: "am",
-						children: ["Included: ", j.has.join(", ").toLowerCase()]
+						children: [
+							L$1("Included", "সঙ্গে দেওয়া হবে"),
+							": ",
+							j.has.join(", ").toLowerCase()
+						]
 					}),
-					j.until && /* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: ["Apply by ", day(j.until)] })
+					j.until && /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`Apply by ${day(j.until)}`, `আবেদনের শেষ দিন ${day(j.until)}`) })
 				]
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "pr",
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: pay(j) }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: j.min ? j.hour ? "an hour" : "a month" : "" }),
-					j.bdt > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["about ", exact(Math.round(j.bdt), "BDT")] })
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: j.min ? j.hour ? L$1("an hour", "প্রতি ঘণ্টা") : L$1("a month", "প্রতি মাস") : "" }),
+					j.bdt > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+						L$1("about", "প্রায়"),
+						" ",
+						exact(Math.round(j.bdt), "BDT")
+					] })
 				]
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -24284,7 +24394,7 @@ function Job({ j }) {
 					href: link(j),
 					target: "_blank",
 					rel: "noopener",
-					children: "Apply on aho.bd"
+					children: L$1("Apply on aho.bd", "aho.bd-তে আবেদন করুন")
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("a", {
 					className: "link",
 					href: wa(contact, msg),
@@ -24296,12 +24406,12 @@ function Job({ j }) {
 					className: "link",
 					"aria-expanded": open,
 					onClick: () => setOpen(!open),
-					children: open ? "Hide" : "Details"
+					children: open ? L$1("Hide", "লুকান") : L$1("Details", "বিস্তারিত")
 				})] })]
 			}),
 			open && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "job-d",
-				children: [j.about && /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h5", { children: "The job" }), /* @__PURE__ */ import_jsx_runtime.jsx(Lines, { t: j.about })] }), j.need && /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h5", { children: "What you need" }), /* @__PURE__ */ import_jsx_runtime.jsx(Lines, { t: j.need })] })]
+				children: [j.about && /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h5", { children: L$1("The job", "কাজ") }), /* @__PURE__ */ import_jsx_runtime.jsx(Lines, { t: j.about })] }), j.need && /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h5", { children: L$1("What you need", "যা লাগবে") }), /* @__PURE__ */ import_jsx_runtime.jsx(Lines, { t: j.need })] })]
 			})
 		]
 	});
@@ -24322,7 +24432,7 @@ function Jobs({ shown, plan }) {
 			onChange: (e) => set(e.target.value),
 			children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
 				value: "",
-				children: "All"
+				children: L$1("All", "সব")
 			}), L.map((x) => /* @__PURE__ */ import_jsx_runtime.jsx("option", { children: x }, x))]
 		})]
 	});
@@ -24331,18 +24441,18 @@ function Jobs({ shown, plan }) {
 		children: [
 			st === null && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "load",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Loading open jobs…" }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Loading open jobs…", "চাকরির তালিকা আসছে…") }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
 			}),
 			st === false && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "ask",
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: "The job list did not load" }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Try again, or see the jobs on the agency’s own site." }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("The job list did not load", "চাকরির তালিকা আনা যায়নি") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Try again, or see the jobs on the agency’s own site.", "আবার চেষ্টা করুন, বা এজেন্সির নিজের সাইটে চাকরি দেখুন।") }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn blue",
 						onClick: load,
-						children: "Try again"
+						children: L$1("Try again", "আবার চেষ্টা করুন")
 					}),
 					" ",
 					/* @__PURE__ */ import_jsx_runtime.jsx("a", {
@@ -24350,16 +24460,16 @@ function Jobs({ shown, plan }) {
 						href: "https://www.aho.bd/#jobs",
 						target: "_blank",
 						rel: "noopener",
-						children: "Open aho.bd"
+						children: L$1("Open aho.bd", "aho.bd খুলুন")
 					})
 				]
 			}),
 			st && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "res-h first",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: ["Jobs abroad with a work visa", /* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [all.length ? `${many(all.length, "job", "jobs")}, ${many(seats, "place", "places")}. ` : "", "Posted by AL-HAQQ OVERSEAS, Government licensed recruiting agency, RL 2584."] })] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [L$1("Jobs abroad with a work visa", "ওয়ার্ক ভিসাসহ বিদেশের চাকরি"), /* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [all.length ? L$1(`${many(all.length, "job", "jobs")}, ${many(seats, "place", "places")}. `, `${num(all.length)}টা চাকরি, ${num(seats)} জন নেওয়া হবে। `) : "", L$1("Posted by AL-HAQQ OVERSEAS, Government licensed recruiting agency, RL 2584.", "দিয়েছে AL-HAQQ OVERSEAS, সরকার অনুমোদিত রিক্রুটিং এজেন্সি, RL 2584।")] })] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "sort",
-						children: [pick("Country", land, setLand, lands), pick("Trade", cat, setCat, cats)]
+						children: [pick(L$1("Country", "দেশ"), land, setLand, lands), pick(L$1("Trade", "কাজের ধরন"), cat, setCat, cats)]
 					})]
 				}),
 				all.length ? /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
@@ -24367,23 +24477,23 @@ function Jobs({ shown, plan }) {
 					children: list.map((j) => /* @__PURE__ */ import_jsx_runtime.jsx(Job, { j }, j.id))
 				}) : /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "tip",
-					children: "No jobs are open today. New ones appear here as soon as they are posted."
+					children: L$1("No jobs are open today. New ones appear here as soon as they are posted.", "আজ কোনো চাকরি খোলা নেই। নতুন চাকরি দেওয়ামাত্র এখানে দেখাবে।")
 				}),
 				!!all.length && !list.length && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "tip",
-					children: "No job matches both choices. Choose “All” in one of them."
+					children: L$1("No job matches both choices. Choose “All” in one of them.", "দুটো বাছাই মিলিয়ে কোনো চাকরি নেই। একটায় “সব” বেছে নিন।")
 				})
 			] }),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "ask visit",
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: "Going for a visit or Umrah instead?" }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "We check your papers, fill in the form and book the appointment. The embassy decides." }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("Going for a visit or Umrah instead?", "বেড়াতে বা উমরাহতে যাচ্ছেন?") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("We check your papers, fill in the form and book the appointment. The embassy decides.", "আমরা কাগজ দেখি, ফর্ম পূরণ করি আর অ্যাপয়েন্টমেন্ট নিই। সিদ্ধান্ত দূতাবাসের।") }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn blue",
 						onClick: () => plan("Visit visa", ""),
-						children: "Ask about a visa"
+						children: L$1("Ask about a visa", "ভিসা নিয়ে জানতে চান")
 					})
 				]
 			})
@@ -24392,10 +24502,22 @@ function Jobs({ shown, plan }) {
 }
 // src/Booking.jsx
 var TABS = [
-	["flights", "Flights"],
-	["hotels", "Hotels"],
-	["visa", "Visa"]
-];
+	[
+		"flights",
+		"Flights",
+		"ফ্লাইট"
+	],
+	[
+		"hotels",
+		"Hotels",
+		"হোটেল"
+	],
+	[
+		"visa",
+		"Visa",
+		"ভিসা"
+	]
+], tabName = (t) => L$1(t[1], t[2]);
 function Booking({ tab, go, want, onClose, ...p }) {
 	const dlg = import_react.useRef(null), body = import_react.useRef(null), open = !!tab, last = import_react.useRef("flights");
 	if (tab) last.current = tab;
@@ -24431,7 +24553,7 @@ function Booking({ tab, go, want, onClose, ...p }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsx("dialog", {
 		ref: dlg,
 		className: "flights",
-		"aria-label": "Flights, hotels and visa",
+		"aria-label": L$1("Flights, hotels and visa", "ফ্লাইট, হোটেল ও ভিসা"),
 		onCancel: (e) => {
 			e.preventDefault();
 			onClose();
@@ -24447,20 +24569,23 @@ function Booking({ tab, go, want, onClose, ...p }) {
 					className: "tabs",
 					role: "tablist",
 					onKeyDown: key,
-					children: TABS.map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						id: "tab-" + k,
-						role: "tab",
-						"aria-selected": now === k,
-						"aria-controls": "pane-" + k,
-						tabIndex: now === k ? 0 : -1,
-						onClick: () => go(k),
-						children: t
-					}, k))
+					children: TABS.map((x) => {
+						const k = x[0];
+						return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							id: "tab-" + k,
+							role: "tab",
+							"aria-selected": now === k,
+							"aria-controls": "pane-" + k,
+							tabIndex: now === k ? 0 : -1,
+							onClick: () => go(k),
+							children: tabName(x)
+						}, k);
+					})
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
 					className: "burger x",
-					"aria-label": "Close",
+					"aria-label": L$1("Close", "বন্ধ করুন"),
 					onClick: onClose,
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("i", {}), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
 				})]
@@ -24490,31 +24615,31 @@ var I = {
 	hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0",
 	visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6"
 };
-var BOX = [
+var BOX = () => [
 	[
 		"flights",
-		"Search flights",
-		"Times and guide prices to more than 4,000 airports.",
+		L$1("Search flights", "ফ্লাইট খুঁজুন"),
+		L$1("Times and guide prices to more than 4,000 airports.", "৪,০০০-এর বেশি এয়ারপোর্টে যাওয়ার সময় ও আনুমানিক দাম।"),
 		[
-			["Dubai", { code: "DXB" }],
-			["Jeddah", { code: "JED" }],
-			["Kuala Lumpur", { code: "KUL" }]
+			[L$1("Dubai", "দুবাই"), { code: "DXB" }],
+			[L$1("Jeddah", "জেদ্দা"), { code: "JED" }],
+			[L$1("Kuala Lumpur", "কুয়ালালামপুর"), { code: "KUL" }]
 		]
 	],
 	[
 		"hotels",
-		"Search hotels",
-		"Hotels in any city, with guide prices for your dates.",
+		L$1("Search hotels", "হোটেল খুঁজুন"),
+		L$1("Hotels in any city, with guide prices for your dates.", "যেকোনো শহরের হোটেল, আপনার তারিখের আনুমানিক দামসহ।"),
 		[
-			["Makkah", { place: "Makkah, Saudi Arabia" }],
-			["Dubai", { place: "Dubai, United Arab Emirates" }],
-			["Cox’s Bazar", { place: "Cox's Bazar, Bangladesh" }]
+			[L$1("Makkah", "মক্কা"), { place: "Makkah, Saudi Arabia" }],
+			[L$1("Dubai", "দুবাই"), { place: "Dubai, United Arab Emirates" }],
+			[L$1("Cox’s Bazar", "কক্সবাজার"), { place: "Cox's Bazar, Bangladesh" }]
 		]
 	],
 	[
 		"visa",
-		"See visa jobs",
-		"Open jobs abroad with a work visa, from AL-HAQQ OVERSEAS.",
+		L$1("See visa jobs", "ভিসার চাকরি দেখুন"),
+		L$1("Open jobs abroad with a work visa, from AL-HAQQ OVERSEAS.", "AL-HAQQ OVERSEAS-এর ওয়ার্ক ভিসাসহ বিদেশের চাকরি।"),
 		[]
 	]
 ];
@@ -24526,10 +24651,10 @@ var Launch = ({ open }) => {
 			className: "wrap",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "two",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: text.flightsTitle }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: text.flightsLead })]
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "flightsTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "flightsLead") })]
 			}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "trio",
-				children: BOX.map(([k, b, t, L]) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
+				children: BOX().map(([k, b, t, L]) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
 					/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("svg", {
 						viewBox: "0 0 24 24",
 						fill: "none",
@@ -24539,7 +24664,7 @@ var Launch = ({ open }) => {
 						strokeLinejoin: "round",
 						"aria-hidden": "true",
 						children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: I[k] })
-					}), TABS.find((x) => x[0] === k)[1]] }),
+					}), tabName(TABS.find((x) => x[0] === k))] }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: t }),
 					!!L.length && /* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: L.map(([n, w]) => /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
@@ -24630,7 +24755,7 @@ function Pick({ label, value, set, rates }) {
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 				className: "sub",
-				children: t !== null ? "Type a country or currency" : v.where
+				children: t !== null ? L$1("Type a country or currency", "দেশ বা মুদ্রার নাম লিখুন (ইংরেজিতে)") : v.where
 			}),
 			t !== null && /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
 				className: "drop",
@@ -24647,14 +24772,10 @@ function Pick({ label, value, set, rates }) {
 						pick(c);
 						e.currentTarget.closest(".field").querySelector("input").blur();
 					},
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: c.name }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: c.where.length > 60 ? c.where.slice(0, c.where.lastIndexOf(",", 60)) + " and more" : c.where })] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", { children: c.code })]
-				}, c.code)) : /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: c.name }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: c.where.length > 60 ? c.where.slice(0, c.where.lastIndexOf(",", 60)) + L$1(" and more", " ও আরও") : c.where })] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", { children: c.code })]
+				}, c.code)) : /* @__PURE__ */ import_jsx_runtime.jsx("li", {
 					className: "none",
-					children: [
-						"No currency matches “",
-						t,
-						"”. Try the country name."
-					]
+					children: L$1(`No currency matches “${t}”. Try the country name.`, `“${t}” নামে কোনো মুদ্রা নেই। দেশের নাম লিখে দেখুন।`)
 				})
 			})
 		]
@@ -24671,7 +24792,7 @@ function Rates({ data, home }) {
 	const put = (f) => (x) => {
 		touched.current = true;
 		f(x);
-	}, n = parseFloat(amt.replace(/,/g, "")) || 0, one = r ? r[b] / r[a] : NaN, day = data?.at ? (/* @__PURE__ */ new Date(data.at * 1e3)).toLocaleDateString("en-GB", {
+	}, n = parseFloat(amt.replace(/,/g, "")) || 0, one = r ? r[b] / r[a] : NaN, day = data?.at ? (/* @__PURE__ */ new Date(data.at * 1e3)).toLocaleDateString(L$1("en-GB", "bn-BD"), {
 		day: "numeric",
 		month: "long",
 		year: "numeric"
@@ -24685,7 +24806,7 @@ function Rates({ data, home }) {
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "two",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: text.ratesTitle }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: text.ratesLead })]
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "ratesTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "ratesLead") })]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "rt",
@@ -24696,7 +24817,7 @@ function Rates({ data, home }) {
 								className: "field",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
 									htmlFor: "amt",
-									children: "Amount"
+									children: L$1("Amount", "পরিমাণ")
 								}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
 									id: "amt",
 									inputMode: "decimal",
@@ -24708,7 +24829,7 @@ function Rates({ data, home }) {
 								})]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx(Pick, {
-								label: "From",
+								label: L$1("From", "যে মুদ্রা থেকে"),
 								value: a,
 								set: put(setA),
 								rates: r
@@ -24723,9 +24844,9 @@ function Rates({ data, home }) {
 										setA(b);
 										setB(a);
 									},
-									children: "Swap"
+									children: L$1("Swap", "উল্টে দিন")
 								}), /* @__PURE__ */ import_jsx_runtime.jsx(Pick, {
-									label: "To",
+									label: L$1("To", "যে মুদ্রায়"),
 									value: b,
 									set: put(setB),
 									rates: r
@@ -24735,19 +24856,19 @@ function Rates({ data, home }) {
 								className: "ans",
 								"aria-live": "polite",
 								children: r ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
-									/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [exact(n, a), " is"] }),
+									/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`${exact(n, a)} is`, `${exact(n, a)} সমান`) }),
 									/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: exact(n * one, b) }),
 									/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
 										exact(1, a),
 										" = ",
 										exact(one, b)
 									] })
-								] }) : /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: data === null ? "Rates could not be loaded. Refresh the page to try again." : "Loading today’s rates…" })
+								] }) : /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: data === null ? L$1("Rates could not be loaded. Refresh the page to try again.", "রেট আনা যায়নি। পাতাটা রিফ্রেশ করে আবার চেষ্টা করুন।") : L$1("Loading today’s rates…", "আজকের রেট আসছে…") })
 							})
 						]
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "tab",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: ["One unit in ", cur(b).name] }), /* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: side.map((c) => /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1(`One unit in ${cur(b).name}`, `এক একক, ${cur(b).name}-এ`) }), /* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: side.map((c) => /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 							type: "button",
 							"aria-pressed": c === a,
 							onClick: () => put(setA)(c),
@@ -24758,8 +24879,9 @@ function Rates({ data, home }) {
 				/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
 					className: "tip",
 					children: [
-						day && `Rates of ${day}. `,
-						"These are mid-market guide rates; a bank or money changer gives its own rate. ",
+						day && L$1(`Rates of ${day}. `, `${day}-এর রেট। `),
+						L$1("These are mid-market guide rates; a bank or money changer gives its own rate.", "এগুলো বাজারের মাঝামাঝি আনুমানিক রেট; ব্যাংক বা মানি চেঞ্জার নিজের রেট দেয়।"),
+						" ",
 						/* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							href: "https://www.exchangerate-api.com",
 							target: "_blank",
@@ -24797,16 +24919,24 @@ var Phone = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
 	"aria-hidden": "true",
 	children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" })
 });
-var NAV = [
-	["Flights", "#flights"],
-	["Hotels", "#hotels"],
-	["Visa", "#visa"],
-	["Destinations", "#destinations"],
-	["Services", "#services"],
-	["Rates", "#rates"],
-	["How it works", "#how"],
-	["Contact", "#contact"]
+var NAV = () => [
+	[L$1("Flights", "ফ্লাইট"), "#flights"],
+	[L$1("Hotels", "হোটেল"), "#hotels"],
+	[L$1("Visa", "ভিসা"), "#visa"],
+	[L$1("Destinations", "গন্তব্য"), "#destinations"],
+	[L$1("Services", "সেবা"), "#services"],
+	[L$1("Rates", "রেট"), "#rates"],
+	[L$1("How it works", "যেভাবে কাজ করি"), "#how"],
+	[L$1("Contact", "যোগাযোগ"), "#contact"]
 ];
+var LangBtn = ({ className = "lng" }) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+	type: "button",
+	className,
+	lang: isBn() ? "en" : "bn",
+	"aria-label": isBn() ? "Show the site in English" : "সাইট বাংলায় দেখুন",
+	onClick: () => setLang(isBn() ? "en" : "bn"),
+	children: isBn() ? "English" : "বাংলা"
+});
 var Person = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 	width: "1.5rem",
 	height: "1.5rem",
@@ -24846,8 +24976,8 @@ function Header() {
 				href: notice.link,
 				target: "_blank",
 				rel: "noopener",
-				children: notice.text
-			}) : notice.text
+				children: bnOf(notice, "text")
+			}) : bnOf(notice, "text")
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "wrap bar",
 			children: [
@@ -24857,28 +24987,33 @@ function Header() {
 					onClick: () => setOpen(false),
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mark, {}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 						className: "nm",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["AL-HAQQ ", /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: "INTERNATIONAL" })] }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: text.slogan })]
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["AL-HAQQ ", /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: "INTERNATIONAL" })] }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: bnOf(text, "slogan") })]
 					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("nav", {
 					id: "menu",
 					className: open ? "open" : "",
-					"aria-label": "Main",
-					children: [NAV.filter((x) => x[1] !== "#how").map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
-						href: h,
-						onClick: () => setOpen(false),
-						children: t
-					}, h)), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
-						className: "only-m",
-						href: tel(contact.phone),
-						children: contact.phone
-					})]
+					"aria-label": L$1("Main", "প্রধান"),
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx(LangBtn, { className: "lng-m only-m" }),
+						NAV().filter((x) => x[1] !== "#how").map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+							href: h,
+							onClick: () => setOpen(false),
+							children: t
+						}, h)),
+						/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+							className: "only-m",
+							href: tel(contact.phone),
+							children: contact.phone
+						})
+					]
 				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(LangBtn, {}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
 					className: "me",
-					"aria-label": user ? "Your account" : "Log in or sign up",
-					title: user ? "Your account" : "Log in or sign up",
+					"aria-label": user ? L$1("Your account", "আপনার account") : L$1("Log in or sign up", "লগইন বা নতুন account"),
+					title: user ? L$1("Your account", "আপনার account") : L$1("Log in or sign up", "লগইন বা নতুন account"),
 					onClick: () => {
 						setOpen(false);
 						account();
@@ -24888,13 +25023,13 @@ function Header() {
 						children: user.name[0].toUpperCase()
 					}) : /* @__PURE__ */ import_jsx_runtime.jsx(Person, {}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 						className: "me-t",
-						children: user ? "Account" : "Log in"
+						children: user ? L$1("Account", "Account") : L$1("Log in", "লগইন")
 					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
 					className: "burger" + (open ? " x" : ""),
-					"aria-label": open ? "Close menu" : "Open menu",
+					"aria-label": open ? L$1("Close menu", "মেনু বন্ধ করুন") : L$1("Open menu", "মেনু খুলুন"),
 					"aria-expanded": open,
 					"aria-controls": "menu",
 					onClick: () => setOpen(!open),
@@ -24904,7 +25039,7 @@ function Header() {
 		})]
 	});
 }
-var clock = (tz, d) => d ? new Intl.DateTimeFormat("en-GB", {
+var clock = (tz, d) => d ? new Intl.DateTimeFormat(isBn() ? "bn-BD" : "en-GB", {
 	timeZone: tz,
 	hour: "numeric",
 	minute: "2-digit",
@@ -24913,7 +25048,7 @@ var clock = (tz, d) => d ? new Intl.DateTimeFormat("en-GB", {
 function gap(tz, d) {
 	if (!d) return "–";
 	const at = (z) => new Date(d.toLocaleString("en-US", { timeZone: z })).getTime(), h = Math.round((at(tz) - at(DHAKA.tz)) / 36e5 * 2) / 2;
-	return h ? `${Math.abs(h)} ${Math.abs(h) === 1 ? "hour" : "hours"} ${h < 0 ? "behind" : "ahead"}` : "Same time";
+	return h ? L$1(`${Math.abs(h)} ${Math.abs(h) === 1 ? "hour" : "hours"} ${h < 0 ? "behind" : "ahead"}`, `${num(Math.abs(h))} ঘণ্টা ${h < 0 ? "পিছিয়ে" : "এগিয়ে"}`) : L$1("Same time", "একই সময়");
 }
 function Hero({ i, setI, fly, PLACES }) {
 	const { contact, text } = useSite(), [auto, setAuto] = import_react.useState(true), [now, setNow] = import_react.useState(null), box = import_react.useRef(null), p = PLACES[i];
@@ -24942,17 +25077,17 @@ function Hero({ i, setI, fly, PLACES }) {
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "hero-t",
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("h1", { children: text.heroTitle }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("h1", { children: bnOf(text, "heroTitle") }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "lead",
-						children: text.heroLead
+						children: bnOf(text, "heroLead")
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "route",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "pick",
 							role: "group",
-							"aria-label": "Show the route from Dhaka to",
+							"aria-label": L$1("Show the route from Dhaka to", "ঢাকা থেকে রুট দেখুন"),
 							children: PLACES.map((x, k) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								"aria-pressed": k === i,
@@ -24963,24 +25098,28 @@ function Hero({ i, setI, fly, PLACES }) {
 								children: x.city
 							}, x.code))
 						}), /* @__PURE__ */ import_jsx_runtime.jsxs("dl", { children: [
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: "From Dhaka" }), /* @__PURE__ */ import_jsx_runtime.jsxs("dd", { children: [km(DHAKA, p).toLocaleString("en-US"), " km"] })] }),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: "Time there now" }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: clock(p.tz, now) })] }),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: "Compared with Dhaka" }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: gap(p.tz, now) })] })
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("From Dhaka", "ঢাকা থেকে") }), /* @__PURE__ */ import_jsx_runtime.jsxs("dd", { children: [
+								num(km(DHAKA, p)),
+								" ",
+								L$1("km", "কিমি")
+							] })] }),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("Time there now", "সেখানে এখন") }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: clock(p.tz, now) })] }),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("Compared with Dhaka", "ঢাকার তুলনায়") }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: gap(p.tz, now) })] })
 						] })]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "acts",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							className: "btn gold",
 							onClick: () => fly(p.code),
-							children: ["Search flights to ", p.city]
+							children: L$1(`Search flights to ${p.city}`, `${p.city} যাওয়ার ফ্লাইট খুঁজুন`)
 						}), /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
 							className: "btn line",
 							href: wa(contact),
 							target: "_blank",
 							rel: "noopener",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Chat, {}), "Message us on WhatsApp"]
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Chat, {}), L$1("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")]
 						})]
 					})
 				]
@@ -25000,7 +25139,7 @@ function Places({ plan, PLACES }) {
 			className: "wrap",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "two",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: text.placesTitle }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: text.placesLead })]
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "placesTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "placesLead") })]
 			}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "panels",
 				children: PLACES.map((p, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
@@ -25024,19 +25163,19 @@ function Places({ plan, PLACES }) {
 							type: "button",
 							"aria-expanded": k === i,
 							onClick: () => setI(k),
-							children: p.title
+							children: bnOf(p, "title")
 						}) }),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "panel-t",
 							inert: k !== i,
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: p.text }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(p, "text") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								className: "btn white small",
 								onClick: (e) => {
 									e.stopPropagation();
 									plan(p.title);
 								},
-								children: "Plan this trip"
+								children: L$1("Plan this trip", "এই ট্রিপ সাজান")
 							})]
 						})
 					]
@@ -25062,7 +25201,7 @@ function How() {
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "wrap",
 			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: text.howTitle }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "howTitle") }),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 					className: "flight",
 					viewBox: "0 0 1100 180",
@@ -25101,10 +25240,10 @@ function How() {
 					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 						className: "n",
 						"aria-hidden": "true",
-						children: k + 1
+						children: num(k + 1)
 					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: s.t }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: s.d })
+					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: bnOf(s, "t") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(s, "d") })
 				] }, k)) })
 			]
 		})
@@ -25138,13 +25277,13 @@ function Contact({ dest, setDest, msg, setMsg }) {
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "con-t",
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: text.contactTitle }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: text.contactLead }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "contactTitle") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "contactLead") }),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("ul", { children: [
-						tel(contact.phone) === tel(contact.whatsapp) ? /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Phone and WhatsApp" }), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						tel(contact.phone) === tel(contact.whatsapp) ? /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: L$1("Phone and WhatsApp", "ফোন ও WhatsApp") }), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							href: tel(contact.phone),
 							children: contact.phone
-						})] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Phone" }), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						})] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: L$1("Phone", "ফোন") }), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							href: tel(contact.phone),
 							children: contact.phone
 						})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "WhatsApp" }), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
@@ -25153,29 +25292,29 @@ function Contact({ dest, setDest, msg, setMsg }) {
 							rel: "noopener",
 							children: contact.whatsapp
 						})] })] }),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Email" }), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						/* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: L$1("Email", "ইমেইল") }), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							href: "mailto:" + contact.email,
 							children: contact.email
 						})] }),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Office" }), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						/* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: L$1("Office", "অফিস") }), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							href: map(contact),
 							target: "_blank",
 							rel: "noopener",
-							children: contact.address
+							children: bnOf(contact, "address")
 						})] }),
-						contact.hours && /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Office hours" }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: contact.hours })] })
+						contact.hours && /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: L$1("Office hours", "অফিস খোলার সময়") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(contact, "hours") })] })
 					] })
 				]
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
 				onSubmit: send,
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: ["Full name", /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+					/* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: [L$1("Full name", "পুরো নাম"), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
 						name: "name",
 						required: true,
 						maxLength: "100",
 						autoComplete: "name"
 					})] }),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: ["Email", /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+					/* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: [L$1("Email", "ইমেইল"), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
 						name: "email",
 						type: "email",
 						required: true,
@@ -25183,8 +25322,9 @@ function Contact({ dest, setDest, msg, setMsg }) {
 						autoComplete: "email"
 					})] }),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: [
-						"Phone or WhatsApp ",
-						/* @__PURE__ */ import_jsx_runtime.jsx("small", { children: "optional" }),
+						L$1("Phone or WhatsApp", "ফোন বা WhatsApp"),
+						" ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("small", { children: L$1("optional", "না দিলেও চলে") }),
 						/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 							name: "phone",
 							type: "tel",
@@ -25192,7 +25332,7 @@ function Contact({ dest, setDest, msg, setMsg }) {
 							autoComplete: "tel"
 						})
 					] }),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: ["Destination or service", /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+					/* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: [L$1("Destination or service", "গন্তব্য বা সেবা"), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
 						id: "dest",
 						name: "destination",
 						required: true,
@@ -25203,8 +25343,9 @@ function Contact({ dest, setDest, msg, setMsg }) {
 					/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
 						className: "full",
 						children: [
-							"Dates, travellers, anything else ",
-							/* @__PURE__ */ import_jsx_runtime.jsx("small", { children: "optional" }),
+							L$1("Dates, travellers, anything else", "তারিখ, কতজন যাবেন, আর যা বলতে চান"),
+							" ",
+							/* @__PURE__ */ import_jsx_runtime.jsx("small", { children: L$1("optional", "না দিলেও চলে") }),
 							/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
 								name: "message",
 								rows: "5",
@@ -25224,12 +25365,23 @@ function Contact({ dest, setDest, msg, setMsg }) {
 					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						className: "btn blue full",
 						disabled: st === "busy",
-						children: st === "busy" ? "Sending…" : "Send inquiry"
+						children: st === "busy" ? L$1("Sending…", "পাঠানো হচ্ছে…") : L$1("Send inquiry", "পাঠিয়ে দিন")
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
 						className: "note full " + st,
 						role: "status",
-						children: [st === "sent" && "Inquiry sent. We will reply to your email or phone.", st === "fail" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+						children: [st === "sent" && L$1("Inquiry sent. We will reply to your email or phone.", "পাঠানো হয়েছে। আমরা আপনার ইমেইল বা ফোনে উত্তর দেব।"), st === "fail" && (isBn() ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+							"পাঠানো যায়নি। ",
+							/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+								href: wa(contact),
+								target: "_blank",
+								rel: "noopener",
+								children: "WhatsApp-এ পাঠান"
+							}),
+							" বা ",
+							contact.phone,
+							" নম্বরে ফোন করুন।"
+						] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 							"Your inquiry was not sent. ",
 							/* @__PURE__ */ import_jsx_runtime.jsx("a", {
 								href: wa(contact),
@@ -25240,7 +25392,7 @@ function Contact({ dest, setDest, msg, setMsg }) {
 							" or call ",
 							contact.phone,
 							"."
-						] })]
+						] }))]
 					})
 				]
 			})]
@@ -25248,6 +25400,13 @@ function Contact({ dest, setDest, msg, setMsg }) {
 	});
 }
 function App({ site }) {
+	const [, relang] = import_react.useState(lang.now);
+	lang.set = relang;
+	import_react.useEffect(() => {
+		try {
+			if (localStorage.getItem("ahi_lang") === "bn") setLang("bn");
+		} catch {}
+	}, []);
 	const { contact } = site, PLACES = site.places.filter((p) => p.on);
 	const [i, setI] = import_react.useState(0), [dest, setDest] = import_react.useState(""), [msg, setMsg] = import_react.useState(""), [want, setWant] = import_react.useState(null), [dock, setDock] = import_react.useState(false);
 	import_react.useEffect(() => {
@@ -25339,7 +25498,7 @@ function App({ site }) {
 						/* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							className: "skip",
 							href: "#destinations",
-							children: "Skip to content"
+							children: L$1("Skip to content", "মূল অংশে যান")
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx(Header, {}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("main", { children: [
@@ -25377,12 +25536,12 @@ function App({ site }) {
 									className: "logo",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mark, {}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 										className: "nm",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["AL-HAQQ ", /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: "INTERNATIONAL" })] }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: site.text.slogan })]
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["AL-HAQQ ", /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: "INTERNATIONAL" })] }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: bnOf(site.text, "slogan") })]
 									})]
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("nav", {
-									"aria-label": "Footer",
-									children: [NAV.map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+									"aria-label": L$1("Footer", "নিচের মেনু"),
+									children: [NAV().map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 										href: h,
 										children: t
 									}, h)), contact.facebook && /* @__PURE__ */ import_jsx_runtime.jsx("a", {
@@ -25395,7 +25554,8 @@ function App({ site }) {
 								/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
 									"© ",
 									(/* @__PURE__ */ new Date()).getFullYear(),
-									" AL-HAQQ INTERNATIONAL. All rights reserved."
+									" AL-HAQQ INTERNATIONAL. ",
+									L$1("All rights reserved.", "সর্বস্বত্ব সংরক্ষিত।")
 								] })
 							]
 						}) }),
@@ -25422,7 +25582,7 @@ function App({ site }) {
 							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("a", {
 								href: tel(contact.phone),
 								className: "only-m",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Phone, {}), "Call"]
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Phone, {}), L$1("Call", "ফোন")]
 							}), /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
 								href: wa(contact),
 								target: "_blank",

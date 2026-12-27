@@ -35,6 +35,25 @@ export const DEFAULTS = {
     { t: "Fly", d: "Tickets and itinerary in your hand, and our number to call if plans change." },
   ],
 };
+// the starting Bangla texts, shown with the Bangla button until the admin panel gives others
+export const BN = {
+  address: "৫০, নয়াপল্টন, ডিআইটি এক্সটেনশন রোড, ঢাকা-১০০০",
+  text: { slogan: "প্রতিটি যাত্রায় বিশ্বস্ত", heroTitle: "যেখানেই যান, শুরু ঢাকা থেকে।", heroLead: "এয়ার টিকিট, ভিসা, উমরাহ আর পারিবারিক ভ্রমণ, নয়াপল্টনের এক টিমের হাতে।",
+    flightsTitle: "ফ্লাইট, হোটেল আর ভিসার চাকরি খুঁজুন", flightsLead: "আপনার নিজের মুদ্রায় আনুমানিক দাম। নিশ্চিত করে বুক করি আপনার সঙ্গে কথা বলে।",
+    placesTitle: "শুরু করার মতো পাঁচটি জায়গা", placesLead: "অন্য কোথাও যেতে চান? জানান, সেটাই সাজিয়ে দেব।",
+    servicesTitle: "পুরো যাত্রার জন্য এক অফিস", howTitle: "প্রথম মেসেজ থেকে উড়ে যাওয়া পর্যন্ত",
+    ratesTitle: "মুদ্রার রেট দেখুন", ratesLead: "যেকোনো দেশের টাকার রেট, ভ্রমণের আগে বা দেশে টাকা পাঠানোর আগে।",
+    contactTitle: "আপনার ভ্রমণের কথা বলুন", contactLead: "মূল তথ্যগুলো পাঠান, আমরা কয়েকটা উপায় জানিয়ে উত্তর দেব। কথা বলতে চাইলে ফোন করুন বা অফিসে আসুন।" },
+  places: { DXB: ["দুবাই", "সিটি হোটেল, মরুভূমির সাফারি আর ইয়ট ক্রুজ, এয়ারপোর্টে পৌঁছানো পর্যন্ত সাহায্যসহ।"], MED: ["মদিনা ও মক্কা", "গাইডসহ উমরাহ প্যাকেজ: ভিসা, ফ্লাইট, হোটেল আর দুই শহরের মাঝে যাতায়াত।"],
+    MLE: ["মালদ্বীপ", "পানির উপরের ভিলা আর নিজস্ব দ্বীপ, সি-প্লেন বা স্পিডবোটের ব্যবস্থাসহ।"], CDG: ["প্যারিস", "শেনজেন ভিসায় সাহায্য, ফ্লাইট আর দেখার জায়গার কাছে হেঁটে যাওয়ার দূরত্বে ছোট হোটেল।"],
+    ZRH: ["সুইস আল্পস", "ট্রেনে পাহাড়ি গ্রাম, আবহাওয়া আর আপনার পরিবারের পছন্দমতো গতিতে সাজানো।"] },
+  services: { air: ["এয়ার টিকিট", "আন্তর্জাতিক এয়ারলাইন্সে ইকোনমি, বিজনেস ও ফার্স্ট ক্লাস। রুট আর ভাড়া মিলিয়ে দেখি, টাকা দেওয়ার আগে বদল ও রিফান্ডের নিয়ম বুঝিয়ে বলি।"],
+    visa: ["ভিসা সহায়তা", "কাগজের পরিষ্কার তালিকা, ফর্ম পূরণ, অ্যাপয়েন্টমেন্ট আর দূতাবাসে জমার আগে পুরো ফাইল যাচাই। সিদ্ধান্ত সবসময় দূতাবাসের।"],
+    umrah: ["উমরাহ", "একা, পরিবার বা দলের জন্য গাইডসহ প্যাকেজ; ভিসা, ফ্লাইট, হোটেল আর যাতায়াত একসঙ্গে।"],
+    work: ["কোম্পানি ট্রাভেল", "আপনার টিমের টিকিট, ভিসা আর হোটেলের জন্য একজন যোগাযোগকারী, সব সফর এক তালিকায়।"] },
+  steps: [["ভ্রমণের কথা বলুন", "কোথায়, কবে, কতজন। একটা মেসেজ বা ফোনই যথেষ্ট।"], ["উপায়গুলো মিলিয়ে দেখুন", "ফ্লাইট, হোটেল আর পরিষ্কার দাম পাঠাই। যা খুশি বদলাতে পারেন।"],
+    ["কাগজ ও ভিসা", "কাগজের তালিকা দিই, অ্যাপয়েন্টমেন্ট নিই, জমার আগে ফাইল যাচাই করি।"], ["উড়ে যান", "টিকিট আর ভ্রমণসূচি আপনার হাতে, পরিকল্পনা বদলালে ফোন করার নম্বরও।"]],
+};
 const str = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ").trim().slice(0, n), url = v => { const s = str(v, 400); return /^https:\/\/[^\s"'<>\\]+$/.test(s) ? s : ""; };
 export const photoOk = v => /^unsplash:[\w-]{8,60}$/.test(v) || /^\/media\/[a-f0-9]{16,64}\.(webp|jpg)$/.test(v) || (url(v) === v && !!v && !/\.png(\?|$)/i.test(v));
 const zone = z => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return true; } catch { return false; } };
@@ -42,14 +61,14 @@ const zone = z => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return
 export function clean(s) {
   s = s && typeof s === "object" ? s : {}; const D = DEFAULTS, c = s.contact || {}, n = s.notice || {}, t = s.text || {}, or = (v, d, k) => str(v, k) || d;
   const places = (Array.isArray(s.places) ? s.places : D.places).slice(0, 12).filter(p => p && /^[A-Z]{3}$/.test(p.code) && str(p.city, 40) && Math.abs(+p.lat) <= 90 && Math.abs(+p.lon) <= 180 && zone(p.tz) && photoOk(p.img))
-    .map(p => ({ city: str(p.city, 40), code: p.code, lat: +p.lat, lon: +p.lon, tz: p.tz, title: or(p.title, str(p.city, 40), 60), img: p.img, pos: Math.max(0, Math.min(100, Math.round(+p.pos) || 0)), alt: or(p.alt, or(p.title, p.city, 60), 160), text: str(p.text, 260), on: p.on !== false }));
+    .map(p => ({ city: str(p.city, 40), code: p.code, lat: +p.lat, lon: +p.lon, tz: p.tz, title: or(p.title, str(p.city, 40), 60), img: p.img, pos: Math.max(0, Math.min(100, Math.round(+p.pos) || 0)), alt: or(p.alt, or(p.title, p.city, 60), 160), text: str(p.text, 260), titleBn: str(p.titleBn, 60) || (BN.places[p.code] && p.title === D.places.find(d => d.code === p.code)?.title ? BN.places[p.code][0] : ""), textBn: str(p.textBn, 260) || (BN.places[p.code] && str(p.text, 260) === D.places.find(d => d.code === p.code)?.text ? BN.places[p.code][1] : ""), on: p.on !== false }));
   return {
-    contact: { phone: or(c.phone, D.contact.phone, 40), whatsapp: or(c.whatsapp, D.contact.whatsapp, 40), email: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(str(c.email, 120)) ? str(c.email, 120) : D.contact.email, address: or(c.address, D.contact.address, 200), map: url(c.map), hours: str(c.hours, 120), facebook: url(c.facebook) },
-    notice: { on: n.on === true && !!str(n.text, 200), text: str(n.text, 200), link: url(n.link) },
-    text: Object.fromEntries(Object.entries(D.text).map(([k, d]) => [k, or(t[k], d, k === "slogan" ? 48 : 320)])),
+    contact: { phone: or(c.phone, D.contact.phone, 40), whatsapp: or(c.whatsapp, D.contact.whatsapp, 40), email: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(str(c.email, 120)) ? str(c.email, 120) : D.contact.email, address: or(c.address, D.contact.address, 200), map: url(c.map), hours: str(c.hours, 120), facebook: url(c.facebook), hoursBn: str(c.hoursBn, 120), addressBn: str(c.addressBn, 200) || (or(c.address, D.contact.address, 200) === D.contact.address ? BN.address : "") },
+    notice: { on: n.on === true && !!str(n.text, 200), text: str(n.text, 200), textBn: str(n.textBn, 200), link: url(n.link) },
+    text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...(k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN.text[k] : "")]])])),
     places: places.some(p => p.on) ? places : D.places,
-    services: D.services.map(d => { const x = (Array.isArray(s.services) ? s.services : []).find(y => y?.id === d.id) || d; return { id: d.id, t: or(x.t, d.t, 50), d: or(x.d, d.d, 400), on: x.on !== false }; }),
-    steps: D.steps.map((d, i) => { const x = (Array.isArray(s.steps) ? s.steps : [])[i] || d; return { t: or(x.t, d.t, 50), d: or(x.d, d.d, 200) }; }),
+    services: D.services.map(d => { const x = (Array.isArray(s.services) ? s.services : []).find(y => y?.id === d.id) || d; return { id: d.id, t: or(x.t, d.t, 50), d: or(x.d, d.d, 400), tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.services[d.id][0] : ""), dBn: str(x.dBn, 500) || (or(x.d, d.d, 400) === d.d ? BN.services[d.id][1] : ""), on: x.on !== false }; }),
+    steps: D.steps.map((d, i) => { const x = (Array.isArray(s.steps) ? s.steps : [])[i] || d; return { t: or(x.t, d.t, 50), d: or(x.d, d.d, 200), tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.steps[i][0] : ""), dBn: str(x.dBn, 260) || (or(x.d, d.d, 200) === d.d ? BN.steps[i][1] : "") }; }),
   };
 }
 const digits = p => { const d = String(p).replace(/\D/g, ""); return d.startsWith("0") && !d.startsWith("00") ? "88" + d : d.replace(/^00/, ""); }; // 017… is a Bangladeshi number
@@ -59,3 +78,10 @@ export const photo = (img, w) => img.startsWith("unsplash:") ? `https://images.u
 const R = Math.PI / 180;
 export function km(a, b) { const h = Math.sin((b.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin((b.lon - a.lon) * R / 2) ** 2; return Math.round(12742 * Math.asin(Math.sqrt(h)) / 10) * 10; }
 export const SiteCtx = createContext(DEFAULTS); export const useSite = () => useContext(SiteCtx);
+/* the site's language: English first (the server-made page is English); the Bangla button switches every text, kept per browser in
+   localStorage "ahi_lang". L(en, bn) picks a text; bnOf(o, k) the admin's Bangla copy of a setting, or the English one if there is none. */
+export const lang = { now: "en", set: () => {} };
+export const L = (en, bn) => lang.now === "bn" ? bn : en, isBn = () => lang.now === "bn";
+export const bnOf = (o, k) => (lang.now === "bn" && o?.[k + "Bn"]) || o?.[k];
+export const num = (n, o) => Number(n).toLocaleString(lang.now === "bn" ? "bn-BD" : "en-US", o);
+export function setLang(v) { lang.now = v === "bn" ? "bn" : "en"; try { localStorage.setItem("ahi_lang", lang.now); } catch { /* this visit only */ } if (typeof document !== "undefined") document.documentElement.lang = lang.now; lang.set(lang.now); }

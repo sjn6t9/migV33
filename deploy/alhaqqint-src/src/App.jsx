@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
-import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, SiteCtx, km, map, photo, tel, useSite, wa } from "./site.js";
+import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, L, SiteCtx, bnOf, isBn, km, lang, map, num, photo, setLang, tel, useSite, wa } from "./site.js";
 
 const Chat = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>;
 const Phone = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" /></svg>;
-const NAV = [["Flights", "#flights"], ["Hotels", "#hotels"], ["Visa", "#visa"], ["Destinations", "#destinations"], ["Services", "#services"], ["Rates", "#rates"], ["How it works", "#how"], ["Contact", "#contact"]];
+const NAV = () => [[L("Flights", "ফ্লাইট"), "#flights"], [L("Hotels", "হোটেল"), "#hotels"], [L("Visa", "ভিসা"), "#visa"], [L("Destinations", "গন্তব্য"), "#destinations"], [L("Services", "সেবা"), "#services"], [L("Rates", "রেট"), "#rates"], [L("How it works", "যেভাবে কাজ করি"), "#how"], [L("Contact", "যোগাযোগ"), "#contact"]];
+// English / Bangla: the button shows the other language, written in that language
+export const LangBtn = ({ className = "lng" }) => <button type="button" className={className} lang={isBn() ? "en" : "bn"} aria-label={isBn() ? "Show the site in English" : "সাইট বাংলায় দেখুন"} onClick={() => setLang(isBn() ? "en" : "bn")}>{isBn() ? "English" : "বাংলা"}</button>;
 
 const Person = () => <svg width="1.5rem" height="1.5rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c.6-4.400 3.700-7 8-7s7.400 2.600 8 7" /></svg>;
 function Header() {
@@ -12,18 +14,18 @@ function Header() {
   const [open, setOpen] = useState(false), [solid, setSolid] = useState(false);
   useEffect(() => { const f = () => setSolid(scrollY > 24); f(); addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f); }, []);
   useEffect(() => { const f = e => e.key === "Escape" && setOpen(false); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
-  return <header className={"head" + (solid || open ? " solid" : "")}>{notice.on && <p className="notice">{notice.link ? <a href={notice.link} target="_blank" rel="noopener">{notice.text}</a> : notice.text}</p>}<div className="wrap bar">
-    <a href="#top" className="logo" onClick={() => setOpen(false)}><Mark /><span className="nm"><span>AL-HAQQ <b>INTERNATIONAL</b></span><small>{text.slogan}</small></span></a>
-    <nav id="menu" className={open ? "open" : ""} aria-label="Main">{NAV.filter(x => x[1] !== "#how").map(([t, h]) => <a key={h} href={h} onClick={() => setOpen(false)}>{t}</a>)}<a className="only-m" href={tel(contact.phone)}>{contact.phone}</a></nav>
-    <button type="button" className="me" aria-label={user ? "Your account" : "Log in or sign up"} title={user ? "Your account" : "Log in or sign up"} onClick={() => { setOpen(false); account(); }}>{user?.name ? <span className="ini">{user.name[0].toUpperCase()}</span> : <Person />}<span className="me-t">{user ? "Account" : "Log in"}</span></button>
-    <button type="button" className={"burger" + (open ? " x" : "")} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}><i /><i /></button>
+  return <header className={"head" + (solid || open ? " solid" : "")}>{notice.on && <p className="notice">{notice.link ? <a href={notice.link} target="_blank" rel="noopener">{bnOf(notice, "text")}</a> : bnOf(notice, "text")}</p>}<div className="wrap bar">
+    <a href="#top" className="logo" onClick={() => setOpen(false)}><Mark /><span className="nm"><span>AL-HAQQ <b>INTERNATIONAL</b></span><small>{bnOf(text, "slogan")}</small></span></a>
+    <nav id="menu" className={open ? "open" : ""} aria-label={L("Main", "প্রধান")}><LangBtn className="lng-m only-m" />{NAV().filter(x => x[1] !== "#how").map(([t, h]) => <a key={h} href={h} onClick={() => setOpen(false)}>{t}</a>)}<a className="only-m" href={tel(contact.phone)}>{contact.phone}</a></nav>
+    <LangBtn /><button type="button" className="me" aria-label={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} title={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} onClick={() => { setOpen(false); account(); }}>{user?.name ? <span className="ini">{user.name[0].toUpperCase()}</span> : <Person />}<span className="me-t">{user ? L("Account", "Account") : L("Log in", "লগইন")}</span></button>
+    <button type="button" className={"burger" + (open ? " x" : "")} aria-label={open ? L("Close menu", "মেনু বন্ধ করুন") : L("Open menu", "মেনু খুলুন")} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}><i /><i /></button>
   </div></header>;
 }
 
-const clock = (tz, d) => d ? new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(d) : "\u2013";
+const clock = (tz, d) => d ? new Intl.DateTimeFormat(isBn() ? "bn-BD" : "en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(d) : "\u2013";
 function gap(tz, d) { // hours from Dhaka
   if (!d) return "\u2013"; const at = z => new Date(d.toLocaleString("en-US", { timeZone: z })).getTime(), h = Math.round((at(tz) - at(DHAKA.tz)) / 36e5 * 2) / 2;
-  return h ? `${Math.abs(h)} ${Math.abs(h) === 1 ? "hour" : "hours"} ${h < 0 ? "behind" : "ahead"}` : "Same time";
+  return h ? L(`${Math.abs(h)} ${Math.abs(h) === 1 ? "hour" : "hours"} ${h < 0 ? "behind" : "ahead"}`, `${num(Math.abs(h))} ঘণ্টা ${h < 0 ? "পিছিয়ে" : "এগিয়ে"}`) : L("Same time", "একই সময়");
 }
 function Hero({ i, setI, fly, PLACES }) {
   const { contact, text } = useSite(), [auto, setAuto] = useState(true), [now, setNow] = useState(null), box = useRef(null), p = PLACES[i];
@@ -34,13 +36,13 @@ function Hero({ i, setI, fly, PLACES }) {
   }, [auto, setI, PLACES.length]);
   return <section className="hero" id="top" ref={box}><div className="wrap hero-in">
     <div className="hero-t">
-      <h1>{text.heroTitle}</h1>
-      <p className="lead">{text.heroLead}</p>
+      <h1>{bnOf(text, "heroTitle")}</h1>
+      <p className="lead">{bnOf(text, "heroLead")}</p>
       <div className="route">
-        <div className="pick" role="group" aria-label="Show the route from Dhaka to">{PLACES.map((x, k) => <button type="button" key={x.code} aria-pressed={k === i} onClick={() => { setAuto(false); setI(k); }}>{x.city}</button>)}</div>
-        <dl><div><dt>From Dhaka</dt><dd>{km(DHAKA, p).toLocaleString("en-US")} km</dd></div><div><dt>Time there now</dt><dd>{clock(p.tz, now)}</dd></div><div><dt>Compared with Dhaka</dt><dd>{gap(p.tz, now)}</dd></div></dl>
+        <div className="pick" role="group" aria-label={L("Show the route from Dhaka to", "ঢাকা থেকে রুট দেখুন")}>{PLACES.map((x, k) => <button type="button" key={x.code} aria-pressed={k === i} onClick={() => { setAuto(false); setI(k); }}>{x.city}</button>)}</div>
+        <dl><div><dt>{L("From Dhaka", "ঢাকা থেকে")}</dt><dd>{num(km(DHAKA, p))} {L("km", "কিমি")}</dd></div><div><dt>{L("Time there now", "সেখানে এখন")}</dt><dd>{clock(p.tz, now)}</dd></div><div><dt>{L("Compared with Dhaka", "ঢাকার তুলনায়")}</dt><dd>{gap(p.tz, now)}</dd></div></dl>
       </div>
-      <div className="acts"><button type="button" className="btn gold" onClick={() => fly(p.code)}>Search flights to {p.city}</button><a className="btn line" href={wa(contact)} target="_blank" rel="noopener"><Chat />Message us on WhatsApp</a></div>
+      <div className="acts"><button type="button" className="btn gold" onClick={() => fly(p.code)}>{L(`Search flights to ${p.city}`, `${p.city} যাওয়ার ফ্লাইট খুঁজুন`)}</button><a className="btn line" href={wa(contact)} target="_blank" rel="noopener"><Chat />{L("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")}</a></div>
     </div>
     <Globe place={p} onDrag={() => setAuto(false)} />
   </div></section>;
@@ -49,11 +51,11 @@ function Hero({ i, setI, fly, PLACES }) {
 function Places({ plan, PLACES }) {
   const { text } = useSite(), [i, setI] = useState(0);
   return <section id="destinations" className="places"><div className="wrap">
-    <div className="two"><h2>{text.placesTitle}</h2><p>{text.placesLead}</p></div>
+    <div className="two"><h2>{bnOf(text, "placesTitle")}</h2><p>{bnOf(text, "placesLead")}</p></div>
     <div className="panels">{PLACES.map((p, k) => <article key={p.code} className={k === i ? "on" : ""} onClick={() => setI(k)}>
       <img src={photo(p.img, 1100)} srcSet={p.img.startsWith("unsplash:") ? [700, 1100, 1600].map(w => `${photo(p.img, w)} ${w}w`).join(", ") : undefined} sizes="(max-width: 860px) 92vw, 60vw" alt={p.alt} loading="lazy" decoding="async" style={{ objectPosition: `${p.pos}% 50%` }} />
-      <h3><button type="button" aria-expanded={k === i} onClick={() => setI(k)}>{p.title}</button></h3>
-      <div className="panel-t" inert={k !== i}><p>{p.text}</p><button type="button" className="btn white small" onClick={e => { e.stopPropagation(); plan(p.title); }}>Plan this trip</button></div>
+      <h3><button type="button" aria-expanded={k === i} onClick={() => setI(k)}>{bnOf(p, "title")}</button></h3>
+      <div className="panel-t" inert={k !== i}><p>{bnOf(p, "text")}</p><button type="button" className="btn white small" onClick={e => { e.stopPropagation(); plan(p.title); }}>{L("Plan this trip", "এই ট্রিপ সাজান")}</button></div>
     </article>)}</div>
   </div></section>;
 }
@@ -63,10 +65,10 @@ function How() {
   const { text, steps } = useSite();
   const ref = useRef(null), { scrollYProgress } = useScroll({ target: ref, offset: ["start 80%", "end 55%"] }), v = useSpring(scrollYProgress, { stiffness: 120, damping: 28 }), off = useTransform(v, x => Math.max(0, Math.min(100, x * 100)) + "%");
   return <section id="how" className="how" ref={ref}><div className="wrap">
-    <h2>{text.howTitle}</h2>
+    <h2>{bnOf(text, "howTitle")}</h2>
     <svg className="flight" viewBox="0 0 1100 180" aria-hidden="true"><path d={PATH} fill="none" stroke="#b9c4e2" strokeWidth="2.500" strokeDasharray="2 9" strokeLinecap="round" /><m.path d={PATH} fill="none" stroke="#c08a1e" strokeWidth="3" strokeLinecap="round" style={{ pathLength: v }} />
       <m.g style={{ offsetPath: `path("${PATH}")`, offsetDistance: off, offsetRotate: "auto" }}><path d="M22 0C22-3 17-4 12-4L4-4-6-18-11-18-5-4-13-4-17-9-20-9-18 0-20 9-17 9-13 4-5 4-11 18-6 18 4 4 12 4C17 4 22 3 22 0Z" fill="#14265c" /></m.g></svg>
-    <ol>{steps.map((s, k) => <li key={k}><span className="n" aria-hidden="true">{k + 1}</span><h3>{s.t}</h3><p>{s.d}</p></li>)}</ol>
+    <ol>{steps.map((s, k) => <li key={k}><span className="n" aria-hidden="true">{num(k + 1)}</span><h3>{bnOf(s, "t")}</h3><p>{bnOf(s, "d")}</p></li>)}</ol>
   </div></section>;
 }
 
@@ -80,21 +82,23 @@ function Contact({ dest, setDest, msg, setMsg }) {
     } catch { setSt("fail"); }
   }
   return <section id="contact" className="contact"><div className="wrap con">
-    <div className="con-t"><h2>{text.contactTitle}</h2><p>{text.contactLead}</p>
-      <ul>{tel(contact.phone) === tel(contact.whatsapp) ? <li><span>Phone and WhatsApp</span><a href={tel(contact.phone)}>{contact.phone}</a></li> : <><li><span>Phone</span><a href={tel(contact.phone)}>{contact.phone}</a></li><li><span>WhatsApp</span><a href={wa(contact)} target="_blank" rel="noopener">{contact.whatsapp}</a></li></>}<li><span>Email</span><a href={"mailto:" + contact.email}>{contact.email}</a></li><li><span>Office</span><a href={map(contact)} target="_blank" rel="noopener">{contact.address}</a></li>{contact.hours && <li><span>Office hours</span><p>{contact.hours}</p></li>}</ul></div>
+    <div className="con-t"><h2>{bnOf(text, "contactTitle")}</h2><p>{bnOf(text, "contactLead")}</p>
+      <ul>{tel(contact.phone) === tel(contact.whatsapp) ? <li><span>{L("Phone and WhatsApp", "ফোন ও WhatsApp")}</span><a href={tel(contact.phone)}>{contact.phone}</a></li> : <><li><span>{L("Phone", "ফোন")}</span><a href={tel(contact.phone)}>{contact.phone}</a></li><li><span>WhatsApp</span><a href={wa(contact)} target="_blank" rel="noopener">{contact.whatsapp}</a></li></>}<li><span>{L("Email", "ইমেইল")}</span><a href={"mailto:" + contact.email}>{contact.email}</a></li><li><span>{L("Office", "অফিস")}</span><a href={map(contact)} target="_blank" rel="noopener">{bnOf(contact, "address")}</a></li>{contact.hours && <li><span>{L("Office hours", "অফিস খোলার সময়")}</span><p>{bnOf(contact, "hours")}</p></li>}</ul></div>
     <form onSubmit={send}>
-      <label>Full name<input name="name" required maxLength="100" autoComplete="name" /></label>
-      <label>Email<input name="email" type="email" required maxLength="150" autoComplete="email" /></label>
-      <label>Phone or WhatsApp <small>optional</small><input name="phone" type="tel" maxLength="40" autoComplete="tel" /></label>
-      <label>Destination or service<input id="dest" name="destination" required maxLength="200" value={dest} onChange={e => setDest(e.target.value)} /></label>
-      <label className="full">Dates, travellers, anything else <small>optional</small><textarea name="message" rows="5" maxLength="4000" value={msg} onChange={e => setMsg(e.target.value)} /></label>
+      <label>{L("Full name", "পুরো নাম")}<input name="name" required maxLength="100" autoComplete="name" /></label>
+      <label>{L("Email", "ইমেইল")}<input name="email" type="email" required maxLength="150" autoComplete="email" /></label>
+      <label>{L("Phone or WhatsApp", "ফোন বা WhatsApp")} <small>{L("optional", "না দিলেও চলে")}</small><input name="phone" type="tel" maxLength="40" autoComplete="tel" /></label>
+      <label>{L("Destination or service", "গন্তব্য বা সেবা")}<input id="dest" name="destination" required maxLength="200" value={dest} onChange={e => setDest(e.target.value)} /></label>
+      <label className="full">{L("Dates, travellers, anything else", "তারিখ, কতজন যাবেন, আর যা বলতে চান")} <small>{L("optional", "না দিলেও চলে")}</small><textarea name="message" rows="5" maxLength="4000" value={msg} onChange={e => setMsg(e.target.value)} /></label>
       <input name="website" className="trap" tabIndex="-1" autoComplete="off" aria-hidden="true" />
-      <button className="btn blue full" disabled={st === "busy"}>{st === "busy" ? "Sending…" : "Send inquiry"}</button>
-      <p className={"note full " + st} role="status">{st === "sent" && "Inquiry sent. We will reply to your email or phone."}{st === "fail" && <>Your inquiry was not sent. <a href={wa(contact)} target="_blank" rel="noopener">Send it on WhatsApp</a> or call {contact.phone}.</>}</p>
+      <button className="btn blue full" disabled={st === "busy"}>{st === "busy" ? L("Sending…", "পাঠানো হচ্ছে…") : L("Send inquiry", "পাঠিয়ে দিন")}</button>
+      <p className={"note full " + st} role="status">{st === "sent" && L("Inquiry sent. We will reply to your email or phone.", "পাঠানো হয়েছে। আমরা আপনার ইমেইল বা ফোনে উত্তর দেব।")}{st === "fail" && (isBn() ? <>পাঠানো যায়নি। <a href={wa(contact)} target="_blank" rel="noopener">WhatsApp-এ পাঠান</a> বা {contact.phone} নম্বরে ফোন করুন।</> : <>Your inquiry was not sent. <a href={wa(contact)} target="_blank" rel="noopener">Send it on WhatsApp</a> or call {contact.phone}.</>)}</p>
     </form></div></section>;
 }
 
 export default function App({ site }) {
+  const [, relang] = useState(lang.now); lang.set = relang;
+  useEffect(() => { try { if (localStorage.getItem("ahi_lang") === "bn") setLang("bn"); } catch { /* English */ } }, []);
   const { contact } = site, PLACES = site.places.filter(p => p.on);
   const [i, setI] = useState(0), [dest, setDest] = useState(""), [msg, setMsg] = useState(""), [want, setWant] = useState(null), [dock, setDock] = useState(false);
   useEffect(() => { // on wide screens the WhatsApp button shows between the first screen and the contact form, which have their own
@@ -113,11 +117,11 @@ export default function App({ site }) {
   const planFlight = (t, m) => { history.replaceState(null, "", "/"); mine.current = false; setAir(""); setTimeout(() => plan(t, m), 30); };
   const plan = (t, m) => { if (t) setDest(t); if (m) setMsg(m); document.getElementById("contact").scrollIntoView(); setTimeout(() => document.querySelector("#contact input[name=name]")?.focus({ preventScroll: true }), 700); };
   return <SiteCtx.Provider value={site}><Me.Provider value={meVal}><LazyMotion features={domAnimation} strict><MotionConfig reducedMotion="user">
-    <a className="skip" href="#destinations">Skip to content</a>
+    <a className="skip" href="#destinations">{L("Skip to content", "মূল অংশে যান")}</a>
     <Header /><main><Hero i={i} setI={setI} fly={fly} PLACES={PLACES} /><Launch open={book} /><Places plan={plan} PLACES={PLACES} /><Services place={PLACES[i]} plan={plan} /><How /><Rates data={rates} home={money} /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
-    <footer><div className="wrap foot"><div className="logo"><Mark /><span className="nm"><span>AL-HAQQ <b>INTERNATIONAL</b></span><small>{site.text.slogan}</small></span></div><nav aria-label="Footer">{NAV.map(([t, h]) => <a key={h} href={h}>{t}</a>)}{contact.facebook && <a href={contact.facebook} target="_blank" rel="noopener">Facebook</a>}</nav><p>© {new Date().getFullYear()} AL-HAQQ INTERNATIONAL. All rights reserved.</p></div></footer>
+    <footer><div className="wrap foot"><div className="logo"><Mark /><span className="nm"><span>AL-HAQQ <b>INTERNATIONAL</b></span><small>{bnOf(site.text, "slogan")}</small></span></div><nav aria-label={L("Footer", "নিচের মেনু")}>{NAV().map(([t, h]) => <a key={h} href={h}>{t}</a>)}{contact.facebook && <a href={contact.facebook} target="_blank" rel="noopener">Facebook</a>}</nav><p>© {new Date().getFullYear()} AL-HAQQ INTERNATIONAL. {L("All rights reserved.", "সর্বস্বত্ব সংরক্ষিত।")}</p></div></footer>
     <Booking tab={air} go={turn} want={want} onClose={shut} plan={planFlight} data={rates} money={money} setMoney={setMoney} />
     <Account show={acct} close={() => setAcct("")} find={() => { setAcct(""); setTimeout(() => book("flights"), 30); }} />
-    <div className={"dock" + (dock ? " show" : "")}><a href={tel(contact.phone)} className="only-m"><Phone />Call</a><a href={wa(contact)} target="_blank" rel="noopener"><Chat />WhatsApp</a></div>
+    <div className={"dock" + (dock ? " show" : "")}><a href={tel(contact.phone)} className="only-m"><Phone />{L("Call", "ফোন")}</a><a href={wa(contact)} target="_blank" rel="noopener"><Chat />WhatsApp</a></div>
   </MotionConfig></LazyMotion></Me.Provider></SiteCtx.Provider>;
 }

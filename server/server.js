@@ -2936,7 +2936,60 @@ const clientIp = req => {
 };
 const secure = req => req.headers["x-forwarded-proto"] === "https";
 
+/* admin.alhaqqint.com signs MAM's admin and staff in through this: only its own service on this machine (no proxy header, from
+   127.0.0.1, with the STAFF_KEY that deploy/alhaqqint-staff.sh puts in both services' settings). Password as on admin.mamandmam.bd,
+   then a code to the person's own email. The answer carries only id, name, email and role. */
+const STAFF_KEY = process.env.STAFF_KEY || "";
+const xOtps = new Map(); // ticket -> { uid, code, exp, tries, sent }
+async function sendXCode(x, code) {
+  const m = await getMailer(); if (!m) return false;
+  try {
+    await m.sendMail({ from: `"AL-HAQQ INTERNATIONAL" <${mailFrom()}>`, to: x.email, subject: `admin.alhaqqint.com sign-in code: ${code}`,
+      text: `Assalamu Alaikum ${x.name},\n\nYour sign-in code for the AL-HAQQ INTERNATIONAL admin panel (admin.alhaqqint.com) is ${code}.\nIt expires in 10 minutes.\n\nIf you did not try to sign in, change your password on admin.mamandmam.bd now: someone knows it.\n\nAL-HAQQ INTERNATIONAL` });
+    return true;
+  } catch (e) { console.error("alhaqqint sign-in code email failed:", e.message); return false; }
+}
+async function staffApi(req, res) {
+  const key = String(req.headers["x-staff-key"] || ""), local = /^(::ffff:)?127\.0\.0\.1$|^::1$/.test(req.socket.remoteAddress || "");
+  if (!STAFF_KEY || req.method !== "POST" || !local || req.headers["x-forwarded-for"] || key.length !== STAFF_KEY.length
+    || !crypto.timingSafeEqual(Buffer.from(key), Buffer.from(STAFF_KEY))) return send(res, 404, { error: "Not found." });
+  let d = {}; try { d = JSON.parse(await readBody(req) || "{}"); } catch { return send(res, 400, { error: "Bad request." }); }
+  const ip = str(d.ip, 60) || "?", live = x => x && isStaffRole(x) && x.status !== "suspended" && x.status !== "deleted" && x.status !== "unverified";
+  try {
+    if (d.op === "ping") return send(res, 200, { ok: true });
+    if (d.op === "login") {
+      limit(ip, "xlogin", 10, 15 * 60e3);
+      const w = str(d.email, 200).toLowerCase().replace(/^@/, "");
+      const x = db.users.find(y => y.email === w) || (!w.includes("@") ? db.users.find(y => isStaffRole(y) && y.username === w) : null);
+      must(x && isStaffRole(x) && checkPass(String(d.pass || ""), x.pass), "Email/username or password is wrong.", 403);
+      must(live(x), "This account is not active. Contact the admin.", 403);
+      for (const [k, v] of xOtps) if (v.uid === x.id || v.exp < Date.now()) xOtps.delete(k);
+      const tk = crypto.randomBytes(18).toString("hex"), code = String(crypto.randomInt(100000, 1000000));
+      must(await sendXCode(x, code), "The sign-in code could not be emailed. Try again in a minute.", 503);
+      xOtps.set(tk, { uid: x.id, code, exp: Date.now() + 10 * 60e3, tries: 0, sent: Date.now() });
+      return send(res, 200, { ok: true, ticket: tk, email: maskMail(x.email), ...(SHOW_CODES ? { code } : {}) });
+    }
+    if (d.op === "otp" || d.op === "resend") {
+      limit(ip, "x" + d.op, d.op === "otp" ? 20 : 5, 15 * 60e3);
+      const o = xOtps.get(str(d.ticket, 80)); must(o && o.exp > Date.now(), "This code has expired. Sign in again.", 403);
+      const x = user(o.uid); must(live(x), "This account is not active. Contact the admin.", 403);
+      if (d.op === "resend") {
+        must(Date.now() - o.sent > 45e3, "Wait a minute before asking for a new code.", 429);
+        o.code = String(crypto.randomInt(100000, 1000000)); o.exp = Date.now() + 10 * 60e3; o.tries = 0; o.sent = Date.now();
+        must(await sendXCode(x, o.code), "The sign-in code could not be emailed. Try again in a minute.", 503);
+        return send(res, 200, { ok: true, email: maskMail(x.email), ...(SHOW_CODES ? { code: o.code } : {}) });
+      }
+      o.tries++; if (o.tries > 5) { xOtps.delete(str(d.ticket, 80)); must(false, "Too many wrong codes. Sign in again.", 403); }
+      must(String(d.code || "").replace(/\D/g, "") === o.code, "The code is not correct. Check the email and try again.", 403);
+      xOtps.delete(str(d.ticket, 80));
+      return send(res, 200, { ok: true, user: { id: x.id, name: x.name, email: x.email, role: x.role } });
+    }
+    if (d.op === "alive") { const x = user(str(d.id, 80)); return send(res, 200, { ok: true, active: !!live(x), name: x?.name || "" }); }
+    return send(res, 400, { error: "Bad request." });
+  } catch (e) { return send(res, e instanceof Fail ? e.code : 500, { error: e instanceof Fail ? e.message : "Server error." }); }
+}
 async function handleApi(req, res, url) {
+  if (url.pathname === "/api/internal/staff") return staffApi(req, res);
   const zone = hostZone(req);
   let { token, u } = sessionUser(req);
   if (token && req.method === "POST" && db.sessions[token]) db.sessions[token].last = new Date().toISOString(); // work done: the 6-hour sign-out clock starts again
