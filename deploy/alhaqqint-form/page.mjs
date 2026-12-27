@@ -22816,7 +22816,7 @@ function Job({ j }) {
 					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: [
 						many(j.seats, "place", "places"),
 						j.years && `${many(j.years, "year", "years")} contract`,
-						j.exp ? `${j.exp} years’ experience or more` : "no experience needed",
+						j.exp > 0 && `${j.exp} years’ experience or more`,
 						j.age && `age ${j.age}`
 					].filter(Boolean).join(", ") }),
 					!!j.has.length && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
@@ -22961,6 +22961,7 @@ function Booking({ tab, go, want, onClose, ...p }) {
 		const d = dlg.current;
 		if (open && !d.open) {
 			d.showModal();
+			document.getElementById("tab-" + tab)?.focus({ focusVisible: false });
 			document.documentElement.classList.add("lock");
 		}
 		if (!open && d.open) d.close();

@@ -15,7 +15,7 @@ async function live(q) {
   return all.map(x => { const night = Number(x.rate_per_night?.extracted_lowest) || 0, total = Number(x.total_rate?.extracted_lowest) || night * q.nights; return {
     name: txt(x.name, 120), rent: x.type === "vacation rental", stars: int(x.extracted_hotel_class ?? parseInt(x.hotel_class), 0, 5), rate: Math.round((Number(x.overall_rating) || 0) * 10) / 10, votes: int(x.reviews, 0, 1e7), total,
     pic: pic(x.images?.[0]?.thumbnail), near: (x.nearby_places || []).slice(0, 2).map(p => txt(p.name, 60) + (p.transportations?.[0]?.duration ? `, ${txt(p.transportations[0].duration, 20)} ${/walk/i.test(p.transportations[0].type) ? "walk" : /taxi|car|driv/i.test(p.transportations[0].type) ? "by car" : "by public transport"}` : "")),
-    has: (x.amenities || []).slice(0, 5).map(a => txt(typeof a === "string" ? a : a?.name, 40)).filter(Boolean), free: !!x.free_cancellation, from: txt(x.check_in_time, 12), till: txt(x.check_out_time, 12) }; }).filter(x => x.name && x.total > 0).slice(0, 30);
+    has: (x.amenities || []).slice(0, 5).map(a => txt(typeof a === "string" ? a : a?.name, 40).replace(/\s*\(\$\)/, " (paid)")).filter(Boolean), free: !!x.free_cancellation, from: txt(x.check_in_time, 12), till: txt(x.check_out_time, 12) }; }).filter(x => x.name && x.total > 0).slice(0, 30);
 }
 const cache = new Map(), busy = new Map();
 export async function hotels(d, ip, f) {

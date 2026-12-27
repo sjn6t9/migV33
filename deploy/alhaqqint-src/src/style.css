@@ -120,3 +120,4 @@ footer { background: var(--deep); color: #b7c5ee; padding: 48px 0; font-size: 16
 @media (max-width: 860px) { .tabs { gap: 2px; margin-left: -12px; } .tabs button { padding: 4px 13px; font-size: 1.2rem; } .stay, .job { grid-template-columns: 1fr; gap: 0; padding: 0 0 18px; } .shot { min-height: 0; height: 170px; } .stay-t { padding: 16px 18px 10px; } .stay .pr, .job .pr { text-align: left; padding: 0 18px 14px; } .stay .go, .job .go { grid-column: 1; margin: 0 18px; width: auto; justify-content: space-between; padding: 0; } .job-d { grid-template-columns: 1fr; margin-top: 18px; padding: 18px 18px 0; } }
 .trio .btn { margin-top: auto; } 
 .stay .btn, .job .btn, .stay .link, .job .link { white-space: nowrap; } @media (min-width: 1081px) { .stay .pr, .job .pr { min-width: 150px; } .stay .go, .job .go { min-width: 180px; } }
+@media (min-width: 861px) and (max-width: 1080px) { .stay .shot, .job .shot { grid-row: 1 / span 2; } }
