@@ -2996,7 +2996,7 @@ async function staffApi(req, res) {
    (empty) turns one off. SIGNIN_SITE, *_AUTH and *_CERTS: tests only. */
 const SIGNIN_SITE = process.env.SIGNIN_SITE || mainUrl(), OURS = /^https:\/\/(www\.)?mamandmam\.bd$/.test(SIGNIN_SITE);
 const WAYS = {
-  google: { id: process.env.GOOGLE_CLIENT ?? "", auth: process.env.GOOGLE_AUTH || "https://accounts.google.com/o/oauth2/v2/auth", certs: process.env.GOOGLE_CERTS || "https://www.googleapis.com/oauth2/v3/certs",
+  google: { id: process.env.GOOGLE_CLIENT ?? (OURS ? "261735627643-m0gs7ohaihv2t1et9rttunh4dup9ggi0.apps.googleusercontent.com" : ""), auth: process.env.GOOGLE_AUTH || "https://accounts.google.com/o/oauth2/v2/auth", certs: process.env.GOOGLE_CERTS || "https://www.googleapis.com/oauth2/v3/certs",
     iss: ["https://accounts.google.com", "accounts.google.com"], type: "id_token", scope: "openid email profile", more: { prompt: "select_account" } },
   apple: { id: process.env.APPLE_CLIENT ?? (OURS ? "com.mamandmam.web" : ""), auth: process.env.APPLE_AUTH || "https://appleid.apple.com/auth/authorize", certs: process.env.APPLE_CERTS || "https://appleid.apple.com/auth/keys",
     iss: ["https://appleid.apple.com"], type: "code id_token", scope: "name email" },
