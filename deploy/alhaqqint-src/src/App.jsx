@@ -31,8 +31,12 @@ function gap(tz, d) { // hours from Dhaka
   if (!d) return "\u2013"; const at = z => new Date(d.toLocaleString("en-US", { timeZone: z })).getTime(), h = Math.round((at(tz) - at(DHAKA.tz)) / 36e5 * 2) / 2;
   return h ? L(`${Math.abs(h)} ${Math.abs(h) === 1 ? "hour" : "hours"} ${h < 0 ? "behind" : "ahead"}`, `${num(Math.abs(h))} ঘণ্টা ${h < 0 ? "পিছিয়ে" : "এগিয়ে"}`) : L("Same time", "একই সময়");
 }
+const Arrow = ({ back, ...p }) => <button type="button" className="arw" {...p}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={back ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} /></svg></button>;
+const FEW = 7; // more destinations than this and the names and photos become rows that slide
 function Hero({ i, setI, fly, PLACES }) {
-  const { contact, text } = useSite(), [auto, setAuto] = useState(true), [now, setNow] = useState(null), box = useRef(null), p = PLACES[i];
+  const { contact, text } = useSite(), [auto, setAuto] = useState(true), [now, setNow] = useState(null), box = useRef(null), row = useRef(null), many = PLACES.length > FEW, p = PLACES[i];
+  useEffect(() => { const r = row.current, b = r.children[i]; if (many && b) r.scrollTo({ left: b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: "smooth" }); }, [i, many]);
+  const go = n => { setAuto(false); setI((i + n + PLACES.length) % PLACES.length); };
   useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
   useEffect(() => { // shows each route once in turn until the visitor picks one
     if (!auto || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -43,7 +47,7 @@ function Hero({ i, setI, fly, PLACES }) {
       <h1>{bnOf(text, "heroTitle")}</h1>
       <p className="lead">{bnOf(text, "heroLead")}</p>
       <div className="route">
-        <div className="pick" role="group" aria-label={L("Show the route from Dhaka to", "ঢাকা থেকে রুট দেখুন")}>{PLACES.map((x, k) => <button type="button" key={x.code} aria-pressed={k === i} onClick={() => { setAuto(false); setI(k); }}>{x.city}</button>)}</div>
+        <div className={"picks" + (many ? " many" : "")}>{many && <Arrow back aria-label={L("Previous place", "আগের জায়গা")} onClick={() => go(-1)} />}<div className="pick" ref={row} role="group" aria-label={L("Show the route from Dhaka to", "ঢাকা থেকে রুট দেখুন")}>{PLACES.map((x, k) => <button type="button" key={x.code} aria-pressed={k === i} onClick={() => { setAuto(false); setI(k); }}>{x.city}</button>)}</div>{many && <Arrow aria-label={L("Next place", "পরের জায়গা")} onClick={() => go(1)} />}</div>
         <dl><div><dt>{L("From Dhaka", "ঢাকা থেকে")}</dt><dd>{num(km(DHAKA, p))} {L("km", "কিমি")}</dd></div><div><dt>{L("Time there now", "সেখানে এখন")}</dt><dd>{clock(p.tz, now)}</dd></div><div><dt>{L("Compared with Dhaka", "ঢাকার তুলনায়")}</dt><dd>{gap(p.tz, now)}</dd></div></dl>
       </div>
       <div className="acts"><button type="button" className="btn gold" onClick={() => fly(p.code)}>{L(`Search flights to ${p.city}`, `${p.city} যাওয়ার ফ্লাইট খুঁজুন`)}</button><a className="btn line" href={wa(contact)} target="_blank" rel="noopener"><Chat />{L("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")}</a></div>
@@ -53,14 +57,20 @@ function Hero({ i, setI, fly, PLACES }) {
 }
 
 function Places({ plan, PLACES }) {
-  const { text } = useSite(), [i, setI] = useState(0);
+  const { text } = useSite(), [i, setI] = useState(0), [slim, setSlim] = useState(false), row = useRef(null), first = useRef(true), n = PLACES.length, many = n > FEW, swipe = many && slim;
+  useEffect(() => { const q = matchMedia("(max-width: 860px)"), f = () => setSlim(q.matches); f(); q.addEventListener("change", f); return () => q.removeEventListener("change", f); }, []);
+  useEffect(() => { // brings the opened photo to the middle; the widths are worked out, as they are still changing
+    if (first.current) { first.current = false; return; } if (!many || slim) return; const r = row.current, k = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, step = 102 * k; r.scrollTo({ left: i * step - (r.clientWidth - Math.min(640 * k, r.clientWidth * .6)) / 2, behavior: "smooth" });
+  }, [i]);
+  const go = d => { if (swipe) { const r = row.current; r.scrollBy({ left: d * (r.children[0].offsetWidth + 10), behavior: "smooth" }); } else setI((i + d + n) % n); };
   return <section id="destinations" className="places"><div className="wrap">
     <div className="two"><h2>{bnOf(text, "placesTitle")}</h2><p>{bnOf(text, "placesLead")}</p></div>
-    <div className="panels">{PLACES.map((p, k) => <article key={p.code} className={k === i ? "on" : ""} onClick={() => setI(k)}>
+    <div className={"panels" + (many ? " many" : "")} ref={row}>{PLACES.map((p, k) => <article key={p.code} className={k === i || swipe ? "on" : ""} onClick={() => setI(k)}>
       <img src={photo(p.img, 1100)} srcSet={p.img.startsWith("unsplash:") ? [700, 1100, 1600].map(w => `${photo(p.img, w)} ${w}w`).join(", ") : undefined} sizes="(max-width: 860px) 92vw, 60vw" alt={p.alt} loading="lazy" decoding="async" style={{ objectPosition: `${p.pos}% 50%` }} />
-      <h3><button type="button" aria-expanded={k === i} onClick={() => setI(k)}>{bnOf(p, "title")}</button></h3>
-      <div className="panel-t" inert={k !== i}><p>{bnOf(p, "text")}</p><button type="button" className="btn white small" onClick={e => { e.stopPropagation(); plan(p.title); }}>{L("Plan this trip", "এই ট্রিপ সাজান")}</button></div>
+      <h3><button type="button" aria-expanded={k === i || swipe} onClick={() => setI(k)}>{bnOf(p, "title")}</button></h3>
+      <div className="panel-t" inert={k !== i && !swipe}><p>{bnOf(p, "text")}</p><button type="button" className="btn white small" onClick={e => { e.stopPropagation(); plan(p.title); }}>{L("Plan this trip", "এই ট্রিপ সাজান")}</button></div>
     </article>)}</div>
+    {many && <div className="arws"><Arrow back aria-label={L("Previous place", "আগের জায়গা")} onClick={() => go(-1)} /><Arrow aria-label={L("Next place", "পরের জায়গা")} onClick={() => go(1)} /></div>}
   </div></section>;
 }
 

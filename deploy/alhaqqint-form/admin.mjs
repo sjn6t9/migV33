@@ -4,7 +4,13 @@ import fs from "node:fs"; import path from "node:path"; import crypto from "node
 import { DIR, read, write } from "./store.mjs"; import { DEFAULTS, clean } from "./page.mjs"; import { bookings, change, confirm } from "./book.mjs"; import { openDoc } from "./docs.mjs"; import { dropUser, forPanel, saveWays, ways } from "./users.mjs"; import { cleanFares, FARES, saveKeys, status } from "./flights.mjs";
 const HOST = process.env.ADMIN_HOST || "admin.alhaqqint.com", ORIGIN = process.env.ADMIN_ORIGIN || `https://${HOST}`, DAY = 864e5, MEDIA = path.join(DIR, "media");
 fs.mkdirSync(MEDIA, { recursive: true });
-export let site = clean(read("site.json", DEFAULTS)), fares = cleanFares(read("fares.json", FARES)), version = 1;
+// twelve destinations were added on 27 December 2026. A site already saved from the panel gets them once; one removed there later stays removed
+function withNew(s) {
+  if (read("places-added.json", 0) >= 1) return s;
+  if (s) { const t = s.text || {}; if (t.placesTitle === "Five places to start from") delete t.placesTitle; if (t.placesTitleBn === "শুরু করার মতো পাঁচটি জায়গা") delete t.placesTitleBn; if (Array.isArray(s.places)) s.places.push(...DEFAULTS.places.slice(5).filter(p => !s.places.some(x => x?.code === p.code))); write("site.json", clean(s)); }
+  write("places-added.json", 1); return s;
+}
+export let site = clean(withNew(read("site.json", null)) || DEFAULTS), fares = cleanFares(read("fares.json", FARES)), version = 1;
 let inbox = read("inquiries.json", []), sessions = read("sessions.json", []); // sessions: [{ h: hash of the cookie, at, seen, ua }]
 const hash = v => crypto.createHash("sha256").update(v).digest("hex"), text = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ").trim().slice(0, n);
 

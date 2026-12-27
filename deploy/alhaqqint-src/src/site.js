@@ -10,7 +10,7 @@ export const DEFAULTS = {
     seoTitle: "AL-HAQQ INTERNATIONAL | Air tickets, visas, Umrah and holidays from Dhaka", seoDesc: "Travel agency in Naya Paltan, Dhaka. International air tickets, visa support, Umrah packages, corporate travel and private holidays.",
     heroTitle: "Wherever you’re headed, it starts in Dhaka.", heroLead: "Air tickets, visas, Umrah and private holidays, arranged by one team in Naya Paltan.",
     flightsTitle: "Search flights, hotels and visa jobs", flightsLead: "Guide prices in your own currency. We confirm and book with you.",
-    placesTitle: "Five places to start from", placesLead: "Have somewhere else in mind? Tell us and we will plan that instead.",
+    placesTitle: "Places to start from", placesLead: "Have somewhere else in mind? Tell us and we will plan that instead.",
     servicesTitle: "One office for the whole journey", howTitle: "From first message to take-off",
     ratesTitle: "Check an exchange rate", ratesLead: "For the money of any country, before you travel or send money home.",
     contactTitle: "Tell us about your trip", contactLead: "Send the basics and we will reply with options. If you would rather talk, call or visit the office.",
@@ -21,6 +21,18 @@ export const DEFAULTS = {
     { city: "Malé", code: "MLE", lat: 4.1918, lon: 73.529, tz: "Indian/Maldives", title: "Maldives", img: U("1514282401047-d79a71a590e8"), pos: 50, alt: "Overwater villas on a turquoise lagoon in the Maldives", text: "Overwater villas and private islands, with the seaplane or speedboat transfer arranged for you.", on: true },
     { city: "Paris", code: "CDG", lat: 49.0097, lon: 2.5479, tz: "Europe/Paris", title: "Paris", img: U("1502602898657-3e91760cbb34"), pos: 64, alt: "The Eiffel Tower beside the Seine in Paris", text: "Schengen visa help, flights and small hotels within walking distance of what you came to see.", on: true },
     { city: "Zurich", code: "ZRH", lat: 47.4582, lon: 8.5555, tz: "Europe/Zurich", title: "Swiss Alps", img: U("1530122037265-a5f1f91d3b99"), pos: 60, alt: "Lauterbrunnen valley with cliffs, chalets and a river", text: "Mountain villages by train, planned around the weather and the pace your family likes.", on: true },
+    { city: "Singapore", code: "SIN", lat: 1.35, lon: 103.994, tz: "Asia/Singapore", title: "Singapore", img: U("1686455746285-4a921419bc6c"), pos: 50, alt: "Marina Bay Sands and the ArtScience Museum in Singapore", text: "Gardens, food courts and family parks, all a short train ride apart. An easy first trip abroad.", on: true },
+    { city: "Nadi", code: "NAN", lat: -17.762, lon: 177.438, tz: "Pacific/Fiji", title: "Fiji", img: U("1706066954162-d557cc64a163"), pos: 45, alt: "A white beach and turquoise reef in Fiji, seen from above", text: "Island resorts and quiet reefs, a boat ride from Nadi airport. We plan the long flight and the stops.", on: true },
+    { city: "Doha", code: "DOH", lat: 25.273, lon: 51.608, tz: "Asia/Qatar", title: "Doha, Qatar", img: U("1662050196100-6f8afc83d585"), pos: 50, alt: "The towers of Doha across the bay", text: "The Corniche, Souq Waqif and the desert, as a holiday of its own or a stop on a longer flight.", on: true },
+    { city: "Brunei", code: "BWN", lat: 4.944, lon: 114.928, tz: "Asia/Brunei", title: "Brunei", img: U("1709808971463-270bae12b837"), pos: 50, alt: "Omar Ali Saifuddien Mosque in Brunei, framed by carved arches", text: "Golden-domed mosques, the water village and rainforest, in a small and quiet country.", on: true },
+    { city: "Tokyo", code: "HND", lat: 35.55, lon: 139.787, tz: "Asia/Tokyo", title: "Tokyo, Japan", img: U("1593839154339-377e24b3ba32"), pos: 27, alt: "Tokyo Tower above the city in the evening", text: "Old temples, bright streets and Mount Fuji within a day’s trip. We help with the visa papers.", on: true },
+    { city: "Islamabad", code: "ISB", lat: 33.549, lon: 72.826, tz: "Asia/Karachi", title: "Kashmir", img: U("1651135135875-a6d458a9462d"), pos: 55, alt: "A river through the green Neelum Valley in Kashmir", text: "Fly to Islamabad, then go by road to Muzaffarabad and the Neelum Valley. Ask us about the season and permits.", on: true },
+    { city: "Kabul", code: "KBL", lat: 34.566, lon: 69.212, tz: "Asia/Kabul", title: "Kabul, Afghanistan", img: U("1637443966109-8f1d88ea113b"), pos: 45, alt: "Kabul below its hills at sunset", text: "For family visits and work. Talk to us first about the visa, flight days and the latest safety advice.", on: true },
+    { city: "Istanbul", code: "IST", lat: 41.275, lon: 28.732, tz: "Europe/Istanbul", title: "Istanbul, Türkiye", img: U("1763965368246-5e89755e4455"), pos: 60, alt: "Ortaköy Mosque beside the Bosphorus at sunset", text: "The great mosques, the bazaars and a ferry on the Bosphorus, with visa papers and hotel arranged together.", on: true },
+    { city: "Cox’s Bazar", code: "CXB", lat: 21.458, lon: 91.963, tz: "Asia/Dhaka", title: "Cox’s Bazar", img: U("1738858647904-d54aed1b3c73"), pos: 50, alt: "Painted moon boats on the beach at Cox’s Bazar", text: "An hour from Dhaka by air. Sea-view hotels, Marine Drive and Inani, for a weekend or longer.", on: true },
+    { city: "New York", code: "JFK", lat: 40.639, lon: -73.779, tz: "America/New_York", title: "New York, USA", img: U("1499092346589-b9b6be3e94b2"), pos: 55, alt: "Lower Manhattan and the Brooklyn Bridge in New York", text: "Family visits, study or a holiday. We help with the visa form, the interview date and the flights.", on: true },
+    { city: "Palermo", code: "PMO", lat: 38.176, lon: 13.091, tz: "Europe/Rome", title: "Palermo, Italy", img: U("1629035125571-26da2893cc43"), pos: 40, alt: "Domes and rooftops of old Palermo below the hills", text: "Sicily’s old capital, with markets, domes and beaches close by. Schengen visa help and flights through Rome or Milan.", on: true },
+    { city: "Amman", code: "AMM", lat: 31.723, lon: 35.993, tz: "Asia/Amman", title: "Palestine", img: U("1712410246639-d5cd985b7191"), pos: 50, alt: "The Dome of the Rock in the Al-Aqsa compound, Jerusalem", text: "Al-Aqsa and Jerusalem, reached through Jordan. Entry and passport rules are strict, so ask us what is possible before you plan.", on: true },
   ],
   services: [
     { id: "air", t: "Air tickets", d: "Economy, business and first class on international airlines. We compare routes and fares, and explain the change and refund rules before you pay.", on: true },
@@ -40,13 +52,25 @@ export const BN = {
   address: "৫০, নয়াপল্টন, ডিআইটি এক্সটেনশন রোড, ঢাকা-১০০০",
   text: { slogan: "প্রতিটি যাত্রায় বিশ্বস্ত", heroTitle: "যেখানেই যান, শুরু ঢাকা থেকে।", heroLead: "এয়ার টিকিট, ভিসা, উমরাহ আর পারিবারিক ভ্রমণ, নয়াপল্টনের এক টিমের হাতে।",
     flightsTitle: "ফ্লাইট, হোটেল আর ভিসার চাকরি খুঁজুন", flightsLead: "আপনার নিজের মুদ্রায় আনুমানিক দাম। নিশ্চিত করে বুক করি আপনার সঙ্গে কথা বলে।",
-    placesTitle: "শুরু করার মতো পাঁচটি জায়গা", placesLead: "অন্য কোথাও যেতে চান? জানান, সেটাই সাজিয়ে দেব।",
+    placesTitle: "শুরু করার মতো কিছু জায়গা", placesLead: "অন্য কোথাও যেতে চান? জানান, সেটাই সাজিয়ে দেব।",
     servicesTitle: "পুরো যাত্রার জন্য এক অফিস", howTitle: "প্রথম মেসেজ থেকে উড়ে যাওয়া পর্যন্ত",
     ratesTitle: "মুদ্রার রেট দেখুন", ratesLead: "যেকোনো দেশের টাকার রেট, ভ্রমণের আগে বা দেশে টাকা পাঠানোর আগে।",
     contactTitle: "আপনার ভ্রমণের কথা বলুন", contactLead: "মূল তথ্যগুলো পাঠান, আমরা কয়েকটা উপায় জানিয়ে উত্তর দেব। কথা বলতে চাইলে ফোন করুন বা অফিসে আসুন।" },
   places: { DXB: ["দুবাই", "সিটি হোটেল, মরুভূমির সাফারি আর ইয়ট ক্রুজ, এয়ারপোর্টে পৌঁছানো পর্যন্ত সাহায্যসহ।"], MED: ["মদিনা ও মক্কা", "গাইডসহ উমরাহ প্যাকেজ: ভিসা, ফ্লাইট, হোটেল আর দুই শহরের মাঝে যাতায়াত।"],
     MLE: ["মালদ্বীপ", "পানির উপরের ভিলা আর নিজস্ব দ্বীপ, সি-প্লেন বা স্পিডবোটের ব্যবস্থাসহ।"], CDG: ["প্যারিস", "শেনজেন ভিসায় সাহায্য, ফ্লাইট আর দেখার জায়গার কাছে হেঁটে যাওয়ার দূরত্বে ছোট হোটেল।"],
-    ZRH: ["সুইস আল্পস", "ট্রেনে পাহাড়ি গ্রাম, আবহাওয়া আর আপনার পরিবারের পছন্দমতো গতিতে সাজানো।"] },
+    ZRH: ["সুইস আল্পস", "ট্রেনে পাহাড়ি গ্রাম, আবহাওয়া আর আপনার পরিবারের পছন্দমতো গতিতে সাজানো।"],
+    SIN: ["সিঙ্গাপুর", "বাগান, খাবারের বাজার আর পরিবারের পার্ক, সব ট্রেনে অল্প দূরে। প্রথম বিদেশ ভ্রমণের জন্য সহজ।"],
+    NAN: ["ফিজি", "নাদি এয়ারপোর্ট থেকে নৌকায় দ্বীপের রিসোর্ট আর শান্ত সমুদ্র। লম্বা ফ্লাইট আর বিরতি আমরা সাজিয়ে দিই।"],
+    DOH: ["দোহা, কাতার", "কর্নিশ, সুক ওয়াকিফ আর মরুভূমি, আলাদা ছুটি হিসেবে বা লম্বা ফ্লাইটের মাঝে বিরতিতে।"],
+    BWN: ["ব্রুনাই", "সোনালি গম্বুজের মসজিদ, পানির উপরের গ্রাম আর রেইনফরেস্ট, ছোট আর শান্ত এক দেশে।"],
+    HND: ["টোকিও, জাপান", "পুরনো মন্দির, ঝলমলে রাস্তা আর এক দিনের পথে মাউন্ট ফুজি। ভিসার কাগজে আমরা সাহায্য করি।"],
+    ISB: ["কাশ্মীর", "ইসলামাবাদ পর্যন্ত ফ্লাইট, তারপর সড়কপথে মুজাফফরাবাদ ও নীলম ভ্যালি। মৌসুম আর অনুমতির কথা আগে জেনে নিন।"],
+    KBL: ["কাবুল, আফগানিস্তান", "পারিবারিক সফর আর কাজের জন্য। ভিসা, ফ্লাইটের দিন আর নিরাপত্তার সর্বশেষ খবর আগে আমাদের কাছে জেনে নিন।"],
+    IST: ["ইস্তাম্বুল, তুরস্ক", "বড় বড় মসজিদ, বাজার আর বসফরাসে ফেরি, ভিসার কাগজ আর হোটেল একসঙ্গে সাজানো।"],
+    CXB: ["কক্সবাজার", "ঢাকা থেকে আকাশপথে এক ঘণ্টা। সাগরমুখী হোটেল, মেরিন ড্রাইভ আর ইনানী, দুই দিন বা তার বেশি।"],
+    JFK: ["নিউ ইয়র্ক, আমেরিকা", "পরিবারের কাছে যাওয়া, পড়াশোনা বা ছুটি। ভিসার ফর্ম, ইন্টারভিউর তারিখ আর ফ্লাইটে আমরা সাহায্য করি।"],
+    PMO: ["পালের্মো, ইতালি", "সিসিলির পুরনো রাজধানী, বাজার, গম্বুজ আর কাছেই সমুদ্র। শেনজেন ভিসায় সাহায্য, ফ্লাইট রোম বা মিলান হয়ে।"],
+    AMM: ["ফিলিস্তিন", "আল-আকসা ও জেরুজালেম, জর্ডান হয়ে যেতে হয়। প্রবেশ ও পাসপোর্টের নিয়ম কড়া, তাই পরিকল্পনার আগে কী সম্ভব জেনে নিন।"] },
   services: { air: ["এয়ার টিকিট", "আন্তর্জাতিক এয়ারলাইন্সে ইকোনমি, বিজনেস ও ফার্স্ট ক্লাস। রুট আর ভাড়া মিলিয়ে দেখি, টাকা দেওয়ার আগে বদল ও রিফান্ডের নিয়ম বুঝিয়ে বলি।"],
     visa: ["ভিসা সহায়তা", "কাগজের পরিষ্কার তালিকা, ফর্ম পূরণ, অ্যাপয়েন্টমেন্ট আর দূতাবাসে জমার আগে পুরো ফাইল যাচাই। সিদ্ধান্ত সবসময় দূতাবাসের।"],
     umrah: ["উমরাহ", "একা, পরিবার বা দলের জন্য গাইডসহ প্যাকেজ; ভিসা, ফ্লাইট, হোটেল আর যাতায়াত একসঙ্গে।"],
@@ -54,13 +78,14 @@ export const BN = {
   steps: [["ভ্রমণের কথা বলুন", "কোথায়, কবে, কতজন। একটা মেসেজ বা ফোনই যথেষ্ট।"], ["উপায়গুলো মিলিয়ে দেখুন", "ফ্লাইট, হোটেল আর পরিষ্কার দাম পাঠাই। যা খুশি বদলাতে পারেন।"],
     ["কাগজ ও ভিসা", "কাগজের তালিকা দিই, অ্যাপয়েন্টমেন্ট নিই, জমার আগে ফাইল যাচাই করি।"], ["উড়ে যান", "টিকিট আর ভ্রমণসূচি আপনার হাতে, পরিকল্পনা বদলালে ফোন করার নম্বরও।"]],
 };
+export const MOST = 24; // destinations that can be kept
 const str = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ").trim().slice(0, n), url = v => { const s = str(v, 400); return /^https:\/\/[^\s"'<>\\]+$/.test(s) ? s : ""; };
 export const photoOk = v => /^unsplash:[\w-]{8,60}$/.test(v) || /^\/media\/[a-f0-9]{16,64}\.(webp|jpg)$/.test(v) || (url(v) === v && !!v && !/\.png(\?|$)/i.test(v));
 const zone = z => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return true; } catch { return false; } };
 // what is saved, with anything missing or wrong put back to its starting value
 export function clean(s) {
   s = s && typeof s === "object" ? s : {}; const D = DEFAULTS, c = s.contact || {}, n = s.notice || {}, t = s.text || {}, or = (v, d, k) => str(v, k) || d;
-  const places = (Array.isArray(s.places) ? s.places : D.places).slice(0, 12).filter(p => p && /^[A-Z]{3}$/.test(p.code) && str(p.city, 40) && Math.abs(+p.lat) <= 90 && Math.abs(+p.lon) <= 180 && zone(p.tz) && photoOk(p.img))
+  const places = (Array.isArray(s.places) ? s.places : D.places).slice(0, MOST).filter(p => p && /^[A-Z]{3}$/.test(p.code) && str(p.city, 40) && Math.abs(+p.lat) <= 90 && Math.abs(+p.lon) <= 180 && zone(p.tz) && photoOk(p.img))
     .map(p => ({ city: str(p.city, 40), code: p.code, lat: +p.lat, lon: +p.lon, tz: p.tz, title: or(p.title, str(p.city, 40), 60), img: p.img, pos: Math.max(0, Math.min(100, Math.round(+p.pos) || 0)), alt: or(p.alt, or(p.title, p.city, 60), 160), text: str(p.text, 260), titleBn: str(p.titleBn, 60) || (BN.places[p.code] && p.title === D.places.find(d => d.code === p.code)?.title ? BN.places[p.code][0] : ""), textBn: str(p.textBn, 260) || (BN.places[p.code] && str(p.text, 260) === D.places.find(d => d.code === p.code)?.text ? BN.places[p.code][1] : ""), on: p.on !== false }));
   return {
     contact: { phone: or(c.phone, D.contact.phone, 40), whatsapp: or(c.whatsapp, D.contact.whatsapp, 40), email: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(str(c.email, 120)) ? str(c.email, 120) : D.contact.email, address: or(c.address, D.contact.address, 200), map: url(c.map), hours: str(c.hours, 120), facebook: url(c.facebook), hoursBn: str(c.hoursBn, 120), addressBn: str(c.addressBn, 200) || (or(c.address, D.contact.address, 200) === D.contact.address ? BN.address : "") },

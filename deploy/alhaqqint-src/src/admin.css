@@ -63,3 +63,6 @@ html.night .lgs img:not(.dk) { background: #fff; } html.night .lgs .dk { backgro
 
 .face { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; }
 .usr .face + span { flex: 1; min-width: 0; margin: 0 16px; } @media (max-width: 560px) { .usr .face { display: block; margin-bottom: 8px; } .usr .face + span { margin: 0; } }
+
+/* signing out is always red */
+.end .out { background: #b3261e; color: #fff !important; font-weight: 600; padding: 8px 18px; min-height: 44px; border-radius: 6px; margin-top: 6px; } .end .out:hover { background: #931c15; } @media (max-width: 860px) { .end .out { padding: 4px 14px; min-height: 36px; margin: 0; } }

@@ -19446,7 +19446,7 @@ var DEFAULTS = {
 		heroLead: "Air tickets, visas, Umrah and private holidays, arranged by one team in Naya Paltan.",
 		flightsTitle: "Search flights, hotels and visa jobs",
 		flightsLead: "Guide prices in your own currency. We confirm and book with you.",
-		placesTitle: "Five places to start from",
+		placesTitle: "Places to start from",
 		placesLead: "Have somewhere else in mind? Tell us and we will plan that instead.",
 		servicesTitle: "One office for the whole journey",
 		howTitle: "From first message to take-off",
@@ -19520,6 +19520,162 @@ var DEFAULTS = {
 			alt: "Lauterbrunnen valley with cliffs, chalets and a river",
 			text: "Mountain villages by train, planned around the weather and the pace your family likes.",
 			on: true
+		},
+		{
+			city: "Singapore",
+			code: "SIN",
+			lat: 1.35,
+			lon: 103.994,
+			tz: "Asia/Singapore",
+			title: "Singapore",
+			img: U("1686455746285-4a921419bc6c"),
+			pos: 50,
+			alt: "Marina Bay Sands and the ArtScience Museum in Singapore",
+			text: "Gardens, food courts and family parks, all a short train ride apart. An easy first trip abroad.",
+			on: true
+		},
+		{
+			city: "Nadi",
+			code: "NAN",
+			lat: -17.762,
+			lon: 177.438,
+			tz: "Pacific/Fiji",
+			title: "Fiji",
+			img: U("1706066954162-d557cc64a163"),
+			pos: 45,
+			alt: "A white beach and turquoise reef in Fiji, seen from above",
+			text: "Island resorts and quiet reefs, a boat ride from Nadi airport. We plan the long flight and the stops.",
+			on: true
+		},
+		{
+			city: "Doha",
+			code: "DOH",
+			lat: 25.273,
+			lon: 51.608,
+			tz: "Asia/Qatar",
+			title: "Doha, Qatar",
+			img: U("1662050196100-6f8afc83d585"),
+			pos: 50,
+			alt: "The towers of Doha across the bay",
+			text: "The Corniche, Souq Waqif and the desert, as a holiday of its own or a stop on a longer flight.",
+			on: true
+		},
+		{
+			city: "Brunei",
+			code: "BWN",
+			lat: 4.944,
+			lon: 114.928,
+			tz: "Asia/Brunei",
+			title: "Brunei",
+			img: U("1709808971463-270bae12b837"),
+			pos: 50,
+			alt: "Omar Ali Saifuddien Mosque in Brunei, framed by carved arches",
+			text: "Golden-domed mosques, the water village and rainforest, in a small and quiet country.",
+			on: true
+		},
+		{
+			city: "Tokyo",
+			code: "HND",
+			lat: 35.55,
+			lon: 139.787,
+			tz: "Asia/Tokyo",
+			title: "Tokyo, Japan",
+			img: U("1593839154339-377e24b3ba32"),
+			pos: 27,
+			alt: "Tokyo Tower above the city in the evening",
+			text: "Old temples, bright streets and Mount Fuji within a day’s trip. We help with the visa papers.",
+			on: true
+		},
+		{
+			city: "Islamabad",
+			code: "ISB",
+			lat: 33.549,
+			lon: 72.826,
+			tz: "Asia/Karachi",
+			title: "Kashmir",
+			img: U("1651135135875-a6d458a9462d"),
+			pos: 55,
+			alt: "A river through the green Neelum Valley in Kashmir",
+			text: "Fly to Islamabad, then go by road to Muzaffarabad and the Neelum Valley. Ask us about the season and permits.",
+			on: true
+		},
+		{
+			city: "Kabul",
+			code: "KBL",
+			lat: 34.566,
+			lon: 69.212,
+			tz: "Asia/Kabul",
+			title: "Kabul, Afghanistan",
+			img: U("1637443966109-8f1d88ea113b"),
+			pos: 45,
+			alt: "Kabul below its hills at sunset",
+			text: "For family visits and work. Talk to us first about the visa, flight days and the latest safety advice.",
+			on: true
+		},
+		{
+			city: "Istanbul",
+			code: "IST",
+			lat: 41.275,
+			lon: 28.732,
+			tz: "Europe/Istanbul",
+			title: "Istanbul, Türkiye",
+			img: U("1763965368246-5e89755e4455"),
+			pos: 60,
+			alt: "Ortaköy Mosque beside the Bosphorus at sunset",
+			text: "The great mosques, the bazaars and a ferry on the Bosphorus, with visa papers and hotel arranged together.",
+			on: true
+		},
+		{
+			city: "Cox’s Bazar",
+			code: "CXB",
+			lat: 21.458,
+			lon: 91.963,
+			tz: "Asia/Dhaka",
+			title: "Cox’s Bazar",
+			img: U("1738858647904-d54aed1b3c73"),
+			pos: 50,
+			alt: "Painted moon boats on the beach at Cox’s Bazar",
+			text: "An hour from Dhaka by air. Sea-view hotels, Marine Drive and Inani, for a weekend or longer.",
+			on: true
+		},
+		{
+			city: "New York",
+			code: "JFK",
+			lat: 40.639,
+			lon: -73.779,
+			tz: "America/New_York",
+			title: "New York, USA",
+			img: U("1499092346589-b9b6be3e94b2"),
+			pos: 55,
+			alt: "Lower Manhattan and the Brooklyn Bridge in New York",
+			text: "Family visits, study or a holiday. We help with the visa form, the interview date and the flights.",
+			on: true
+		},
+		{
+			city: "Palermo",
+			code: "PMO",
+			lat: 38.176,
+			lon: 13.091,
+			tz: "Europe/Rome",
+			title: "Palermo, Italy",
+			img: U("1629035125571-26da2893cc43"),
+			pos: 40,
+			alt: "Domes and rooftops of old Palermo below the hills",
+			text: "Sicily’s old capital, with markets, domes and beaches close by. Schengen visa help and flights through Rome or Milan.",
+			on: true
+		},
+		{
+			city: "Amman",
+			code: "AMM",
+			lat: 31.723,
+			lon: 35.993,
+			tz: "Asia/Amman",
+			title: "Palestine",
+			img: U("1712410246639-d5cd985b7191"),
+			pos: 50,
+			alt: "The Dome of the Rock in the Al-Aqsa compound, Jerusalem",
+			text: "Al-Aqsa and Jerusalem, reached through Jordan. Entry and passport rules are strict, so ask us what is possible before you plan.",
+			on: true
 		}
 	],
 	services: [
@@ -19575,7 +19731,7 @@ var BN = {
 		heroLead: "এয়ার টিকিট, ভিসা, উমরাহ আর পারিবারিক ভ্রমণ, নয়াপল্টনের এক টিমের হাতে।",
 		flightsTitle: "ফ্লাইট, হোটেল আর ভিসার চাকরি খুঁজুন",
 		flightsLead: "আপনার নিজের মুদ্রায় আনুমানিক দাম। নিশ্চিত করে বুক করি আপনার সঙ্গে কথা বলে।",
-		placesTitle: "শুরু করার মতো পাঁচটি জায়গা",
+		placesTitle: "শুরু করার মতো কিছু জায়গা",
 		placesLead: "অন্য কোথাও যেতে চান? জানান, সেটাই সাজিয়ে দেব।",
 		servicesTitle: "পুরো যাত্রার জন্য এক অফিস",
 		howTitle: "প্রথম মেসেজ থেকে উড়ে যাওয়া পর্যন্ত",
@@ -19589,7 +19745,19 @@ var BN = {
 		MED: ["মদিনা ও মক্কা", "গাইডসহ উমরাহ প্যাকেজ: ভিসা, ফ্লাইট, হোটেল আর দুই শহরের মাঝে যাতায়াত।"],
 		MLE: ["মালদ্বীপ", "পানির উপরের ভিলা আর নিজস্ব দ্বীপ, সি-প্লেন বা স্পিডবোটের ব্যবস্থাসহ।"],
 		CDG: ["প্যারিস", "শেনজেন ভিসায় সাহায্য, ফ্লাইট আর দেখার জায়গার কাছে হেঁটে যাওয়ার দূরত্বে ছোট হোটেল।"],
-		ZRH: ["সুইস আল্পস", "ট্রেনে পাহাড়ি গ্রাম, আবহাওয়া আর আপনার পরিবারের পছন্দমতো গতিতে সাজানো।"]
+		ZRH: ["সুইস আল্পস", "ট্রেনে পাহাড়ি গ্রাম, আবহাওয়া আর আপনার পরিবারের পছন্দমতো গতিতে সাজানো।"],
+		SIN: ["সিঙ্গাপুর", "বাগান, খাবারের বাজার আর পরিবারের পার্ক, সব ট্রেনে অল্প দূরে। প্রথম বিদেশ ভ্রমণের জন্য সহজ।"],
+		NAN: ["ফিজি", "নাদি এয়ারপোর্ট থেকে নৌকায় দ্বীপের রিসোর্ট আর শান্ত সমুদ্র। লম্বা ফ্লাইট আর বিরতি আমরা সাজিয়ে দিই।"],
+		DOH: ["দোহা, কাতার", "কর্নিশ, সুক ওয়াকিফ আর মরুভূমি, আলাদা ছুটি হিসেবে বা লম্বা ফ্লাইটের মাঝে বিরতিতে।"],
+		BWN: ["ব্রুনাই", "সোনালি গম্বুজের মসজিদ, পানির উপরের গ্রাম আর রেইনফরেস্ট, ছোট আর শান্ত এক দেশে।"],
+		HND: ["টোকিও, জাপান", "পুরনো মন্দির, ঝলমলে রাস্তা আর এক দিনের পথে মাউন্ট ফুজি। ভিসার কাগজে আমরা সাহায্য করি।"],
+		ISB: ["কাশ্মীর", "ইসলামাবাদ পর্যন্ত ফ্লাইট, তারপর সড়কপথে মুজাফফরাবাদ ও নীলম ভ্যালি। মৌসুম আর অনুমতির কথা আগে জেনে নিন।"],
+		KBL: ["কাবুল, আফগানিস্তান", "পারিবারিক সফর আর কাজের জন্য। ভিসা, ফ্লাইটের দিন আর নিরাপত্তার সর্বশেষ খবর আগে আমাদের কাছে জেনে নিন।"],
+		IST: ["ইস্তাম্বুল, তুরস্ক", "বড় বড় মসজিদ, বাজার আর বসফরাসে ফেরি, ভিসার কাগজ আর হোটেল একসঙ্গে সাজানো।"],
+		CXB: ["কক্সবাজার", "ঢাকা থেকে আকাশপথে এক ঘণ্টা। সাগরমুখী হোটেল, মেরিন ড্রাইভ আর ইনানী, দুই দিন বা তার বেশি।"],
+		JFK: ["নিউ ইয়র্ক, আমেরিকা", "পরিবারের কাছে যাওয়া, পড়াশোনা বা ছুটি। ভিসার ফর্ম, ইন্টারভিউর তারিখ আর ফ্লাইটে আমরা সাহায্য করি।"],
+		PMO: ["পালের্মো, ইতালি", "সিসিলির পুরনো রাজধানী, বাজার, গম্বুজ আর কাছেই সমুদ্র। শেনজেন ভিসায় সাহায্য, ফ্লাইট রোম বা মিলান হয়ে।"],
+		AMM: ["ফিলিস্তিন", "আল-আকসা ও জেরুজালেম, জর্ডান হয়ে যেতে হয়। প্রবেশ ও পাসপোর্টের নিয়ম কড়া, তাই পরিকল্পনার আগে কী সম্ভব জেনে নিন।"]
 	},
 	services: {
 		air: ["এয়ার টিকিট", "আন্তর্জাতিক এয়ারলাইন্সে ইকোনমি, বিজনেস ও ফার্স্ট ক্লাস। রুট আর ভাড়া মিলিয়ে দেখি, টাকা দেওয়ার আগে বদল ও রিফান্ডের নিয়ম বুঝিয়ে বলি।"],
@@ -19620,7 +19788,7 @@ var zone = (z) => {
 function clean(s) {
 	s = s && typeof s === "object" ? s : {};
 	const D = DEFAULTS, c = s.contact || {}, n = s.notice || {}, t = s.text || {}, or = (v, d, k) => str(v, k) || d;
-	const places = (Array.isArray(s.places) ? s.places : D.places).slice(0, 12).filter((p) => p && /^[A-Z]{3}$/.test(p.code) && str(p.city, 40) && Math.abs(+p.lat) <= 90 && Math.abs(+p.lon) <= 180 && zone(p.tz) && photoOk(p.img)).map((p) => ({
+	const places = (Array.isArray(s.places) ? s.places : D.places).slice(0, 24).filter((p) => p && /^[A-Z]{3}$/.test(p.code) && str(p.city, 40) && Math.abs(+p.lat) <= 90 && Math.abs(+p.lon) <= 180 && zone(p.tz) && photoOk(p.img)).map((p) => ({
 		city: str(p.city, 40),
 		code: p.code,
 		lat: +p.lat,
@@ -22161,7 +22329,7 @@ function Leave({ lite }) {
 				className: "alt",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
-					className: "link",
+					className: "link out",
 					onClick: () => out("logout"),
 					children: L$1("Log out", "লগআউট")
 				}), !user.ready && !sure && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -22174,12 +22342,12 @@ function Leave({ lite }) {
 				className: "acts",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
-					className: "btn pale small",
+					className: "btn red small",
 					onClick: () => out("logout"),
 					children: L$1("Log out", "লগআউট")
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
-					className: "btn pale small",
+					className: "btn pale small out",
 					onClick: () => out("logout", { all: true }),
 					children: L$1("Log out on all devices", "সব যন্ত্র থেকে লগআউট")
 				})]
@@ -25294,8 +25462,35 @@ function gap(tz, d) {
 	const at = (z) => new Date(d.toLocaleString("en-US", { timeZone: z })).getTime(), h = Math.round((at(tz) - at(DHAKA.tz)) / 36e5 * 2) / 2;
 	return h ? L$1(`${Math.abs(h)} ${Math.abs(h) === 1 ? "hour" : "hours"} ${h < 0 ? "behind" : "ahead"}`, `${num(Math.abs(h))} ঘণ্টা ${h < 0 ? "পিছিয়ে" : "এগিয়ে"}`) : L$1("Same time", "একই সময়");
 }
+var Arrow = ({ back, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+	type: "button",
+	className: "arw",
+	...p,
+	children: /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+		viewBox: "0 0 24 24",
+		fill: "none",
+		stroke: "currentColor",
+		strokeWidth: "2",
+		strokeLinecap: "round",
+		strokeLinejoin: "round",
+		"aria-hidden": "true",
+		children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: back ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7" })
+	})
+});
+var FEW = 7;
 function Hero({ i, setI, fly, PLACES }) {
-	const { contact, text } = useSite(), [auto, setAuto] = import_react.useState(true), [now, setNow] = import_react.useState(null), box = import_react.useRef(null), p = PLACES[i];
+	const { contact, text } = useSite(), [auto, setAuto] = import_react.useState(true), [now, setNow] = import_react.useState(null), box = import_react.useRef(null), row = import_react.useRef(null), many = PLACES.length > FEW, p = PLACES[i];
+	import_react.useEffect(() => {
+		const r = row.current, b = r.children[i];
+		if (many && b) r.scrollTo({
+			left: b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2,
+			behavior: "smooth"
+		});
+	}, [i, many]);
+	const go = (n) => {
+		setAuto(false);
+		setI((i + n + PLACES.length) % PLACES.length);
+	};
 	import_react.useEffect(() => {
 		setNow(/* @__PURE__ */ new Date());
 		const t = setInterval(() => setNow(/* @__PURE__ */ new Date()), 15e3);
@@ -25328,19 +25523,34 @@ function Hero({ i, setI, fly, PLACES }) {
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "route",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "pick",
-							role: "group",
-							"aria-label": L$1("Show the route from Dhaka to", "ঢাকা থেকে রুট দেখুন"),
-							children: PLACES.map((x, k) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "button",
-								"aria-pressed": k === i,
-								onClick: () => {
-									setAuto(false);
-									setI(k);
-								},
-								children: x.city
-							}, x.code))
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "picks" + (many ? " many" : ""),
+							children: [
+								many && /* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
+									back: true,
+									"aria-label": L$1("Previous place", "আগের জায়গা"),
+									onClick: () => go(-1)
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "pick",
+									ref: row,
+									role: "group",
+									"aria-label": L$1("Show the route from Dhaka to", "ঢাকা থেকে রুট দেখুন"),
+									children: PLACES.map((x, k) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										"aria-pressed": k === i,
+										onClick: () => {
+											setAuto(false);
+											setI(k);
+										},
+										children: x.city
+									}, x.code))
+								}),
+								many && /* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
+									"aria-label": L$1("Next place", "পরের জায়গা"),
+									onClick: () => go(1)
+								})
+							]
 						}), /* @__PURE__ */ import_jsx_runtime.jsxs("dl", { children: [
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("From Dhaka", "ঢাকা থেকে") }), /* @__PURE__ */ import_jsx_runtime.jsxs("dd", { children: [
 								num(km(DHAKA, p)),
@@ -25375,56 +25585,98 @@ function Hero({ i, setI, fly, PLACES }) {
 	});
 }
 function Places({ plan, PLACES }) {
-	const { text } = useSite(), [i, setI] = import_react.useState(0);
+	const { text } = useSite(), [i, setI] = import_react.useState(0), [slim, setSlim] = import_react.useState(false), row = import_react.useRef(null), first = import_react.useRef(true), n = PLACES.length, many = n > FEW, swipe = many && slim;
+	import_react.useEffect(() => {
+		const q = matchMedia("(max-width: 860px)"), f = () => setSlim(q.matches);
+		f();
+		q.addEventListener("change", f);
+		return () => q.removeEventListener("change", f);
+	}, []);
+	import_react.useEffect(() => {
+		if (first.current) {
+			first.current = false;
+			return;
+		}
+		if (!many || slim) return;
+		const r = row.current, k = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, step = 102 * k;
+		r.scrollTo({
+			left: i * step - (r.clientWidth - Math.min(640 * k, r.clientWidth * .6)) / 2,
+			behavior: "smooth"
+		});
+	}, [i]);
+	const go = (d) => {
+		if (swipe) {
+			const r = row.current;
+			r.scrollBy({
+				left: d * (r.children[0].offsetWidth + 10),
+				behavior: "smooth"
+			});
+		} else setI((i + d + n) % n);
+	};
 	return /* @__PURE__ */ import_jsx_runtime.jsx("section", {
 		id: "destinations",
 		className: "places",
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "wrap",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "two",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "placesTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "placesLead") })]
-			}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "panels",
-				children: PLACES.map((p, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
-					className: k === i ? "on" : "",
-					onClick: () => setI(k),
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("img", {
-							src: photo(p.img, 1100),
-							srcSet: p.img.startsWith("unsplash:") ? [
-								700,
-								1100,
-								1600
-							].map((w) => `${photo(p.img, w)} ${w}w`).join(", ") : void 0,
-							sizes: "(max-width: 860px) 92vw, 60vw",
-							alt: p.alt,
-							loading: "lazy",
-							decoding: "async",
-							style: { objectPosition: `${p.pos}% 50%` }
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							"aria-expanded": k === i,
-							onClick: () => setI(k),
-							children: bnOf(p, "title")
-						}) }),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "panel-t",
-							inert: k !== i,
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(p, "text") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "two",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "placesTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "placesLead") })]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "panels" + (many ? " many" : ""),
+					ref: row,
+					children: PLACES.map((p, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
+						className: k === i || swipe ? "on" : "",
+						onClick: () => setI(k),
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+								src: photo(p.img, 1100),
+								srcSet: p.img.startsWith("unsplash:") ? [
+									700,
+									1100,
+									1600
+								].map((w) => `${photo(p.img, w)} ${w}w`).join(", ") : void 0,
+								sizes: "(max-width: 860px) 92vw, 60vw",
+								alt: p.alt,
+								loading: "lazy",
+								decoding: "async",
+								style: { objectPosition: `${p.pos}% 50%` }
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
-								className: "btn white small",
-								onClick: (e) => {
-									e.stopPropagation();
-									plan(p.title);
-								},
-								children: L$1("Plan this trip", "এই ট্রিপ সাজান")
-							})]
-						})
-					]
-				}, p.code))
-			})]
+								"aria-expanded": k === i || swipe,
+								onClick: () => setI(k),
+								children: bnOf(p, "title")
+							}) }),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "panel-t",
+								inert: k !== i && !swipe,
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(p, "text") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									className: "btn white small",
+									onClick: (e) => {
+										e.stopPropagation();
+										plan(p.title);
+									},
+									children: L$1("Plan this trip", "এই ট্রিপ সাজান")
+								})]
+							})
+						]
+					}, p.code))
+				}),
+				many && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "arws",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
+						back: true,
+						"aria-label": L$1("Previous place", "আগের জায়গা"),
+						onClick: () => go(-1)
+					}), /* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
+						"aria-label": L$1("Next place", "পরের জায়গা"),
+						onClick: () => go(1)
+					})]
+				})
+			]
 		})
 	});
 }
