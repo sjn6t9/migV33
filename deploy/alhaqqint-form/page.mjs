@@ -19721,6 +19721,11 @@ function setLang(v) {
 	if (typeof document !== "undefined") document.documentElement.lang = lang.now;
 	lang.set(lang.now);
 }
+var ICON = {
+	flights: "M21 15.500 13.500 11V5.500a1.500 1.500 0 0 0-3 0V11L3 15.500v2l7.500-2.300V19L8.500 20.500V22l3.500-1 3.500 1v-1.500L13.500 19v-3.800L21 17.500z",
+	hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0",
+	visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6"
+};
 // src/Globe.jsx
 var R$1 = Math.PI / 180, vec = (lon, lat) => {
 	const c = Math.cos(lat * R$1);
@@ -21639,6 +21644,7 @@ var WHY = () => ({
 	email: L$1("Enter an email address, such as name@example.com.", "একটা ইমেইল ঠিকানা দিন, যেমন name@example.com।"),
 	name: L$1("Enter your full name.", "আপনার পুরো নাম দিন।"),
 	phone: L$1("Enter a mobile number with digits only.", "শুধু সংখ্যা দিয়ে মোবাইল নম্বর দিন।"),
+	photo: L$1("Choose the photo again. Use a JPG, PNG or WebP picture.", "ছবিটা আবার বেছে নিন। JPG, PNG বা WebP ছবি দিন।"),
 	code: L$1("That code is not right. Check the email and type it again.", "কোডটা ঠিক নয়। ইমেইল দেখে আবার লিখুন।"),
 	expired: L$1("This code no longer works. Send a new one.", "এই কোড আর কাজ করে না। নতুন কোড নিন।"),
 	used: L$1("Another account already uses this email.", "এই ইমেইল অন্য একটা account-এ আছে।"),
@@ -21669,7 +21675,7 @@ var Name = (p) => /* @__PURE__ */ import_jsx_runtime.jsx(In, {
 	...p
 }), Phone$1 = (p) => /* @__PURE__ */ import_jsx_runtime.jsx(In, {
 	id: "u-p",
-	label: L$1("Mobile number", "মোবাইল নম্বর"),
+	label: L$1("Mobile or WhatsApp number", "মোবাইল বা WhatsApp নম্বর"),
 	type: "tel",
 	maxLength: 40,
 	autoComplete: "tel",
@@ -21990,30 +21996,268 @@ function Trips({ find }) {
 		] }, b.id))
 	});
 }
-function Profile() {
-	const { user, ways, set } = useMe(), [f, setF] = import_react.useState({
+async function square(file) {
+	const b = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
+		throw new Error("photo");
+	}), n = Math.min(b.width, b.height), k = Math.min(480, n), c = document.createElement("canvas");
+	c.width = c.height = k;
+	const g = c.getContext("2d");
+	g.fillStyle = "#fff";
+	g.fillRect(0, 0, k, k);
+	g.drawImage(b, (b.width - n) / 2, (b.height - n) / 3, n, n, 0, 0, k, k);
+	return c.toDataURL("image/jpeg", .85);
+}
+var face = (u) => u?.photo ? "/api/me/photo?v=" + u.photo : "";
+var Face = ({ user }) => user.photo ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+	className: "ini",
+	src: face(user),
+	alt: ""
+}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+	className: "ini",
+	children: user.name[0].toUpperCase()
+});
+function Details({ first, saved }) {
+	const { user, set } = useMe(), [f, setF] = import_react.useState({
 		name: user.name,
 		phone: user.phone
-	}), [msg, setMsg] = import_react.useState(["", ""]), [mail, setMail] = import_react.useState(""), [step, setStep] = import_react.useState(""), [id, setId] = import_react.useState(""), [sure, setSure] = import_react.useState(false), put = (k) => (e) => {
+	}), [pic, setPic] = import_react.useState(""), [msg, setMsg] = import_react.useState(["", ""]), [busy, setBusy] = import_react.useState(false), inp = import_react.useRef(null);
+	const put = (k) => (e) => {
 		setF((o) => ({
 			...o,
 			[k]: e.target.value
 		}));
 		setMsg(["", ""]);
-	};
-	const run = async (f, good) => {
+	}, shown = pic || face(user), same = !pic && f.name === user.name && f.phone === user.phone;
+	const take = async (e) => {
+		const x = e.target.files[0];
+		e.target.value = "";
+		if (!x) return;
+		setMsg(["", ""]);
 		try {
-			const r = await f();
-			if (r.ok) {
-				setMsg([good, ""]);
-				return r;
-			}
-			if (r.why === "login") set(null);
-			setMsg(["", why(r)]);
+			setPic(await square(x));
 		} catch {
+			setMsg(["", WHY().photo]);
+		}
+	};
+	const send = async (e) => {
+		e.preventDefault();
+		if (first && !shown) {
+			setMsg(["", L$1("Add a profile picture.", "প্রোফাইল ছবি দিন।")]);
+			inp.current.parentNode.querySelector("button").focus();
+			return;
+		}
+		setBusy(true);
+		setMsg(["", ""]);
+		try {
+			let photo = "";
+			if (pic) {
+				const u = await fetch("/api/book/file", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ data: pic })
+				}).then((r) => r.json());
+				if (!u.ok) {
+					setBusy(false);
+					return setMsg(["", u.why === "file" ? WHY().photo : WHY().down]);
+				}
+				photo = u.id;
+			}
+			const r = await post("save", {
+				...f,
+				photo
+			});
+			setBusy(false);
+			if (!r.ok) {
+				if (r.why === "login") set(null);
+				return setMsg(["", why(r)]);
+			}
+			setPic("");
+			setF({
+				name: r.user.name,
+				phone: r.user.phone
+			});
+			set(r.user);
+			setMsg([L$1("Profile saved.", "প্রোফাইল সেভ হয়েছে।"), ""]);
+			saved?.();
+		} catch {
+			setBusy(false);
 			setMsg(["", WHY().down]);
 		}
 	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+		onSubmit: send,
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "pic",
+				children: [shown ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+					src: shown,
+					alt: L$1("Your profile picture", "আপনার প্রোফাইল ছবি")
+				}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					"aria-hidden": "true",
+					children: /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+						viewBox: "0 0 24 24",
+						fill: "none",
+						stroke: "currentColor",
+						strokeWidth: "1.5",
+						strokeLinecap: "round",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+							cx: "12",
+							cy: "8.500",
+							r: "3.800"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M4.500 20.500c.7-4 3.500-6.300 7.500-6.300s6.800 2.300 7.500 6.300" })]
+					})
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: L$1("Profile picture", "প্রোফাইল ছবি") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						className: "btn pale small",
+						onClick: () => inp.current.click(),
+						children: shown ? L$1("Change picture", "ছবি বদলান") : L$1("Choose a picture", "ছবি বেছে নিন")
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+						ref: inp,
+						type: "file",
+						accept: "image/*",
+						hidden: true,
+						onChange: take
+					})
+				] })]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx(Name, {
+				value: f.name,
+				onChange: put("name")
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx(Phone$1, {
+				value: f.phone,
+				onChange: put("phone")
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				className: "btn gold",
+				disabled: busy || !first && same,
+				children: busy ? L$1("Saving…", "সেভ হচ্ছে…") : first ? L$1("Save and continue", "সেভ করে এগিয়ে যান") : L$1("Save profile", "প্রোফাইল সেভ করুন")
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				className: "note " + (msg[1] ? "fail" : "sent"),
+				role: "status",
+				children: msg[1] || msg[0]
+			})
+		]
+	});
+}
+function Leave({ lite }) {
+	const { user, set } = useMe(), [sure, setSure] = import_react.useState(false), [err, setErr] = import_react.useState(""), out = async (p, b) => {
+		setErr("");
+		try {
+			const r = await post(p, b);
+			r.ok || r.why === "login" ? set(null) : setErr(why(r));
+		} catch {
+			setErr(WHY().down);
+		}
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "part",
+		children: [
+			lite ? /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+				className: "alt",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					className: "link",
+					onClick: () => out("logout"),
+					children: L$1("Log out", "লগআউট")
+				}), !user.ready && !sure && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					className: "link",
+					onClick: () => setSure(true),
+					children: L$1("Delete account", "account মুছুন")
+				})]
+			}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "acts",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					className: "btn pale small",
+					onClick: () => out("logout"),
+					children: L$1("Log out", "লগআউট")
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					className: "btn pale small",
+					onClick: () => out("logout", { all: true }),
+					children: L$1("Log out on all devices", "সব যন্ত্র থেকে লগআউট")
+				})]
+			}),
+			sure ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "heed",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`Delete the account of ${user.email}? You are logged out everywhere. Bookings already sent to us stay with our office.`, `${user.email}-এর account মুছবেন? সব জায়গা থেকে লগআউট হয়ে যাবেন। আগে পাঠানো বুকিং আমাদের অফিসে থাকবে।`) }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "acts",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						className: "btn red small",
+						onClick: () => out("delete"),
+						children: L$1("Delete account", "account মুছুন")
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						className: "btn pale small",
+						onClick: () => setSure(false),
+						children: L$1("Keep it", "থাক")
+					})]
+				})]
+			}) : !lite && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				type: "button",
+				className: "link",
+				onClick: () => setSure(true),
+				children: L$1("Delete account", "account মুছুন")
+			}),
+			err && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				className: "note fail",
+				role: "alert",
+				children: err
+			})
+		]
+	});
+}
+function Start({ find, view }) {
+	const { user } = useMe(), way = (k, t, d) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+		type: "button",
+		onClick: () => find(k),
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+				viewBox: "0 0 24 24",
+				fill: "none",
+				stroke: "currentColor",
+				strokeWidth: "1.5",
+				strokeLinecap: "round",
+				strokeLinejoin: "round",
+				"aria-hidden": "true",
+				children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: ICON[k] })
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: t }),
+			/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: d })
+		]
+	});
+	return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+		/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("What would you like to do?", "কী করতে চান?") }),
+		/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "go2",
+			children: [way("flights", L$1("Flight search", "ফ্লাইট খুঁজুন"), L$1("Times and fares to any airport.", "যেকোনো এয়ারপোর্টের সময় ও ভাড়া।")), way("visa", L$1("Visa", "ভিসা"), L$1("Jobs abroad with a work visa, and visit visas.", "ওয়ার্ক ভিসাসহ বিদেশের চাকরি, আর ভিজিট ভিসা।"))]
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+			className: "alt",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				type: "button",
+				className: "link",
+				onClick: () => view("trips"),
+				children: L$1("My bookings", "আমার বুকিং")
+			}), user.ready && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				type: "button",
+				className: "link",
+				onClick: () => view("profile"),
+				children: L$1("My profile", "আমার প্রোফাইল")
+			})]
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx(Leave, { lite: true })
+	] });
+}
+function Profile() {
+	const { user, ways, set } = useMe(), [msg, setMsg] = import_react.useState(["", ""]), [mail, setMail] = import_react.useState(""), [step, setStep] = import_react.useState(""), [id, setId] = import_react.useState("");
 	const ask = async () => {
 		const r = await post("code", {
 			email: mail,
@@ -22022,8 +22266,6 @@ function Profile() {
 		if (!r.ok) return why(r);
 		setId(r.id);
 		setStep("code");
-	}, out = async (p) => {
-		if (await run(() => post(p[0], p[1]), "")) set(null);
 	};
 	if (step === "code") return /* @__PURE__ */ import_jsx_runtime.jsx(Code, {
 		email: mail,
@@ -22042,32 +22284,7 @@ function Profile() {
 		}
 	});
 	return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
-		!user.phone && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-			className: "heed",
-			children: L$1("Add your mobile number so we can reach you about your bookings.", "মোবাইল নম্বর দিন, যাতে বুকিং নিয়ে আপনার সঙ্গে যোগাযোগ করতে পারি।")
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
-			onSubmit: async (e) => {
-				e.preventDefault();
-				const r = await run(() => post("save", f), L$1("Profile saved.", "প্রোফাইল সেভ হয়েছে।"));
-				if (r) set(r.user);
-			},
-			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsx(Name, {
-					value: f.name,
-					onChange: put("name")
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx(Phone$1, {
-					value: f.phone,
-					onChange: put("phone")
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					className: "btn gold",
-					disabled: f.name === user.name && f.phone === user.phone,
-					children: L$1("Save profile", "প্রোফাইল সেভ করুন")
-				})
-			]
-		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx(Details, {}),
 		/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 			className: "note " + (msg[1] ? "fail" : "sent"),
 			role: "status",
@@ -22128,48 +22345,11 @@ function Profile() {
 				] }))
 			] }, k))]
 		}),
-		/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "part",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "acts",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					className: "btn pale small",
-					onClick: () => out(["logout"]),
-					children: L$1("Log out", "লগআউট")
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					className: "btn pale small",
-					onClick: () => out(["logout", { all: true }]),
-					children: L$1("Log out on all devices", "সব যন্ত্র থেকে লগআউট")
-				})]
-			}), sure ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "heed",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1(`Delete the account of ${user.email}? You are logged out everywhere. Bookings already sent to us stay with our office.`, `${user.email}-এর account মুছবেন? সব জায়গা থেকে লগআউট হয়ে যাবেন। আগে পাঠানো বুকিং আমাদের অফিসে থাকবে।`) }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "acts",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						className: "btn red small",
-						onClick: () => out(["delete"]),
-						children: L$1("Delete account", "account মুছুন")
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						className: "btn pale small",
-						onClick: () => setSure(false),
-						children: L$1("Keep it", "থাক")
-					})]
-				})]
-			}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-				type: "button",
-				className: "link",
-				onClick: () => setSure(true),
-				children: L$1("Delete account", "account মুছুন")
-			})]
-		})
+		/* @__PURE__ */ import_jsx_runtime.jsx(Leave, {})
 	] });
 }
 function Account({ show, close, find }) {
-	const { user } = useMe(), { contact } = useSite(), dlg = import_react.useRef(null), open = !!show, [tab, setTab] = import_react.useState("trips");
+	const { user } = useMe(), { contact } = useSite(), dlg = import_react.useRef(null), open = !!show, [view, setView] = import_react.useState("start"), to = show.startsWith("go:") ? show.slice(3) : "";
 	import_react.useEffect(() => {
 		const d = dlg.current;
 		if (open && !d.open) d.showModal();
@@ -22178,7 +22358,7 @@ function Account({ show, close, find }) {
 		else if (!document.querySelector("dialog[open]")) document.documentElement.classList.remove("lock");
 	}, [open]);
 	import_react.useEffect(() => {
-		if (open && user) setTab(user.phone ? "trips" : "profile");
+		if (open) setView("start");
 	}, [open, !user]);
 	return /* @__PURE__ */ import_jsx_runtime.jsx("dialog", {
 		ref: dlg,
@@ -22204,17 +22384,32 @@ function Account({ show, close, find }) {
 				})]
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "win-b",
-				children: [open && (user ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "seg",
-					role: "group",
-					"aria-label": "Account",
-					children: [["trips", L$1("Bookings", "বুকিং")], ["profile", L$1("Profile", "প্রোফাইল")]].map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						"aria-pressed": tab === k,
-						onClick: () => setTab(k),
-						children: t
-					}, k))
-				}), tab === "trips" ? /* @__PURE__ */ import_jsx_runtime.jsx(Trips, { find }) : /* @__PURE__ */ import_jsx_runtime.jsx(Profile, {})] }) : /* @__PURE__ */ import_jsx_runtime.jsx(Door, {
+				children: [open && (user ? to && !user.ready ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("Complete your profile", "প্রোফাইল পূরণ করুন") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: to === "visa" ? L$1("Needed once. The visa page opens right after.", "একবারই লাগবে। এরপরই ভিসার পাতা খুলবে।") : L$1("Needed once. The flight search opens right after.", "একবারই লাগবে। এরপরই ফ্লাইট সার্চ খুলবে।") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx(Details, {
+						first: true,
+						saved: () => find(to)
+					})
+				] }) : view === "start" ? /* @__PURE__ */ import_jsx_runtime.jsx(Start, {
+					find,
+					view: setView
+				}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "alt up",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "link",
+							onClick: () => setView("start"),
+							children: L$1("Back", "ফিরে যান")
+						})
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: view === "trips" ? L$1("My bookings", "আমার বুকিং") : L$1("My profile", "আমার প্রোফাইল") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "sub-v",
+						children: view === "trips" ? /* @__PURE__ */ import_jsx_runtime.jsx(Trips, { find: () => find("flights") }) : /* @__PURE__ */ import_jsx_runtime.jsx(Profile, {})
+					})
+				] }) : /* @__PURE__ */ import_jsx_runtime.jsx(Door, {
 					first: show,
 					note: show.startsWith("fail:") ? BACK()[show.slice(5)] || BACK().again : ""
 				})), open && !user && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
@@ -24625,11 +24820,6 @@ function Booking({ tab, go, want, onClose, ...p }) {
 		})
 	});
 }
-var I = {
-	flights: "M21 15.500 13.500 11V5.500a1.500 1.500 0 0 0-3 0V11L3 15.500v2l7.500-2.300V19L8.500 20.500V22l3.500-1 3.500 1v-1.500L13.500 19v-3.800L21 17.500z",
-	hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0",
-	visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6"
-};
 var BOX = () => [
 	[
 		"flights",
@@ -24678,7 +24868,7 @@ var Launch = ({ open }) => {
 						strokeLinecap: "round",
 						strokeLinejoin: "round",
 						"aria-hidden": "true",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: I[k] })
+						children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: ICON[k] })
 					}), tabName(TABS.find((x) => x[0] === k))] }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: t }),
 					!!L.length && /* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: L.map(([n, w]) => /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -25075,10 +25265,7 @@ function Header() {
 						setOpen(false);
 						account();
 					},
-					children: [user?.name ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "ini",
-						children: user.name[0].toUpperCase()
-					}) : /* @__PURE__ */ import_jsx_runtime.jsx(Person, {}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					children: [user?.name ? /* @__PURE__ */ import_jsx_runtime.jsx(Face, { user }) : /* @__PURE__ */ import_jsx_runtime.jsx(Person, {}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 						className: "me-t",
 						children: user ? L$1("Account", "Account") : L$1("Log in", "লগইন")
 					})]
@@ -25485,17 +25672,16 @@ function App({ site }) {
 	}, []);
 	const [user, setUser] = import_react.useState(null), [ways, setWays] = import_react.useState({}), [acct, setAcct] = import_react.useState("");
 	import_react.useEffect(() => {
+		const h = /^#account(?:-(\w+))?$/.exec(location.hash);
+		if (h) history.replaceState(null, "", "/");
 		fetch("/api/me").then((r) => r.json()).then((j) => {
 			if (j.ok) {
 				setUser(j.user);
 				setWays(j.ways);
 			}
-		}).catch(() => {});
-		const h = /^#account(?:-(\w+))?$/.exec(location.hash);
-		if (h) {
-			history.replaceState(null, "", "/");
-			setAcct(h[1] ? "fail:" + h[1] : "in");
-		}
+		}).catch(() => {}).finally(() => {
+			if (h) setAcct(h[1] ? "fail:" + h[1] : "in");
+		});
 	}, []);
 	const meVal = {
 		user,
@@ -25526,6 +25712,14 @@ function App({ site }) {
 		history.replaceState(null, "", "#" + tab);
 		setAir(tab);
 	};
+	const wait = !!user && !user.ready && (air === "flights" || air === "visa");
+	import_react.useEffect(() => {
+		if (!wait) return;
+		history.replaceState(null, "", "/");
+		mine.current = false;
+		setAir("");
+		setAcct("go:" + air);
+	}, [wait, air]);
 	const shut = () => {
 		if (mine.current) history.back();
 		else {
@@ -25627,7 +25821,7 @@ function App({ site }) {
 							]
 						}) }),
 						/* @__PURE__ */ import_jsx_runtime.jsx(Booking, {
-							tab: air,
+							tab: wait ? "" : air,
 							go: turn,
 							want,
 							onClose: shut,
@@ -25639,9 +25833,9 @@ function App({ site }) {
 						/* @__PURE__ */ import_jsx_runtime.jsx(Account, {
 							show: acct,
 							close: () => setAcct(""),
-							find: () => {
+							find: (k) => {
 								setAcct("");
-								setTimeout(() => book("flights"), 30);
+								setTimeout(() => book(k), 30);
 							}
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {

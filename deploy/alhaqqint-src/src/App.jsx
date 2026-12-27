@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
-import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, L, SiteCtx, bnOf, isBn, km, lang, map, num, photo, setLang, setTheme, tel, theme, useSite, wa } from "./site.js";
+import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Face, Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, L, SiteCtx, bnOf, isBn, km, lang, map, num, photo, setLang, setTheme, tel, theme, useSite, wa } from "./site.js";
 
 const Chat = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>;
 const Phone = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" /></svg>;
@@ -21,7 +21,7 @@ function Header() {
   return <header className={"head" + (solid || open ? " solid" : "")}>{notice.on && <p className="notice">{notice.link ? <a href={notice.link} target="_blank" rel="noopener">{bnOf(notice, "text")}</a> : bnOf(notice, "text")}</p>}<div className="wrap bar">
     <a href="#top" className="logo" onClick={() => setOpen(false)}><Mark /><span className="nm"><span>AL-HAQQ <b>INTERNATIONAL</b></span><small>{bnOf(text, "slogan")}</small></span></a>
     <nav id="menu" className={open ? "open" : ""} aria-label={L("Main", "প্রধান")}><div className="mtools only-m"><LangBtn className="lng-m" /><ThemeBtn wide /></div>{NAV().filter(x => x[1] !== "#how").map(([t, h]) => <a key={h} href={h} onClick={() => setOpen(false)}>{t}</a>)}<a className="only-m" href={tel(contact.phone)}>{contact.phone}</a></nav>
-    <ThemeBtn /><LangBtn /><button type="button" className="me" aria-label={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} title={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} onClick={() => { setOpen(false); account(); }}>{user?.name ? <span className="ini">{user.name[0].toUpperCase()}</span> : <Person />}<span className="me-t">{user ? L("Account", "Account") : L("Log in", "লগইন")}</span></button>
+    <ThemeBtn /><LangBtn /><button type="button" className="me" aria-label={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} title={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} onClick={() => { setOpen(false); account(); }}>{user?.name ? <Face user={user} /> : <Person />}<span className="me-t">{user ? L("Account", "Account") : L("Log in", "লগইন")}</span></button>
     <button type="button" className={"burger" + (open ? " x" : "")} aria-label={open ? L("Close menu", "মেনু বন্ধ করুন") : L("Open menu", "মেনু খুলুন")} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}><i /><i /></button>
   </div></header>;
 }
@@ -112,11 +112,13 @@ export default function App({ site }) {
   const [rates, setRates] = useState(undefined), [money, setMoneyRaw] = useState("BDT"), setMoney = c => { setMoneyRaw(c); keepCur(c); };
   useEffect(() => { setMoneyRaw(firstCur()); loadRates().then(setRates); }, []);
   const [user, setUser] = useState(null), [ways, setWays] = useState({}), [acct, setAcct] = useState("");
-  useEffect(() => { fetch("/api/me").then(r => r.json()).then(j => { if (j.ok) { setUser(j.user); setWays(j.ways); } }).catch(() => {}); const h = /^#account(?:-(\w+))?$/.exec(location.hash); if (h) { history.replaceState(null, "", "/"); setAcct(h[1] ? "fail:" + h[1] : "in"); } }, []);
+  useEffect(() => { const h = /^#account(?:-(\w+))?$/.exec(location.hash); if (h) history.replaceState(null, "", "/"); fetch("/api/me").then(r => r.json()).then(j => { if (j.ok) { setUser(j.user); setWays(j.ways); } }).catch(() => {}).finally(() => { if (h) setAcct(h[1] ? "fail:" + h[1] : "in"); }); }, []);
   const meVal = { user, ways, set: setUser, open: k => setAcct(k || "in") };
   const [air, setAir] = useState(""), mine = useRef(false);
   useEffect(() => { const f = () => { const h = location.hash.slice(1), on = TABS.some(t => t[0] === h) ? h : ""; if (!on) mine.current = false; setAir(on); }; f(); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
   const book = (tab, w) => { if (w) setWant({ ...w }); mine.current = true; location.hash = tab; }, fly = code => book("flights", code && { code }), turn = tab => { history.replaceState(null, "", "#" + tab); setAir(tab); };
+  // someone who came in with Google or Apple gives a picture, name and number once before the flight search or visa part opens
+  const wait = !!user && !user.ready && (air === "flights" || air === "visa"); useEffect(() => { if (!wait) return; history.replaceState(null, "", "/"); mine.current = false; setAir(""); setAcct("go:" + air); }, [wait, air]);
   const shut = () => { if (mine.current) history.back(); else { history.replaceState(null, "", "/"); setAir(""); } };
   const planFlight = (t, m) => { history.replaceState(null, "", "/"); mine.current = false; setAir(""); setTimeout(() => plan(t, m), 30); };
   const plan = (t, m) => { if (t) setDest(t); if (m) setMsg(m); document.getElementById("contact").scrollIntoView(); setTimeout(() => document.querySelector("#contact input[name=name]")?.focus({ preventScroll: true }), 700); };
@@ -124,8 +126,8 @@ export default function App({ site }) {
     <a className="skip" href="#destinations">{L("Skip to content", "মূল অংশে যান")}</a>
     <Header /><main><Hero i={i} setI={setI} fly={fly} PLACES={PLACES} /><Launch open={book} /><Places plan={plan} PLACES={PLACES} /><Services place={PLACES[i]} plan={plan} /><How /><Rates data={rates} home={money} /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
     <footer><div className="wrap foot"><div className="logo"><Mark /><span className="nm"><span>AL-HAQQ <b>INTERNATIONAL</b></span><small>{bnOf(site.text, "slogan")}</small></span></div><nav aria-label={L("Footer", "নিচের মেনু")}>{NAV().map(([t, h]) => <a key={h} href={h}>{t}</a>)}{contact.facebook && <a href={contact.facebook} target="_blank" rel="noopener">Facebook</a>}<a href="/privacy.html">{L("Privacy", "গোপনীয়তা")}</a></nav><p>© {new Date().getFullYear()} AL-HAQQ INTERNATIONAL. {L("All rights reserved.", "সর্বস্বত্ব সংরক্ষিত।")}</p></div></footer>
-    <Booking tab={air} go={turn} want={want} onClose={shut} plan={planFlight} data={rates} money={money} setMoney={setMoney} />
-    <Account show={acct} close={() => setAcct("")} find={() => { setAcct(""); setTimeout(() => book("flights"), 30); }} />
+    <Booking tab={wait ? "" : air} go={turn} want={want} onClose={shut} plan={planFlight} data={rates} money={money} setMoney={setMoney} />
+    <Account show={acct} close={() => setAcct("")} find={k => { setAcct(""); setTimeout(() => book(k), 30); }} />
     <div className={"dock" + (dock ? " show" : "")}><a href={tel(contact.phone)} className="only-m"><Phone />{L("Call", "ফোন")}</a><a href={wa(contact)} target="_blank" rel="noopener"><Chat />WhatsApp</a></div>
   </MotionConfig></LazyMotion></Me.Provider></SiteCtx.Provider>;
 }

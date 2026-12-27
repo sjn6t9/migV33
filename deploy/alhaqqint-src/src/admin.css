@@ -60,3 +60,6 @@ html.night .red, html.night .bad, html.night .cells .low b { color: #ff9b8c; }
 html.night .good, html.night .inq .done em, html.night .bkg .paid em { color: #7fdba6; } html.night .inq .new em { color: #e8b54e; }
 html.night .sw input:checked + i { background: #2f9a62; } html.night .sw i { background: #5b6a92; }
 html.night .lgs img:not(.dk) { background: #fff; } html.night .lgs .dk { background: #14265c; }
+
+.face { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; }
+.usr .face + span { flex: 1; min-width: 0; margin: 0 16px; } @media (max-width: 560px) { .usr .face { display: block; margin-bottom: 8px; } .usr .face + span { margin: 0; } }

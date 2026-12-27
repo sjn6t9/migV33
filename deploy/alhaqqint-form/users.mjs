@@ -1,7 +1,7 @@
 // Customers' accounts on www.alhaqqint.com. There are no passwords: a person proves an email address with a 6-digit code, or signs in with
 // Google or Apple. A device stays signed in for 60 days. Google and Apple need only their public client IDs (typed in the panel): they send
 // back a signed identity token, checked here against their published keys, so no secret is stored.
-import crypto from "node:crypto"; import { read, write } from "./store.mjs"; import { bookings } from "./book.mjs"; import { openDoc } from "./docs.mjs";
+import crypto from "node:crypto"; import { read, write } from "./store.mjs"; import { bookings } from "./book.mjs"; import { claim, drop, openDoc, waiting } from "./docs.mjs";
 const E = process.env, SITE = E.SITE_ORIGIN || "https://www.alhaqqint.com", DAY = 864e5, HOUR = 36e5, STAY = 60 * DAY;
 const WAYS = {
   google: { auth: E.G_AUTH || "https://accounts.google.com/o/oauth2/v2/auth", certs: E.G_CERTS || "https://www.googleapis.com/oauth2/v3/certs", iss: ["https://accounts.google.com", "accounts.google.com"], type: "id_token", scope: "openid email profile", id: /^[\w-]{10,100}\.apps\.googleusercontent\.com$/ },
@@ -14,7 +14,9 @@ const hash = v => crypto.createHash("sha256").update(v).digest("hex"), rnd = n =
 const text = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n), okEmail = v => v.length <= 150 && /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(v), okPhone = v => /^[+\d][\d ()-]{6,39}$/.test(v), mailOf = v => text(v, 151).toLowerCase();
 const saveUsers = l => { write("users.json", l); users = l; }, saveSess = l => { l = l.filter(s => Date.now() - s.at < STAY).slice(0, 50000); write("user-sessions.json", l); sessions = l; };
 const no = (c, why) => [c, { ok: false, why }], byMail = e => users.find(u => u.email === e), cookieOf = (req, n) => new RegExp(`(?:^|;\\s*)${n}=([\\w-]{43})(?:;|$)`).exec(req.headers.cookie || "")?.[1];
-const mask = u => ({ name: u.name, phone: u.phone, email: u.email, google: !!u.google, apple: !!u.apple });
+// signed in with Google or Apple: a photo, name and number are asked for before the flight search and visa jobs open. The email sign-up asks for the name and number itself
+const ready = u => !!(u.name && u.phone && (u.photo || !(u.google || u.apple)));
+const mask = u => ({ photo: (u.photo || "").slice(0, 8), ready: ready(u), name: u.name, phone: u.phone, email: u.email, google: !!u.google, apple: !!u.apple });
 export function whoIs(req) { const c = cookieOf(req, "__Host-u"); if (!c) return null; const h = hash(c), s = sessions.find(x => x.h === h && Date.now() - x.at < STAY); return s && users.find(u => u.id === s.u) || null; }
 const signIn = u => { const c = rnd(32); saveSess([{ h: hash(c), u: u.id, at: Date.now() }, ...sessions]); saveUsers(users.map(x => x.id === u.id ? { ...x, seen: Date.now() } : x)); return `__Host-u=${c}; Path=/; Max-Age=${STAY / 1000}; HttpOnly; Secure; SameSite=Lax`; };
 const signOut = "__Host-u=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
@@ -59,12 +61,15 @@ export async function me(req, url, d, ip, mail) { // -> [code, answer, extra hea
     codes.delete(String(d.id)); const x = byMail(c.email) || create({ name, phone, email: c.email }), ck = signIn(x); return [...done(x), { "Set-Cookie": ck }];
   }
   if (!u) return no(401, "login");
-  if (path === "save") { const name = text(d.name, 100), phone = text(d.phone, 40); if (name.length < 2) return no(400, "name"); if (!okPhone(phone)) return no(400, "phone"); saveUsers(users.map(x => x.id === u.id ? { ...x, name, phone } : x)); return done(u); }
+  if (path === "save") { const name = text(d.name, 100), phone = text(d.phone, 40); if (name.length < 2) return no(400, "name"); if (!okPhone(phone)) return no(400, "phone"); let photo = u.photo || "";
+    if (d.photo) { const id = String(d.photo); if (!waiting(id)) return no(400, "photo"); claim(id); if (!openDoc(id)?.type.startsWith("image/")) { drop([id]); return no(400, "photo"); } if (photo) drop([photo]); photo = id; }
+    saveUsers(users.map(x => x.id === u.id ? { ...x, name, phone, photo } : x)); return done(u); }
   if (path === "logout") { const h = hash(cookieOf(req, "__Host-u")); saveSess(sessions.filter(s => d.all ? s.u !== u.id : s.h !== h)); return [200, { ok: true }, { "Set-Cookie": signOut }]; }
   if (path === "delete") { dropUser(u.id); return [200, { ok: true }, { "Set-Cookie": signOut }]; }
   return no(404, "none");
 }
-export function dropUser(id) { if (!users.some(u => u.id === id)) return false; saveSess(sessions.filter(s => s.u !== id)); saveUsers(users.filter(u => u.id !== id)); return true; }
+export function dropUser(id) { const u = users.find(u => u.id === id); if (!u) return false; if (u.photo) drop([u.photo]); saveSess(sessions.filter(s => s.u !== id)); saveUsers(users.filter(u => u.id !== id)); return true; }
+export function photoOf(req) { const u = whoIs(req); return u?.photo ? openDoc(u.photo) : null; }
 export function ticketOf(req, id) { const u = whoIs(req), b = u && mineOf(u).find(b => b.id === id); return b?.status === "done" && b.ticket?.doc ? { ref: b.ref, ...openDoc(b.ticket.doc) } : null; }
 
 /* ---- Google and Apple ---- */

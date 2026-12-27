@@ -4,7 +4,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
-import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { arrive, leave, me, ticketOf, whoIs } from "./users.mjs"; import { page } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
+import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { arrive, leave, me, photoOf, ticketOf, whoIs } from "./users.mjs"; import { page } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
 
 const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@alhaqqint.com";
 // the signing key is published at mail._domainkey.aho.bd; alhaqqint.com itself allows this server in its SPF record. Once
@@ -59,6 +59,7 @@ http.createServer((req, res) => {
   if (url === "/api/me" || url.startsWith("/api/me/") || url.startsWith("/api/auth/")) {
     const go = (to, c) => { res.writeHead(303, { Location: to, "Set-Cookie": c, "Cache-Control": "no-store" }); res.end(); }, way = url.slice(10);
     if (req.method === "GET" && url.startsWith("/api/auth/")) { const w = leave(way); return w ? go(w.to, w.cookie) : go("/#account-again", []); }
+    if (req.method === "GET" && url === "/api/me/photo") { const f = photoOf(req); if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Content-Length": f.body.length, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
     if (req.method === "GET" && url.startsWith("/api/me/ticket/")) { const f = ticketOf(req, url.slice(15)); if (!f?.body) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": f.body.length, "Content-Disposition": `attachment; filename=${f.ref}-ticket.pdf`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
     if (req.method === "GET") return me(req, url, {}, ip).then(r => send(res, ...r)).catch(e => { console.error("account:", e.message); send(res, 502, { ok: false, why: "down" }); });
     if (req.method === "POST" && url.startsWith("/api/auth/")) { // Google and Apple send the browser back with a form
