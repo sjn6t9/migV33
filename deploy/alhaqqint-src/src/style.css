@@ -200,4 +200,4 @@ html.night .lgs img:not(.dk) { background: #fff; }
 html.night .flight g path { fill: #e9eefb; }
 /* the header holds the menu, Day/Night, language and account buttons without running past the edge */
 @media (min-width: 861px) { .head .bar { gap: 14px; } .head .bar nav { margin-left: auto; } } @media (min-width: 1290px) { .head nav { gap: 15px; } .head .nm small { margin-left: 4px; } } @media (min-width: 861px) and (max-width: 1289px) { .head nav { gap: 13px; } }
-.bar > button { flex: none; } @media (min-width: 1290px) { .me > svg { display: none; } .me:has(> svg) { padding-left: 18px; } .head nav { gap: 12px; } .head .bar { gap: 11px; } }
+@media (min-width: 1290px) { .bar > button { flex: none; } .me > svg { display: none; } .me:has(> svg) { padding-left: 18px; } .head nav { gap: 12px; } .head .bar { gap: 11px; } }
