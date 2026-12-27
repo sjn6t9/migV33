@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react"; import { useSite, wa } from "./site.js"; import { CUR, TOP as MONEY, cur, fare } from "./money.js"; import Book from "./Book.jsx";
-let data = null, wait = null;
-export const load = () => wait ||= fetch("/airports.json").then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => data = j.a.map(([code, city, name, cc, more]) => ({ code, city, name, country: j.c[cc] || cc, key: plain(`${city}|${name}|${j.c[cc]}|${more || ""}`) }))).catch(() => { wait = null; return []; });
+let data = null, wait = null, land = [];
+export const lands = () => land; // [["BD", "Bangladesh"], ...] once the airports are loaded
+export const load = () => wait ||= fetch("/airports.json").then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { land = Object.entries(j.c).sort((a, b) => a[1].localeCompare(b[1])); return data = j.a.map(([code, city, name, cc, more]) => ({ code, city, name, country: j.c[cc] || cc, key: plain(`${city}|${name}|${j.c[cc]}|${more || ""}`) })); }).catch(() => { wait = null; return []; });
 export const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const TOP = ["DAC", "CGP", "ZYL", "DXB", "JED", "MED", "RUH", "DOH", "KUL", "SIN", "BKK", "LHR"], byCode = c => data?.find(a => a.code === c);
 export const cities = () => { const s = new Set(); return (data || []).filter(a => { const k = a.city + a.country; return !s.has(k) && s.add(k); }); };

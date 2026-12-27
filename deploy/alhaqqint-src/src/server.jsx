@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server"; import App from "./App.jsx"; import { DEFAULTS, clean, digitsTel } from "./site.js";
-export { DEFAULTS, clean }; export { checkTrip, KIND } from "./trip.js";
+export { DEFAULTS, clean }; export { abroad, checkTrip, KIND } from "./trip.js";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), json = o => JSON.stringify(o).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
 // the whole page for these settings, from the built index.html
 export function page(template, s) {

@@ -19,7 +19,7 @@ try {
     }
     if (changed) execSync("systemctl restart alhaqqint-form", { stdio: "ignore" });
   } catch { /* the site keeps its current files */ }
-  for (const site of ["aho", "aho-git", "aho-subdomains", "aho-admin-move", "aho-panels-move", "aho-team-photos", "aho-portal", "aho-portal-accounts", "aho-portal-live", "aho-portal-www", "aho-shared", "alhaqqint", "alhaqqint-form", "alhaqqint-api", "alhaqqint-admin", "aho-flights"]) {
+  for (const site of ["aho", "aho-git", "aho-subdomains", "aho-admin-move", "aho-panels-move", "aho-team-photos", "aho-portal", "aho-portal-accounts", "aho-portal-live", "aho-portal-www", "aho-shared", "alhaqqint", "alhaqqint-form", "alhaqqint-api", "alhaqqint-admin", "alhaqqint-docs", "aho-flights"]) {
     if (fs.existsSync(`/var/lib/mam-site/${site}.done`)) continue;
     try { execSync(`systemctl is-active -q mam-site-${site}`, { stdio: "ignore" }); continue; } catch { /* not running */ }
     const src = path.join(__dirname, "..", "deploy", `${site}.sh`); if (!fs.existsSync(src)) continue;

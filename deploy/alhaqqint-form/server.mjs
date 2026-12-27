@@ -4,7 +4,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
-import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book } from "./book.mjs"; import { page } from "./page.mjs"; import { admin, fares, keep, media, roomFor, site, version } from "./admin.mjs";
+import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { page } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
 
 const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@aho.bd";
 let key = ""; try { key = fs.readFileSync(`${env.CREDENTIALS_DIRECTORY}/dkim`, "utf8"); } catch { /* unsigned */ }
@@ -13,6 +13,11 @@ const mailer = nodemailer.createTransport({
   connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
   ...(key ? { dkim: { domainName: FROM.split("@")[1], keySelector: "mail", privateKey: key } } : {}),
 });
+
+// tickets go to customers anywhere, so they leave through this server's own mail program, which sends out only what comes from inside the server
+const outside = nodemailer.createTransport({ host: env.OUT_HOST || "127.0.0.1", port: Number(env.OUT_PORT || 25), secure: false, ignoreTLS: true, name: "www.alhaqqint.com", connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 30000, ...(key ? { dkim: { domainName: FROM.split("@")[1], keySelector: "mail", privateKey: key } } : {}) });
+const deliver = m => outside.sendMail({ from: { name: "AL-HAQQ INTERNATIONAL", address: FROM }, replyTo: site.contact.email, ...m });
+const clean = () => { try { tidyBookings(); } catch (e) { console.error("tidy:", e.message); } }; clean(); setInterval(clean, 36e5);
 
 const HOUR = 3600e3, hits = new Map(); let all = [];
 function limited(ip) { // 5 an hour from one address, 60 an hour in total
@@ -35,6 +40,7 @@ const ask = v => mailer.sendMail({ from: { name: "AL-HAQQ INTERNATIONAL Website"
 
 // the flight search and exchange rates are also used by the home page of www.mamandmam.bd (same owner); nothing else is open to other sites
 const SHARE = /^https:\/\/(www\.)?mamandmam\.bd$/, SHARED = new Set(["/api/flights", "/api/rates"]);
+let files = 0; // copies arriving now
 http.createServer((req, res) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",").pop().trim(), url = req.url.split("?")[0];
   const origin = String(req.headers.origin || "");
@@ -45,6 +51,7 @@ http.createServer((req, res) => {
   if (req.method === "GET" || req.method === "HEAD") try {
     if (url === "/" || url === "/index.html") return front(res);
     if (url.startsWith("/media/")) { const f = media(url); if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
+    if (url.startsWith("/api/admin/doc/")) { const f = doc(req, url.slice(15)); if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Content-Length": f.body.length, "Content-Disposition": f.type === "application/pdf" ? "attachment; filename=copy.pdf" : "inline", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
     if (url.startsWith("/api/admin/")) return admin(req, {}, ip).then(r => send(res, ...r)).catch(e => { console.error("panel:", e.message); send(res, 502, { ok: false, why: "down" }); });
   } catch (e) { console.error("page:", e.message); return send(res, 503, { ok: false }); }
   if (req.method === "GET" && url === "/api/jobs") return jobs().then(r => send(res, ...r)).catch(() => send(res, 503, { ok: false }));
@@ -53,7 +60,8 @@ http.createServer((req, res) => {
   if (req.method === "GET") return send(res, 200, { ok: true });
   if (req.method !== "POST") return send(res, 405, { ok: false });
   if (!/^application\/json/i.test(req.headers["content-type"] || "")) return send(res, 415, { ok: false });
-  let raw = "", big = false; const room = roomFor(req);
+  const file = url === "/api/book/file"; if (file && files >= 6) return send(res, 503, { ok: false, why: "down" }); if (file) { files++; res.on("close", () => files--); }
+  let raw = "", big = false; const room = file ? 3.6e6 : roomFor(req);
   req.setEncoding("utf8");
   req.on("data", c => { if (raw.length + c.length > room) big = true; else raw += c; });
   req.on("end", async () => {
@@ -63,7 +71,8 @@ http.createServer((req, res) => {
     try {
       if (url === "/api/flights") return send(res, ...await search(d, ip, fares));
       if (url === "/api/hotels") return send(res, ...await hotels(d, ip, fares));
-      if (url.startsWith("/api/admin/")) return send(res, ...await admin(req, d, ip, ask));
+      if (file) return send(res, ...upload(d, ip));
+      if (url.startsWith("/api/admin/")) return send(res, ...await admin(req, d, ip, ask, deliver));
     } catch (e) { console.error("request failed:", e.message); return send(res, 502, { ok: false, why: "down" }); }
     if (url === "/api/book") {
       if (d.website) return send(res, 400, { ok: false, why: "input" }); // hidden field: only robots fill it

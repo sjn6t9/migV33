@@ -16620,7 +16620,7 @@ var reversePriorityOrder = /* @__PURE__ */ (() => [...variantPriorityOrder].reve
 * protectedKeys and prevResolvedValues are replaced, never changed, so
 * they can start as, and reset to, this one empty object.
 */
-var empty = {};
+var empty$1 = {};
 /**
 * The transition a value uses when it leaves a state (#1725): the state's
 * own transition when `out: true`, or the `out` transition itself.
@@ -16823,7 +16823,7 @@ function createAnimationState(visualElement) {
 		visualElement.variantChildren?.forEach((child) => child.animationState?.setActive(type, isActive));
 		state[type].isActive = isActive;
 		const animations = animateChanges(type);
-		for (const key in state) state[key].protectedKeys = empty;
+		for (const key in state) state[key].protectedKeys = empty$1;
 		return animations;
 	}
 	return {
@@ -16854,9 +16854,9 @@ function createState() {
 	const state = {};
 	for (const type of variantPriorityOrder) state[type] = {
 		isActive: type === "animate",
-		protectedKeys: empty,
+		protectedKeys: empty$1,
 		needsAnimating: {},
-		prevResolvedValues: empty,
+		prevResolvedValues: empty$1,
 		out: {}
 	};
 	return state;
@@ -19665,7 +19665,7 @@ function sun() {
 	const d = /* @__PURE__ */ new Date(), day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5;
 	return vec((12 - d.getUTCHours() - d.getUTCMinutes() / 60) * 15, -23.44 * Math.cos((day + 10) * 2 * Math.PI / 365));
 }
-var ease = (t) => 1 - (1 - t) ** 3, HOME = vec(DHAKA.lon, DHAKA.lat);
+var ease = (t) => 1 - (1 - t) ** 3, HOME$1 = vec(DHAKA.lon, DHAKA.lat);
 function Globe({ place, onDrag }) {
 	const ref = import_react.useRef(null), api = import_react.useRef(null), cb = import_react.useRef(onDrag);
 	cb.current = onDrag;
@@ -19676,7 +19676,7 @@ function Globe({ place, onDrag }) {
 			lat: 16
 		}, from = view, to = view, start = 0, prog = 1, dest = null, drag = null, shown = true;
 		const aim = (p) => {
-			const m = slerp(HOME, vec(p.lon, p.lat), .5);
+			const m = slerp(HOME$1, vec(p.lon, p.lat), .5);
 			return {
 				lon: Math.atan2(m[0], m[2]) / R$1,
 				lat: Math.asin(m[1]) / R$1 * .8
@@ -19722,8 +19722,8 @@ function Globe({ place, onDrag }) {
 			g.fillStyle = "#f3dfae";
 			g.fill(lit);
 			if (!dest) return;
-			const D = vec(dest.lon, dest.lat), lift = Math.min(.3, Math.acos(dot(HOME, D)) * .24), pt = (t) => {
-				const k = 1 + lift * Math.sin(Math.PI * t), p = rot(slerp(HOME, D, t));
+			const D = vec(dest.lon, dest.lat), lift = Math.min(.3, Math.acos(dot(HOME$1, D)) * .24), pt = (t) => {
+				const k = 1 + lift * Math.sin(Math.PI * t), p = rot(slerp(HOME$1, D, t));
 				return [
 					cx + p[0] * r * k,
 					cy - p[1] * r * k,
@@ -19773,7 +19773,7 @@ function Globe({ place, onDrag }) {
 				g.strokeText(name, tx, y + 13 * u);
 				g.fillText(name, tx, y + 13 * u);
 			};
-			city(HOME, "Dhaka", true);
+			city(HOME$1, "Dhaka", true);
 			city(D, dest.city, false);
 			if (prog > .02 && prog < 1) {
 				const p = pt(prog), n = pt(Math.max(0, prog - .02));
@@ -21437,43 +21437,84 @@ function exact(v, c) {
 	}));
 }
 // src/trip.js
-var DATE = /^\d{4}-\d\d-\d\d$/, NAME = /^[A-Za-z][A-Za-z .'’-]{0,59}$/;
+var DATE = /^\d{4}-\d\d-\d\d$/, NAME = /^[A-Za-z][A-Za-z .'’-]{0,59}$/, HOME = /* @__PURE__ */ new Set([
+	"DAC",
+	"CGP",
+	"ZYL",
+	"BZL",
+	"CXB",
+	"JSR",
+	"RJH",
+	"SPD"
+]);
 var age = (dob, on) => {
 	const [y, m, d] = dob.split("-"), [Y, M, D] = on.split("-");
 	return Y - y - (M < m || M === m && D < d ? 1 : 0);
 };
+var day$1 = (v) => DATE.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 var KIND = {
 	adult: "Adult",
 	child: "Child",
 	infant: "Infant"
+}, TITLES = {
+	adult: [
+		"Mr",
+		"Mrs",
+		"Ms"
+	],
+	child: ["Master", "Miss"],
+	infant: ["Master", "Miss"]
 };
+var abroad = (q) => !(HOME.has(q.from) && HOME.has(q.to));
 var seats = (q) => [
 	...Array(q.adults).fill("adult"),
 	...Array(q.children).fill("child"),
 	...Array(q.infants).fill("infant")
 ];
-var s = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+var halfYear = (d) => {
+	const [y, m, n] = d.split("-").map(Number);
+	return new Date(Date.UTC(y, m + 5, n)).toISOString().slice(0, 10);
+};
+var s = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n), doc = (v) => /^[a-f0-9]{32}$/.test(v) ? v : "";
 function checkTrip(d, q, today) {
-	const wrong = {}, list = Array.isArray(d.people) ? d.people : [], end = q.back || q.out;
+	const wrong = {}, list = Array.isArray(d.people) ? d.people : [], end = q.back || q.out, far = abroad(q), latin = "Use English letters, as in the passport.";
 	const people = seats(q).map((kind, i) => {
-		const p = list[i] || {}, x = {
+		const p = list[i] || {}, title = TITLES[kind].includes(p.title) ? p.title : "", bad = (k, t) => {
+			wrong[`${k}${i}`] = t;
+		};
+		const x = {
 			kind,
+			title,
+			sex: title === "Mr" || title === "Master" ? "M" : title ? "F" : "",
 			given: s(p.given, 60),
 			last: s(p.last, 60),
 			dob: s(p.dob, 10),
-			sex: p.sex === "M" || p.sex === "F" ? p.sex : ""
-		}, bad = (k, t) => {
-			wrong[`${k}${i}`] = t;
+			ffAir: s(p.ffAir, 60),
+			ffNo: s(p.ffNo, 30)
 		};
-		if (x.given && !NAME.test(x.given)) bad("given", "Use English letters, as in the passport.");
-		if (!NAME.test(x.last)) bad("last", x.last ? "Use English letters, as in the passport." : "Enter the surname.");
-		if (!x.sex) bad("sex", "Choose one.");
-		if (!DATE.test(x.dob) || isNaN(Date.parse(x.dob)) || new Date(x.dob).toISOString().slice(0, 10) !== x.dob || x.dob > today || x.dob < "1900-01-01") bad("dob", "Enter the date of birth.");
+		if (!title) bad("title", "Choose one.");
+		if (x.given && !NAME.test(x.given)) bad("given", latin);
+		if (!NAME.test(x.last)) bad("last", x.last ? latin : "Enter the surname.");
+		if (!day$1(x.dob) || x.dob > today || x.dob < "1900-01-01") bad("dob", "Enter the date of birth.");
 		else {
 			const a = age(x.dob, q.out);
 			if (kind === "adult" && a < 12) bad("dob", "Under 12 on the day of travel. Search again with this person as a child.");
 			if (kind === "child" && (a < 2 || a > 11)) bad("dob", "A child must be 2 to 11 on the day of travel.");
 			if (kind === "infant" && age(x.dob, end) > 1) bad("dob", "An infant must be under 2 for the whole trip.");
+		}
+		if (far) {
+			Object.assign(x, {
+				nation: /^[A-Z]{2}$/.test(p.nation) ? p.nation : "",
+				pass: s(p.pass, 20).replace(/[ -]/g, "").toUpperCase(),
+				exp: s(p.exp, 10),
+				passDoc: doc(p.passDoc),
+				visaDoc: doc(p.visaDoc)
+			});
+			if (!x.nation) bad("nation", "Choose the nationality.");
+			if (!/^[A-Z0-9]{5,15}$/.test(x.pass)) bad("pass", x.pass ? "Use only the letters and digits of the passport number." : "Enter the passport number.");
+			if (!day$1(x.exp)) bad("exp", "Enter the expiry date.");
+			else if (x.exp <= end) bad("exp", "This passport expires before the trip ends.");
+			if (!x.passDoc) bad("passDoc", "Add a copy of the passport.");
 		}
 		return x;
 	});
@@ -21491,14 +21532,18 @@ function checkTrip(d, q, today) {
 	};
 }
 // src/Book.jsx
-var F = ({ label, hint, wrong, id, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+var Box = ({ label, hint, wrong, id, children, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 	className: "field" + (wrong ? " bad" : ""),
 	children: [
 		/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
 			htmlFor: id,
 			children: [label, hint && /* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [" ", hint] })]
 		}),
-		/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+		children ? children({
+			id,
+			"aria-invalid": !!wrong || void 0,
+			"aria-describedby": wrong ? id + "e" : void 0
+		}) : /* @__PURE__ */ import_jsx_runtime.jsx("input", {
 			id,
 			"aria-invalid": !!wrong || void 0,
 			"aria-describedby": wrong ? id + "e" : void 0,
@@ -21511,50 +21556,210 @@ var F = ({ label, hint, wrong, id, ...p }) => /* @__PURE__ */ import_jsx_runtime
 		})
 	]
 });
+var KEEP = [
+	"title",
+	"given",
+	"last",
+	"dob",
+	"nation",
+	"pass",
+	"exp",
+	"ffAir",
+	"ffNo"
+], saved = () => {
+	try {
+		const l = JSON.parse(localStorage.getItem("travellers"));
+		return Array.isArray(l) ? l.filter((p) => p && typeof p.last === "string") : [];
+	} catch {
+		return [];
+	}
+};
+var store = (l) => {
+	try {
+		l.length ? localStorage.setItem("travellers", JSON.stringify(l.slice(0, 20))) : localStorage.removeItem("travellers");
+	} catch {}
+};
+var name = (p) => [p.given, p.last].filter(Boolean).join(" ");
+var asUrl = (b) => new Promise((ok, no) => {
+	const r = new FileReader();
+	r.onload = () => ok(r.result);
+	r.onerror = no;
+	r.readAsDataURL(b);
+});
+async function ready(f) {
+	if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+		if (f.size > 2621440) throw "This PDF is over 2.5 MB. Add a photo of the page instead.";
+		return asUrl(f);
+	}
+	let b;
+	try {
+		b = await createImageBitmap(f, { imageOrientation: "from-image" });
+	} catch {
+		throw "This file cannot be read. Use a JPG, PNG, WebP or PDF.";
+	}
+	for (const [side, q] of [
+		[2200, .85],
+		[1800, .75],
+		[1500, .65]
+	]) {
+		const k = Math.min(1, side / Math.max(b.width, b.height)), c = document.createElement("canvas");
+		c.width = Math.round(b.width * k);
+		c.height = Math.round(b.height * k);
+		const g = c.getContext("2d");
+		g.fillStyle = "#fff";
+		g.fillRect(0, 0, c.width, c.height);
+		g.drawImage(b, 0, 0, c.width, c.height);
+		const u = c.toDataURL("image/jpeg", q);
+		if (u.length < 32e5) return u;
+	}
+	throw "This photo is too large. Take a new one of the page.";
+}
+function Copy({ id, label, hint, value, fname, set, wrong }) {
+	const [st, setSt] = import_react.useState(""), input = import_react.useRef(null), busy = st === "busy";
+	const take = async (e) => {
+		const f = e.target.files[0];
+		e.target.value = "";
+		if (!f) return;
+		setSt("busy");
+		try {
+			const j = await (await fetch("/api/book/file", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ data: await ready(f) })
+			})).json().catch(() => ({}));
+			if (!j.ok) throw j.why === "limit" ? "Too many files in the last hour. Send the copy on WhatsApp." : j.why === "file" ? "This file cannot be read. Use a JPG, PNG, WebP or PDF." : 0;
+			set(j.id, f.name);
+			setSt("");
+		} catch (x) {
+			setSt(typeof x === "string" ? x : "The file was not added. Check your connection and try again.");
+		}
+	};
+	const bad = st && !busy && st || wrong;
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "field copy" + (bad ? " bad" : ""),
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+				className: "lab",
+				id: id + "l",
+				children: [label, hint && /* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [" ", hint] })]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+				ref: input,
+				type: "file",
+				hidden: true,
+				accept: "image/*,application/pdf",
+				onChange: take
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				type: "button",
+				id,
+				className: "box" + (value ? " has" : ""),
+				"aria-labelledby": `${id}l ${id}v`,
+				"aria-invalid": !!bad || void 0,
+				"aria-describedby": id + "e",
+				disabled: busy,
+				onClick: () => input.current.click(),
+				children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					id: id + "v",
+					children: busy ? "Adding…" : value ? fname : "Choose a file"
+				})
+			}),
+			value && !busy ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+				className: "sub",
+				children: ["Added. ", /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					className: "link",
+					onClick: () => set("", ""),
+					children: "Remove"
+				})]
+			}) : !bad && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+				className: "sub",
+				children: "JPG, PNG, WebP or PDF, up to 2.5 MB"
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+				className: "err",
+				id: id + "e",
+				role: "status",
+				children: bad
+			})
+		]
+	});
+}
+var Nation = ({ list, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+	...p,
+	children: [!list.length && /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+		value: p.value,
+		children: p.value === "BD" ? "Bangladesh" : p.value
+	}), list.map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+		value: k,
+		children: t
+	}, k))]
+});
+var empty = (kind) => ({
+	title: kind === "adult" ? "Mr" : "",
+	given: "",
+	last: "",
+	dob: "",
+	nation: "BD",
+	pass: "",
+	exp: "",
+	passDoc: "",
+	passName: "",
+	visaDoc: "",
+	visaName: "",
+	ffAir: "",
+	ffNo: ""
+});
 function Book({ x, f, m, live, trip, back }) {
-	const { contact } = useSite(), who = seats(x), [people, setPeople] = import_react.useState(() => who.map(() => ({
-		given: "",
-		last: "",
-		dob: "",
-		sex: ""
-	}))), [c, setC] = import_react.useState({
+	const { contact } = useSite(), who = seats(x), [people, setPeople] = import_react.useState(() => who.map(empty)), [c, setC] = import_react.useState({
 		email: "",
 		phone: "",
 		note: ""
 	}), [wrong, setWrong] = import_react.useState({}), [st, setSt] = import_react.useState(""), [ref, setRef] = import_react.useState(""), top = import_react.useRef(null), form = import_react.useRef(null), trap = import_react.useRef(null);
+	const [shut, setShut] = import_react.useState({}), [mine, setMine] = import_react.useState(saved), [keep, setKeep] = import_react.useState(false);
 	const q = {
-		...x,
-		back: x.round ? x.back : ""
-	}, n = who.length;
+		from: x.from.code,
+		to: x.to.code,
+		out: x.out,
+		back: x.round ? x.back : "",
+		adults: x.adults,
+		children: x.children,
+		infants: x.infants,
+		cabin: x.cabin
+	}, n = who.length, far = abroad(q), end = q.back || q.out;
 	import_react.useEffect(() => {
 		top.current.focus({ preventScroll: true });
 		top.current.closest(".win-b").scrollTop = 0;
 	}, [ref]);
-	const put = (i, p) => {
+	const clear = (l) => setWrong((w) => {
+		const o = { ...w };
+		for (const k of l) delete o[k];
+		return o;
+	}), put = (i, p) => {
 		setPeople((l) => l.map((y, k) => k === i ? {
 			...y,
 			...p
 		} : y));
-		setWrong((w) => {
-			const o = { ...w };
-			for (const k of Object.keys(p)) delete o[k + i];
-			return o;
-		});
+		clear(Object.keys(p).map((k) => k + i));
 	}, set = (p) => {
 		setC((o) => ({
 			...o,
 			...p
 		}));
-		setWrong((w) => {
-			const o = { ...w };
-			for (const k of Object.keys(p)) delete o[k];
-			return o;
-		});
+		clear(Object.keys(p));
 	};
 	const show = (w) => {
 		setWrong(w);
+		setShut({});
 		setSt("fields");
-		setTimeout(() => form.current?.querySelector("[aria-invalid=true]")?.focus(), 40);
+		setTimeout(() => form.current?.querySelector("[aria-invalid=true]")?.focus(), 60);
+	};
+	const use = (i, k) => {
+		const p = mine[k];
+		if (p) put(i, {
+			...Object.fromEntries(KEEP.map((y) => [y, String(p[y] ?? "")])),
+			title: TITLES[who[i]].includes(p.title) ? p.title : ""
+		});
 	};
 	async function send(e) {
 		e.preventDefault();
@@ -21570,16 +21775,7 @@ function Book({ x, f, m, live, trip, back }) {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
-					q: {
-						from: x.from.code,
-						to: x.to.code,
-						out: x.out,
-						back: q.back,
-						adults: x.adults,
-						children: x.children,
-						infants: x.infants,
-						cabin: x.cabin
-					},
+					q,
 					id: f.id,
 					fare: {
 						price: f.price,
@@ -21587,12 +21783,16 @@ function Book({ x, f, m, live, trip, back }) {
 						legs: f.legs,
 						each: !live
 					},
-					people,
+					people: people.map(({ passName, visaName, ...p }) => p),
 					...c,
 					website: trap.current.value
 				})
 			})).json();
 			if (j.ok) {
+				if (keep) {
+					const now = people.map((p) => Object.fromEntries(KEEP.map((k) => [k, p[k]]))), same = (a, b) => name(a).toLowerCase() === name(b).toLowerCase() && a.dob === b.dob;
+					store([...now, ...saved().filter((o) => !now.some((p) => same(o, p)))]);
+				}
 				setRef(j.ref);
 				setSt("ok");
 			} else if (j.why === "fields") show(j.wrong);
@@ -21640,7 +21840,11 @@ function Book({ x, f, m, live, trip, back }) {
 					c.phone,
 					". No seat is held and nothing is paid until you agree to the final price."
 				] }),
-				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Keep every traveller’s passport ready." }),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+					"When the ticket is confirmed, we email it to ",
+					c.email,
+					"."
+				] }),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "acts",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("a", {
@@ -21678,110 +21882,265 @@ function Book({ x, f, m, live, trip, back }) {
 					ref: top,
 					children: "Book this flight"
 				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Write names exactly as in the passport. We confirm the fare with you before anything is paid." }),
-				who.map((k, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("fieldset", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("legend", { children: n > 1 ? `Traveller ${i + 1}, ${KIND[k].toLowerCase()}` : "Traveller" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "bk-g",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
-							id: "bl" + i,
-							label: "Surname",
-							value: people[i].last,
-							maxLength: 60,
-							autoComplete: i ? "off" : "family-name",
-							spellCheck: "false",
-							wrong: wrong["last" + i],
-							onChange: (e) => put(i, { last: e.target.value })
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
-							id: "bg" + i,
-							label: "Given name",
-							hint: "if the passport has one",
-							value: people[i].given,
-							maxLength: 60,
-							autoComplete: i ? "off" : "given-name",
-							spellCheck: "false",
-							wrong: wrong["given" + i],
-							onChange: (e) => put(i, { given: e.target.value })
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
-							id: "bd" + i,
-							label: "Date of birth",
-							type: "date",
-							min: "1900-01-01",
-							max: iso(0),
-							value: people[i].dob,
-							autoComplete: i ? "off" : "bday",
-							wrong: wrong["dob" + i],
-							onChange: (e) => put(i, { dob: e.target.value })
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "field" + (wrong["sex" + i] ? " bad" : ""),
-							role: "radiogroup",
-							"aria-labelledby": "bs" + i,
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Write everything exactly as in the passport. We confirm the fare with you before anything is paid." }),
+				who.map((k, i) => {
+					const p = people[i], w = (y) => wrong[y + i], on = (y) => (e) => put(i, { [y]: e.target.value }), open = !shut[i];
+					return /* @__PURE__ */ import_jsx_runtime.jsxs("fieldset", {
+						className: "pax",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("legend", {
+							className: "pax-h",
+							children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								"aria-expanded": open,
+								"aria-controls": "px" + i,
+								onClick: () => setShut((o) => ({
+									...o,
+									[i]: open
+								})),
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+									"Traveller ",
+									i + 1,
+									/* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [KIND[k], !open && name(p) ? `, ${name(p)}` : ""] })
+								] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {
+									className: "plus" + (open ? " less" : ""),
+									"aria-hidden": "true"
+								})]
+							})
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							id: "px" + i,
+							hidden: !open,
 							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "lab",
-									id: "bs" + i,
-									children: "Sex in passport"
+								!!mine.length && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "old",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+										id: "bv" + i,
+										label: "Use a saved traveller",
+										children: (a) => /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+											...a,
+											value: "",
+											onChange: (e) => use(i, e.target.value),
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+												value: "",
+												children: "Choose a name"
+											}), mine.map((o, y) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+												value: y,
+												children: name(o)
+											}, y))]
+										})
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										className: "link",
+										onClick: () => {
+											store([]);
+											setMine([]);
+										},
+										children: "Forget saved travellers"
+									})]
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "sex",
-									children: [["M", "Male"], ["F", "Female"]].map(([v, t]) => /* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-										type: "radio",
-										name: "sex" + i,
-										checked: people[i].sex === v,
-										"aria-invalid": !!wrong["sex" + i] || void 0,
-										onChange: () => put(i, { sex: v })
-									}), t] }, v))
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "g4",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+											id: "bt" + i,
+											label: "Title",
+											wrong: w("title"),
+											children: (a) => /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+												...a,
+												value: p.title,
+												onChange: on("title"),
+												children: [!p.title && /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+													value: "",
+													children: "Choose"
+												}), TITLES[k].map((t) => /* @__PURE__ */ import_jsx_runtime.jsx("option", { children: t }, t))]
+											})
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+											id: "bg" + i,
+											label: "Given name",
+											value: p.given,
+											maxLength: 60,
+											autoComplete: i ? "off" : "given-name",
+											spellCheck: "false",
+											wrong: w("given"),
+											onChange: on("given")
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+											id: "bl" + i,
+											label: "Surname",
+											value: p.last,
+											maxLength: 60,
+											autoComplete: i ? "off" : "family-name",
+											spellCheck: "false",
+											wrong: w("last"),
+											onChange: on("last")
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+											id: "bd" + i,
+											label: "Date of birth",
+											type: "date",
+											min: "1900-01-01",
+											max: iso(0),
+											value: p.dob,
+											autoComplete: i ? "off" : "bday",
+											wrong: w("dob"),
+											onChange: on("dob")
+										})
+									]
 								}),
-								wrong["sex" + i] && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "err",
-									children: wrong["sex" + i]
+								/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "sub",
+									children: "Only one name in the passport? Write it under Surname and leave Given name empty."
+								}),
+								far && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "g3",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+												id: "bn" + i,
+												label: "Nationality",
+												wrong: w("nation"),
+												children: (a) => /* @__PURE__ */ import_jsx_runtime.jsx(Nation, {
+													...a,
+													list: lands(),
+													value: p.nation,
+													onChange: on("nation")
+												})
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+												id: "bp" + i,
+												label: "Passport number",
+												value: p.pass,
+												maxLength: 20,
+												autoComplete: "off",
+												autoCapitalize: "characters",
+												spellCheck: "false",
+												wrong: w("pass"),
+												onChange: on("pass")
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+												id: "bx" + i,
+												label: "Passport expiry date",
+												type: "date",
+												min: iso(0),
+												value: p.exp,
+												autoComplete: "off",
+												wrong: w("exp"),
+												onChange: on("exp")
+											})
+										]
+									}),
+									p.exp > end && p.exp < halfYear(end) && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "heed",
+										children: "This passport has less than 6 months left after the trip. Many countries refuse entry then, so renew it or ask us first."
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "g2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Copy, {
+											id: "bc" + i,
+											label: "Passport copy",
+											value: p.passDoc,
+											fname: p.passName,
+											wrong: w("passDoc"),
+											set: (d, t) => put(i, {
+												passDoc: d,
+												passName: t
+											})
+										}), /* @__PURE__ */ import_jsx_runtime.jsx(Copy, {
+											id: "bz" + i,
+											label: "Visa copy",
+											hint: "optional",
+											value: p.visaDoc,
+											fname: p.visaName,
+											wrong: w("visaDoc"),
+											set: (d, t) => put(i, {
+												visaDoc: d,
+												visaName: t
+											})
+										})]
+									})
+								] }),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "g2",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+										id: "ba" + i,
+										label: "Frequent flyer airline",
+										hint: "optional",
+										value: p.ffAir,
+										maxLength: 60,
+										autoComplete: "off",
+										onChange: on("ffAir")
+									}), /* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+										id: "bf" + i,
+										label: "Frequent flyer number",
+										hint: "optional",
+										value: p.ffNo,
+										maxLength: 30,
+										autoComplete: "off",
+										onChange: on("ffNo")
+									})]
 								})
 							]
-						})
-					]
-				})] }, i)),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("fieldset", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("legend", { children: "Contact" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "bk-g",
+						})]
+					}, i);
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("fieldset", {
+					className: "pax",
 					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
-							id: "bp",
-							label: "Phone or WhatsApp",
-							type: "tel",
-							maxLength: 40,
-							autoComplete: "tel",
-							value: c.phone,
-							wrong: wrong.phone,
-							onChange: (e) => set({ phone: e.target.value })
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
-							id: "be",
-							label: "Email",
-							type: "email",
-							maxLength: 150,
-							autoComplete: "email",
-							value: c.email,
-							wrong: wrong.email,
-							onChange: (e) => set({ email: e.target.value })
+						/* @__PURE__ */ import_jsx_runtime.jsx("legend", { children: "Contact" }),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "g2",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+									id: "bp",
+									label: "Phone or WhatsApp",
+									type: "tel",
+									maxLength: 40,
+									autoComplete: "tel",
+									value: c.phone,
+									wrong: wrong.phone,
+									onChange: (e) => set({ phone: e.target.value })
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx(Box, {
+									id: "be",
+									label: "Email",
+									type: "email",
+									maxLength: 150,
+									autoComplete: "email",
+									value: c.email,
+									wrong: wrong.email,
+									onChange: (e) => set({ email: e.target.value })
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+									className: "full",
+									htmlFor: "bn",
+									children: [
+										"Anything else ",
+										/* @__PURE__ */ import_jsx_runtime.jsx("small", { children: "optional" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
+											id: "bn",
+											rows: "3",
+											maxLength: "1000",
+											value: c.note,
+											onChange: (e) => set({ note: e.target.value })
+										})
+									]
+								})
+							]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
-							className: "full",
-							htmlFor: "bn",
-							children: [
-								"Anything else ",
-								/* @__PURE__ */ import_jsx_runtime.jsx("small", { children: "optional" }),
-								/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
-									id: "bn",
-									rows: "3",
-									maxLength: "1000",
-									value: c.note,
-									onChange: (e) => set({ note: e.target.value })
-								})
-							]
+							className: "chk",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								type: "checkbox",
+								checked: keep,
+								onChange: (e) => setKeep(e.target.checked)
+							}), "Save these travellers for next time"]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "sub wrap-t",
+							children: "Saved only in this browser, without the copies. Leave it off on a shared computer."
 						})
 					]
-				})] }),
+				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 					ref: trap,
 					name: "website",
@@ -21811,23 +22170,31 @@ function Book({ x, f, m, live, trip, back }) {
 						contact.phone,
 						"."
 					] })]
+				}),
+				far && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+					className: "tip",
+					children: "Passport details are used only to issue your ticket. Copies are stored encrypted, and everything from the passport is deleted 30 days after the trip."
 				})
 			]
 		}), flight]
 	});
 }
 // src/Flights.jsx
-var data = null, wait = null;
+var data = null, wait = null, land = [];
+var lands = () => land;
 var load = () => wait ||= fetch("/airports.json").then((r) => {
 	if (!r.ok) throw 0;
 	return r.json();
-}).then((j) => data = j.a.map(([code, city, name, cc, more]) => ({
-	code,
-	city,
-	name,
-	country: j.c[cc] || cc,
-	key: plain$1(`${city}|${name}|${j.c[cc]}|${more || ""}`)
-}))).catch(() => {
+}).then((j) => {
+	land = Object.entries(j.c).sort((a, b) => a[1].localeCompare(b[1]));
+	return data = j.a.map(([code, city, name, cc, more]) => ({
+		code,
+		city,
+		name,
+		country: j.c[cc] || cc,
+		key: plain$1(`${city}|${name}|${j.c[cc]}|${more || ""}`)
+	}));
+}).catch(() => {
 	wait = null;
 	return [];
 });
@@ -24426,4 +24793,4 @@ function page(template, s) {
 	};
 	return template.replace(/<!--(?:app|ld|site)-->|%(?:TITLE|DESC)%/g, (k) => put[k]);
 }
-export { DEFAULTS, KIND, checkTrip, clean, page };
+export { DEFAULTS, KIND, abroad, checkTrip, clean, page };
