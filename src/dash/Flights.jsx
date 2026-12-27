@@ -85,7 +85,7 @@ export function FlightCard({ f, staff, onPick, picked, compact }) {
 /* the Air tickets search block of every panel: the alhaqqint.com search (any airport, guide fares) hidden on top,
    the WFTT BD search (bookable fares) open under it; "Search in WFTT" on an alhaqqint fare runs that route and date in WFTT */
 export function FlightsBlock(props) {
-  const [k, setK] = React.useState(0), show = props.staff ? { wftt: true, ahi: true } : (store.S.flSearch || { wftt: true, ahi: true });
+  const [k, setK] = React.useState(0), show = props.staff ? { wftt: true, ahi: true } : (store.S.flSearch || { wftt: true, ahi: false });
   const [open, setOpen] = React.useState(!show.wftt);
   const toWftt = (text, x) => {
     store.ui.flQ = { from: `${x.from.city} (${x.from.code})`, to: `${x.to.city} (${x.to.code})`, date: x.out, returnDate: x.round ? x.back : "", round: x.round, adults: x.adults, children: x.children, infants: x.infants, cabin: ["", "economy", "premium", "business", "first"][x.cabin] || "economy" };

@@ -944,7 +944,7 @@ function WfttPanel() {
 }
 /* which flight searches agents and job seekers see in their Air tickets */
 function FlSearchPick() {
-  const cur = store.S.flSearch || { wftt: true, ahi: true }, [v, setV] = React.useState(cur);
+  const cur = store.S.flSearch || { wftt: true, ahi: false }, [v, setV] = React.useState(cur);
   const ch = k => e => { const n = { ...v, [k]: e.target.checked }; setV(n); act("admin.wftt", { op: "flSearch", ...n }); };
   return <fieldset className="fl-pick mt10"><legend>Flight search in the Agent and Job seeker panels</legend>
     <label className="fl-chk"><input type="checkbox" checked={v.wftt} onChange={ch("wftt")} /> WFTT BD search (bookable fares)</label>

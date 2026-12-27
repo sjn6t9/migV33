@@ -1122,7 +1122,7 @@ A["flight.airports"] = async (d, u) => {
   const list = (j.data || []).slice(0, 15).map(a => ({ code: a.iata_code, name: a.name, city: a.city_name, country: a.country }));
   AIRPORTS.set(k, list); if (AIRPORTS.size > 500) AIRPORTS.delete(AIRPORTS.keys().next().value); return { list };
 };
-const flSearch = () => ({ wftt: db.settings.flSearch?.wftt !== false, ahi: db.settings.flSearch?.ahi !== false }); // set by the admin in Air tickets
+const flSearch = () => ({ wftt: db.settings.flSearch?.wftt !== false, ahi: db.settings.flSearch?.ahi === true }); // set by the admin in Air tickets; by default WFTT on, alhaqqint.com off
 const FLIGHTS = new Map(); // search results kept 15 minutes, so a request can point at the flight that was shown
 const fmtFlight = (x, staff) => {
   const pax = (x.passengers || []).reduce((t, p) => t + Number(p.number || 0), 0) || 1;
@@ -2536,6 +2536,7 @@ if (!db.feeAtCardFix) {
 }
 /* once more (Dec 2026): the first pass missed list agents (no portal account: their statement is made from the file) and
    files an agent sent in (their fee was a ledger line only). Every file with no card yet: the processing fee waits for Send Card. */
+if (!db.flSearchFix) { db.flSearchFix = now(); db.settings.flSearch = { wftt: true, ahi: false }; save(); } // Dec 2026: the admin asked for WFTT on, alhaqqint.com off
 if (!db.feeAtCardFix2) {
   const out = [], files = [];
   for (const c of db.clearances) {
