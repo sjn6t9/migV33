@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
-import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Face, Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, L, SiteCtx, bnOf, isBn, km, lang, map, num, photo, setLang, setTheme, tel, theme, useSite, wa } from "./site.js";
+import Globe from "./Globe.jsx"; import World from "./World.jsx"; import { SPOTS, WORLD } from "./world.js"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Face, Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, L, SiteCtx, bnOf, isBn, km, lang, map, num, photo, setLang, setTheme, tel, theme, useSite, wa } from "./site.js";
 
 const Chat = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>;
 const Phone = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" /></svg>;
@@ -28,31 +28,38 @@ function Header() {
 
 const clock = (tz, d) => d ? new Intl.DateTimeFormat(isBn() ? "bn-BD" : "en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(d) : "\u2013";
 function gap(tz, d) { // hours from Dhaka
-  if (!d) return "\u2013"; const at = z => new Date(d.toLocaleString("en-US", { timeZone: z })).getTime(), h = Math.round((at(tz) - at(DHAKA.tz)) / 36e5 * 2) / 2;
+  if (!d) return "\u2013"; const at = z => new Date(d.toLocaleString("en-US", { timeZone: z })).getTime(), h = Math.round((at(tz) - at(DHAKA.tz)) / 36e5 * 4) / 4, n = Math.abs(h), part = n % .5;
+  if (part) { const H = Math.floor(n), M = (n - H) * 60, late = h < 0; return L(`${H ? H + " h " : ""}${M} min ${late ? "behind" : "ahead"}`, `${H ? num(H) + " ঘণ্টা " : ""}${num(M)} মিনিট ${late ? "পিছিয়ে" : "এগিয়ে"}`); } // Nepal and a few others
   return h ? L(`${Math.abs(h)} ${Math.abs(h) === 1 ? "hour" : "hours"} ${h < 0 ? "behind" : "ahead"}`, `${num(Math.abs(h))} ঘণ্টা ${h < 0 ? "পিছিয়ে" : "এগিয়ে"}`) : L("Same time", "একই সময়");
 }
 const Arrow = ({ back, ...p }) => <button type="button" className="arw" {...p}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={back ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} /></svg></button>;
 const FEW = 7; // more destinations than this and the names and photos become rows that slide
-function Hero({ i, setI, fly, PLACES }) {
-  const { contact, text } = useSite(), [auto, setAuto] = useState(true), [now, setNow] = useState(null), box = useRef(null), row = useRef(null), many = PLACES.length > FEW, p = PLACES[i];
+// the airport a route ends at, in words
+const port = p => { const w = p.name ? p : SPOTS.find(x => x.code === p.code); return w ? `${w.name} (${w.code}), ${w.via ? L(`for ${w.country}`, `${w.countryBn} যাওয়ার জন্য`) : bnOf(w, "country")}` : `${p.city} (${p.code})`; };
+function Hero({ i, setI, fly, plan, PLACES, ALL }) {
+  const { contact, text } = useSite(), [auto, setAuto] = useState(true), [now, setNow] = useState(null), box = useRef(null), row = useRef(null), many = PLACES.length > FEW, p = ALL[i], [all, setAll] = useState(false);
   useEffect(() => { const r = row.current, b = r.children[i]; if (many && b) r.scrollTo({ left: b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: "smooth" }); }, [i, many]);
-  const go = n => { setAuto(false); setI((i + n + PLACES.length) % PLACES.length); };
+  // the panel's destinations first, then every other country, each airport once
+  const step = (from, d) => { let k = from; do k = (k + d + ALL.length) % ALL.length; while (k >= PLACES.length && (ALL[k].via || ALL[k].shut || PLACES.some(x => x.code === ALL[k].code))); return k; };
+  const go = n => { setAuto(false); setI(step(i, n)); }, to = w => { setAuto(false); setAll(false); setI(ALL.indexOf(w)); };
   useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
   useEffect(() => { // shows each route once in turn until the visitor picks one
-    if (!auto || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => { if (!document.hidden && box.current.getBoundingClientRect().bottom > 200) setI(x => (x + 1) % PLACES.length); }, 6500); return () => clearInterval(t);
-  }, [auto, setI, PLACES.length]);
+    if (!auto || all || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => { if (!document.hidden && box.current.getBoundingClientRect().bottom > 200) setI(x => step(x, 1)); }, 7000); return () => clearInterval(t);
+  }, [auto, all, setI, PLACES.length]);
   return <section className="hero" id="top" ref={box}><div className="wrap hero-in">
     <div className="hero-t">
       <h1>{bnOf(text, "heroTitle")}</h1>
       <p className="lead">{bnOf(text, "heroLead")}</p>
       <div className="route">
         <div className={"picks" + (many ? " many" : "")}>{many && <Arrow back aria-label={L("Previous place", "আগের জায়গা")} onClick={() => go(-1)} />}<div className="pick" ref={row} role="group" aria-label={L("Show the route from Dhaka to", "ঢাকা থেকে রুট দেখুন")}>{PLACES.map((x, k) => <button type="button" key={x.code} aria-pressed={k === i} onClick={() => { setAuto(false); setI(k); }}>{x.city}</button>)}</div>{many && <Arrow aria-label={L("Next place", "পরের জায়গা")} onClick={() => go(1)} />}</div>
+        <div className="port"><p>{port(p)}{p.shut && <small>{L("No passenger flights there now", "এখন সেখানে যাত্রীবাহী ফ্লাইট বন্ধ")}</small>}</p><button type="button" className="link" onClick={() => setAll(true)}>{L("All countries", "সব দেশ")}</button></div>
         <dl><div><dt>{L("From Dhaka", "ঢাকা থেকে")}</dt><dd>{num(km(DHAKA, p))} {L("km", "কিমি")}</dd></div><div><dt>{L("Time there now", "সেখানে এখন")}</dt><dd>{clock(p.tz, now)}</dd></div><div><dt>{L("Compared with Dhaka", "ঢাকার তুলনায়")}</dt><dd>{gap(p.tz, now)}</dd></div></dl>
       </div>
-      <div className="acts"><button type="button" className="btn gold" onClick={() => fly(p.code)}>{L(`Search flights to ${p.city}`, `${p.city} যাওয়ার ফ্লাইট খুঁজুন`)}</button><a className="btn line" href={wa(contact)} target="_blank" rel="noopener"><Chat />{L("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")}</a></div>
+      <div className="acts">{p.shut ? <button type="button" className="btn gold" onClick={() => plan(p.country)}>{L("Ask us about this trip", "এই যাত্রা নিয়ে জানতে চান")}</button> : <button type="button" className="btn gold" onClick={() => fly(p.code)}>{L(`Search flights to ${p.city}`, `${p.city} যাওয়ার ফ্লাইট খুঁজুন`)}</button>}<a className="btn line" href={wa(contact)} target="_blank" rel="noopener"><Chat />{L("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")}</a></div>
     </div>
-    <Globe place={p} onDrag={() => setAuto(false)} />
+    <Globe place={p} onDrag={() => setAuto(false)} onPick={to} />
+    <World open={all} now={p} pick={to} close={() => setAll(false)} />
   </div></section>;
 }
 
@@ -113,7 +120,7 @@ function Contact({ dest, setDest, msg, setMsg }) {
 export default function App({ site }) {
   const [, relang] = useState(lang.now); lang.set = relang; const [, retheme] = useState(theme.now); theme.set = retheme;
   useEffect(() => { try { if (localStorage.getItem("ahi_lang") === "bn") setLang("bn"); if (document.documentElement.classList.contains("night")) setTheme("night"); } catch { /* English, Day */ } }, []);
-  const { contact } = site, PLACES = site.places.filter(p => p.on);
+  const { contact } = site, PLACES = site.places.filter(p => p.on), ALL = [...PLACES, ...WORLD];
   const [i, setI] = useState(0), [dest, setDest] = useState(""), [msg, setMsg] = useState(""), [want, setWant] = useState(null), [dock, setDock] = useState(false);
   useEffect(() => { // on wide screens the WhatsApp button shows between the first screen and the contact form, which have their own
     const f = () => setDock(scrollY > innerHeight * .8 && document.getElementById("contact").getBoundingClientRect().top > innerHeight * .75);
@@ -134,7 +141,7 @@ export default function App({ site }) {
   const plan = (t, m) => { if (t) setDest(t); if (m) setMsg(m); document.getElementById("contact").scrollIntoView(); setTimeout(() => document.querySelector("#contact input[name=name]")?.focus({ preventScroll: true }), 700); };
   return <SiteCtx.Provider value={site}><Me.Provider value={meVal}><LazyMotion features={domAnimation} strict><MotionConfig reducedMotion="user">
     <a className="skip" href="#destinations">{L("Skip to content", "মূল অংশে যান")}</a>
-    <Header /><main><Hero i={i} setI={setI} fly={fly} PLACES={PLACES} /><Launch open={book} /><Places plan={plan} PLACES={PLACES} /><Services place={PLACES[i]} plan={plan} /><How /><Rates data={rates} home={money} /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
+    <Header /><main><Hero i={i} setI={setI} fly={fly} plan={plan} PLACES={PLACES} ALL={ALL} /><Launch open={book} /><Places plan={plan} PLACES={PLACES} /><Services place={ALL[i]} plan={plan} /><How /><Rates data={rates} home={money} /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
     <footer><div className="wrap foot"><div className="logo"><Mark /><span className="nm"><span>AL-HAQQ <b>INTERNATIONAL</b></span><small>{bnOf(site.text, "slogan")}</small></span></div><nav aria-label={L("Footer", "নিচের মেনু")}>{NAV().map(([t, h]) => <a key={h} href={h}>{t}</a>)}{contact.facebook && <a href={contact.facebook} target="_blank" rel="noopener">Facebook</a>}<a href="/privacy.html">{L("Privacy", "গোপনীয়তা")}</a></nav><p>© {new Date().getFullYear()} AL-HAQQ INTERNATIONAL. {L("All rights reserved.", "সর্বস্বত্ব সংরক্ষিত।")}</p></div></footer>
     <Booking tab={wait ? "" : air} go={turn} want={want} onClose={shut} plan={planFlight} data={rates} money={money} setMoney={setMoney} />
     <Account show={acct} close={() => setAcct("")} find={k => { setAcct(""); setTimeout(() => book(k), 30); }} />

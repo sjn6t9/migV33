@@ -10833,7 +10833,7 @@ var frameEnd = 0;
 var workTime = 0;
 var busyTime = 0;
 var probeTime = 0;
-var port;
+var port$1;
 /**
 * Requested after a frame, so it's the last callback of the next: any
 * that run after Motion's are other scripts, not rendering.
@@ -10914,9 +10914,9 @@ var judge = () => {
 	* Until the message is read, the frame's work is only Motion's.
 	*/
 	workTime = (frameEnd = performance.now()) - timestamp;
-	if (!port && typeof MessageChannel !== "undefined" && typeof requestAnimationFrame !== "undefined") {
+	if (!port$1 && typeof MessageChannel !== "undefined" && typeof requestAnimationFrame !== "undefined") {
 		const channel = new MessageChannel();
-		port = channel.port2;
+		port$1 = channel.port2;
 		channel.port1.onmessage = () => {
 			workTime += performance.now() - frameEnd;
 			requestAnimationFrame(endFrame);
@@ -10926,7 +10926,7 @@ var judge = () => {
 		probeTime = frameEnd;
 		setTimeout(probe, probeDelay);
 	}
-	port?.postMessage(0);
+	port$1?.postMessage(0);
 	if (wait$1 && --wait$1) return;
 	if (!isAway) isBlocked(1.25) ? move(true) : accelerated.forEach(holdLayer);
 	else if (isBlocked(1.1)) calm = 0;
@@ -19894,6 +19894,21 @@ var ICON = {
 	hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0",
 	visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6"
 };
+// src/world.js
+var WORLD = (/*#__PURE__*/ JSON.parse("[[\"AF\",\"Afghanistan\",\"আফগানিস্তান\",\"KBL\",\"Kabul\",\"Kabul International Airport\",34.57,69.21,\"Asia/Kabul\"],[\"AL\",\"Albania\",\"আলবেনিয়া\",\"TIA\",\"Tirana\",\"Tirana International Airport Mother Teresa\",41.41,19.72,\"Europe/Tirane\"],[\"DZ\",\"Algeria\",\"আলজেরিয়া\",\"ALG\",\"Algiers\",\"Houari Boumediene Airport\",36.69,3.21,\"Africa/Algiers\"],[\"AD\",\"Andorra\",\"আন্ডোরা\",\"BCN\",\"Barcelona\",\"Josep Tarradellas Barcelona-El Prat Airport\",41.3,2.08,\"Europe/Madrid\",1],[\"AO\",\"Angola\",\"অ্যাঙ্গোলা\",\"NBJ\",\"Luanda\",\"Dr. Antonio Agostinho Neto International Airport\",-9.05,13.5,\"Africa/Luanda\"],[\"AG\",\"Antigua and Barbuda\",\"অ্যান্টিগুয়া ও বারবুডা\",\"ANU\",\"Saint John's\",\"V. C. Bird International Airport\",17.14,-61.79,\"America/Antigua\"],[\"AR\",\"Argentina\",\"আর্জেন্টিনা\",\"EZE\",\"Buenos Aires\",\"Ezeiza International Airport - Ministro Pistarini\",-34.82,-58.54,\"America/Argentina/Buenos_Aires\"],[\"AM\",\"Armenia\",\"আর্মেনিয়া\",\"EVN\",\"Yerevan\",\"Zvartnots International Airport\",40.15,44.4,\"Asia/Yerevan\"],[\"AU\",\"Australia\",\"অস্ট্রেলিয়া\",\"SYD\",\"Sydney\",\"Sydney Kingsford Smith International Airport\",-33.95,151.18,\"Australia/Sydney\"],[\"AT\",\"Austria\",\"অস্ট্রিয়া\",\"VIE\",\"Vienna\",\"Vienna International Airport\",48.11,16.57,\"Europe/Vienna\"],[\"AZ\",\"Azerbaijan\",\"আজারবাইজান\",\"GYD\",\"Baku\",\"Heydar Aliyev International Airport\",40.47,50.05,\"Asia/Baku\"],[\"BS\",\"Bahamas\",\"বাহামা\",\"NAS\",\"Nassau\",\"Lynden Pindling International Airport\",25.04,-77.47,\"America/Nassau\"],[\"BH\",\"Bahrain\",\"বাহরাইন\",\"BAH\",\"Manama\",\"Bahrain International Airport\",26.27,50.64,\"Asia/Tehran\"],[\"BB\",\"Barbados\",\"বার্বাডোজ\",\"BGI\",\"Bridgetown\",\"Grantley Adams International Airport\",13.07,-59.49,\"America/Barbados\"],[\"BY\",\"Belarus\",\"বেলারুশ\",\"MSQ\",\"Minsk\",\"Minsk National Airport\",53.89,28.04,\"Europe/Minsk\"],[\"BE\",\"Belgium\",\"বেলজিয়াম\",\"BRU\",\"Brussels\",\"Brussels Airport\",50.9,4.48,\"Europe/Brussels\"],[\"BZ\",\"Belize\",\"বেলিজ\",\"BZE\",\"Belize City\",\"Philip S. W. Goldson International Airport\",17.54,-88.3,\"America/Belize\"],[\"BJ\",\"Benin\",\"বেনিন\",\"COO\",\"Cotonou\",\"Cotonou Cadjehoun International Airport\",6.36,2.38,\"Africa/Porto-Novo\"],[\"BT\",\"Bhutan\",\"ভুটান\",\"PBH\",\"Paro\",\"Paro International Airport\",27.4,89.42,\"Asia/Thimphu\"],[\"BO\",\"Bolivia\",\"বলিভিয়া\",\"VVI\",\"Santa Cruz\",\"Viru Viru International Airport\",-17.64,-63.13,\"America/La_Paz\"],[\"BA\",\"Bosnia and Herzegovina\",\"বসনিয়া ও হার্জেগোভিনা\",\"SJJ\",\"Sarajevo\",\"Sarajevo International Airport\",43.83,18.33,\"Europe/Sarajevo\"],[\"BW\",\"Botswana\",\"বতসোয়ানা\",\"GBE\",\"Gaborone\",\"Sir Seretse Khama International Airport\",-24.55,25.92,\"Africa/Gaborone\"],[\"BR\",\"Brazil\",\"ব্রাজিল\",\"GRU\",\"São Paulo\",\"São Paulo/Guarulhos–Governor André Franco Montoro International Airport\",-23.43,-46.47,\"America/Sao_Paulo\"],[\"BN\",\"Brunei\",\"ব্রুনেই\",\"BWN\",\"Bandar Seri Begawan\",\"Brunei International Airport\",4.94,114.93,\"Asia/Brunei\"],[\"BG\",\"Bulgaria\",\"বুলগেরিয়া\",\"SOF\",\"Sofia\",\"Sofia Airport\",42.7,23.42,\"Europe/Sofia\"],[\"BF\",\"Burkina Faso\",\"বুরকিনা ফাসো\",\"OUA\",\"Ouagadougou\",\"Ouagadougou Thomas Sankara International Airport\",12.35,-1.51,\"Africa/Ouagadougou\"],[\"BI\",\"Burundi\",\"বুরুন্ডি\",\"BJM\",\"Bujumbura\",\"Bujumbura Melchior Ndadaye International Airport\",-3.32,29.32,\"Africa/Bujumbura\"],[\"KH\",\"Cambodia\",\"কম্বোডিয়া\",\"KTI\",\"Phnom Penh\",\"Techo International Airport\",11.36,104.92,\"Asia/Phnom_Penh\"],[\"CM\",\"Cameroon\",\"ক্যামেরুন\",\"NSI\",\"Yaoundé\",\"Yaoundé Nsimalen International Airport\",3.72,11.55,\"Africa/Douala\"],[\"CA\",\"Canada\",\"কানাডা\",\"YYZ\",\"Toronto\",\"Toronto Pearson International Airport\",43.68,-79.63,\"America/Toronto\"],[\"CV\",\"Cape Verde\",\"কেপ ভার্দে\",\"RAI\",\"Praia\",\"Nelson Mandela International Airport\",14.94,-23.48,\"Atlantic/Cape_Verde\"],[\"CF\",\"Central African Republic\",\"মধ্য আফ্রিকান প্রজাতন্ত্র\",\"BGF\",\"Bangui\",\"Bangui M'Poko International Airport\",4.4,18.52,\"Africa/Bangui\"],[\"TD\",\"Chad\",\"চাদ\",\"NDJ\",\"N'Djamena\",\"N'Djamena International Airport\",12.13,15.03,\"Africa/Ndjamena\"],[\"CL\",\"Chile\",\"চিলি\",\"SCL\",\"Santiago\",\"Comodoro Arturo Merino Benítez International Airport\",-33.39,-70.8,\"America/Santiago\"],[\"CN\",\"China\",\"চীন\",\"PEK\",\"Beijing\",\"Beijing Capital International Airport\",40.08,116.6,\"Asia/Shanghai\"],[\"CO\",\"Colombia\",\"কলম্বিয়া\",\"BOG\",\"Bogota\",\"El Dorado International Airport\",4.7,-74.15,\"America/Bogota\"],[\"KM\",\"Comoros\",\"কমোরোস\",\"HAH\",\"Moroni\",\"Prince Said Ibrahim International Airport\",-11.53,43.27,\"Indian/Comoro\"],[\"CR\",\"Costa Rica\",\"কোস্টারিকা\",\"SJO\",\"San José\",\"Juan Santamaría International Airport\",9.99,-84.21,\"America/Costa_Rica\"],[\"CI\",\"Côte d'Ivoire\",\"আইভরি কোস্ট\",\"ABJ\",\"Abidjan\",\"Félix-Houphouët-Boigny International Airport\",5.26,-3.93,\"Africa/Abidjan\"],[\"HR\",\"Croatia\",\"ক্রোয়েশিয়া\",\"ZAG\",\"Zagreb\",\"Zagreb Franjo Tuđman International Airport\",45.74,16.07,\"Europe/Zagreb\"],[\"CU\",\"Cuba\",\"কিউবা\",\"HAV\",\"Havana\",\"José Martí International Airport\",22.99,-82.41,\"America/Havana\"],[\"CY\",\"Cyprus\",\"সাইপ্রাস\",\"LCA\",\"Larnaca\",\"Larnaca International Airport\",34.88,33.63,\"Asia/Nicosia\"],[\"CZ\",\"Czechia\",\"চেক প্রজাতন্ত্র\",\"PRG\",\"Prague\",\"Václav Havel Airport Prague\",50.1,14.26,\"Europe/Prague\"],[\"CD\",\"Democratic Republic of the Congo\",\"কঙ্গো গণতান্ত্রিক প্রজাতন্ত্র\",\"FIH\",\"Kinshasa\",\"Ndjili International Airport\",-4.39,15.45,\"Africa/Kinshasa\"],[\"DK\",\"Denmark\",\"ডেনমার্ক\",\"CPH\",\"Copenhagen\",\"Copenhagen Kastrup Airport\",55.62,12.66,\"Europe/Copenhagen\"],[\"DJ\",\"Djibouti\",\"জিবুতি\",\"JIB\",\"Djibouti City\",\"Djibouti-Ambouli Airport\",11.55,43.16,\"Africa/Djibouti\"],[\"DM\",\"Dominica\",\"ডোমিনিকা\",\"DOM\",\"Marigot\",\"Douglas-Charles Airport\",15.55,-61.3,\"America/Dominica\"],[\"DO\",\"Dominican Republic\",\"ডোমিনিকান প্রজাতন্ত্র\",\"SDQ\",\"Santo Domingo\",\"Las Américas International Airport\",18.43,-69.67,\"America/Santo_Domingo\"],[\"EC\",\"Ecuador\",\"ইকুয়েডর\",\"UIO\",\"Quito\",\"Mariscal Sucre International Airport\",-0.13,-78.35,\"America/Guayaquil\"],[\"EG\",\"Egypt\",\"মিশর\",\"CAI\",\"Cairo\",\"Cairo International Airport\",30.11,31.4,\"Africa/Cairo\"],[\"SV\",\"El Salvador\",\"এল সালভেদর\",\"SAL\",\"San Salvador\",\"El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez\",13.44,-89.06,\"America/El_Salvador\"],[\"GQ\",\"Equatorial Guinea\",\"নিরক্ষীয় গিনি\",\"SSG\",\"Malabo\",\"Malabo International Airport\",3.75,8.71,\"Africa/Malabo\"],[\"ER\",\"Eritrea\",\"ইরিত্রিয়া\",\"ASM\",\"Asmara\",\"Asmara International Airport\",15.29,38.91,\"Africa/Asmara\"],[\"EE\",\"Estonia\",\"এস্তোনিয়া\",\"TLL\",\"Tallinn\",\"Lennart Meri Tallinn Airport\",59.41,24.83,\"Europe/Tallinn\"],[\"SZ\",\"Eswatini\",\"ইসওয়াতিনি\",\"SHO\",\"Manzini\",\"King Mswati III International Airport\",-26.36,31.72,\"Africa/Mbabane\"],[\"ET\",\"Ethiopia\",\"ইথিওপিয়া\",\"ADD\",\"Addis Ababa\",\"Addis Ababa Bole International Airport\",8.98,38.8,\"Africa/Addis_Ababa\"],[\"FJ\",\"Fiji\",\"ফিজি\",\"NAN\",\"Nadi\",\"Nadi International Airport\",-17.76,177.44,\"Pacific/Fiji\"],[\"FI\",\"Finland\",\"ফিনল্যান্ড\",\"HEL\",\"Helsinki\",\"Helsinki Vantaa Airport\",60.32,24.96,\"Europe/Helsinki\"],[\"FR\",\"France\",\"ফ্রান্স\",\"CDG\",\"Paris\",\"Charles de Gaulle International Airport\",49.01,2.55,\"Europe/Paris\"],[\"GA\",\"Gabon\",\"গ্যাবন\",\"LBV\",\"Libreville\",\"Libreville Leon M'ba International Airport\",0.46,9.41,\"Africa/Libreville\"],[\"GM\",\"Gambia\",\"গাম্বিয়া\",\"BJL\",\"Banjul\",\"Banjul International Airport\",13.34,-16.65,\"Africa/Banjul\"],[\"GE\",\"Georgia\",\"জর্জিয়া\",\"TBS\",\"Tbilisi\",\"Tbilisi International Airport\",41.67,44.95,\"Asia/Tbilisi\"],[\"DE\",\"Germany\",\"জার্মানি\",\"FRA\",\"Frankfurt\",\"Frankfurt Main Airport\",50.03,8.56,\"Europe/Berlin\"],[\"GH\",\"Ghana\",\"ঘানা\",\"ACC\",\"Accra\",\"Kotoka International Airport\",5.61,-0.17,\"Africa/Accra\"],[\"GR\",\"Greece\",\"গ্রিস\",\"ATH\",\"Athens\",\"Athens Eleftherios Venizelos International Airport\",37.94,23.95,\"Europe/Athens\"],[\"GD\",\"Grenada\",\"গ্রেনাডা\",\"GND\",\"Saint George's\",\"Maurice Bishop International Airport\",12,-61.78,\"America/Grenada\"],[\"GT\",\"Guatemala\",\"গুয়াতেমালা\",\"GUA\",\"Guatemala City\",\"La Aurora International Airport\",14.58,-90.53,\"America/Guatemala\"],[\"GN\",\"Guinea\",\"গিনি\",\"CKY\",\"Conakry\",\"Ahmed Sékou Touré International Airport\",9.58,-13.61,\"Africa/Conakry\"],[\"GW\",\"Guinea-Bissau\",\"গিনি-বিসাউ\",\"OXB\",\"Bissau\",\"Osvaldo Vieira International Airport\",11.89,-15.65,\"Africa/Bissau\"],[\"GY\",\"Guyana\",\"গিয়ানা\",\"GEO\",\"Georgetown\",\"Cheddi Jagan International Airport\",6.5,-58.25,\"America/Guyana\"],[\"HT\",\"Haiti\",\"হাইতি\",\"CAP\",\"Cap-Haïtien\",\"Cap Haitien International Airport\",19.73,-72.2,\"America/Port-au-Prince\"],[\"HN\",\"Honduras\",\"হন্ডুরাস\",\"XPL\",\"Tegucigalpa\",\"Palmerola International Airport\",14.38,-87.62,\"America/Tegucigalpa\"],[\"HK\",\"Hong Kong\",\"হংকং\",\"HKG\",\"Hong Kong\",\"Hong Kong International Airport\",22.31,113.92,\"Asia/Hong_Kong\"],[\"HU\",\"Hungary\",\"হাঙ্গেরি\",\"BUD\",\"Budapest\",\"Budapest Liszt Ferenc International Airport\",47.43,19.26,\"Europe/Budapest\"],[\"IS\",\"Iceland\",\"আইসল্যান্ড\",\"KEF\",\"Reykjavík\",\"Keflavik International Airport\",63.98,-22.61,\"Atlantic/Reykjavik\"],[\"IN\",\"India\",\"ভারত\",\"DEL\",\"Delhi\",\"Indira Gandhi International Airport\",28.56,77.09,\"Asia/Kolkata\"],[\"ID\",\"Indonesia\",\"ইন্দোনেশিয়া\",\"CGK\",\"Jakarta\",\"Soekarno-Hatta International Airport\",-6.13,106.66,\"Asia/Jakarta\"],[\"IR\",\"Iran\",\"ইরান\",\"IKA\",\"Tehran\",\"Imam Khomeini International Airport\",35.42,51.15,\"Asia/Tehran\"],[\"IQ\",\"Iraq\",\"ইরাক\",\"BGW\",\"Baghdad\",\"Baghdad International Airport\",33.26,44.23,\"Asia/Baghdad\"],[\"IE\",\"Ireland\",\"আয়ারল্যান্ড\",\"DUB\",\"Dublin\",\"Dublin Airport\",53.43,-6.26,\"Europe/Dublin\"],[\"IT\",\"Italy\",\"ইতালি\",\"FCO\",\"Rome\",\"Rome–Fiumicino Leonardo da Vinci International Airport\",41.8,12.25,\"Europe/Rome\"],[\"JM\",\"Jamaica\",\"জামাইকা\",\"KIN\",\"Kingston\",\"Norman Manley International Airport\",17.94,-76.79,\"America/Jamaica\"],[\"JP\",\"Japan\",\"জাপান\",\"HND\",\"Tokyo\",\"Tokyo Haneda International Airport\",35.55,139.79,\"Asia/Tokyo\"],[\"JO\",\"Jordan\",\"জর্ডন\",\"AMM\",\"Amman\",\"Queen Alia International Airport\",31.72,35.99,\"Asia/Amman\"],[\"KZ\",\"Kazakhstan\",\"কাজাখস্তান\",\"ALA\",\"Almaty\",\"Almaty International Airport\",43.35,77.04,\"Asia/Almaty\"],[\"KE\",\"Kenya\",\"কেনিয়া\",\"NBO\",\"Nairobi\",\"Jomo Kenyatta International Airport\",-1.32,36.93,\"Africa/Nairobi\"],[\"KI\",\"Kiribati\",\"কিরিবাতি\",\"TRW\",\"South Tarawa\",\"Bonriki International Airport\",1.38,173.15,\"Pacific/Tarawa\"],[\"XK\",\"Kosovo\",\"কসোভো\",\"PRN\",\"Prishtina\",\"Priština Adem Jashari International Airport\",42.57,21.04,\"Europe/Belgrade\"],[\"KW\",\"Kuwait\",\"কুয়েত\",\"KWI\",\"Kuwait City\",\"Kuwait International Airport\",29.22,47.97,\"Asia/Kuwait\"],[\"KG\",\"Kyrgyzstan\",\"কিরগিজিস্তান\",\"BSZ\",\"Bishkek\",\"Manas International Airport\",43.06,74.48,\"Asia/Bishkek\"],[\"LA\",\"Laos\",\"লাওস\",\"VTE\",\"Vientiane\",\"Wattay International Airport\",17.98,102.57,\"Asia/Vientiane\"],[\"LV\",\"Latvia\",\"লাটভিয়া\",\"RIX\",\"Riga\",\"Riga International Airport\",56.92,23.97,\"Europe/Riga\"],[\"LB\",\"Lebanon\",\"লেবানন\",\"BEY\",\"Beirut\",\"Beirut Rafic Hariri International Airport\",33.82,35.49,\"Asia/Beirut\"],[\"LS\",\"Lesotho\",\"লেসোথো\",\"MSU\",\"Maseru\",\"Moshoeshoe I International Airport\",-29.46,27.55,\"Africa/Maseru\"],[\"LR\",\"Liberia\",\"লাইবেরিয়া\",\"ROB\",\"Monrovia\",\"Roberts International Airport\",6.23,-10.36,\"Africa/Monrovia\"],[\"LY\",\"Libya\",\"লিবিয়া\",\"MJI\",\"Tripoli\",\"Mitiga International Airport\",32.89,13.29,\"Africa/Tripoli\"],[\"LI\",\"Liechtenstein\",\"লিচেনস্টেইন\",\"ZRH\",\"Zurich\",\"Zürich Airport\",47.46,8.55,\"Europe/Zurich\",1],[\"LT\",\"Lithuania\",\"লিথুয়ানিয়া\",\"VNO\",\"Vilnius\",\"Vilnius International Airport\",54.63,25.29,\"Europe/Vilnius\"],[\"LU\",\"Luxembourg\",\"লাক্সেমবার্গ\",\"LUX\",\"Luxembourg\",\"Luxembourg-Findel International Airport\",49.63,6.21,\"Europe/Luxembourg\"],[\"MO\",\"Macau\",\"ম্যাকাও\",\"MFM\",\"Macau\",\"Macau International Airport\",22.15,113.59,\"Asia/Macau\"],[\"MG\",\"Madagascar\",\"মাদাগাস্কার\",\"TNR\",\"Antananarivo\",\"Ivato International Airport\",-18.8,47.48,\"Indian/Antananarivo\"],[\"MW\",\"Malawi\",\"মালাউই\",\"LLW\",\"Lilongwe\",\"Kamuzu International Airport\",-13.79,33.78,\"Africa/Blantyre\"],[\"MY\",\"Malaysia\",\"মালয়েশিয়া\",\"KUL\",\"Kuala Lumpur\",\"Kuala Lumpur International Airport\",2.75,101.71,\"Asia/Kuala_Lumpur\"],[\"MV\",\"Maldives\",\"মালদ্বীপ\",\"MLE\",\"Malé\",\"Velana International Airport\",4.19,73.53,\"Indian/Maldives\"],[\"ML\",\"Mali\",\"মালি\",\"BKO\",\"Bamako\",\"Modibo Keita International Airport\",12.53,-7.95,\"Africa/Bamako\"],[\"MT\",\"Malta\",\"মাল্টা\",\"MLA\",\"Valletta\",\"Malta International Airport\",35.85,14.49,\"Europe/Malta\"],[\"MH\",\"Marshall Islands\",\"মার্শাল দ্বীপপুঞ্জ\",\"MAJ\",\"Majuro\",\"Marshall Islands International Airport\",7.07,171.27,\"Pacific/Majuro\"],[\"MR\",\"Mauritania\",\"মরিতানিয়া\",\"NKC\",\"Nouakchott\",\"Nouakchott–Oumtounsy International Airport\",18.31,-15.97,\"Africa/Nouakchott\"],[\"MU\",\"Mauritius\",\"মরিশাস\",\"MRU\",\"Port Louis\",\"Sir Seewoosagur Ramgoolam International Airport\",-20.43,57.68,\"Indian/Mauritius\"],[\"MX\",\"Mexico\",\"মেক্সিকো\",\"MEX\",\"Mexico City\",\"Mexico City Benito Juárez International Airport\",19.44,-99.07,\"America/Mexico_City\"],[\"FM\",\"Micronesia\",\"মাইক্রোনেশিয়া\",\"PNI\",\"Pohnpei\",\"Pohnpei International Airport\",6.99,158.21,\"Pacific/Pohnpei\"],[\"MD\",\"Moldova\",\"মলডোভা\",\"RMO\",\"Chişinău\",\"Chişinău International Airport\",46.93,28.93,\"Europe/Chisinau\"],[\"MC\",\"Monaco\",\"মোনাকো\",\"NCE\",\"Nice\",\"Nice-Côte d'Azur Airport\",43.66,7.22,\"Europe/Paris\",1],[\"MN\",\"Mongolia\",\"মঙ্গোলিয়া\",\"UBN\",\"Ulaanbaatar\",\"Ulaanbaatar Chinggis Khaan International Airport\",47.65,106.82,\"Asia/Ulaanbaatar\"],[\"ME\",\"Montenegro\",\"মন্টিনিগ্রো\",\"TGD\",\"Podgorica\",\"Podgorica Airport\",42.36,19.25,\"Europe/Podgorica\"],[\"MA\",\"Morocco\",\"মরক্কো\",\"CMN\",\"Casablanca\",\"Mohammed V International Airport\",33.37,-7.59,\"Africa/Casablanca\"],[\"MZ\",\"Mozambique\",\"মোজাম্বিক\",\"MPM\",\"Maputo\",\"Maputo Airport\",-25.92,32.57,\"Africa/Maputo\"],[\"MM\",\"Myanmar\",\"মিয়ানমার\",\"RGN\",\"Yangon\",\"Yangon International Airport\",16.91,96.13,\"Asia/Yangon\"],[\"NA\",\"Namibia\",\"নামিবিয়া\",\"WDH\",\"Windhoek\",\"Hosea Kutako International Airport\",-22.48,17.47,\"Africa/Windhoek\"],[\"NR\",\"Nauru\",\"নাউরু\",\"INU\",\"Yaren\",\"Nauru International Airport\",-0.55,166.92,\"Pacific/Nauru\"],[\"NP\",\"Nepal\",\"নেপাল\",\"KTM\",\"Kathmandu\",\"Tribhuvan International Airport\",27.7,85.36,\"Asia/Kathmandu\"],[\"NL\",\"Netherlands\",\"নেদারল্যান্ডস\",\"AMS\",\"Amsterdam\",\"Amsterdam Airport Schiphol\",52.31,4.76,\"Europe/Amsterdam\"],[\"NZ\",\"New Zealand\",\"নিউজিল্যান্ড\",\"AKL\",\"Auckland\",\"Auckland International Airport\",-37.01,174.79,\"Pacific/Auckland\"],[\"NI\",\"Nicaragua\",\"নিকারাগুয়া\",\"MGA\",\"Managua\",\"Augusto C. Sandino (Managua) International Airport\",12.14,-86.17,\"America/Managua\"],[\"NE\",\"Niger\",\"নাইজার\",\"NIM\",\"Niamey\",\"Diori Hamani International Airport\",13.48,2.18,\"Africa/Niamey\"],[\"NG\",\"Nigeria\",\"নাইজেরিয়া\",\"LOS\",\"Lagos\",\"Murtala Muhammed International Airport\",6.58,3.32,\"Africa/Lagos\"],[\"KP\",\"North Korea\",\"উত্তর কোরিয়া\",\"FNJ\",\"Pyongyang\",\"Pyongyang Sunan International Airport\",39.22,125.67,\"Asia/Pyongyang\"],[\"MK\",\"North Macedonia\",\"উত্তর মেসিডোনিয়া\",\"SKP\",\"Skopje\",\"Skopje International Airport\",41.96,21.62,\"Europe/Skopje\"],[\"NO\",\"Norway\",\"নরওয়ে\",\"OSL\",\"Oslo\",\"Oslo Airport\",60.19,11.1,\"Europe/Oslo\"],[\"OM\",\"Oman\",\"ওমান\",\"MCT\",\"Muscat\",\"Muscat International Airport\",23.6,58.28,\"Asia/Muscat\"],[\"PK\",\"Pakistan\",\"পাকিস্তান\",\"ISB\",\"Islamabad\",\"Islamabad International Airport\",33.55,72.83,\"Asia/Karachi\"],[\"PW\",\"Palau\",\"পালাউ\",\"ROR\",\"Koror\",\"Roman Tmetuchl International Airport\",7.37,134.54,\"Pacific/Palau\"],[\"PS\",\"Palestine\",\"ফিলিস্তিন\",\"AMM\",\"Amman\",\"Queen Alia International Airport\",31.72,35.99,\"Asia/Amman\",1],[\"PA\",\"Panama\",\"পানামা\",\"PTY\",\"Panama City\",\"Tocumen International Airport\",9.07,-79.38,\"America/Panama\"],[\"PG\",\"Papua New Guinea\",\"পাপুয়া নিউ গিনি\",\"POM\",\"Port Moresby\",\"Port Moresby Jacksons International Airport\",-9.44,147.22,\"Pacific/Port_Moresby\"],[\"PY\",\"Paraguay\",\"প্যারাগুয়ে\",\"ASU\",\"Asunción\",\"Silvio Pettirossi International Airport\",-25.24,-57.52,\"America/Asuncion\"],[\"PE\",\"Peru\",\"পেরু\",\"LIM\",\"Lima\",\"Jorge Chávez International Airport\",-12.02,-77.11,\"America/Lima\"],[\"PH\",\"Philippines\",\"ফিলিপাইন\",\"MNL\",\"Manila\",\"Ninoy Aquino International Airport\",14.51,121.02,\"Asia/Manila\"],[\"PL\",\"Poland\",\"পোল্যান্ড\",\"WAW\",\"Warsaw\",\"Warsaw Chopin Airport\",52.17,20.97,\"Europe/Warsaw\"],[\"PT\",\"Portugal\",\"পর্তুগাল\",\"LIS\",\"Lisbon\",\"Lisbon Humberto Delgado Airport\",38.78,-9.14,\"Europe/Lisbon\"],[\"QA\",\"Qatar\",\"কাতার\",\"DOH\",\"Doha\",\"Hamad International Airport\",25.27,51.61,\"Asia/Qatar\"],[\"CG\",\"Republic of the Congo\",\"কঙ্গো প্রজাতন্ত্র\",\"BZV\",\"Brazzaville\",\"Maya-Maya International Airport\",-4.25,15.25,\"Africa/Brazzaville\"],[\"RO\",\"Romania\",\"রোমানিয়া\",\"OTP\",\"Bucharest\",\"Bucharest Henri Coandă International Airport\",44.57,26.1,\"Europe/Bucharest\"],[\"RU\",\"Russia\",\"রাশিয়া\",\"SVO\",\"Moscow\",\"Sheremetyevo International Airport\",55.98,37.39,\"Europe/Moscow\"],[\"RW\",\"Rwanda\",\"রুয়ান্ডা\",\"KGL\",\"Kigali\",\"Kigali International Airport\",-1.97,30.14,\"Africa/Kigali\"],[\"KN\",\"Saint Kitts and Nevis\",\"সেন্ট কিটস ও নেভিস\",\"SKB\",\"Basseterre\",\"Robert L. Bradshaw International Airport\",17.31,-62.72,\"America/St_Kitts\"],[\"LC\",\"Saint Lucia\",\"সেন্ট লুসিয়া\",\"UVF\",\"Vieux Fort\",\"Hewanorra International Airport\",13.73,-60.95,\"America/St_Vincent\"],[\"VC\",\"Saint Vincent and the Grenadines\",\"সেন্ট ভিনসেন্ট ও গ্রেনাডিনস\",\"SVD\",\"Kingstown\",\"Argyle International Airport\",13.16,-61.15,\"America/St_Vincent\"],[\"WS\",\"Samoa\",\"সামোয়া\",\"APW\",\"Apia\",\"Faleolo International Airport\",-13.83,-172.01,\"Pacific/Apia\"],[\"SM\",\"San Marino\",\"সান মারিনো\",\"BLQ\",\"Bologna\",\"Bologna Guglielmo Marconi Airport\",44.53,11.29,\"Europe/Rome\",1],[\"ST\",\"São Tomé and Principe\",\"সাওটোমা ও প্রিন্সিপি\",\"TMS\",\"São Tomé\",\"São Tomé International Airport\",0.38,6.71,\"Africa/Sao_Tome\"],[\"SA\",\"Saudi Arabia\",\"সৌদি আরব\",\"JED\",\"Jeddah\",\"King Abdulaziz International Airport\",21.68,39.16,\"Asia/Riyadh\"],[\"SN\",\"Senegal\",\"সেনেগাল\",\"DSS\",\"Dakar\",\"Blaise Diagne International Airport\",14.67,-17.07,\"Africa/Dakar\"],[\"RS\",\"Serbia\",\"সার্বিয়া\",\"BEG\",\"Belgrade\",\"Belgrade Nikola Tesla Airport\",44.82,20.31,\"Europe/Belgrade\"],[\"SC\",\"Seychelles\",\"সেশেলস\",\"SEZ\",\"Victoria\",\"Seychelles International Airport\",-4.67,55.52,\"Indian/Mahe\"],[\"SL\",\"Sierra Leone\",\"সিয়েরা লিওন\",\"FNA\",\"Freetown\",\"Lungi International Airport\",8.62,-13.2,\"Africa/Freetown\"],[\"SG\",\"Singapore\",\"সিঙ্গাপুর\",\"SIN\",\"Singapore\",\"Singapore Changi Airport\",1.35,103.99,\"Asia/Singapore\"],[\"SK\",\"Slovakia\",\"স্লোভাকিয়া\",\"BTS\",\"Bratislava\",\"M. R. Štefánik Airport\",48.17,17.21,\"Europe/Bratislava\"],[\"SI\",\"Slovenia\",\"স্লোভানিয়া\",\"LJU\",\"Ljubljana\",\"Ljubljana Jože Pučnik Airport\",46.22,14.46,\"Europe/Ljubljana\"],[\"SB\",\"Solomon Islands\",\"সলোমন দ্বীপপুঞ্জ\",\"HIR\",\"Honiara\",\"Honiara International Airport\",-9.43,160.06,\"Pacific/Guadalcanal\"],[\"SO\",\"Somalia\",\"সোমালিয়া\",\"MGQ\",\"Mogadishu\",\"Aden Adde International Airport\",2.01,45.3,\"Africa/Mogadishu\"],[\"ZA\",\"South Africa\",\"দক্ষিণ আফ্রিকা\",\"JNB\",\"Johannesburg\",\"O.R. Tambo International Airport\",-26.14,28.25,\"Africa/Johannesburg\"],[\"KR\",\"South Korea\",\"দক্ষিণ কোরিয়া\",\"ICN\",\"Seoul\",\"Incheon International Airport\",37.47,126.45,\"Asia/Seoul\"],[\"SS\",\"South Sudan\",\"দক্ষিণ সুদান\",\"JUB\",\"Juba\",\"Juba International Airport\",4.87,31.6,\"Africa/Juba\"],[\"ES\",\"Spain\",\"স্পেন\",\"MAD\",\"Madrid\",\"Adolfo Suárez Madrid–Barajas Airport\",40.49,-3.57,\"Europe/Madrid\"],[\"LK\",\"Sri Lanka\",\"শ্রীলঙ্কা\",\"CMB\",\"Colombo\",\"Bandaranaike International Colombo Airport\",7.18,79.88,\"Asia/Colombo\"],[\"SD\",\"Sudan\",\"সুদান\",\"KRT\",\"Khartoum\",\"Khartoum International Airport\",15.59,32.55,\"Africa/Khartoum\"],[\"SR\",\"Suriname\",\"সুরিনাম\",\"PBM\",\"Paramaribo\",\"Johan Adolf Pengel International Airport\",5.45,-55.19,\"America/Paramaribo\"],[\"SE\",\"Sweden\",\"সুইডেন\",\"ARN\",\"Stockholm\",\"Stockholm-Arlanda Airport\",59.65,17.93,\"Europe/Stockholm\"],[\"CH\",\"Switzerland\",\"সুইজারল্যান্ড\",\"ZRH\",\"Zurich\",\"Zürich Airport\",47.46,8.55,\"Europe/Zurich\"],[\"SY\",\"Syria\",\"সিরিয়া\",\"DAM\",\"Damascus\",\"Damascus International Airport\",33.41,36.52,\"Asia/Damascus\"],[\"TW\",\"Taiwan\",\"তাইওয়ান\",\"TPE\",\"Taipei\",\"Taiwan Taoyuan International Airport\",25.08,121.23,\"Asia/Taipei\"],[\"TJ\",\"Tajikistan\",\"তাজিকিস্তান\",\"DYU\",\"Dushanbe\",\"Dushanbe International Airport\",38.54,68.82,\"Asia/Dushanbe\"],[\"TZ\",\"Tanzania\",\"তাঞ্জানিয়া\",\"DAR\",\"Dar es Salaam\",\"Julius Nyerere International Airport\",-6.87,39.21,\"Africa/Dar_es_Salaam\"],[\"TH\",\"Thailand\",\"থাইল্যান্ড\",\"BKK\",\"Bangkok\",\"Suvarnabhumi Airport\",13.68,100.75,\"Asia/Bangkok\"],[\"TL\",\"Timor-Leste\",\"তিমুর-লেস্তে\",\"DIL\",\"Dili\",\"Presidente Nicolau Lobato International Airport\",-8.55,125.53,\"Asia/Makassar\"],[\"TG\",\"Togo\",\"টোগো\",\"LFW\",\"Lomé\",\"Lomé–Tokoin International Airport\",6.17,1.25,\"Africa/Lome\"],[\"TO\",\"Tonga\",\"টোঙ্গা\",\"TBU\",\"Nuku'alofa\",\"Fua'amotu International Airport\",-21.24,-175.15,\"Pacific/Tongatapu\"],[\"TT\",\"Trinidad and Tobago\",\"ত্রিনিদাদ ও টোবাগো\",\"POS\",\"Port of Spain\",\"Piarco International Airport\",10.6,-61.34,\"America/Port_of_Spain\"],[\"TN\",\"Tunisia\",\"তিউনিসিয়া\",\"TUN\",\"Tunis\",\"Tunis Carthage International Airport\",36.85,10.23,\"Africa/Tunis\"],[\"TR\",\"Türkiye\",\"তুরস্ক\",\"IST\",\"Istanbul\",\"İstanbul Airport\",41.27,28.73,\"Europe/Istanbul\"],[\"TM\",\"Turkmenistan\",\"তুর্কমেনিস্তান\",\"ASB\",\"Ashgabat\",\"Ashgabat International Airport\",37.99,58.36,\"Asia/Ashgabat\"],[\"TV\",\"Tuvalu\",\"টুভালু\",\"FUN\",\"Funafuti\",\"Funafuti International Airport\",-8.52,179.2,\"Pacific/Funafuti\"],[\"UG\",\"Uganda\",\"উগান্ডা\",\"EBB\",\"Entebbe\",\"Entebbe International Airport\",0.04,32.44,\"Africa/Kampala\"],[\"UA\",\"Ukraine\",\"ইউক্রেন\",\"KBP\",\"Kyiv\",\"Boryspil International Airport\",50.35,30.89,\"Europe/Kyiv\",2],[\"AE\",\"United Arab Emirates\",\"সংযুক্ত আরব আমিরাত\",\"DXB\",\"Dubai\",\"Dubai International Airport\",25.25,55.37,\"Asia/Dubai\"],[\"GB\",\"United Kingdom\",\"যুক্তরাজ্য\",\"LHR\",\"London\",\"London Heathrow Airport\",51.47,-0.46,\"Europe/London\"],[\"US\",\"United States\",\"মার্কিন যুক্তরাষ্ট্র\",\"JFK\",\"New York\",\"John F. Kennedy International Airport\",40.64,-73.78,\"America/New_York\"],[\"UY\",\"Uruguay\",\"উরুগুয়ে\",\"MVD\",\"Montevideo\",\"Carrasco General Cesáreo L. Berisso International Airport\",-34.84,-56.03,\"America/Montevideo\"],[\"UZ\",\"Uzbekistan\",\"উজবেকিস্তান\",\"TAS\",\"Tashkent\",\"Tashkent International Airport\",41.26,69.28,\"Asia/Tashkent\"],[\"VU\",\"Vanuatu\",\"ভানুয়াটু\",\"VLI\",\"Port Vila\",\"Bauerfield International Airport\",-17.7,168.32,\"Pacific/Efate\"],[\"VA\",\"Vatican City\",\"ভ্যাটিকান সিটি\",\"FCO\",\"Rome\",\"Rome–Fiumicino Leonardo da Vinci International Airport\",41.8,12.25,\"Europe/Rome\",1],[\"VE\",\"Venezuela\",\"ভেনেজুয়েলা\",\"CCS\",\"Caracas\",\"Maiquetía Simón Bolívar International Airport\",10.6,-66.99,\"America/Caracas\"],[\"VN\",\"Vietnam\",\"ভিয়েতনাম\",\"SGN\",\"Ho Chi Minh City\",\"Tan Son Nhat International Airport\",10.82,106.65,\"Asia/Ho_Chi_Minh\"],[\"YE\",\"Yemen\",\"ইয়েমেন\",\"ADE\",\"Aden\",\"Aden International Airport\",12.83,45.03,\"Asia/Aden\"],[\"ZM\",\"Zambia\",\"জাম্বিয়া\",\"LUN\",\"Lusaka\",\"Kenneth Kaunda International Airport\",-15.33,28.45,\"Africa/Lusaka\"],[\"ZW\",\"Zimbabwe\",\"জিম্বাবুয়ে\",\"HRE\",\"Harare\",\"Robert Gabriel Mugabe International Airport\",-17.93,31.09,\"Africa/Harare\"]]")).map(([cc, en, bn, code, city, name, lat, lon, tz, note]) => ({
+	cc,
+	country: en,
+	countryBn: bn,
+	code,
+	city,
+	name,
+	lat,
+	lon,
+	tz,
+	via: note === 1,
+	shut: note === 2
+}));
+var SPOTS = WORLD.filter((w) => !w.via);
 // src/Globe.jsx
 var R$1 = Math.PI / 180, vec = (lon, lat) => {
 	const c = Math.cos(lat * R$1);
@@ -19915,23 +19930,29 @@ function sun() {
 	return vec((12 - d.getUTCHours() - d.getUTCMinutes() / 60) * 15, -23.44 * Math.cos((day + 10) * 2 * Math.PI / 365));
 }
 var ease = (t) => 1 - (1 - t) ** 3, HOME$1 = vec(DHAKA.lon, DHAKA.lat);
-function Globe({ place, onDrag }) {
-	const ref = import_react.useRef(null), api = import_react.useRef(null), cb = import_react.useRef(onDrag);
-	cb.current = onDrag;
+var PORTS = SPOTS.map((w) => [vec(w.lon, w.lat), w]);
+var PLANE = "M20 0C20 1.500 17.500 2.300 14 2.300L5.500 2.300L-4.500 16.500L-8 16.500L-3 2.300L-11.500 1.900L-15.500 6.600L-18 6.600L-15.800 0L-18 -6.600L-15.500 -6.600L-11.500 -1.900L-3 -2.300L-8 -16.500L-4.500 -16.500L5.500 -2.300L14 -2.300C17.500 -2.300 20 -1.500 20 0ZM3.500 6.200L6.600 6.200L6.600 8.300L2 8.300ZM3.500 -6.200L6.600 -6.200L6.600 -8.300L2 -8.300Z";
+function Globe({ place, onDrag, onPick }) {
+	const ref = import_react.useRef(null), api = import_react.useRef(null), cb = import_react.useRef(null);
+	cb.current = {
+		onDrag,
+		onPick
+	};
 	import_react.useEffect(() => {
-		const cv = ref.current, g = cv.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+		const cv = ref.current, screen = cv.getContext("2d"), back = document.createElement("canvas"), earth = back.getContext("2d"), plane = new Path2D(PLANE), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 		let W = 0, H = 0, u = 1, raf = 0, view = {
 			lon: 78,
 			lat: 16
-		}, from = view, to = view, start = 0, prog = 1, dest = null, drag = null, shown = true;
+		}, from = view, to = view, start = 0, prog = 1, air = .55, span = 3e3, px = 1, seen = "", dest = null, drag = null, shown = true;
 		const aim = (p) => {
 			const m = slerp(HOME$1, vec(p.lon, p.lat), .5);
 			return {
 				lon: Math.atan2(m[0], m[2]) / R$1,
-				lat: Math.asin(m[1]) / R$1 * .8
+				lat: Math.asin(m[1]) / R$1 * .86
 			};
 		};
 		function draw() {
+			let g = earth;
 			const r = Math.min(W, H) * .43, cx = W / 2, cy = H / 2, a = view.lon * R$1, b = view.lat * R$1, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
 			const rot = (v) => {
 				const x = v[0] * ca - v[2] * sa, z = v[0] * sa + v[2] * ca;
@@ -19941,38 +19962,65 @@ function Globe({ place, onDrag }) {
 					v[1] * sb + z * cb
 				];
 			};
-			g.clearRect(0, 0, W, H);
-			const s = sun(), sr = rot(s);
-			let q = g.createRadialGradient(cx, cy, r * .96, cx, cy, r * 1.16);
-			q.addColorStop(0, "rgba(126,160,255,.34)");
-			q.addColorStop(1, "rgba(126,160,255,0)");
-			g.fillStyle = q;
-			g.beginPath();
-			g.arc(cx, cy, r * 1.16, 0, 7);
-			g.fill();
-			q = g.createRadialGradient(cx + sr[0] * r * .7, cy - sr[1] * r * .7, 0, cx, cy, r * 1.5);
-			q.addColorStop(0, sr[2] > -.3 ? "#3a5fc4" : "#1c3580");
-			q.addColorStop(.6, "#1a3179");
-			q.addColorStop(1, "#0f1e4d");
-			g.fillStyle = q;
-			g.beginPath();
-			g.arc(cx, cy, r, 0, 7);
-			g.fill();
-			const size = r * .0088, lit = new Path2D(), dim = new Path2D();
-			for (const v of DOTS) {
-				const p = rot(v);
-				if (p[2] < .04) continue;
-				const k = size * (.45 + .55 * p[2]), t = dot(v, s) > -.05 ? lit : dim, x = cx + p[0] * r, y = cy - p[1] * r;
-				t.moveTo(x + k, y);
-				t.arc(x, y, k, 0, 7);
+			const look = [
+				view.lon,
+				view.lat,
+				W,
+				H,
+				px,
+				Math.floor(Date.now() / 6e4)
+			].join();
+			if (look !== seen) {
+				seen = look;
+				g.clearRect(0, 0, W, H);
+				const s = sun(), sr = rot(s);
+				let q = g.createRadialGradient(cx, cy, r * .96, cx, cy, r * 1.16);
+				q.addColorStop(0, "rgba(126,160,255,.34)");
+				q.addColorStop(1, "rgba(126,160,255,0)");
+				g.fillStyle = q;
+				g.beginPath();
+				g.arc(cx, cy, r * 1.16, 0, 7);
+				g.fill();
+				q = g.createRadialGradient(cx + sr[0] * r * .7, cy - sr[1] * r * .7, 0, cx, cy, r * 1.5);
+				q.addColorStop(0, sr[2] > -.3 ? "#3a5fc4" : "#1c3580");
+				q.addColorStop(.6, "#1a3179");
+				q.addColorStop(1, "#0f1e4d");
+				g.fillStyle = q;
+				g.beginPath();
+				g.arc(cx, cy, r, 0, 7);
+				g.fill();
+				const size = r * .0088, lit = new Path2D(), dim = new Path2D();
+				for (const v of DOTS) {
+					const p = rot(v);
+					if (p[2] < .04) continue;
+					const k = size * (.45 + .55 * p[2]), t = dot(v, s) > -.05 ? lit : dim, x = cx + p[0] * r, y = cy - p[1] * r;
+					t.moveTo(x + k, y);
+					t.arc(x, y, k, 0, 7);
+				}
+				g.fillStyle = "#7f9ae6";
+				g.fill(dim);
+				g.fillStyle = "#f3dfae";
+				g.fill(lit);
+				const spots = new Path2D();
+				for (const [v] of PORTS) {
+					const p = rot(v);
+					if (p[2] < .08) continue;
+					const x = cx + p[0] * r, y = cy - p[1] * r, k = 2.3 * u * (.5 + .5 * p[2]);
+					spots.moveTo(x + k, y);
+					spots.arc(x, y, k, 0, 7);
+				}
+				g.strokeStyle = "rgba(13,26,66,.8)";
+				g.lineWidth = 1.6 * u;
+				g.stroke(spots);
+				g.fillStyle = "#fff";
+				g.fill(spots);
 			}
-			g.fillStyle = "#7f9ae6";
-			g.fill(dim);
-			g.fillStyle = "#f3dfae";
-			g.fill(lit);
+			g = screen;
+			g.clearRect(0, 0, W, H);
+			if (W && H) g.drawImage(back, 0, 0, W, H);
 			if (!dest) return;
-			const D = vec(dest.lon, dest.lat), lift = Math.min(.3, Math.acos(dot(HOME$1, D)) * .24), pt = (t) => {
-				const k = 1 + lift * Math.sin(Math.PI * t), p = rot(slerp(HOME$1, D, t));
+			const D = vec(dest.lon, dest.lat), lift = Math.min(.3, Math.acos(dot(HOME$1, D)) * .24), pt = (t, up = 1) => {
+				const k = 1 + up * lift * Math.sin(Math.PI * t), p = rot(slerp(HOME$1, D, t));
 				return [
 					cx + p[0] * r * k,
 					cy - p[1] * r * k,
@@ -20000,8 +20048,8 @@ function Globe({ place, onDrag }) {
 			g.lineCap = "round";
 			line(1, "rgba(255,255,255,.35)", 1.2 * u, [2 * u, 6 * u]);
 			line(prog, "#ffc95c", 2.6 * u, []);
-			const city = (v, name, right) => {
-				const p = rot(v);
+			const hp = rot(HOME$1), dp = rot(D), east = dp[0] >= hp[0];
+			const city = (p, name, right) => {
 				if (p[2] < 0) return;
 				const x = cx + p[0] * r, y = cy - p[1] * r;
 				g.fillStyle = "rgba(255,201,92,.28)";
@@ -20013,6 +20061,9 @@ function Globe({ place, onDrag }) {
 				g.arc(x, y, 4 * u, 0, 7);
 				g.fill();
 				g.font = `600 ${15 * u}px 'Albert Sans Variable', sans-serif`;
+				const w = g.measureText(name).width + 20 * u;
+				if (right && x + w > W) right = false;
+				else if (!right && x - w < 0) right = true;
 				g.textAlign = right ? "left" : "right";
 				g.textBaseline = "middle";
 				g.lineWidth = 5 * u;
@@ -20022,26 +20073,31 @@ function Globe({ place, onDrag }) {
 				g.strokeText(name, tx, y + 13 * u);
 				g.fillText(name, tx, y + 13 * u);
 			};
-			city(HOME$1, "Dhaka", true);
-			city(D, dest.city, false);
-			if (prog > .02 && prog < 1) {
-				const p = pt(prog), n = pt(Math.max(0, prog - .02));
-				if (!p[2]) {
-					g.save();
-					g.translate(p[0], p[1]);
-					g.rotate(Math.atan2(p[1] - n[1], p[0] - n[0]));
-					g.scale(u, u);
-					g.fillStyle = "#fff";
-					g.beginPath();
-					g.moveTo(11, 0);
-					g.lineTo(-7, 7);
-					g.lineTo(-3, 0);
-					g.lineTo(-7, -7);
-					g.closePath();
-					g.fill();
-					g.restore();
-				}
-			}
+			city(hp, "Dhaka", !east);
+			city(dp, dest.city, east);
+			const a0 = Math.max(0, air - .01), a1 = Math.min(1, air + .01), size1 = 1.25 * u * Math.max(.72, Math.min(1, W / 640)) * (.5 + .5 * Math.min(1, Math.sin(Math.PI * air) * 2.4));
+			const craft = (up, k, paint) => {
+				const p = pt(air, up), m = pt(a0, up), n = pt(a1, up);
+				if (p[2]) return;
+				g.save();
+				g.translate(p[0], p[1]);
+				g.rotate(Math.atan2(n[1] - m[1], n[0] - m[0]));
+				g.scale(size1 * k, size1 * k);
+				paint();
+				g.restore();
+			};
+			craft(0, .8, () => {
+				g.fillStyle = "rgba(6,14,42,.38)";
+				g.fill(plane);
+			});
+			craft(1, 1, () => {
+				g.lineJoin = "round";
+				g.lineWidth = 3;
+				g.strokeStyle = "rgba(13,26,66,.85)";
+				g.stroke(plane);
+				g.fillStyle = "#fff";
+				g.fill(plane);
+			});
 		}
 		function tick(t) {
 			raf = 0;
@@ -20050,25 +20106,30 @@ function Globe({ place, onDrag }) {
 				lon: from.lon + (to.lon - from.lon) * k,
 				lat: from.lat + (to.lat - from.lat) * k
 			};
-			prog = Math.max(0, Math.min(1, (t - start - 350) / 1900));
+			const f = Math.max(0, t - start - 350);
+			prog = Math.min(1, f / span);
+			air = Math.min(1, f % (span + 1300) / span);
 			draw();
-			if (prog < 1 && shown) raf = requestAnimationFrame(tick);
+			if (shown) raf = requestAnimationFrame(tick);
 		}
 		const kick = () => {
 			if (!raf && shown) raf = requestAnimationFrame(tick);
 		};
 		api.current = (p) => {
 			dest = p;
+			span = 2400 + 700 * Math.acos(dot(HOME$1, vec(p.lon, p.lat)));
 			from = view;
 			to = aim(p);
+			to.lon = from.lon + ((to.lon - from.lon) % 360 + 540) % 360 - 180;
 			if (calm) {
 				view = to;
 				prog = 1;
+				air = .55;
 				draw();
 				return;
 			}
 			start = performance.now();
-			prog = 0;
+			prog = air = 0;
 			kick();
 		};
 		const ro = new ResizeObserver(() => {
@@ -20076,15 +20137,19 @@ function Globe({ place, onDrag }) {
 			u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
 			W = cv.clientWidth;
 			H = cv.clientHeight;
-			cv.width = W * d;
-			cv.height = H * d;
-			g.setTransform(d, 0, 0, d, 0, 0);
+			px = d;
+			for (const [c, x] of [[cv, screen], [back, earth]]) {
+				c.width = W * d;
+				c.height = H * d;
+				x.setTransform(d, 0, 0, d, 0, 0);
+			}
+			seen = "";
 			draw();
 		});
 		ro.observe(cv);
 		const io = new IntersectionObserver(([x]) => {
 			shown = x.isIntersecting;
-			if (shown && prog < 1) kick();
+			if (shown && dest && !calm) kick();
 		});
 		io.observe(cv);
 		const clock = setInterval(() => {
@@ -20097,7 +20162,7 @@ function Globe({ place, onDrag }) {
 				view
 			];
 			cv.setPointerCapture(e.pointerId);
-			cb.current?.();
+			cb.current.onDrag?.();
 		};
 		const move = (e) => {
 			if (!drag) return;
@@ -20108,11 +20173,27 @@ function Globe({ place, onDrag }) {
 			};
 			if (!raf) draw();
 		};
-		const up = () => {
-			if (drag) {
-				from = to = view;
-				drag = null;
+		const near = (e) => {
+			const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = Math.min(W, H) * .43, a = view.lon * R$1, q = view.lat * R$1;
+			let best = null, far = 20 * u;
+			for (const [v, w] of PORTS) {
+				const X = v[0] * Math.cos(a) - v[2] * Math.sin(a), z = v[0] * Math.sin(a) + v[2] * Math.cos(a), Y = v[1] * Math.cos(q) - z * Math.sin(q);
+				if (v[1] * Math.sin(q) + z * Math.cos(q) < .08) continue;
+				const k = Math.hypot(W / 2 + X * r - x, H / 2 - Y * r - y);
+				if (k < far) {
+					far = k;
+					best = w;
+				}
 			}
+			return best;
+		};
+		const up = (e) => {
+			if (!drag) return;
+			const still = Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 6;
+			from = to = view;
+			drag = null;
+			const w = still && e.type === "pointerup" && near(e);
+			if (w) cb.current.onPick?.(w);
 		};
 		cv.addEventListener("pointerdown", down);
 		cv.addEventListener("pointermove", move);
@@ -20137,668 +20218,6 @@ function Globe({ place, onDrag }) {
 		ref,
 		className: "globe",
 		"aria-hidden": "true"
-	});
-}
-// src/Logo.jsx
-var L = "M352 334.3A200 200 0 1 0 352 665.7V700H440V300H352ZM240 388A112 112 0 1 1 240 612A112 112 0 1 1 240 388ZM520 116L608 107V334.3A200 200 0 0 1 920 500V700H832V500A112 112 0 0 0 608 500V700H520ZM1000 344H1088V700H1000Z", R = "M84 300C270 6 745 -46 966 112L934 146C735 20 300 62 84 300Z", S = "M1044.0 128.0L1069.2 153.2L1104.8 153.2L1104.8 188.8L1130.0 214.0L1104.8 239.2L1104.8 274.8L1069.2 274.8L1044.0 300.0L1018.8 274.8L983.2 274.8L983.2 239.2L958.0 214.0L983.2 188.8L983.2 153.2L1018.8 153.2Z";
-var Ahi = (p) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-	...p,
-	children: [
-		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-			fill: "currentColor",
-			fillRule: "evenodd",
-			d: L
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-			className: "lg-r",
-			fill: "#f0c063",
-			d: R
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-			className: "lg-s",
-			fill: "#f0c063",
-			d: S
-		})
-	]
-});
-var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
-	className: "mark",
-	viewBox: "36 -14 1098 718",
-	"aria-hidden": "true",
-	children: /* @__PURE__ */ import_jsx_runtime.jsx(Ahi, {})
-});
-// src/Services.jsx
-var CABINS = [
-	["Economy", "34K"],
-	["Business", "7A"],
-	["First", "1A"]
-];
-var Bars = ({ x, y, h }) => {
-	let p = x;
-	return [
-		3,
-		1,
-		2,
-		4,
-		1,
-		3,
-		1,
-		1,
-		4,
-		2,
-		1,
-		3,
-		2,
-		1,
-		4,
-		1,
-		2,
-		3,
-		1,
-		2
-	].map((w, i) => {
-		const r = /* @__PURE__ */ import_jsx_runtime.jsx("rect", {
-			x: p,
-			y,
-			width: w * 1.25,
-			height: h
-		}, i);
-		p += w * 1.25 + 2;
-		return r;
-	});
-};
-function Pass({ place }) {
-	const [c, setC] = import_react.useState(1);
-	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "art-wrap",
-		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-			viewBox: "0 0 520 250",
-			role: "img",
-			"aria-label": L$1(`Sample boarding pass, Dhaka to ${place.city}, ${CABINS[c][0]}`, `নমুনা বোর্ডিং পাস, ঢাকা থেকে ${place.city}, ${CABINS[c][0]}`),
-			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M18 0H362a14 14 0 0 0 28 0H502a18 18 0 0 1 18 18V232a18 18 0 0 1-18 18H390a14 14 0 0 0-28 0H18a18 18 0 0 1-18-18V18A18 18 0 0 1 18 0Z",
-					fill: "#fff"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M0 58V18A18 18 0 0 1 18 0H362a14 14 0 0 0 14 14V58Z",
-					fill: "#14265c"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M376 58V14A14 14 0 0 0 390 0H502a18 18 0 0 1 18 18V58Z",
-					fill: "#14265c"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx(Ahi, {
-					transform: "translate(24 14) scale(.043)",
-					color: "#fff"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-					x: "84",
-					y: "40",
-					fill: "#f3dfae",
-					fontSize: "16",
-					className: "disp",
-					children: "AL-HAQQ INTERNATIONAL"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-					x: "398",
-					y: "36",
-					fill: "#fff",
-					fontSize: "15",
-					children: CABINS[c][0]
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M376 72V236",
-					stroke: "#b9c4e2",
-					strokeWidth: "2",
-					strokeDasharray: "2 8",
-					strokeLinecap: "round"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-					fill: "#0d1a42",
-					className: "disp",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "26",
-							y: "132",
-							fontSize: "50",
-							children: "DAC"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "348",
-							y: "132",
-							fontSize: "50",
-							textAnchor: "end",
-							children: place.code
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "398",
-							y: "112",
-							fontSize: "26",
-							children: place.code
-						})
-					]
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-					fill: "#50608c",
-					fontSize: "14",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "26",
-							y: "156",
-							children: L$1("Dhaka", "ঢাকা")
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "348",
-							y: "156",
-							textAnchor: "end",
-							children: place.city
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "26",
-							y: "196",
-							children: L$1("Passenger", "যাত্রী")
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "178",
-							y: "196",
-							children: L$1("Seat", "সিট")
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "398",
-							y: "138",
-							children: L$1("Seat", "সিট")
-						})
-					]
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-					fill: "#0d1a42",
-					fontSize: "17",
-					fontWeight: "600",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "26",
-							y: "218",
-							children: L$1("Your name", "আপনার নাম")
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "178",
-							y: "218",
-							children: CABINS[c][1]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-							x: "398",
-							y: "160",
-							children: CABINS[c][1]
-						})
-					]
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M146 116C172 92 206 92 230 116",
-					fill: "none",
-					stroke: "#c08a1e",
-					strokeWidth: "2.5",
-					strokeLinecap: "round",
-					strokeDasharray: "1 7"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M197 98l-14 6 4-6-4-6z",
-					fill: "#c08a1e"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("g", {
-					fill: "#0d1a42",
-					children: /* @__PURE__ */ import_jsx_runtime.jsx(Bars, {
-						x: 398,
-						y: 182,
-						h: 40
-					})
-				})
-			]
-		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-			className: "seg",
-			role: "group",
-			"aria-label": L$1("Cabin", "ক্লাস"),
-			children: CABINS.map((x, i) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-				type: "button",
-				"aria-pressed": i === c,
-				onClick: () => setC(i),
-				children: x[0]
-			}, x[0]))
-		})]
-	});
-}
-var Visa = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-	viewBox: "0 0 520 320",
-	role: "img",
-	"aria-label": L$1("An open passport with entry stamps", "এন্ট্রি সিল দেওয়া খোলা পাসপোর্ট"),
-	children: [
-		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-			d: "M30 26H250Q260 26 260 38V300Q260 290 246 290H30Q14 290 14 274V42Q14 26 30 26Z",
-			fill: "#fff"
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-			d: "M490 26H270Q260 26 260 38V300Q260 290 274 290H490Q506 290 506 274V42Q506 26 490 26Z",
-			fill: "#f4f6fc"
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-			stroke: "#c9d3ee",
-			fill: "none",
-			children: [[
-				0,
-				1,
-				2,
-				3,
-				4,
-				5,
-				6,
-				7
-			].map((i) => /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
-				cx: "383",
-				cy: "158",
-				r: 18 + i * 13
-			}, i)), [
-				0,
-				1,
-				2,
-				3,
-				4,
-				5
-			].map((i) => /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
-				cx: "137",
-				cy: "158",
-				r: 18 + i * 15
-			}, i))]
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-			transform: "rotate(-11 130 116)",
-			fill: "none",
-			stroke: "#1f3c96",
-			strokeWidth: "3",
-			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
-					x: "52",
-					y: "76",
-					width: "156",
-					height: "82",
-					rx: "10"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
-					x: "59",
-					y: "83",
-					width: "142",
-					height: "68",
-					rx: "6",
-					strokeWidth: "1.2"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-					fill: "#1f3c96",
-					stroke: "none",
-					textAnchor: "middle",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-						x: "130",
-						y: "112",
-						fontSize: "21",
-						className: "disp",
-						children: "Dhaka"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-						x: "130",
-						y: "136",
-						fontSize: "14",
-						children: "Departure"
-					})]
-				})
-			]
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsxs(m.g, {
-			initial: {
-				scale: 1.7,
-				opacity: 0,
-				rotate: 24
-			},
-			animate: {
-				scale: 1,
-				opacity: 1,
-				rotate: 12
-			},
-			transition: {
-				delay: .35,
-				duration: .28,
-				ease: "easeIn"
-			},
-			style: {
-				transformOrigin: "383px 158px",
-				transformBox: "view-box"
-			},
-			fill: "none",
-			stroke: "#a87211",
-			strokeWidth: "3.5",
-			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
-					cx: "383",
-					cy: "158",
-					r: "72"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
-					cx: "383",
-					cy: "158",
-					r: "62",
-					strokeWidth: "1.3"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-					fill: "#a87211",
-					stroke: "none",
-					textAnchor: "middle",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-						x: "383",
-						y: "155",
-						fontSize: "21",
-						className: "disp",
-						children: "Visa ready"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-						x: "383",
-						y: "178",
-						fontSize: "13",
-						children: "Have a good trip"
-					})]
-				})
-			]
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-			transform: "rotate(5 150 232)",
-			fill: "none",
-			stroke: "#6b7bb0",
-			strokeWidth: "2.4",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M86 210h128l16 22-16 22H86l-16-22z" }), /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-				x: "150",
-				y: "238",
-				fontSize: "16",
-				fill: "#6b7bb0",
-				stroke: "none",
-				textAnchor: "middle",
-				children: L$1("File checked", "ফাইল যাচাই হয়েছে")
-			})]
-		})
-	]
-});
-var Umrah = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-	viewBox: "0 0 520 340",
-	role: "img",
-	"aria-label": L$1("The Kaaba seen through a mosque arch at dusk", "সন্ধ্যায় মসজিদের খিলানের ভেতর দিয়ে কাবা"),
-	children: [
-		/* @__PURE__ */ import_jsx_runtime.jsxs("defs", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("clipPath", {
-			id: "arch",
-			children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M110 340V170C110 96 190 70 260 14C330 70 410 96 410 170V340Z" })
-		}), /* @__PURE__ */ import_jsx_runtime.jsxs("linearGradient", {
-			id: "dusk",
-			x1: "0",
-			y1: "0",
-			x2: "0",
-			y2: "1",
-			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsx("stop", {
-					offset: "0",
-					stopColor: "#1b3485"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("stop", {
-					offset: ".62",
-					stopColor: "#6d7fc4"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("stop", {
-					offset: "1",
-					stopColor: "#f3cf85"
-				})
-			]
-		})] }),
-		/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-			clipPath: "url(#arch)",
-			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
-					width: "520",
-					height: "340",
-					fill: "url(#dusk)"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M322 92a21 21 0 1 0 14 34 26 26 0 0 1-14-34Z",
-					fill: "#fff3d1"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-					fill: "#142660",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M144 300V150l8-26 8 26v150zM360 300V150l8-26 8 26v150z" }),
-						/* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M139 176h26v8h-26zM355 176h26v8h-26zM139 222h26v8h-26zM355 222h26v8h-26z" }),
-						/* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M110 262h300v80H110z" })
-					]
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("g", {
-					fill: "#f3cf85",
-					opacity: ".85",
-					children: [
-						0,
-						1,
-						2,
-						3,
-						4,
-						5,
-						6,
-						7,
-						8,
-						9
-					].map((i) => /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: `M${121 + i * 29} 296v-14q7-11 14 0v14z` }, i))
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M110 306h300v40H110z",
-					fill: "#fbf4e2"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M208 316V214l52-12 52 12v102l-52 14z",
-					fill: "#0c0f1c"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M260 202v128l52-14V214z",
-					fill: "#1a1f33"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M208 238l52-9 52 9v11l-52-9-52 9z",
-					fill: "#dfb04e"
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-					d: "M276 324v-50l18 3v42z",
-					fill: "#dfb04e"
-				})
-			]
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-			d: "M110 340V170C110 96 190 70 260 14C330 70 410 96 410 170V340",
-			fill: "none",
-			stroke: "#c08a1e",
-			strokeWidth: "5"
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-			d: "M94 340V166C94 84 182 58 260-4",
-			fill: "none",
-			stroke: "#c08a1e",
-			strokeWidth: "1.5"
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
-			d: "M426 340V166C426 84 338 58 260-4",
-			fill: "none",
-			stroke: "#c08a1e",
-			strokeWidth: "1.5"
-		})
-	]
-});
-var ROWS = () => [
-	[
-		L$1("Sales team", "সেলস টিম"),
-		0,
-		3,
-		"#c08a1e"
-	],
-	[
-		L$1("Engineers", "ইঞ্জিনিয়ার"),
-		1,
-		5,
-		"#1f3c96"
-	],
-	[
-		L$1("Directors", "ডিরেক্টর"),
-		3,
-		2,
-		"#6f86cf"
-	],
-	[
-		L$1("Visitors", "অতিথি"),
-		4,
-		3,
-		"#14265c"
-	]
-];
-var Work = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-	viewBox: "0 0 520 320",
-	role: "img",
-	"aria-label": L$1("A week of company trips on one calendar", "এক ক্যালেন্ডারে কোম্পানির এক সপ্তাহের সফর"),
-	children: [
-		/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
-			width: "520",
-			height: "320",
-			rx: "18",
-			fill: "#fff"
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsx("g", {
-			fill: "#50608c",
-			fontSize: "14",
-			children: L$1([
-				"Sun",
-				"Mon",
-				"Tue",
-				"Wed",
-				"Thu",
-				"Fri",
-				"Sat"
-			], [
-				"রবি",
-				"সোম",
-				"মঙ্গল",
-				"বুধ",
-				"বৃহঃ",
-				"শুক্র",
-				"শনি"
-			]).map((d, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-				x: 148 + i * 53,
-				y: "42",
-				textAnchor: "middle",
-				children: d
-			}, d))
-		}),
-		/* @__PURE__ */ import_jsx_runtime.jsx("g", {
-			stroke: "#e1e7f6",
-			children: [
-				0,
-				1,
-				2,
-				3,
-				4,
-				5,
-				6,
-				7
-			].map((i) => /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: `M${122 + i * 53} 58V296` }, i))
-		}),
-		ROWS().map(([n, s, l, c], i) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-			x: "22",
-			y: 98 + i * 58,
-			fontSize: "15",
-			fontWeight: "600",
-			fill: "#0d1a42",
-			children: n
-		}), /* @__PURE__ */ import_jsx_runtime.jsx(m.rect, {
-			x: 126 + s * 53,
-			y: 74 + i * 58,
-			height: "38",
-			rx: "8",
-			fill: c,
-			initial: { width: 0 },
-			animate: { width: l * 53 - 8 },
-			transition: {
-				delay: .1 + i * .09,
-				duration: .5,
-				ease: [
-					.2,
-					.8,
-					.2,
-					1
-				]
-			}
-		})] }, n))
-	]
-});
-var ART = {
-	air: Pass,
-	visa: Visa,
-	umrah: Umrah,
-	work: Work
-};
-function Services({ place, plan }) {
-	const site = useSite(), LIST = site.services.filter((s) => s.on), [i, setI] = import_react.useState(0);
-	if (!LIST.length) return null;
-	const Art = ART[LIST[i].id];
-	return /* @__PURE__ */ import_jsx_runtime.jsx("section", {
-		id: "services",
-		className: "services",
-		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "wrap",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(site.text, "servicesTitle") }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "svc",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "svc-art",
-					children: /* @__PURE__ */ import_jsx_runtime.jsx(AnimatePresence, {
-						mode: "wait",
-						initial: false,
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(m.div, {
-							className: "svc-in",
-							initial: {
-								opacity: 0,
-								x: 24
-							},
-							animate: {
-								opacity: 1,
-								x: 0
-							},
-							exit: {
-								opacity: 0,
-								x: -24
-							},
-							transition: { duration: .22 },
-							children: /* @__PURE__ */ import_jsx_runtime.jsx(Art, { place })
-						}, i)
-					})
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
-					className: "svc-list",
-					children: LIST.map((s, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
-						className: k === i ? "on" : "",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							"aria-expanded": k === i,
-							"aria-controls": "svc" + k,
-							onClick: () => setI(k),
-							children: [bnOf(s, "t"), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "plus",
-								"aria-hidden": "true"
-							})]
-						}) }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "fold",
-							id: "svc" + k,
-							inert: k !== i,
-							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(s, "d") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "button",
-								className: "link",
-								onClick: () => plan(s.t),
-								children: L$1(`Ask about ${s.id === "umrah" ? s.t : s.t[0].toLowerCase() + s.t.slice(1)}`, `${bnOf(s, "t")} নিয়ে জানতে চান`)
-							})] })
-						})]
-					}, s.id))
-				})]
-			})]
-		})
 	});
 }
 // src/currencies.json
@@ -24169,6 +23588,751 @@ function Flights({ want, plan, data, money, setMoney }) {
 		})]
 	})] });
 }
+// src/World.jsx
+var ALL = WORLD.map((w) => ({
+	w,
+	key: plain$1(`|${w.country}|${w.city}|${w.name}|${w.code}|`) + w.countryBn
+}));
+function World({ open, now, pick, close }) {
+	const dlg = import_react.useRef(null), box = import_react.useRef(null), [q, setQ] = import_react.useState(""), t = plain$1(q.trim());
+	import_react.useEffect(() => {
+		const d = dlg.current;
+		if (open && !d.open) {
+			setQ("");
+			d.showModal();
+			document.documentElement.classList.add("lock");
+			box.current.scrollTop = 0;
+		}
+		if (!open && d.open) {
+			d.close();
+			document.documentElement.classList.remove("lock");
+		}
+	}, [open]);
+	const list = import_react.useMemo(() => ALL.filter((x) => !t || x.key.includes(t)).sort((a, b) => t ? b.key.startsWith("|" + t) - a.key.startsWith("|" + t) : 0).map((x) => x.w), [t]);
+	return /* @__PURE__ */ import_jsx_runtime.jsx("dialog", {
+		ref: dlg,
+		className: "flights world",
+		"aria-label": L$1("Airports of the world", "সব দেশের এয়ারপোর্ট"),
+		onCancel: (e) => {
+			e.preventDefault();
+			close();
+		},
+		onClick: (e) => {
+			if (e.target === dlg.current) close();
+		},
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "win",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "win-h",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: L$1("Fly from Dhaka to any country", "ঢাকা থেকে যেকোনো দেশে") }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						className: "burger x",
+						"aria-label": L$1("Close", "বন্ধ করুন"),
+						onClick: close,
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("i", {}), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
+					})]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("form", {
+					className: "world-q",
+					onSubmit: (e) => {
+						e.preventDefault();
+						if (t && list[0]) pick(list[0]);
+					},
+					children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "field",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+							htmlFor: "world-q",
+							children: L$1("Country, city or airport", "দেশ, শহর বা এয়ারপোর্ট")
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+							id: "world-q",
+							type: "text",
+							autoComplete: "off",
+							spellCheck: "false",
+							value: q,
+							onChange: (e) => setQ(e.target.value)
+						})]
+					})
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "win-b",
+					ref: box,
+					children: list.length ? /* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: list.map((w) => /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						"aria-pressed": w === now,
+						onClick: () => pick(w),
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: bnOf(w, "country") }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: w.shut ? L$1("No passenger flights now", "এখন যাত্রীবাহী ফ্লাইট বন্ধ") : w.via ? L$1(`Through ${w.city}`, `${w.city} হয়ে`) : w.city })] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", { children: w.code })]
+					}) }, w.cc)) }) : /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						role: "status",
+						children: L$1("No country matches. Try another spelling.", "এই নামে কোনো দেশ নেই। অন্য বানানে লিখে দেখুন।")
+					})
+				})
+			]
+		})
+	});
+}
+// src/Logo.jsx
+var L = "M352 334.3A200 200 0 1 0 352 665.7V700H440V300H352ZM240 388A112 112 0 1 1 240 612A112 112 0 1 1 240 388ZM520 116L608 107V334.3A200 200 0 0 1 920 500V700H832V500A112 112 0 0 0 608 500V700H520ZM1000 344H1088V700H1000Z", R = "M84 300C270 6 745 -46 966 112L934 146C735 20 300 62 84 300Z", S = "M1044.0 128.0L1069.2 153.2L1104.8 153.2L1104.8 188.8L1130.0 214.0L1104.8 239.2L1104.8 274.8L1069.2 274.8L1044.0 300.0L1018.8 274.8L983.2 274.8L983.2 239.2L958.0 214.0L983.2 188.8L983.2 153.2L1018.8 153.2Z";
+var Ahi = (p) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+	...p,
+	children: [
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			fill: "currentColor",
+			fillRule: "evenodd",
+			d: L
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			className: "lg-r",
+			fill: "#f0c063",
+			d: R
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			className: "lg-s",
+			fill: "#f0c063",
+			d: S
+		})
+	]
+});
+var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+	className: "mark",
+	viewBox: "36 -14 1098 718",
+	"aria-hidden": "true",
+	children: /* @__PURE__ */ import_jsx_runtime.jsx(Ahi, {})
+});
+// src/Services.jsx
+var CABINS = [
+	["Economy", "34K"],
+	["Business", "7A"],
+	["First", "1A"]
+];
+var Bars = ({ x, y, h }) => {
+	let p = x;
+	return [
+		3,
+		1,
+		2,
+		4,
+		1,
+		3,
+		1,
+		1,
+		4,
+		2,
+		1,
+		3,
+		2,
+		1,
+		4,
+		1,
+		2,
+		3,
+		1,
+		2
+	].map((w, i) => {
+		const r = /* @__PURE__ */ import_jsx_runtime.jsx("rect", {
+			x: p,
+			y,
+			width: w * 1.25,
+			height: h
+		}, i);
+		p += w * 1.25 + 2;
+		return r;
+	});
+};
+function Pass({ place }) {
+	const [c, setC] = import_react.useState(1);
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "art-wrap",
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+			viewBox: "0 0 520 250",
+			role: "img",
+			"aria-label": L$1(`Sample boarding pass, Dhaka to ${place.city}, ${CABINS[c][0]}`, `নমুনা বোর্ডিং পাস, ঢাকা থেকে ${place.city}, ${CABINS[c][0]}`),
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M18 0H362a14 14 0 0 0 28 0H502a18 18 0 0 1 18 18V232a18 18 0 0 1-18 18H390a14 14 0 0 0-28 0H18a18 18 0 0 1-18-18V18A18 18 0 0 1 18 0Z",
+					fill: "#fff"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M0 58V18A18 18 0 0 1 18 0H362a14 14 0 0 0 14 14V58Z",
+					fill: "#14265c"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M376 58V14A14 14 0 0 0 390 0H502a18 18 0 0 1 18 18V58Z",
+					fill: "#14265c"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(Ahi, {
+					transform: "translate(24 14) scale(.043)",
+					color: "#fff"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+					x: "84",
+					y: "40",
+					fill: "#f3dfae",
+					fontSize: "16",
+					className: "disp",
+					children: "AL-HAQQ INTERNATIONAL"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+					x: "398",
+					y: "36",
+					fill: "#fff",
+					fontSize: "15",
+					children: CABINS[c][0]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M376 72V236",
+					stroke: "#b9c4e2",
+					strokeWidth: "2",
+					strokeDasharray: "2 8",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+					fill: "#0d1a42",
+					className: "disp",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "26",
+							y: "132",
+							fontSize: "50",
+							children: "DAC"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "348",
+							y: "132",
+							fontSize: "50",
+							textAnchor: "end",
+							children: place.code
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "398",
+							y: "112",
+							fontSize: "26",
+							children: place.code
+						})
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+					fill: "#50608c",
+					fontSize: "14",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "26",
+							y: "156",
+							children: L$1("Dhaka", "ঢাকা")
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "348",
+							y: "156",
+							textAnchor: "end",
+							children: place.city
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "26",
+							y: "196",
+							children: L$1("Passenger", "যাত্রী")
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "178",
+							y: "196",
+							children: L$1("Seat", "সিট")
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "398",
+							y: "138",
+							children: L$1("Seat", "সিট")
+						})
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+					fill: "#0d1a42",
+					fontSize: "17",
+					fontWeight: "600",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "26",
+							y: "218",
+							children: L$1("Your name", "আপনার নাম")
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "178",
+							y: "218",
+							children: CABINS[c][1]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+							x: "398",
+							y: "160",
+							children: CABINS[c][1]
+						})
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M146 116C172 92 206 92 230 116",
+					fill: "none",
+					stroke: "#c08a1e",
+					strokeWidth: "2.5",
+					strokeLinecap: "round",
+					strokeDasharray: "1 7"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M197 98l-14 6 4-6-4-6z",
+					fill: "#c08a1e"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("g", {
+					fill: "#0d1a42",
+					children: /* @__PURE__ */ import_jsx_runtime.jsx(Bars, {
+						x: 398,
+						y: 182,
+						h: 40
+					})
+				})
+			]
+		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+			className: "seg",
+			role: "group",
+			"aria-label": L$1("Cabin", "ক্লাস"),
+			children: CABINS.map((x, i) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				type: "button",
+				"aria-pressed": i === c,
+				onClick: () => setC(i),
+				children: x[0]
+			}, x[0]))
+		})]
+	});
+}
+var Visa = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+	viewBox: "0 0 520 320",
+	role: "img",
+	"aria-label": L$1("An open passport with entry stamps", "এন্ট্রি সিল দেওয়া খোলা পাসপোর্ট"),
+	children: [
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			d: "M30 26H250Q260 26 260 38V300Q260 290 246 290H30Q14 290 14 274V42Q14 26 30 26Z",
+			fill: "#fff"
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			d: "M490 26H270Q260 26 260 38V300Q260 290 274 290H490Q506 290 506 274V42Q506 26 490 26Z",
+			fill: "#f4f6fc"
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+			stroke: "#c9d3ee",
+			fill: "none",
+			children: [[
+				0,
+				1,
+				2,
+				3,
+				4,
+				5,
+				6,
+				7
+			].map((i) => /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+				cx: "383",
+				cy: "158",
+				r: 18 + i * 13
+			}, i)), [
+				0,
+				1,
+				2,
+				3,
+				4,
+				5
+			].map((i) => /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+				cx: "137",
+				cy: "158",
+				r: 18 + i * 15
+			}, i))]
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+			transform: "rotate(-11 130 116)",
+			fill: "none",
+			stroke: "#1f3c96",
+			strokeWidth: "3",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
+					x: "52",
+					y: "76",
+					width: "156",
+					height: "82",
+					rx: "10"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
+					x: "59",
+					y: "83",
+					width: "142",
+					height: "68",
+					rx: "6",
+					strokeWidth: "1.2"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+					fill: "#1f3c96",
+					stroke: "none",
+					textAnchor: "middle",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+						x: "130",
+						y: "112",
+						fontSize: "21",
+						className: "disp",
+						children: "Dhaka"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+						x: "130",
+						y: "136",
+						fontSize: "14",
+						children: "Departure"
+					})]
+				})
+			]
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsxs(m.g, {
+			initial: {
+				scale: 1.7,
+				opacity: 0,
+				rotate: 24
+			},
+			animate: {
+				scale: 1,
+				opacity: 1,
+				rotate: 12
+			},
+			transition: {
+				delay: .35,
+				duration: .28,
+				ease: "easeIn"
+			},
+			style: {
+				transformOrigin: "383px 158px",
+				transformBox: "view-box"
+			},
+			fill: "none",
+			stroke: "#a87211",
+			strokeWidth: "3.5",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+					cx: "383",
+					cy: "158",
+					r: "72"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+					cx: "383",
+					cy: "158",
+					r: "62",
+					strokeWidth: "1.3"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+					fill: "#a87211",
+					stroke: "none",
+					textAnchor: "middle",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+						x: "383",
+						y: "155",
+						fontSize: "21",
+						className: "disp",
+						children: "Visa ready"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+						x: "383",
+						y: "178",
+						fontSize: "13",
+						children: "Have a good trip"
+					})]
+				})
+			]
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+			transform: "rotate(5 150 232)",
+			fill: "none",
+			stroke: "#6b7bb0",
+			strokeWidth: "2.4",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M86 210h128l16 22-16 22H86l-16-22z" }), /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+				x: "150",
+				y: "238",
+				fontSize: "16",
+				fill: "#6b7bb0",
+				stroke: "none",
+				textAnchor: "middle",
+				children: L$1("File checked", "ফাইল যাচাই হয়েছে")
+			})]
+		})
+	]
+});
+var Umrah = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+	viewBox: "0 0 520 340",
+	role: "img",
+	"aria-label": L$1("The Kaaba seen through a mosque arch at dusk", "সন্ধ্যায় মসজিদের খিলানের ভেতর দিয়ে কাবা"),
+	children: [
+		/* @__PURE__ */ import_jsx_runtime.jsxs("defs", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("clipPath", {
+			id: "arch",
+			children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M110 340V170C110 96 190 70 260 14C330 70 410 96 410 170V340Z" })
+		}), /* @__PURE__ */ import_jsx_runtime.jsxs("linearGradient", {
+			id: "dusk",
+			x1: "0",
+			y1: "0",
+			x2: "0",
+			y2: "1",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("stop", {
+					offset: "0",
+					stopColor: "#1b3485"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("stop", {
+					offset: ".62",
+					stopColor: "#6d7fc4"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("stop", {
+					offset: "1",
+					stopColor: "#f3cf85"
+				})
+			]
+		})] }),
+		/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+			clipPath: "url(#arch)",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
+					width: "520",
+					height: "340",
+					fill: "url(#dusk)"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M322 92a21 21 0 1 0 14 34 26 26 0 0 1-14-34Z",
+					fill: "#fff3d1"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+					fill: "#142660",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M144 300V150l8-26 8 26v150zM360 300V150l8-26 8 26v150z" }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M139 176h26v8h-26zM355 176h26v8h-26zM139 222h26v8h-26zM355 222h26v8h-26z" }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M110 262h300v80H110z" })
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("g", {
+					fill: "#f3cf85",
+					opacity: ".85",
+					children: [
+						0,
+						1,
+						2,
+						3,
+						4,
+						5,
+						6,
+						7,
+						8,
+						9
+					].map((i) => /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: `M${121 + i * 29} 296v-14q7-11 14 0v14z` }, i))
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M110 306h300v40H110z",
+					fill: "#fbf4e2"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M208 316V214l52-12 52 12v102l-52 14z",
+					fill: "#0c0f1c"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M260 202v128l52-14V214z",
+					fill: "#1a1f33"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M208 238l52-9 52 9v11l-52-9-52 9z",
+					fill: "#dfb04e"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+					d: "M276 324v-50l18 3v42z",
+					fill: "#dfb04e"
+				})
+			]
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			d: "M110 340V170C110 96 190 70 260 14C330 70 410 96 410 170V340",
+			fill: "none",
+			stroke: "#c08a1e",
+			strokeWidth: "5"
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			d: "M94 340V166C94 84 182 58 260-4",
+			fill: "none",
+			stroke: "#c08a1e",
+			strokeWidth: "1.5"
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			d: "M426 340V166C426 84 338 58 260-4",
+			fill: "none",
+			stroke: "#c08a1e",
+			strokeWidth: "1.5"
+		})
+	]
+});
+var ROWS = () => [
+	[
+		L$1("Sales team", "সেলস টিম"),
+		0,
+		3,
+		"#c08a1e"
+	],
+	[
+		L$1("Engineers", "ইঞ্জিনিয়ার"),
+		1,
+		5,
+		"#1f3c96"
+	],
+	[
+		L$1("Directors", "ডিরেক্টর"),
+		3,
+		2,
+		"#6f86cf"
+	],
+	[
+		L$1("Visitors", "অতিথি"),
+		4,
+		3,
+		"#14265c"
+	]
+];
+var Work = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+	viewBox: "0 0 520 320",
+	role: "img",
+	"aria-label": L$1("A week of company trips on one calendar", "এক ক্যালেন্ডারে কোম্পানির এক সপ্তাহের সফর"),
+	children: [
+		/* @__PURE__ */ import_jsx_runtime.jsx("rect", {
+			width: "520",
+			height: "320",
+			rx: "18",
+			fill: "#fff"
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("g", {
+			fill: "#50608c",
+			fontSize: "14",
+			children: L$1([
+				"Sun",
+				"Mon",
+				"Tue",
+				"Wed",
+				"Thu",
+				"Fri",
+				"Sat"
+			], [
+				"রবি",
+				"সোম",
+				"মঙ্গল",
+				"বুধ",
+				"বৃহঃ",
+				"শুক্র",
+				"শনি"
+			]).map((d, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+				x: 148 + i * 53,
+				y: "42",
+				textAnchor: "middle",
+				children: d
+			}, d))
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("g", {
+			stroke: "#e1e7f6",
+			children: [
+				0,
+				1,
+				2,
+				3,
+				4,
+				5,
+				6,
+				7
+			].map((i) => /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: `M${122 + i * 53} 58V296` }, i))
+		}),
+		ROWS().map(([n, s, l, c], i) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("text", {
+			x: "22",
+			y: 98 + i * 58,
+			fontSize: "15",
+			fontWeight: "600",
+			fill: "#0d1a42",
+			children: n
+		}), /* @__PURE__ */ import_jsx_runtime.jsx(m.rect, {
+			x: 126 + s * 53,
+			y: 74 + i * 58,
+			height: "38",
+			rx: "8",
+			fill: c,
+			initial: { width: 0 },
+			animate: { width: l * 53 - 8 },
+			transition: {
+				delay: .1 + i * .09,
+				duration: .5,
+				ease: [
+					.2,
+					.8,
+					.2,
+					1
+				]
+			}
+		})] }, n))
+	]
+});
+var ART = {
+	air: Pass,
+	visa: Visa,
+	umrah: Umrah,
+	work: Work
+};
+function Services({ place, plan }) {
+	const site = useSite(), LIST = site.services.filter((s) => s.on), [i, setI] = import_react.useState(0);
+	if (!LIST.length) return null;
+	const Art = ART[LIST[i].id];
+	return /* @__PURE__ */ import_jsx_runtime.jsx("section", {
+		id: "services",
+		className: "services",
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "wrap",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(site.text, "servicesTitle") }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "svc",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "svc-art",
+					children: /* @__PURE__ */ import_jsx_runtime.jsx(AnimatePresence, {
+						mode: "wait",
+						initial: false,
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(m.div, {
+							className: "svc-in",
+							initial: {
+								opacity: 0,
+								x: 24
+							},
+							animate: {
+								opacity: 1,
+								x: 0
+							},
+							exit: {
+								opacity: 0,
+								x: -24
+							},
+							transition: { duration: .22 },
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Art, { place })
+						}, i)
+					})
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
+					className: "svc-list",
+					children: LIST.map((s, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
+						className: k === i ? "on" : "",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							"aria-expanded": k === i,
+							"aria-controls": "svc" + k,
+							onClick: () => setI(k),
+							children: [bnOf(s, "t"), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "plus",
+								"aria-hidden": "true"
+							})]
+						}) }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "fold",
+							id: "svc" + k,
+							inert: k !== i,
+							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(s, "d") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								className: "link",
+								onClick: () => plan(s.t),
+								children: L$1(`Ask about ${s.id === "umrah" ? s.t : s.t[0].toLowerCase() + s.t.slice(1)}`, `${bnOf(s, "t")} নিয়ে জানতে চান`)
+							})] })
+						})]
+					}, s.id))
+				})]
+			})]
+		})
+	});
+}
 // src/Hotels.jsx
 var TOP = [
 	["Makkah", "Saudi Arabia"],
@@ -25459,7 +25623,11 @@ var clock = (tz, d) => d ? new Intl.DateTimeFormat(isBn() ? "bn-BD" : "en-GB", {
 }).format(d) : "–";
 function gap(tz, d) {
 	if (!d) return "–";
-	const at = (z) => new Date(d.toLocaleString("en-US", { timeZone: z })).getTime(), h = Math.round((at(tz) - at(DHAKA.tz)) / 36e5 * 2) / 2;
+	const at = (z) => new Date(d.toLocaleString("en-US", { timeZone: z })).getTime(), h = Math.round((at(tz) - at(DHAKA.tz)) / 36e5 * 4) / 4, n = Math.abs(h);
+	if (n % .5) {
+		const H = Math.floor(n), M = (n - H) * 60, late = h < 0;
+		return L$1(`${H ? H + " h " : ""}${M} min ${late ? "behind" : "ahead"}`, `${H ? num(H) + " ঘণ্টা " : ""}${num(M)} মিনিট ${late ? "পিছিয়ে" : "এগিয়ে"}`);
+	}
 	return h ? L$1(`${Math.abs(h)} ${Math.abs(h) === 1 ? "hour" : "hours"} ${h < 0 ? "behind" : "ahead"}`, `${num(Math.abs(h))} ঘণ্টা ${h < 0 ? "পিছিয়ে" : "এগিয়ে"}`) : L$1("Same time", "একই সময়");
 }
 var Arrow = ({ back, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -25478,8 +25646,12 @@ var Arrow = ({ back, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsx("button",
 	})
 });
 var FEW = 7;
-function Hero({ i, setI, fly, PLACES }) {
-	const { contact, text } = useSite(), [auto, setAuto] = import_react.useState(true), [now, setNow] = import_react.useState(null), box = import_react.useRef(null), row = import_react.useRef(null), many = PLACES.length > FEW, p = PLACES[i];
+var port = (p) => {
+	const w = p.name ? p : SPOTS.find((x) => x.code === p.code);
+	return w ? `${w.name} (${w.code}), ${w.via ? L$1(`for ${w.country}`, `${w.countryBn} যাওয়ার জন্য`) : bnOf(w, "country")}` : `${p.city} (${p.code})`;
+};
+function Hero({ i, setI, fly, plan, PLACES, ALL }) {
+	const { contact, text } = useSite(), [auto, setAuto] = import_react.useState(true), [now, setNow] = import_react.useState(null), box = import_react.useRef(null), row = import_react.useRef(null), many = PLACES.length > FEW, p = ALL[i], [all, setAll] = import_react.useState(false);
 	import_react.useEffect(() => {
 		const r = row.current, b = r.children[i];
 		if (many && b) r.scrollTo({
@@ -25487,9 +25659,20 @@ function Hero({ i, setI, fly, PLACES }) {
 			behavior: "smooth"
 		});
 	}, [i, many]);
+	const step = (from, d) => {
+		let k = from;
+		do
+			k = (k + d + ALL.length) % ALL.length;
+		while (k >= PLACES.length && (ALL[k].via || ALL[k].shut || PLACES.some((x) => x.code === ALL[k].code)));
+		return k;
+	};
 	const go = (n) => {
 		setAuto(false);
-		setI((i + n + PLACES.length) % PLACES.length);
+		setI(step(i, n));
+	}, to = (w) => {
+		setAuto(false);
+		setAll(false);
+		setI(ALL.indexOf(w));
 	};
 	import_react.useEffect(() => {
 		setNow(/* @__PURE__ */ new Date());
@@ -25497,13 +25680,14 @@ function Hero({ i, setI, fly, PLACES }) {
 		return () => clearInterval(t);
 	}, []);
 	import_react.useEffect(() => {
-		if (!auto || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		if (!auto || all || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 		const t = setInterval(() => {
-			if (!document.hidden && box.current.getBoundingClientRect().bottom > 200) setI((x) => (x + 1) % PLACES.length);
-		}, 6500);
+			if (!document.hidden && box.current.getBoundingClientRect().bottom > 200) setI((x) => step(x, 1));
+		}, 7e3);
 		return () => clearInterval(t);
 	}, [
 		auto,
+		all,
 		setI,
 		PLACES.length
 	]);
@@ -25513,74 +25697,101 @@ function Hero({ i, setI, fly, PLACES }) {
 		ref: box,
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "wrap hero-in",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "hero-t",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("h1", { children: bnOf(text, "heroTitle") }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "lead",
-						children: bnOf(text, "heroLead")
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "route",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "picks" + (many ? " many" : ""),
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "hero-t",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("h1", { children: bnOf(text, "heroTitle") }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "lead",
+							children: bnOf(text, "heroLead")
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "route",
 							children: [
-								many && /* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
-									back: true,
-									"aria-label": L$1("Previous place", "আগের জায়গা"),
-									onClick: () => go(-1)
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "picks" + (many ? " many" : ""),
+									children: [
+										many && /* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
+											back: true,
+											"aria-label": L$1("Previous place", "আগের জায়গা"),
+											onClick: () => go(-1)
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "pick",
+											ref: row,
+											role: "group",
+											"aria-label": L$1("Show the route from Dhaka to", "ঢাকা থেকে রুট দেখুন"),
+											children: PLACES.map((x, k) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												"aria-pressed": k === i,
+												onClick: () => {
+													setAuto(false);
+													setI(k);
+												},
+												children: x.city
+											}, x.code))
+										}),
+										many && /* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
+											"aria-label": L$1("Next place", "পরের জায়গা"),
+											onClick: () => go(1)
+										})
+									]
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "pick",
-									ref: row,
-									role: "group",
-									"aria-label": L$1("Show the route from Dhaka to", "ঢাকা থেকে রুট দেখুন"),
-									children: PLACES.map((x, k) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "port",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [port(p), p.shut && /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: L$1("No passenger flights there now", "এখন সেখানে যাত্রীবাহী ফ্লাইট বন্ধ") })] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 										type: "button",
-										"aria-pressed": k === i,
-										onClick: () => {
-											setAuto(false);
-											setI(k);
-										},
-										children: x.city
-									}, x.code))
+										className: "link",
+										onClick: () => setAll(true),
+										children: L$1("All countries", "সব দেশ")
+									})]
 								}),
-								many && /* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
-									"aria-label": L$1("Next place", "পরের জায়গা"),
-									onClick: () => go(1)
-								})
+								/* @__PURE__ */ import_jsx_runtime.jsxs("dl", { children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("From Dhaka", "ঢাকা থেকে") }), /* @__PURE__ */ import_jsx_runtime.jsxs("dd", { children: [
+										num(km(DHAKA, p)),
+										" ",
+										L$1("km", "কিমি")
+									] })] }),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("Time there now", "সেখানে এখন") }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: clock(p.tz, now) })] }),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("Compared with Dhaka", "ঢাকার তুলনায়") }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: gap(p.tz, now) })] })
+								] })
 							]
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("dl", { children: [
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("From Dhaka", "ঢাকা থেকে") }), /* @__PURE__ */ import_jsx_runtime.jsxs("dd", { children: [
-								num(km(DHAKA, p)),
-								" ",
-								L$1("km", "কিমি")
-							] })] }),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("Time there now", "সেখানে এখন") }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: clock(p.tz, now) })] }),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("Compared with Dhaka", "ঢাকার তুলনায়") }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: gap(p.tz, now) })] })
-						] })]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "acts",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							className: "btn gold",
-							onClick: () => fly(p.code),
-							children: L$1(`Search flights to ${p.city}`, `${p.city} যাওয়ার ফ্লাইট খুঁজুন`)
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
-							className: "btn line",
-							href: wa(contact),
-							target: "_blank",
-							rel: "noopener",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Chat, {}), L$1("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")]
-						})]
-					})
-				]
-			}), /* @__PURE__ */ import_jsx_runtime.jsx(Globe, {
-				place: p,
-				onDrag: () => setAuto(false)
-			})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "acts",
+							children: [p.shut ? /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								className: "btn gold",
+								onClick: () => plan(p.country),
+								children: L$1("Ask us about this trip", "এই যাত্রা নিয়ে জানতে চান")
+							}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								className: "btn gold",
+								onClick: () => fly(p.code),
+								children: L$1(`Search flights to ${p.city}`, `${p.city} যাওয়ার ফ্লাইট খুঁজুন`)
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
+								className: "btn line",
+								href: wa(contact),
+								target: "_blank",
+								rel: "noopener",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Chat, {}), L$1("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")]
+							})]
+						})
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(Globe, {
+					place: p,
+					onDrag: () => setAuto(false),
+					onPick: to
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(World, {
+					open: all,
+					now: p,
+					pick: to,
+					close: () => setAll(false)
+				})
+			]
 		})
 	});
 }
@@ -25906,7 +26117,7 @@ function App({ site }) {
 			if (document.documentElement.classList.contains("night")) setTheme("night");
 		} catch {}
 	}, []);
-	const { contact } = site, PLACES = site.places.filter((p) => p.on);
+	const { contact } = site, PLACES = site.places.filter((p) => p.on), ALL = [...PLACES, ...WORLD];
 	const [i, setI] = import_react.useState(0), [dest, setDest] = import_react.useState(""), [msg, setMsg] = import_react.useState(""), [want, setWant] = import_react.useState(null), [dock, setDock] = import_react.useState(false);
 	import_react.useEffect(() => {
 		const f = () => setDock(scrollY > innerHeight * .8 && document.getElementById("contact").getBoundingClientRect().top > innerHeight * .75);
@@ -26012,7 +26223,9 @@ function App({ site }) {
 								i,
 								setI,
 								fly,
-								PLACES
+								plan,
+								PLACES,
+								ALL
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx(Launch, { open: book }),
 							/* @__PURE__ */ import_jsx_runtime.jsx(Places, {
@@ -26020,7 +26233,7 @@ function App({ site }) {
 								PLACES
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx(Services, {
-								place: PLACES[i],
+								place: ALL[i],
 								plan
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx(How, {}),

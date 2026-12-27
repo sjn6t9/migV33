@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import land from "./land.json"; import { DHAKA } from "./site.js";
+import land from "./land.json"; import { DHAKA } from "./site.js"; import { SPOTS } from "./world.js";
 const R = Math.PI / 180, vec = (lon, lat) => { const c = Math.cos(lat * R); return [c * Math.sin(lon * R), Math.sin(lat * R), c * Math.cos(lon * R)]; };
 const DOTS = []; for (let i = 0; i < land.length; i += 2) DOTS.push(vec(land[i] / 10, land[i + 1] / 10));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -10,17 +10,24 @@ function sun() { // where the sun is overhead now
 }
 const ease = t => 1 - (1 - t) ** 3, HOME = vec(DHAKA.lon, DHAKA.lat);
 
-/* The earth seen from space, lit by the real sun, with the flight from Dhaka to `place`. It redraws only while something moves. */
-export default function Globe({ place, onDrag }) {
-  const ref = useRef(null), api = useRef(null), cb = useRef(onDrag); cb.current = onDrag;
+const PORTS = SPOTS.map(w => [vec(w.lon, w.lat), w]);
+// an airliner from above, nose to the right, 40 units long
+const PLANE = "M20 0C20 1.500 17.500 2.300 14 2.300L5.500 2.300L-4.500 16.500L-8 16.500L-3 2.300L-11.500 1.900L-15.500 6.600L-18 6.600L-15.800 0L-18 -6.600L-15.500 -6.600L-11.500 -1.900L-3 -2.300L-8 -16.500L-4.500 -16.500L5.500 -2.300L14 -2.300C17.500 -2.300 20 -1.500 20 0ZM3.500 6.200L6.600 6.200L6.600 8.300L2 8.300ZM3.500 -6.200L6.600 -6.200L6.600 -8.300L2 -8.300Z";
+
+/* The earth seen from space, lit by the real sun, with an airliner flying from Dhaka to `place`, and a point for the airport of every country, which can be
+   tapped. The earth is drawn once into a picture and drawn again only when it turns; while the plane flies, only the route is new. */
+export default function Globe({ place, onDrag, onPick }) {
+  const ref = useRef(null), api = useRef(null), cb = useRef(null); cb.current = { onDrag, onPick };
   useEffect(() => {
-    const cv = ref.current, g = cv.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let W = 0, H = 0, u = 1, raf = 0, view = { lon: 78, lat: 16 }, from = view, to = view, start = 0, prog = 1, dest = null, drag = null, shown = true;
-    const aim = p => { const m = slerp(HOME, vec(p.lon, p.lat), .5); return { lon: Math.atan2(m[0], m[2]) / R, lat: Math.asin(m[1]) / R * .8 }; };
+    const cv = ref.current, screen = cv.getContext("2d"), back = document.createElement("canvas"), earth = back.getContext("2d"), plane = new Path2D(PLANE), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let W = 0, H = 0, u = 1, raf = 0, view = { lon: 78, lat: 16 }, from = view, to = view, start = 0, prog = 1, air = .55, span = 3e3, px = 1, seen = "", dest = null, drag = null, shown = true;
+    const aim = p => { const m = slerp(HOME, vec(p.lon, p.lat), .5); return { lon: Math.atan2(m[0], m[2]) / R, lat: Math.asin(m[1]) / R * .86 }; };
     function draw() {
+      let g = earth;
       const r = Math.min(W, H) * .43, cx = W / 2, cy = H / 2, a = view.lon * R, b = view.lat * R, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
       const rot = v => { const x = v[0] * ca - v[2] * sa, z = v[0] * sa + v[2] * ca; return [x, v[1] * cb - z * sb, v[1] * sb + z * cb]; };
-      g.clearRect(0, 0, W, H);
+      const look = [view.lon, view.lat, W, H, px, Math.floor(Date.now() / 6e4)].join();
+      if (look !== seen) { seen = look; g.clearRect(0, 0, W, H);
       const s = sun(), sr = rot(s);
       let q = g.createRadialGradient(cx, cy, r * .96, cx, cy, r * 1.16); q.addColorStop(0, "rgba(126,160,255,.34)"); q.addColorStop(1, "rgba(126,160,255,0)");
       g.fillStyle = q; g.beginPath(); g.arc(cx, cy, r * 1.16, 0, 7); g.fill();
@@ -29,31 +36,41 @@ export default function Globe({ place, onDrag }) {
       const size = r * .0088, lit = new Path2D(), dim = new Path2D();
       for (const v of DOTS) { const p = rot(v); if (p[2] < .04) continue; const k = size * (.45 + .55 * p[2]), t = dot(v, s) > -.05 ? lit : dim, x = cx + p[0] * r, y = cy - p[1] * r; t.moveTo(x + k, y); t.arc(x, y, k, 0, 7); }
       g.fillStyle = "#7f9ae6"; g.fill(dim); g.fillStyle = "#f3dfae"; g.fill(lit);
+      const spots = new Path2D(); for (const [v] of PORTS) { const p = rot(v); if (p[2] < .08) continue; const x = cx + p[0] * r, y = cy - p[1] * r, k = 2.3 * u * (.5 + .5 * p[2]); spots.moveTo(x + k, y); spots.arc(x, y, k, 0, 7); }
+      g.strokeStyle = "rgba(13,26,66,.8)"; g.lineWidth = 1.6 * u; g.stroke(spots); g.fillStyle = "#fff"; g.fill(spots); }
+      g = screen; g.clearRect(0, 0, W, H); if (W && H) g.drawImage(back, 0, 0, W, H);
       if (!dest) return;
-      const D = vec(dest.lon, dest.lat), lift = Math.min(.3, Math.acos(dot(HOME, D)) * .24), pt = t => { const k = 1 + lift * Math.sin(Math.PI * t), p = rot(slerp(HOME, D, t)); return [cx + p[0] * r * k, cy - p[1] * r * k, p[2] < 0 && Math.hypot(p[0], p[1]) * k < 1]; };
+      const D = vec(dest.lon, dest.lat), lift = Math.min(.3, Math.acos(dot(HOME, D)) * .24), pt = (t, up = 1) => { const k = 1 + up * lift * Math.sin(Math.PI * t), p = rot(slerp(HOME, D, t)); return [cx + p[0] * r * k, cy - p[1] * r * k, p[2] < 0 && Math.hypot(p[0], p[1]) * k < 1]; };
       const line = (end, color, w, dash) => { g.beginPath(); let pen = false; for (let i = 0; i <= 80; i++) { const p = pt(end * i / 80); if (p[2]) { pen = false; continue; } pen ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); pen = true; } g.strokeStyle = color; g.lineWidth = w; g.setLineDash(dash); g.stroke(); g.setLineDash([]); };
       g.lineCap = "round"; line(1, "rgba(255,255,255,.35)", 1.2 * u, [2 * u, 6 * u]); line(prog, "#ffc95c", 2.6 * u, []);
-      const city = (v, name, right) => { const p = rot(v); if (p[2] < 0) return; const x = cx + p[0] * r, y = cy - p[1] * r;
+      const hp = rot(HOME), dp = rot(D), east = dp[0] >= hp[0];
+      const city = (p, name, right) => { if (p[2] < 0) return; const x = cx + p[0] * r, y = cy - p[1] * r;
         g.fillStyle = "rgba(255,201,92,.28)"; g.beginPath(); g.arc(x, y, 10 * u, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, 4 * u, 0, 7); g.fill();
-        g.font = `600 ${15 * u}px 'Albert Sans Variable', sans-serif`; g.textAlign = right ? "left" : "right"; g.textBaseline = "middle"; g.lineWidth = 5 * u; g.lineJoin = "round"; g.strokeStyle = "rgba(15,30,77,.85)";
+        g.font = `600 ${15 * u}px 'Albert Sans Variable', sans-serif`; const w = g.measureText(name).width + 20 * u; if (right && x + w > W) right = false; else if (!right && x - w < 0) right = true;
+        g.textAlign = right ? "left" : "right"; g.textBaseline = "middle"; g.lineWidth = 5 * u; g.lineJoin = "round"; g.strokeStyle = "rgba(15,30,77,.85)";
         const tx = x + (right ? 15 : -15) * u; g.strokeText(name, tx, y + 13 * u); g.fillText(name, tx, y + 13 * u); };
-      city(HOME, "Dhaka", true); city(D, dest.city, false);
-      if (prog > .02 && prog < 1) { const p = pt(prog), n = pt(Math.max(0, prog - .02)); if (!p[2]) { g.save(); g.translate(p[0], p[1]); g.rotate(Math.atan2(p[1] - n[1], p[0] - n[0])); g.scale(u, u); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(11, 0); g.lineTo(-7, 7); g.lineTo(-3, 0); g.lineTo(-7, -7); g.closePath(); g.fill(); g.restore(); } }
+      city(hp, "Dhaka", !east); city(dp, dest.city, east);
+      const a0 = Math.max(0, air - .01), a1 = Math.min(1, air + .01), size1 = 1.25 * u * Math.max(.72, Math.min(1, W / 640)) * (.5 + .5 * Math.min(1, Math.sin(Math.PI * air) * 2.4));
+      const craft = (up, k, paint) => { const p = pt(air, up), m = pt(a0, up), n = pt(a1, up); if (p[2]) return; g.save(); g.translate(p[0], p[1]); g.rotate(Math.atan2(n[1] - m[1], n[0] - m[0])); g.scale(size1 * k, size1 * k); paint(); g.restore(); };
+      craft(0, .8, () => { g.fillStyle = "rgba(6,14,42,.38)"; g.fill(plane); });
+      craft(1, 1, () => { g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = "rgba(13,26,66,.85)"; g.stroke(plane); g.fillStyle = "#fff"; g.fill(plane); });
     }
     function tick(t) {
       raf = 0; const e = Math.min(1, (t - start) / 1100), k = ease(e);
       if (!drag) view = { lon: from.lon + (to.lon - from.lon) * k, lat: from.lat + (to.lat - from.lat) * k };
-      prog = Math.max(0, Math.min(1, (t - start - 350) / 1900)); draw();
-      if (prog < 1 && shown) raf = requestAnimationFrame(tick);
+      const f = Math.max(0, t - start - 350); prog = Math.min(1, f / span); air = Math.min(1, f % (span + 1300) / span); draw(); // it lands, waits a moment and flies the route again
+      if (shown) raf = requestAnimationFrame(tick);
     }
     const kick = () => { if (!raf && shown) raf = requestAnimationFrame(tick); };
-    api.current = p => { dest = p; from = view; to = aim(p); if (calm) { view = to; prog = 1; draw(); return; } start = performance.now(); prog = 0; kick(); };
-    const ro = new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); draw(); }); ro.observe(cv);
-    const io = new IntersectionObserver(([x]) => { shown = x.isIntersecting; if (shown && prog < 1) kick(); }); io.observe(cv);
+    api.current = p => { dest = p; span = 2400 + 700 * Math.acos(dot(HOME, vec(p.lon, p.lat))); from = view; to = aim(p); to.lon = from.lon + ((to.lon - from.lon) % 360 + 540) % 360 - 180; if (calm) { view = to; prog = 1; air = .55; draw(); return; } start = performance.now(); prog = air = 0; kick(); };
+    const ro = new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16; W = cv.clientWidth; H = cv.clientHeight; px = d; for (const [c, x] of [[cv, screen], [back, earth]]) { c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); } seen = ""; draw(); }); ro.observe(cv);
+    const io = new IntersectionObserver(([x]) => { shown = x.isIntersecting; if (shown && dest && !calm) kick(); }); io.observe(cv);
     const clock = setInterval(() => { if (shown && !raf) draw(); }, 60000);
-    const down = e => { drag = [e.clientX, e.clientY, view]; cv.setPointerCapture(e.pointerId); cb.current?.(); };
+    const down = e => { drag = [e.clientX, e.clientY, view]; cv.setPointerCapture(e.pointerId); cb.current.onDrag?.(); };
     const move = e => { if (!drag) return; const k = 90 / (Math.min(W, H) * .43); view = { lon: drag[2].lon - (e.clientX - drag[0]) * k * .7, lat: Math.max(-60, Math.min(70, drag[2].lat + (e.clientY - drag[1]) * k * .7)) }; if (!raf) draw(); };
-    const up = () => { if (drag) { from = to = view; drag = null; } };
+    const near = e => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = Math.min(W, H) * .43, a = view.lon * R, q = view.lat * R; let best = null, far = 20 * u;
+      for (const [v, w] of PORTS) { const X = v[0] * Math.cos(a) - v[2] * Math.sin(a), z = v[0] * Math.sin(a) + v[2] * Math.cos(a), Y = v[1] * Math.cos(q) - z * Math.sin(q); if (v[1] * Math.sin(q) + z * Math.cos(q) < .08) continue; const k = Math.hypot(W / 2 + X * r - x, H / 2 - Y * r - y); if (k < far) { far = k; best = w; } } return best; };
+    const up = e => { if (!drag) return; const still = Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 6; from = to = view; drag = null; const w = still && e.type === "pointerup" && near(e); if (w) cb.current.onPick?.(w); };
     cv.addEventListener("pointerdown", down); cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     document.fonts?.ready.then(() => !raf && draw());
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); clearInterval(clock); cv.removeEventListener("pointerdown", down); cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up); };
