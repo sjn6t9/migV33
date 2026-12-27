@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AL-HAQQ INTERNATIONAL | Bespoke Luxury Travel</title>
+  <meta name="description" content="AL-HAQQ INTERNATIONAL: international air ticketing, visa assistance, Umrah packages and bespoke luxury holidays." />
+  <link rel="canonical" href="https://www.alhaqqint.com/" />
+  <!-- Google Fonts: Playfair Display & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .hero-bg {
+      background: linear-gradient(to bottom, rgba(11, 17, 32, 0.55), rgba(11, 17, 32, 0.92)),
+                  url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=80') center/cover no-repeat;
+    }
+    .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-slate-100 font-sans antialiased selection:bg-gold selection:text-obsidian">
+
+  <!-- Navbar -->
+  <header id="navbar" class="fixed top-0 w-full z-50 transition-all duration-300 border-b border-white/10 bg-obsidian/60 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-3">
+      <a href="#" class="font-serif text-base sm:text-xl md:text-2xl tracking-wider text-white">
+        AL-HAQQ <span class="text-gold">INTERNATIONAL</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-8 text-sm tracking-wide text-slate-300">
+        <a href="#destinations" class="hover:text-gold transition">Destinations</a>
+        <a href="#services" class="hover:text-gold transition">Services</a>
+        <a href="#contact" class="hover:text-gold transition">Concierge</a>
+      </nav>
+      <a href="#contact" class="shrink-0 whitespace-nowrap px-3 sm:px-5 py-2.5 text-[10px] sm:text-xs md:text-sm uppercase tracking-widest bg-gold text-obsidian font-semibold rounded-sm hover:bg-goldLight transition">
+        Book<span class="hidden sm:inline"> Consultation</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero-bg min-h-screen flex items-center justify-center pt-20 px-6">
+    <div class="max-w-4xl text-center space-y-6">
+      <p class="text-gold text-xs md:text-sm uppercase tracking-[0.35em]">Global Luxury & Executive Travel</p>
+      <h1 class="font-serif text-4xl md:text-6xl lg:text-7xl leading-tight text-white">
+        Curated Journeys Beyond <span class="italic text-goldLight">Expectation</span>
+      </h1>
+      <p class="text-slate-300 text-base md:text-lg max-w-2xl mx-auto font-light leading-relaxed">
+        From seamless international ticketing and VIP visa concierge to bespoke luxury holidays—experience world-class travel tailored exclusively for you.
+      </p>
+      <div class="pt-4 flex flex-col sm:flex-row gap-4 justify-center">
+        <a href="#destinations" class="px-8 py-4 bg-gold text-obsidian font-semibold tracking-widest uppercase text-xs hover:bg-goldLight transition">
+          Explore Destinations
+        </a>
+        <a href="mailto:info@alhaqqint.com" class="px-8 py-4 border border-white/30 text-white tracking-widest uppercase text-xs hover:border-gold hover:text-gold transition">
+          info@alhaqqint.com
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Destinations Section -->
+  <section id="destinations" class="py-24 px-6 max-w-7xl mx-auto">
+    <div class="text-center mb-16 reveal">
+      <p class="text-gold text-xs uppercase tracking-[0.3em] mb-3">Signature Escapes</p>
+      <h2 class="font-serif text-3xl md:text-5xl text-white">Featured Destinations</h2>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <!-- Card 1 -->
+      <div class="group reveal bg-white/5 border border-white/10 overflow-hidden hover:border-gold/50 transition duration-500">
+        <div class="h-72 overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=800&q=80" alt="Dubai" class="w-full h-full object-cover group-hover:scale-105 transition duration-700" />
+        </div>
+        <div class="p-6 space-y-2">
+          <p class="text-gold text-xs uppercase tracking-widest">Middle East</p>
+          <h3 class="font-serif text-2xl text-white">Dubai Private Luxury</h3>
+          <p class="text-slate-400 text-sm font-light">5-star stays, desert yachts, and priority fast-track arrivals.</p>
+        </div>
+      </div>
+
+      <!-- Card 2 -->
+      <div class="group reveal bg-white/5 border border-white/10 overflow-hidden hover:border-gold/50 transition duration-500">
+        <div class="h-72 overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&w=800&q=80" alt="Maldives" class="w-full h-full object-cover group-hover:scale-105 transition duration-700" />
+        </div>
+        <div class="p-6 space-y-2">
+          <p class="text-gold text-xs uppercase tracking-widest">Indian Ocean</p>
+          <h3 class="font-serif text-2xl text-white">Maldives Overwater Villas</h3>
+          <p class="text-slate-400 text-sm font-light">Seaplane transfers and private island retreats tailored for serenity.</p>
+        </div>
+      </div>
+
+      <!-- Card 3 -->
+      <div class="group reveal bg-white/5 border border-white/10 overflow-hidden hover:border-gold/50 transition duration-500">
+        <div class="h-72 overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=800&q=80" alt="Europe" class="w-full h-full object-cover group-hover:scale-105 transition duration-700" />
+        </div>
+        <div class="p-6 space-y-2">
+          <p class="text-gold text-xs uppercase tracking-widest">Europe</p>
+          <h3 class="font-serif text-2xl text-white">Paris & Swiss Alps</h3>
+          <p class="text-slate-400 text-sm font-light">Schengen visa assistance, business class flights, and boutique hotels.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Services Section -->
+  <section id="services" class="py-20 bg-white/[0.02] border-y border-white/10 px-6">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-12 text-center reveal">
+      <div class="space-y-3">
+        <h3 class="font-serif text-2xl text-gold">Global Air Ticketing</h3>
+        <p class="text-slate-400 text-sm font-light leading-relaxed">Priority First, Business, and Economy class bookings across leading international airlines.</p>
+      </div>
+      <div class="space-y-3">
+        <h3 class="font-serif text-2xl text-gold">Visa & Concierge</h3>
+        <p class="text-slate-400 text-sm font-light leading-relaxed">End-to-end documentation, appointment handling, and embassy submission support.</p>
+      </div>
+      <div class="space-y-3">
+        <h3 class="font-serif text-2xl text-gold">Corporate & Umrah</h3>
+        <p class="text-slate-400 text-sm font-light leading-relaxed">Dedicated corporate travel desks and premium guided Umrah packages.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contact / Inquiry Form -->
+  <section id="contact" class="py-24 px-6 max-w-4xl mx-auto">
+    <div class="text-center mb-12 reveal">
+      <p class="text-gold text-xs uppercase tracking-[0.3em] mb-3">Private Desk</p>
+      <h2 class="font-serif text-3xl md:text-5xl text-white">Request Your Itinerary</h2>
+    </div>
+
+    <form id="inquiryForm" class="reveal bg-white/5 border border-white/10 p-8 md:p-12 space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <input type="text" id="name" required placeholder="Full Name" class="w-full bg-obsidian border border-white/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-gold transition" />
+        <input type="email" id="email" required placeholder="Email Address" class="w-full bg-obsidian border border-white/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-gold transition" />
+      </div>
+      <input type="text" id="destination" required placeholder="Preferred Destination or Service (e.g., Dubai, Visa, Ticket)" class="w-full bg-obsidian border border-white/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-gold transition" />
+      <textarea id="message" rows="4" placeholder="Travel dates, number of travelers, or special requests..." class="w-full bg-obsidian border border-white/20 px-4 py-3 text-sm text-white focus:outline-none focus:border-gold transition"></textarea>
+      <button type="submit" class="w-full py-4 bg-gold text-obsidian font-semibold uppercase tracking-widest text-xs hover:bg-goldLight transition">
+        Submit Private Inquiry
+      </button>
+      <p id="formStatus" class="text-center text-sm text-gold hidden">Your email app will open with the inquiry filled in. Press Send there to reach info@alhaqqint.com.</p>
+    </form>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-t border-white/10 py-10 px-6 text-center text-slate-400 text-sm">
+    <p class="font-serif text-lg text-white tracking-wider mb-2">AL-HAQQ <span class="text-gold">INTERNATIONAL</span></p>
+    <p class="space-x-4">
+      <a href="https://www.alhaqqint.com" class="hover:text-gold transition">www.alhaqqint.com</a>
+      <span>•</span>
+      <a href="mailto:info@alhaqqint.com" class="hover:text-gold transition">info@alhaqqint.com</a>
+    </p>
+    <p class="mt-4 text-xs text-slate-500">© <span id="year"></span> AL-HAQQ INTERNATIONAL. All rights reserved.</p>
+  </footer>
+
+  <!-- JavaScript for Smooth Reveal & Form Handling -->
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Scroll Reveal Animation
+    const reveals = document.querySelectorAll('.reveal');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('active');
+        }
+      });
+    }, { threshold: 0.15 });
+    reveals.forEach(el => observer.observe(el));
+
+    // Form Submission Demo (Opens email client with pre-filled details)
+    document.getElementById('inquiryForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const name = document.getElementById('name').value;
+      const email = document.getElementById('email').value;
+      const destination = document.getElementById('destination').value;
+      const message = document.getElementById('message').value;
+
+      document.getElementById('formStatus').classList.remove('hidden');
+
+      const subject = encodeURIComponent(`Travel Inquiry: ${destination} - ${name}`);
+      const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nDestination/Service: ${destination}\nDetails: ${message}`);
+      window.location.href = `mailto:info@alhaqqint.com?subject=${subject}&body=${body}`;
+    });
+  </script>
+</body>
+</html>
