@@ -243,7 +243,7 @@ const fileRef = r => (r && r.id ? { id: r.id, name: r.name, size: r.size, data: 
 
 /* ======================= state sent to the browser ======================= */
 const cleanUser = (u, full) => {
-  if (!u) return u; const { pass, verify, otpOk, apple, ...x } = u; if (!full) delete x.noPass;
+  if (!u) return u; const { pass, verify, otpOk, apple, google, ...x } = u; if (!full) delete x.noPass;
   if (x.photo) x.photo = fileRef(x.photo);
   if (x.profile) x.profile = { ...x.profile, photo: fileRef(x.profile.photo), passportFile: fileRef(x.profile.passportFile), cv: fileRef(x.profile.cv) };
   if (x.agent?.docs) x.agent = { ...x.agent, docs: Object.fromEntries(Object.entries(x.agent.docs).map(([k, v]) => [k, fileRef(v)])) };
@@ -273,7 +273,7 @@ const cleanCl = c => ({ ...c, ...(clSettled(c) ? { settled: true } : {}), files:
 
 function viewFor(u) {
   const live = db.jobs.filter(j => j.status === "active");
-  const pub = { build: BUILD, appleSignIn: !!APPLE_ID, agency: AGENCY, defaultAgency: SH ? "mam" : AGENCY, brands: SH ? (db.brands || {}) : {},
+  const pub = { build: BUILD, signInWith: Object.keys(WAYS).filter(k => WAYS[k].id), agency: AGENCY, defaultAgency: SH ? "mam" : AGENCY, brands: SH ? (db.brands || {}) : {},
     headlines: (db.headlines || []).filter(h => h.active && (!h.until || h.until >= bdDay())).map(h => ({ id: h.id, text: h.text, link: h.link, hot: !!h.hot })),
     v: db.v, session: u?.id || null, settings: { ...db.settings }, profPhotos: { ...Object.fromEntries(Object.entries(db.profAI || {}).map(([k, f]) => [k, f.id])), ...Object.fromEntries((db.jobTemplates || []).filter(t => t.photo?.id).map(t => [t.name.toLowerCase(), t.photo.id])) }, captchaSite: captchaOn() ? db.recaptcha.site : "", captchaKind: captchaKind(), ...(u?.role === "admin" ? { captchaAdmin: { provider: captchaKind(), site: db.recaptcha?.site || "", secret: !!db.recaptcha?.secret, on: !!db.recaptcha?.on } } : {}), needsSetup: !db.users.some(x => x.role === "admin"), seo: db.seo, packages: db.packages, posts: db.posts,
     testimonials: db.testimonials, team: [...db.team].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map(m => ({ ...m, photo: m.photo ? { ...m.photo, data: `/api/files/${m.photo.id}` } : null })), gallery: db.gallery.map(g => ({ ...g, src: `/api/files/${g.fileId}` })), scenery: sceneryView(u), about: aboutView(),
@@ -2988,36 +2988,42 @@ async function staffApi(req, res) {
     return send(res, 400, { error: "Bad request." });
   } catch (e) { return send(res, e instanceof Fail ? e.code : 500, { error: e instanceof Fail ? e.message : "Server error." }); }
 }
-/* ---- Continue with Apple, on the public site ----
-   GET /api/auth/apple sends the browser to Apple; Apple sends it back with a form (POST, the same address) that carries a signed
-   identity token. The token is checked against Apple's published keys, so there is no secret to keep: only the Services ID, which is
+/* ---- Continue with Google / Apple, on the public site ----
+   GET /api/auth/google or /api/auth/apple sends the browser there; it comes back with a form (POST, the same address) that carries a
+   signed identity token. The token is checked against the published keys, so there is no secret to keep: only the client ID, which is
    public. Job seekers get an account at once; agents and employers can use it when their account's email is confirmed (they are taken
-   to their own panel). Admin and staff always sign in with their password and the emailed code. APPLE_CLIENT= (empty) turns it off. */
-const APPLE_SITE = process.env.APPLE_SITE || mainUrl(); // APPLE_SITE, APPLE_AUTH and APPLE_CERTS: tests only
-const APPLE_ID = process.env.APPLE_CLIENT ?? (/^https:\/\/(www\.)?mamandmam\.bd$/.test(APPLE_SITE) ? "com.mamandmam.web" : "");
-const APPLE_AUTH = process.env.APPLE_AUTH || "https://appleid.apple.com/auth/authorize", APPLE_CERTS = process.env.APPLE_CERTS || "https://appleid.apple.com/auth/keys";
-const appleTrips = new Map(), appleKeys = { at: 0, list: [] }; // trips: state -> { nonce, exp }, a sign-in on its way
-async function appleKey(kid) {
-  const age = Date.now() - appleKeys.at;
-  if (age > 6 * 3600e3 || (age > 60e3 && !appleKeys.list.some(k => k.kid === kid))) {
-    const j = await (await fetch(APPLE_CERTS, { signal: AbortSignal.timeout(15000) })).json(); if (Array.isArray(j.keys)) Object.assign(appleKeys, { at: Date.now(), list: j.keys }); }
-  const k = appleKeys.list.find(k => k.kid === kid && k.kty === "RSA"); if (!k) throw new Error("unknown key"); return crypto.createPublicKey({ key: k, format: "jwk" });
+   to their own panel). Admin and staff always sign in with their password and the emailed code. GOOGLE_CLIENT= or APPLE_CLIENT=
+   (empty) turns one off. SIGNIN_SITE, *_AUTH and *_CERTS: tests only. */
+const SIGNIN_SITE = process.env.SIGNIN_SITE || mainUrl(), OURS = /^https:\/\/(www\.)?mamandmam\.bd$/.test(SIGNIN_SITE);
+const WAYS = {
+  google: { id: process.env.GOOGLE_CLIENT ?? "", auth: process.env.GOOGLE_AUTH || "https://accounts.google.com/o/oauth2/v2/auth", certs: process.env.GOOGLE_CERTS || "https://www.googleapis.com/oauth2/v3/certs",
+    iss: ["https://accounts.google.com", "accounts.google.com"], type: "id_token", scope: "openid email profile", more: { prompt: "select_account" } },
+  apple: { id: process.env.APPLE_CLIENT ?? (OURS ? "com.mamandmam.web" : ""), auth: process.env.APPLE_AUTH || "https://appleid.apple.com/auth/authorize", certs: process.env.APPLE_CERTS || "https://appleid.apple.com/auth/keys",
+    iss: ["https://appleid.apple.com"], type: "code id_token", scope: "name email" },
+};
+const wayTrips = new Map(), wayKeys = { google: { at: 0, list: [] }, apple: { at: 0, list: [] } }; // trips: state -> { way, nonce, exp }, a sign-in on its way
+async function wayKey(way, kid) {
+  const K = wayKeys[way];
+  const age = Date.now() - K.at;
+  if (age > 6 * 3600e3 || (age > 60e3 && !K.list.some(k => k.kid === kid))) {
+    const j = await (await fetch(WAYS[way].certs, { signal: AbortSignal.timeout(15000) })).json(); if (Array.isArray(j.keys)) Object.assign(K, { at: Date.now(), list: j.keys }); }
+  const k = K.list.find(k => k.kid === kid && k.kty === "RSA"); if (!k) throw new Error("unknown key"); return crypto.createPublicKey({ key: k, format: "jwk" });
 }
-async function appleClaims(token, nonce) {
+async function wayClaims(way, token, nonce) {
   const [h, p, s] = String(token || "").split("."); if (!s) throw new Error("no token");
   const part = v => JSON.parse(Buffer.from(v, "base64url").toString("utf8")), head = part(h); if (head.alg !== "RS256") throw new Error("wrong token");
-  if (!crypto.verify("RSA-SHA256", Buffer.from(`${h}.${p}`), await appleKey(head.kid), Buffer.from(s, "base64url"))) throw new Error("wrong signature");
-  const c = part(p); if (c.iss !== "https://appleid.apple.com" || c.aud !== APPLE_ID || !(c.exp * 1000 > Date.now() - 60e3) || c.nonce !== nonce || !c.sub) throw new Error("token not for this sign-in");
+  if (!crypto.verify("RSA-SHA256", Buffer.from(`${h}.${p}`), await wayKey(way, head.kid), Buffer.from(s, "base64url"))) throw new Error("wrong signature");
+  const c = part(p); if (!WAYS[way].iss.includes(c.iss) || c.aud !== WAYS[way].id || !(c.exp * 1000 > Date.now() - 60e3) || c.nonce !== nonce || !c.sub) throw new Error("token not for this sign-in");
   return c;
 }
-/* the account for this Apple ID -> { x } or { why } */
-function appleUser(c, form) {
+/* the account for this Google or Apple ID -> { x } or { why } */
+function wayUser(way, c, form) {
   const sub = str(c.sub, 200), email = String(c.email_verified) === "true" ? str(c.email, 200).toLowerCase() : "";
-  let x = db.users.find(y => y.apple === sub) || null;
+  let x = db.users.find(y => y[way] === sub) || null;
   if (!x) {
     if (!emailOk(email)) return { why: "email" };
     x = db.users.find(y => y.email === email) || null;
-    if (x && x.status === "unverified" && !isStaffRole(x)) { // Apple has confirmed the address; whoever typed the first password never did, so that password stops working
+    if (x && x.status === "unverified" && !isStaffRole(x)) { // Google or Apple has confirmed the address; whoever typed the first password never did, so that password stops working
       x.status = x.role === "agent" ? "pending" : "active"; x.emailVerified = now(); delete x.verify; x.pass = hashPass(crypto.randomBytes(24).toString("hex")); x.noPass = true;
       if (x.role === "agent") notifyAdmins(`New agent registration: ${x.agent?.business || x.name}.`, "users");
     }
@@ -3025,42 +3031,42 @@ function appleUser(c, form) {
   }
   if (x && isStaffRole(x)) return { why: "password" };
   if (x?.status === "suspended") return { why: "suspended" };
-  if (x) { x.apple = sub; return { x }; }
-  let name = ""; try { const n = JSON.parse(form.get("user")).name; name = str(`${n.firstName || ""} ${n.lastName || ""}`, 120); } catch { /* Apple sends the name only the first time */ }
+  if (x) { x[way] = sub; return { x }; }
+  let name = str(c.name, 120); if (way === "apple") try { const n = JSON.parse(form.get("user")).name; name = str(`${n.firstName || ""} ${n.lastName || ""}`, 120); } catch { /* Apple sends the name only the first time */ }
   if (name.length < 2) name = /@privaterelay\.appleid\.com$/.test(email) ? "Job seeker" : email.split("@")[0];
-  x = { id: id("u"), role: "candidate", name, email, pass: hashPass(crypto.randomBytes(24).toString("hex")), noPass: true, apple: sub, status: "active", emailVerified: now(), created: now(),
+  x = { id: id("u"), role: "candidate", name, email, pass: hashPass(crypto.randomBytes(24).toString("hex")), noPass: true, [way]: sub, status: "active", emailVerified: now(), created: now(),
     profile: { phone: "", experience: "", passport: "No", cv: null }, saved: [], alerts: { on: true, freq: "daily", cats: [], countries: [] } };
   db.users.push(x); notify(x.id, "Welcome! Complete your profile, upload your photo, passport and CV, then apply for jobs."); return { x, fresh: true };
 }
-async function appleApi(req, res, zone) {
-  if (!APPLE_ID || (zone !== "main" && zone !== "any")) return send(res, 404, { error: "Not found." });
-  const gone = "__Host-ap=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None";
+async function wayApi(req, res, zone, way) {
+  const W = WAYS[way]; if (!W.id || (zone !== "main" && zone !== "any")) return send(res, 404, { error: "Not found." });
+  const gone = "__Host-in=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None";
   const go = (to, set = []) => { res.writeHead(303, { ...baseHeaders, Location: to, "Cache-Control": "no-store", ...(set.length ? { "Set-Cookie": set } : {}) }); res.end(); };
-  const back = why => go(`${APPLE_SITE}/?signin=${why}`, [gone]);
+  const back = why => go(`${SIGNIN_SITE}/?signin=${why}`, [gone]);
   try {
     if (req.method === "GET") {
-      limit(clientIp(req), "apple", 30, 15 * 60e3);
-      const home = new URL(APPLE_SITE); if (zone === "main" && reqHost(req) !== home.hostname) return go(`${APPLE_SITE}/api/auth/apple`); // the cookie and Apple's answer must meet on the same name
-      for (const [k, t] of appleTrips) if (t.exp < Date.now()) appleTrips.delete(k); must(appleTrips.size < 5000, "Busy.", 503);
-      const state = crypto.randomBytes(32).toString("base64url"), nonce = crypto.randomBytes(16).toString("base64url"); appleTrips.set(state, { nonce, exp: Date.now() + 15 * 60e3 });
-      return go(`${APPLE_AUTH}?${new URLSearchParams({ client_id: APPLE_ID, redirect_uri: `${APPLE_SITE}/api/auth/apple`, response_type: "code id_token", response_mode: "form_post", scope: "name email", state, nonce })}`, [`__Host-ap=${state}; Path=/; Max-Age=900; HttpOnly; Secure; SameSite=None`]);
+      limit(clientIp(req), "signin", 30, 15 * 60e3);
+      const home = new URL(SIGNIN_SITE); if (zone === "main" && reqHost(req) !== home.hostname) return go(`${SIGNIN_SITE}/api/auth/${way}`); // the cookie and the answer must meet on the same name
+      for (const [k, t] of wayTrips) if (t.exp < Date.now()) wayTrips.delete(k); must(wayTrips.size < 5000, "Busy.", 503);
+      const state = crypto.randomBytes(32).toString("base64url"), nonce = crypto.randomBytes(16).toString("base64url"); wayTrips.set(state, { way, nonce, exp: Date.now() + 15 * 60e3 });
+      return go(`${W.auth}?${new URLSearchParams({ client_id: W.id, redirect_uri: `${SIGNIN_SITE}/api/auth/${way}`, response_type: W.type, response_mode: "form_post", scope: W.scope, state, nonce, ...W.more })}`, [`__Host-in=${state}; Path=/; Max-Age=900; HttpOnly; Secure; SameSite=None`]);
     }
     if (req.method !== "POST") return send(res, 405, { error: "Method not allowed." });
     if (Number(req.headers["content-length"] || 0) > 20000) return send(res, 413, { error: "Too large." });
-    const form = new URLSearchParams(await readBody(req)), state = String(form.get("state") || ""), t = appleTrips.get(state); appleTrips.delete(state);
-    if (!t || t.exp < Date.now() || cookies(req)["__Host-ap"] !== state) return back("again");
+    const form = new URLSearchParams(await readBody(req)), state = String(form.get("state") || ""), t = wayTrips.get(state); wayTrips.delete(state);
+    if (!t || t.way !== way || t.exp < Date.now() || cookies(req)["__Host-in"] !== state) return back("again");
     if (form.get("error")) return back("stopped");
-    const c = await appleClaims(form.get("id_token"), t.nonce), { x, why, fresh } = appleUser(c, form); if (why) return back(why);
+    const c = await wayClaims(way, form.get("id_token"), t.nonce), { x, why, fresh } = wayUser(way, c, form); if (why) return back(why);
     if (!zoneAllows(zone, x)) { const to = x.role === "agent" ? AGENT_HOST : EMPLOYER_HOST; save(); return go(agentHandoff(x, req, to), [gone]); }
     const old = cookies(req).mam_s, s = crypto.randomBytes(32).toString("hex"); if (old) delete db.sessions[old];
     db.sessions[s] = { uid: x.id, exp: new Date(Date.now() + SESSION_DAYS * 864e5).toISOString() }; save();
-    go(`${APPLE_SITE}/#dashboard${fresh ? "/profile" : ""}`, [gone, `mam_s=${s}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure(req) ? "; Secure" : ""}`]);
-  } catch (e) { console.error("Apple sign-in:", e.message); return back("again"); }
+    go(`${SIGNIN_SITE}/#dashboard${fresh ? "/profile" : ""}`, [gone, `mam_s=${s}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure(req) ? "; Secure" : ""}`]);
+  } catch (e) { console.error(`${way} sign-in:`, e.message); return back("again"); }
 }
 async function handleApi(req, res, url) {
   if (url.pathname === "/api/internal/staff") return staffApi(req, res);
   const zone = hostZone(req);
-  if (url.pathname === "/api/auth/apple") return appleApi(req, res, zone);
+  if (url.pathname === "/api/auth/apple" || url.pathname === "/api/auth/google") return wayApi(req, res, zone, url.pathname.slice(10));
   let { token, u } = sessionUser(req);
   if (token && req.method === "POST" && db.sessions[token]) db.sessions[token].last = new Date().toISOString(); // work done: the 6-hour sign-out clock starts again
   if (u && isStaffRole(u)) { seen.set(u.id, Date.now()); attTouch(u, clientIp(req)); } // online / offline in the team chat; office attendance

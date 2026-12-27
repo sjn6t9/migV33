@@ -43,7 +43,7 @@ function useHash() {
 export default function App() {
   useSyncExternalStore(subscribe, getVersion);
   useEffect(() => onLang(() => touch()), []);
-  useAppleReturn();
+  useWayReturn();
   const h = useHash();
   let page = h, arg = null;
   if (h.startsWith("job-")) { page = "job"; arg = h.slice(4); }
@@ -463,7 +463,7 @@ function Footer() {
         <div><h4>For agents</h4><ul><li><a href="#" onClick={reg("agent")}>Register as an agent</a></li><li><a href="#" onClick={e => { e.preventDefault(); openModal("auth", { mode: "login" }); }}>Agent sign-in</a></li><li className="muted">BMET clearance &amp; job applications</li></ul></div>
         <div><h4>Contact</h4><ul>{(s.phone || staffView) && <li>Phone: <V v={s.phone} /></li>}{(s.email || staffView) && <li>Email: <V v={s.email} /></li>}{(s.address || staffView) && <li><V v={s.address} /></li>}<li className="muted">{s.hours}</li><li><a href="#contact">Send us a message →</a></li></ul></div>
       </div>
-      <p className="muted small mt24">© {new Date().getFullYear()} Mam &amp; Mam Overseas Ltd. · RL 1217 · All rights reserved.</p>
+      <p className="muted small mt24">© {new Date().getFullYear()} Mam &amp; Mam Overseas Ltd. · RL 1217 · All rights reserved. <a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
     </div></footer>
   );
 }
@@ -513,14 +513,14 @@ function ModalHost() {
   );
 }
 
-/* Continue with Apple (public site only). The page leaves for Apple and comes back signed in, so a job being applied for is remembered. */
-function AppleButton() {
-  if (!store.S.appleSignIn) return null;
+/* Continue with Google / Apple (public site only). The page leaves for them and comes back signed in, so a job being applied for is remembered. */
+function WayButtons() {
+  const ways = store.S.signInWith || []; if (!ways.length) return null;
   const keep = () => { try { store.ui.apply?.jobId ? sessionStorage.setItem("mam_apply", JSON.stringify(store.ui.apply)) : sessionStorage.removeItem("mam_apply"); } catch {} };
-  return <><a className="btn btn-apple" href="/api/auth/apple" onClick={keep}><svg viewBox="0 0 256 315" aria-hidden="true"><path fill="currentColor" d="M213.803 167.03c.442 47.58 41.74 63.413 42.197 63.615c-.35 1.116-6.599 22.563-21.757 44.716c-13.104 19.153-26.705 38.235-48.13 38.63c-21.05.388-27.82-12.483-51.888-12.483c-24.061 0-31.582 12.088-51.51 12.871c-20.68.783-36.428-20.71-49.64-39.793c-27-39.033-47.633-110.3-19.928-158.406c13.763-23.89 38.36-39.017 65.056-39.405c20.307-.387 39.475 13.662 51.889 13.662c12.406 0 35.699-16.895 60.186-14.414c10.25.427 39.026 4.14 57.503 31.186c-1.49.923-34.335 20.044-33.978 59.822M174.24 50.199c10.98-13.29 18.369-31.79 16.353-50.199c-15.826.636-34.962 10.546-46.314 23.828c-10.173 11.763-19.082 30.589-16.678 48.633c17.64 1.365 35.66-8.964 46.64-22.262" /></svg> <span>Continue with Apple</span></a><div className="or-line"><span>or</span></div></>;
+  return <><div className="way-btns">{ways.includes("google") && <a className="btn btn-google" href="/api/auth/google" onClick={keep}><svg viewBox="0 0 256 262" aria-hidden="true"><path fill="#4285f4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027" /><path fill="#34a853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1" /><path fill="#fbbc05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z" /><path fill="#eb4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251" /></svg> <span>Continue with Google</span></a>}{ways.includes("apple") && <a className="btn btn-apple" href="/api/auth/apple" onClick={keep}><svg viewBox="0 0 256 315" aria-hidden="true"><path fill="currentColor" d="M213.803 167.03c.442 47.58 41.74 63.413 42.197 63.615c-.35 1.116-6.599 22.563-21.757 44.716c-13.104 19.153-26.705 38.235-48.13 38.63c-21.05.388-27.82-12.483-51.888-12.483c-24.061 0-31.582 12.088-51.51 12.871c-20.68.783-36.428-20.71-49.64-39.793c-27-39.033-47.633-110.3-19.928-158.406c13.763-23.89 38.36-39.017 65.056-39.405c20.307-.387 39.475 13.662 51.889 13.662c12.406 0 35.699-16.895 60.186-14.414c10.25.427 39.026 4.14 57.503 31.186c-1.49.923-34.335 20.044-33.978 59.822M174.24 50.199c10.98-13.29 18.369-31.79 16.353-50.199c-15.826.636-34.962 10.546-46.314 23.828c-10.173 11.763-19.082 30.589-16.678 48.633c17.64 1.365 35.66-8.964 46.64-22.262" /></svg> <span>Continue with Apple</span></a>}</div><div className="or-line"><span>or</span></div></>;
 }
-const SIGNIN_MSG = { again: "The sign-in with Apple did not finish. Please try again.", email: "Apple did not share an email address. Try again and allow the email.", password: "Sign in with your email and password for this account.", suspended: "This account is suspended. Contact the agency." };
-function useAppleReturn() {
+const SIGNIN_MSG = { again: "The sign-in did not finish. Please try again.", email: "No email address was shared. Try again and allow the email.", password: "Sign in with your email and password for this account.", suspended: "This account is suspended. Contact the agency." };
+function useWayReturn() {
   useEffect(() => {
     const why = new URLSearchParams(location.search).get("signin");
     if (why) { history.replaceState(null, "", location.pathname + (location.hash || "#home")); if (SIGNIN_MSG[why]) { toast(SIGNIN_MSG[why]); if (!me()) openModal("auth", { mode: "login" }); } return; }
@@ -558,7 +558,7 @@ function Auth({ mode, role: initialRole }) {
       <div className="modal-brand"><Logo size={56} /></div>
       <h3>{mode === "login" ? "Sign in" : "Create an account"}</h3>
       <div className="tabs2">{tabBtn("login", "Sign in")}{tabBtn("register", "Register")}</div>
-      {(mode === "login" || role === "candidate" || !role) && <AppleButton />}
+      {(mode === "login" || role === "candidate" || !role) && <WayButtons />}
       {mode === "login" ? (
         <form className="stack12" onSubmit={login}>
           <label className="f">Email or username<input type="text" name="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus /></label>
@@ -631,7 +631,7 @@ function ChangePassword() {
     <>
       <h3><LuKeyRound /> Change password</h3>
       <form className="stack12 mt14" onSubmit={submit}>
-        {me()?.noPass ? <p className="muted small">You sign in with Apple. Set a password here if you also want to sign in with your email.</p> : <label className="f">Current password<input type="password" name="old" required autoComplete="current-password" autoFocus /></label>}
+        {me()?.noPass ? <p className="muted small">You sign in with Google or Apple. Set a password here if you also want to sign in with your email.</p> : <label className="f">Current password<input type="password" name="old" required autoComplete="current-password" autoFocus /></label>}
         <div className="fgrid">
           <label className="f">New password<input type="password" name="pass" minLength={8} required autoComplete="new-password" /><span className="hint">At least 8 characters</span></label>
           <label className="f">Confirm new password<input type="password" name="pass2" minLength={8} required autoComplete="new-password" /></label>
