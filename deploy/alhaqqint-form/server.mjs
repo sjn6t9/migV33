@@ -4,7 +4,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
-import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { page } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
+import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { arrive, leave, me, ticketOf, whoIs } from "./users.mjs"; import { page } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
 
 const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@aho.bd";
 let key = ""; try { key = fs.readFileSync(`${env.CREDENTIALS_DIRECTORY}/dkim`, "utf8"); } catch { /* unsigned */ }
@@ -54,6 +54,15 @@ http.createServer((req, res) => {
     if (url.startsWith("/api/admin/doc/")) { const f = doc(req, url.slice(15)); if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Content-Length": f.body.length, "Content-Disposition": f.type === "application/pdf" ? "attachment; filename=copy.pdf" : "inline", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
     if (url.startsWith("/api/admin/")) return admin(req, {}, ip).then(r => send(res, ...r)).catch(e => { console.error("panel:", e.message); send(res, 502, { ok: false, why: "down" }); });
   } catch (e) { console.error("page:", e.message); return send(res, 503, { ok: false }); }
+  if (url === "/api/me" || url.startsWith("/api/me/") || url.startsWith("/api/auth/")) {
+    const go = (to, c) => { res.writeHead(303, { Location: to, "Set-Cookie": c, "Cache-Control": "no-store" }); res.end(); }, way = url.slice(10);
+    if (req.method === "GET" && url.startsWith("/api/auth/")) { const w = leave(way); return w ? go(w.to, w.cookie) : go("/#account-again", []); }
+    if (req.method === "GET" && url.startsWith("/api/me/ticket/")) { const f = ticketOf(req, url.slice(15)); if (!f?.body) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": f.body.length, "Content-Disposition": `attachment; filename=${f.ref}-ticket.pdf`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
+    if (req.method === "GET") return me(req, url, {}, ip).then(r => send(res, ...r)).catch(e => { console.error("account:", e.message); send(res, 502, { ok: false, why: "down" }); });
+    if (req.method === "POST" && url.startsWith("/api/auth/")) { // Google and Apple send the browser back with a form
+      let b = ""; req.setEncoding("utf8"); req.on("data", c => { if (b.length < 20000) b += c; }); req.on("end", () => arrive(req, way, b).then(r => go(...r)).catch(e => { console.error("sign-in:", e.message); go("/#account-again", []); })); return;
+    }
+  }
   if (req.method === "GET" && url === "/api/jobs") return jobs().then(r => send(res, ...r)).catch(() => send(res, 503, { ok: false }));
   if (req.method === "GET" && url.startsWith("/api/jobs/pic/")) return jobPhoto(url.slice(14)).catch(() => null).then(f => { if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff" }); res.end(f.body); });
   if (req.method === "GET" && url === "/api/rates") return rates().then(r => send(res, r ? 200 : 503, r || { ok: false }));
@@ -72,11 +81,12 @@ http.createServer((req, res) => {
       if (url === "/api/flights") return send(res, ...await search(d, ip, fares));
       if (url === "/api/hotels") return send(res, ...await hotels(d, ip, fares));
       if (file) return send(res, ...upload(d, ip));
+      if (url.startsWith("/api/me/")) return send(res, ...await me(req, url, d, ip, deliver));
       if (url.startsWith("/api/admin/")) return send(res, ...await admin(req, d, ip, ask, deliver));
     } catch (e) { console.error("request failed:", e.message); return send(res, 502, { ok: false, why: "down" }); }
     if (url === "/api/book") {
       if (d.website) return send(res, 400, { ok: false, why: "input" }); // hidden field: only robots fill it
-      let r; try { r = book(d, fares, () => limited(ip)); } catch (e) { console.error("booking not kept:", e.message); return send(res, 502, { ok: false, why: "down" }); }
+      let r; try { r = book(d, fares, () => limited(ip), whoIs(req)?.id); } catch (e) { console.error("booking not kept:", e.message); return send(res, 502, { ok: false, why: "down" }); }
       send(res, r[0], r[1]); if (r[2]) mailer.sendMail({ from: { name: "AL-HAQQ INTERNATIONAL Website", address: FROM }, to: TO, ...r[2] }).catch(e => console.error("booking not emailed:", e.message)); return; // it is in the panel either way
     }
     if (url !== "/api/inquiry") return send(res, 404, { ok: false });

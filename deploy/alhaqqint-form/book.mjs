@@ -14,7 +14,7 @@ export function tidyBookings() {
 const told = f => f && typeof f === "object" ? { price: Math.max(0, Math.min(1e6, Number(f.price) || 0)), min: int(f.min), each: f.each === true, legs: (Array.isArray(f.legs) ? f.legs : []).slice(0, 6).map(l => ({ from: s(l?.from, 3), fromName: s(l?.fromName, 80), dep: s(l?.dep, 16), to: s(l?.to, 3), toName: s(l?.toName, 80), arr: s(l?.arr, 16), min: int(l?.min), airline: s(l?.airline, 60), no: s(l?.no, 10) })) } : null;
 const CABIN = ["", "Economy", "Premium economy", "Business", "First"], full = p => [p.title, p.given, p.last].filter(Boolean).join(" ");
 
-export function book(d, fares, limited) { // -> [code, answer, email]
+export function book(d, fares, limited, user) { // -> [code, answer, email]
   const q = query(d.q || {}); if (!q) return [400, { ok: false, why: "input" }];
   const { people, contact, wrong } = checkTrip(d, q, near(0)), ids = people.flatMap(p => [p.passDoc, p.visaDoc]).filter(Boolean);
   people.forEach((p, i) => { if (p.passDoc && !waiting(p.passDoc)) wrong["passDoc" + i] = "Add the passport copy again."; if (p.visaDoc && !waiting(p.visaDoc)) wrong["visaDoc" + i] = "Add the visa copy again."; });
@@ -22,7 +22,7 @@ export function book(d, fares, limited) { // -> [code, answer, email]
   const known = fareOf(q, d.id, fares), f = known || told(d.fare); if (!f || !f.legs.length || !f.price) return [400, { ok: false, why: "input" }];
   if (limited()) return [429, { ok: false, why: "limit" }];
   let ref; do ref = "AHI-" + Array.from({ length: 6 }, () => AZ[crypto.randomInt(AZ.length)]).join(""); while (bookings.some(b => b.ref === ref));
-  const bdt = known ? known.bdt : fares.rate || taka() || 0, b = { id: crypto.randomUUID(), ref, at: Date.now(), status: "new", q, people, ...contact, note: "", ask: contact.note, usd: f.price, bdt: Math.round(f.price * bdt), seen: !!known, each: !!f.each, min: f.min, legs: f.legs };
+  const bdt = known ? known.bdt : fares.rate || taka() || 0, b = { id: crypto.randomUUID(), ref, at: Date.now(), status: "new", ...(user && { user }), q, people, ...contact, note: "", ask: contact.note, usd: f.price, bdt: Math.round(f.price * bdt), seen: !!known, each: !!f.each, min: f.min, legs: f.legs };
   ids.forEach(claim); save([b, ...bookings].filter(x => Date.now() - x.at < 365 * DAY).slice(0, 3000));
   const n = people.length;
   const text = `New flight booking request from www.alhaqqint.com\n\nBooking number: ${ref}\n${q.back ? "Round trip" : "One way"}: ${q.from} to ${q.to}, ${CABIN[q.cabin]}\nLeaving: ${q.out}${q.back ? `\nReturning: ${q.back} (choose the return flight with the customer)` : ""}\n\nFlights\n${f.legs.map(l => `${l.airline} ${l.no}: ${l.from} ${l.dep} to ${l.to} ${l.arr}`).join("\n")}\n\nPrice shown: ${bdt ? `BDT ${b.bdt.toLocaleString("en-IN")}, ` : ""}USD ${f.price} for ${f.each ? "one adult" : `${n} ${n === 1 ? "traveller" : "travellers"}`}${known ? "" : "\nThis search was too old to check, so compare the flight and price before you answer."}\n\nTravellers\n${people.map((p, i) => `${i + 1}. ${full(p)} (${KIND[p.kind].toLowerCase()})`).join("\n")}\n\nEmail: ${contact.email}\nPhone / WhatsApp: ${contact.phone}\nNote: ${contact.note || "-"}\n\n${abroad(q) ? "Passport details and copies are only in the panel, not in this email.\n" : ""}Nothing is reserved or paid yet. Open the panel to confirm the ticket:\nhttps://admin.alhaqqint.com/#book\n`;

@@ -4,7 +4,7 @@ export const TABS = [["flights", "Flights"], ["hotels", "Hotels"], ["visa", "Vis
    shared and the phone's back button closes it. All three stay in place while it is open, so a search is not lost by looking at another tab. */
 export default function Booking({ tab, go, want, onClose, ...p }) {
   const dlg = useRef(null), body = useRef(null), open = !!tab, last = useRef("flights"); if (tab) last.current = tab; const now = last.current;
-  useEffect(() => { const d = dlg.current; if (open && !d.open) { d.showModal(); document.getElementById("tab-" + tab)?.focus({ focusVisible: false }); document.documentElement.classList.add("lock"); } if (!open && d.open) d.close(); if (!open) document.documentElement.classList.remove("lock"); }, [open]);
+  useEffect(() => { const d = dlg.current; if (open && !d.open) { d.showModal(); document.getElementById("tab-" + tab)?.focus({ focusVisible: false }); document.documentElement.classList.add("lock"); } if (!open && d.open) d.close(); if (!open && !document.querySelector("dialog[open]")) document.documentElement.classList.remove("lock"); }, [open]);
   useEffect(() => { if (tab === "flights") load(); if (tab && body.current) body.current.scrollTop = 0; }, [tab]);
   const key = e => { const i = TABS.findIndex(t => t[0] === now), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!n) return; const t = TABS[(i + n + 3) % 3][0]; go(t); document.getElementById("tab-" + t).focus(); };
   const pane = (k, x) => <div role="tabpanel" id={"pane-" + k} aria-labelledby={"tab-" + k} hidden={now !== k}>{x}</div>;

@@ -31,6 +31,7 @@ function Home({ d, go }) {
   return <section><h1>সারাংশ</h1><div className="cells">
     <button onClick={() => go("book")}><b>{bn(d.bookings.filter(x => x.status === "new").length)}</b>নতুন বুকিং</button>
     <button onClick={() => go("inbox")}><b>{bn(fresh)}</b>নতুন অনুরোধ</button>
+    <button onClick={() => go("users")}><b>{bn(d.users.length)}</b>গ্রাহকের account</button>
     <button onClick={() => go("fares")}><b>{bn(s.n)}</b>এ মাসে ফ্লাইট সার্চ</button>
     <button onClick={() => go("fares")}><b>{bn(s.h)}</b>এ মাসে হোটেল সার্চ</button>
     <button onClick={() => go("keys")} className={low ? "low" : ""}><b>{d.searches ? bn(d.searches.left) : "নেই"}</b>{d.searches ? `SerpApi-তে বাকি সার্চ${d.searches.of ? ` (মোট ${bn(d.searches.of)})` : ""}` : "SerpApi key"}</button>
@@ -41,6 +42,22 @@ function Home({ d, go }) {
   </section>;
 }
 
+function Users({ d, app }) {
+  const [q, setQ] = useState(""), [err, setErr] = useState(""), list = d.users.filter(u => !q || `${u.name} ${u.phone} ${u.email}`.toLowerCase().includes(q.trim().toLowerCase())), count = u => d.bookings.filter(b => b.user === u.id || b.email.toLowerCase() === u.email).length;
+  const drop = u => app.sure(`${u.name || u.email}-এর account মুছবেন? তাঁর বুকিংগুলো থাকবে।`, async () => { try { const r = await call("user", { id: u.id, remove: true }); r.ok ? app.put({ users: r.users }) : r.why === "login" ? app.out() : setErr(why(r)); } catch { setErr(WHY.down); } });
+  return <section><h1>গ্রাহক</h1><p className="intro">সাইটে যাঁরা account খুলেছেন, মোট {bn(d.users.length)} জন।</p><div className="tools"><input type="search" aria-label="খুঁজুন" placeholder="নাম, মোবাইল বা ইমেইল" value={q} onChange={e => setQ(e.target.value)} /></div><p className="bad" role="status">{err}</p>
+    {!list.length ? <p className="intro">{d.users.length ? "এই নামে কেউ নেই।" : "এখনো কেউ account খোলেননি।"}</p> : <ul className="dev usr">{list.slice(0, 300).map(u => <li key={u.id}><span><b>{u.name || "নাম দেননি"}</b><small>{u.email}{u.phone && `, ${u.phone}`}</small><small>{[u.google && "Google", u.apple && "Apple"].filter(Boolean).join(", ") || "ইমেইল কোড"} দিয়ে, খুলেছেন {when(u.at)}, বুকিং {bn(count(u))}</small></span><span className="links">{digits(u.phone).length > 9 && <a href={"https://wa.me/" + digits(u.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a>}<button className="t red" onClick={() => drop(u)}>মুছুন</button></span></li>)}</ul>}
+    <Ways d={d} app={app} /></section>;
+}
+const SITE = "https://www.alhaqqint.com";
+function Ways({ d, app }) {
+  const [v, setV] = useState(d.ways), [st, setSt] = useState(""), same = v.google === d.ways.google && v.apple === d.ways.apple;
+  const save = async e => { e.preventDefault(); setSt(""); try { const r = await call("ways", v); if (r.ok) { app.put({ ways: r.ways }); setV(r.ways); setSt("সেভ হয়েছে। সাইটে এখনই দেখা যাচ্ছে।"); } else r.why === "login" ? app.out() : setSt(r.why === "google" ? "Google Client ID ঠিক নেই। শেষে .apps.googleusercontent.com থাকবে।" : r.why === "apple" ? "Apple Services ID ঠিক নেই। যেমন com.alhaqqint.web" : why(r)); } catch { setSt(WHY.down); } };
+  return <form className="card" onSubmit={save}><h2>Google ও Apple দিয়ে login</h2><p className="intro">ID দিলে সাইটে বোতামটা দেখাবে, খালি রাখলে লুকানো থাকবে। এগুলো গোপন কিছু নয়, কোনো secret এখানে দেবেন না।</p>
+    <F label="Google Client ID" hint={`Google-এ Authorized redirect URI: ${SITE}/api/auth/google`} value={v.google} set={x => setV(o => ({ ...o, google: x.trim() }))} max={200} spellCheck="false" autoComplete="off" />
+    <F label="Apple Services ID" hint={`Apple-এ Domain: www.alhaqqint.com, Return URL: ${SITE}/api/auth/apple`} value={v.apple} set={x => setV(o => ({ ...o, apple: x.trim() }))} max={200} spellCheck="false" autoComplete="off" />
+    <button className="b go" disabled={same}>সেভ করুন</button><p role="status">{st}</p></form>;
+}
 const ST = { new: "নতুন", talk: "কথা চলছে", done: "শেষ" };
 function Inbox({ d, app }) {
   const [f, setF] = useState("all"), [q, setQ] = useState(""), [open, setOpen] = useState(""), [err, setErr] = useState("");
@@ -150,12 +167,12 @@ function Safety({ d, app }) {
 
 const B = "https://www.alhaqqint.com/brand/", FILES = [["AL-HAQQ-INTERNATIONAL-logo.zip", "সব ফাইল একসঙ্গে (ZIP)", "ডিজাইনারকে এটা দিন। ভেতরে সম্পাদনার মূল ফাইল, SVG, PDF ও ফন্ট আছে।"], ["logo-guide.pdf", "লোগোর নিয়ম (PDF)", "রঙের কোড, ফন্ট ও ব্যবহারের নিয়ম।"], ["profile-1080.jpg", "প্রোফাইল ছবি", "Facebook, WhatsApp ও Google-এর জন্য।"], ["facebook-cover-1640x624.jpg", "Facebook cover", "১৬৪০ × ৬২৪"], ["post-frame-1080x1350.jpg", "পোস্টের ছবি", "১০৮০ × ১৩৫০"], ["ahi-horizontal-colour.svg", "লোগো, সাদা কাগজে (SVG)", "যত বড়ই করুন, ফাটবে না।"], ["ahi-horizontal-on-dark.svg", "লোগো, গাঢ় রঙের উপর (SVG)", ""]];
 const Brand = () => <section><h1>লোগো</h1><p className="intro">ছাপা, সাইনবোর্ড আর সোশ্যাল মিডিয়ার জন্য লোগোর ফাইল।</p><div className="lgs"><img src={B + "ahi-horizontal-colour.svg"} alt="সাদার উপর লোগো" /><img className="dk" src={B + "ahi-horizontal-on-dark.svg"} alt="গাঢ় নীলের উপর লোগো" /></div><ul className="dev">{FILES.map(([f, t, s]) => <li key={f}><span><b>{t}</b>{s && <small>{s}</small>}</span><a href={B + f} target="_blank" rel="noopener">খুলুন</a></li>)}</ul></section>;
-const TABS = [["home", "সারাংশ", Home], ["book", "বুকিং", Bookings], ["inbox", "অনুরোধ", Inbox], ["fares", "ভাড়া ও সার্চ", Fares], ["places", "গন্তব্য", Places], ["services", "সেবা", Svc], ["steps", "কাজের ধাপ", Steps], ["text", "পাতার লেখা", Text], ["contact", "যোগাযোগ", Contact], ["notice", "নোটিশ", Notice], ["brand", "লোগো", Brand], ["keys", "API key", Keys], ["safety", "নিরাপত্তা", Safety]];
+const TABS = [["home", "সারাংশ", Home], ["book", "বুকিং", Bookings], ["inbox", "অনুরোধ", Inbox], ["users", "গ্রাহক", Users], ["fares", "ভাড়া ও সার্চ", Fares], ["places", "গন্তব্য", Places], ["services", "সেবা", Svc], ["steps", "কাজের ধাপ", Steps], ["text", "পাতার লেখা", Text], ["contact", "যোগাযোগ", Contact], ["notice", "নোটিশ", Notice], ["brand", "লোগো", Brand], ["keys", "API key", Keys], ["safety", "নিরাপত্তা", Safety]];
 function Sure({ q, close }) { const r = useRef(null); useEffect(() => { r.current.showModal(); }, []); return <dialog ref={r} onClose={close}><p>{q.text}</p><div><button className="b" onClick={() => { q.yes(); close(); }}>হ্যাঁ</button><button className="t" onClick={close}>না</button></div></dialog>; }
 function Panel() {
   const [d, setD] = useState(undefined), [tab, setTab] = useState(() => TABS.some(t => t[0] === location.hash.slice(1)) ? location.hash.slice(1) : "home"), [q, setQ] = useState(null), dirty = useRef(false);
   const load = async () => { try { const r = await call("data"); setD(r.ok ? r : r.why === "login" ? null : false); } catch { setD(x => x || false); } };
-  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden && !dirty.current) call("data").then(r => r.ok && setD(x => x && { ...x, inbox: r.inbox, bookings: r.bookings, stats: r.stats, searches: r.searches })).catch(() => {}); }, 6e4), f = e => { if (dirty.current) e.preventDefault(); }; addEventListener("beforeunload", f); return () => { clearInterval(t); removeEventListener("beforeunload", f); }; }, []);
+  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden && !dirty.current) call("data").then(r => r.ok && setD(x => x && { ...x, inbox: r.inbox, bookings: r.bookings, users: r.users, stats: r.stats, searches: r.searches })).catch(() => {}); }, 6e4), f = e => { if (dirty.current) e.preventDefault(); }; addEventListener("beforeunload", f); return () => { clearInterval(t); removeEventListener("beforeunload", f); }; }, []);
   const app = { dirty, put: x => setD(o => ({ ...o, ...x })), out: () => setD(null), sure: (text, yes) => setQ({ text, yes }) }, go = k => { const f = () => { dirty.current = false; setTab(k); history.replaceState(null, "", "#" + k); scrollTo(0, 0); }; dirty.current ? app.sure("সেভ না করা বদল আছে। বাদ দিয়ে অন্য অংশে যাবেন?", f) : f(); };
   if (d === undefined) return <p className="wait">খুলছে…</p>; if (d === false) return <main className="login"><p>{WHY.down}</p><button className="b" onClick={load}>আবার চেষ্টা করুন</button></main>; if (d === null) return <Login done={load} />;
   const View = TABS.find(t => t[0] === tab)[2], news = { inbox: d.inbox.filter(x => x.status === "new").length, book: d.bookings.filter(x => x.status === "new").length };
