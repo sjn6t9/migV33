@@ -3,7 +3,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
-import { saveKeys, search, sendCode } from "./flights.mjs";
+import { rates, saveKeys, search, sendCode } from "./flights.mjs";
 
 const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@aho.bd";
 let key = ""; try { key = fs.readFileSync(`${env.CREDENTIALS_DIRECTORY}/dkim`, "utf8"); } catch { /* unsigned */ }
@@ -24,6 +24,7 @@ const line = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").t
 const send = (res, code, body) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(body)); };
 
 http.createServer((req, res) => {
+  if (req.method === "GET" && req.url.split("?")[0] === "/api/rates") return rates().then(r => send(res, r ? 200 : 503, r || { ok: false }));
   if (req.method === "GET") return send(res, 200, { ok: true });
   if (req.method !== "POST") return send(res, 405, { ok: false });
   if (!/^application\/json/i.test(req.headers["content-type"] || "")) return send(res, 415, { ok: false });

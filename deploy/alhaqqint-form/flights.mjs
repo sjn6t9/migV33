@@ -12,9 +12,21 @@ const used = new Map(), HOUR = 3600e3;
 function limited(ip) { const t = Date.now(); for (const [k, v] of used) if (v.every(x => t - x > 24 * HOUR)) used.delete(k);
   const v = (used.get(ip) || []).filter(x => t - x < 24 * HOUR); if (v.filter(x => t - x < HOUR).length >= 10 || v.length >= 25) return true; used.set(ip, [...v, t]); return false; }
 
-let fx = { at: 0, bdt: 0 };
-async function taka() { if (Date.now() - fx.at < 12 * HOUR) return fx.bdt; fx.at = Date.now() - 11 * HOUR; // a failed try is repeated after an hour
-  try { const r = await get(FX), v = Number(r.body?.rates?.BDT); if (v > 50 && v < 1000) fx = { at: Date.now(), bdt: v }; } catch { /* prices stay in dollars only */ } return fx.bdt; }
+/* ---- exchange rates: exchangerate-api.com, new once a day; the owner's own key when there is one, else the same service's open address ---- */
+const FXK = E.FXK_URL || "https://v6.exchangerate-api.com/v6", STORE = path.join(E.STATE_DIRECTORY || "/tmp", "rates.json"); let fx = null, fxWait = null, fxTry = 0;
+try { fx = JSON.parse(fs.readFileSync(STORE, "utf8")); } catch { /* first start */ }
+async function fresh() {
+  for (const u of [keys.exchange && `${FXK}/${keys.exchange}/latest/USD`, FX]) if (u) try {
+    const { body: b } = await get(u), all = b.rates || b.conversion_rates; if (b.result !== "success" || !(all?.BDT > 0)) continue;
+    fx = { ok: true, at: b.time_last_update_unix, next: b.time_next_update_unix * 1000 || Date.now() + 24 * HOUR, rates: Object.fromEntries(Object.entries(all).filter(([k, v]) => /^[A-Z]{3}$/.test(k) && v > 0)) };
+    try { fs.writeFileSync(STORE, JSON.stringify(fx)); } catch { /* kept in memory */ } return;
+  } catch { /* try the next one */ }
+}
+export async function rates() { // yesterday's rates stay in use while a new try fails; tries are an hour apart
+  if ((!fx || Date.now() > fx.next + 6e5) && Date.now() - fxTry > (fx ? HOUR : 6e4)) { fxTry = Date.now(); fxWait = fresh().finally(() => fxWait = null); }
+  if (fxWait && !fx) await fxWait; return fx && Date.now() - fx.at * 1000 < 7 * 24 * HOUR ? fx : null;
+}
+const taka = async () => (await rates())?.rates.BDT || 0;
 
 const day = (n = 0) => new Date(Date.now() + 6 * HOUR + n * 864e5).toISOString().slice(0, 10), DATE = /^\d{4}-\d\d-\d\d$/, int = (v, a, b) => Math.max(a, Math.min(b, Math.trunc(Number(v)) || 0));
 export function query(d) {
@@ -71,12 +83,13 @@ export async function saveKeys(d) {
   const given = String(d.code || "").replace(/\D/g, "");
   if (!code || Date.now() > code.until || code.tries >= 5) return [403, { ok: false, why: "expired" }];
   code.tries++; if (given.length !== 8 || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(code.v))) return [403, { ok: false, why: "code" }];
-  const s = String(d.serpapi || "").trim(), t = String(d.travelpayouts || "").trim(), good = k => /^[A-Za-z0-9_-]{16,128}$/.test(k), out = { ok: true };
-  if (!s && !t) return [400, { ok: false, why: "empty" }]; code.tries = 0;
+  const s = String(d.serpapi || "").trim(), t = String(d.travelpayouts || "").trim(), x = String(d.exchange || "").trim(), good = k => /^[A-Za-z0-9_-]{16,128}$/.test(k), out = { ok: true };
+  if (!s && !t && !x) return [400, { ok: false, why: "empty" }]; code.tries = 0;
   try {
     if (s) { const r = good(s) ? await get(`${SERP}/account.json?api_key=${s}`) : { ok: false }; if (!r.ok || r.body.error) return [400, { ok: false, why: "serpapi" }]; out.left = r.body.total_searches_left; }
     if (t) { const r = good(t) ? await get(`${TP}/aviasales/v3/prices_for_dates?origin=DAC&destination=DXB&currency=usd&limit=1`, { "X-Access-Token": t }) : { ok: false }; if (!r.ok || r.body.success === false) return [400, { ok: false, why: "travelpayouts" }]; }
+    if (x) { const r = good(x) ? await get(`${FXK}/${x}/latest/USD`) : { body: {} }; if (r.body.result !== "success") return [400, { ok: false, why: "exchange" }]; }
   } catch { return [502, { ok: false, why: "down" }]; }
-  keys = { ...keys, ...(s && { serpapi: s }), ...(t && { travelpayouts: t }) };
+  keys = { ...keys, ...(s && { serpapi: s }), ...(t && { travelpayouts: t }), ...(x && { exchange: x }) };
   fs.writeFileSync(FILE + ".new", JSON.stringify(keys), { mode: 0o600 }); fs.renameSync(FILE + ".new", FILE); code = null; cache.clear(); return [200, out];
 }

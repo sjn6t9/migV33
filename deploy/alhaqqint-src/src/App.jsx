@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
-import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Flights, { Launch } from "./Flights.jsx"; import { ADDRESS, DHAKA, EMAIL, MAP, PHONE, PLACES, STEPS, TEL, km, wa } from "./data.js";
+import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Flights, { Launch } from "./Flights.jsx"; import Rates from "./Rates.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { ADDRESS, DHAKA, EMAIL, MAP, PHONE, PLACES, STEPS, TEL, km, wa } from "./data.js";
 
 const Mark = () => <svg className="mark" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 12h24v24H12z" /><path d="M24 7l17 17-17 17L7 24z" /></g><circle cx="24" cy="24" r="4" fill="currentColor" /></svg>;
 const Chat = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>;
 const Phone = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" /></svg>;
-const NAV = [["Flights", "#flights"], ["Destinations", "#destinations"], ["Services", "#services"], ["How it works", "#how"], ["Contact", "#contact"]];
+const NAV = [["Flights", "#flights"], ["Destinations", "#destinations"], ["Services", "#services"], ["Exchange rates", "#rates"], ["How it works", "#how"], ["Contact", "#contact"]];
 
 function Header({ plan }) {
   const [open, setOpen] = useState(false), [solid, setSolid] = useState(false);
@@ -12,7 +12,7 @@ function Header({ plan }) {
   useEffect(() => { const f = e => e.key === "Escape" && setOpen(false); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   return <header className={"head" + (solid || open ? " solid" : "")}><div className="wrap bar">
     <a href="#top" className="logo" onClick={() => setOpen(false)}><Mark /><span>AL-HAQQ <b>INTERNATIONAL</b></span></a>
-    <nav id="menu" className={open ? "open" : ""} aria-label="Main">{NAV.map(([t, h]) => <a key={h} href={h} onClick={() => setOpen(false)}>{t}</a>)}<a className="only-m" href={TEL}>{PHONE}</a></nav>
+    <nav id="menu" className={open ? "open" : ""} aria-label="Main">{NAV.filter(x => x[1] !== "#how").map(([t, h]) => <a key={h} href={h} onClick={() => setOpen(false)}>{t}</a>)}<a className="only-m" href={TEL}>{PHONE}</a></nav>
     <button type="button" className="btn gold small" onClick={() => { setOpen(false); plan(""); }}>Plan a trip</button>
     <button type="button" className={"burger" + (open ? " x" : "")} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}><i /><i /></button>
   </div></header>;
@@ -97,6 +97,8 @@ export default function App() {
     const f = () => setDock(scrollY > innerHeight * .8 && document.getElementById("contact").getBoundingClientRect().top > innerHeight * .75);
     f(); addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f);
   }, []);
+  const [rates, setRates] = useState(undefined), [money, setMoneyRaw] = useState("BDT"), setMoney = c => { setMoneyRaw(c); keepCur(c); };
+  useEffect(() => { setMoneyRaw(firstCur()); loadRates().then(setRates); }, []);
   const [air, setAir] = useState(false), mine = useRef(false);
   useEffect(() => { const f = () => { const on = location.hash === "#flights"; if (!on) mine.current = false; setAir(on); }; f(); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
   const fly = code => { if (code) setWant({ code }); mine.current = true; location.hash = "flights"; };
@@ -105,9 +107,9 @@ export default function App() {
   const plan = (t, m) => { if (t) setDest(t); if (m) setMsg(m); document.getElementById("contact").scrollIntoView(); setTimeout(() => document.querySelector("#contact input[name=name]")?.focus({ preventScroll: true }), 700); };
   return <LazyMotion features={domAnimation} strict><MotionConfig reducedMotion="user">
     <a className="skip" href="#destinations">Skip to content</a>
-    <Header plan={plan} /><main><Hero i={i} setI={setI} fly={fly} /><Launch fly={fly} /><Places plan={plan} /><Services place={PLACES[i]} plan={plan} /><How /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
+    <Header plan={plan} /><main><Hero i={i} setI={setI} fly={fly} /><Launch fly={fly} /><Places plan={plan} /><Services place={PLACES[i]} plan={plan} /><How /><Rates data={rates} home={money} /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
     <footer><div className="wrap foot"><div className="logo"><Mark /><span>AL-HAQQ <b>INTERNATIONAL</b></span></div><nav aria-label="Footer">{NAV.map(([t, h]) => <a key={h} href={h}>{t}</a>)}</nav><p>© {new Date().getFullYear()} AL-HAQQ INTERNATIONAL. All rights reserved.</p></div></footer>
-    <Flights open={air} want={want} onClose={shut} plan={planFlight} />
+    <Flights open={air} want={want} onClose={shut} plan={planFlight} data={rates} money={money} setMoney={setMoney} />
     <div className={"dock" + (dock ? " show" : "")}><a href={TEL} className="only-m"><Phone />Call</a><a href={wa()} target="_blank" rel="noopener"><Chat />WhatsApp</a></div>
   </MotionConfig></LazyMotion>;
 }
