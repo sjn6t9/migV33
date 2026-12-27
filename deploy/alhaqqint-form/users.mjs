@@ -8,7 +8,7 @@ const WAYS = {
   apple: { auth: E.A_AUTH || "https://appleid.apple.com/auth/authorize", certs: E.A_CERTS || "https://appleid.apple.com/auth/keys", iss: ["https://appleid.apple.com"], type: "code id_token", scope: "name email", id: /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+){1,8}$/ },
 };
 // what is used until the panel saves something else; a client ID is public (it is in the address of Google's sign-in page)
-const START = { google: E.G_CLIENT ?? "329264044891-2bia3ltbubar2s6989robshdmn68cibs.apps.googleusercontent.com", apple: "" };
+const START = { google: E.G_CLIENT ?? "329264044891-2bia3ltbubar2s6989robshdmn68cibs.apps.googleusercontent.com", apple: E.A_CLIENT ?? "com.alhaqqint.web" };
 export let users = read("users.json", []), ways = { ...START, ...read("ways.json", {}) }; let sessions = read("user-sessions.json", []); // sessions: [{ h: hash of the cookie, u: user id, at }]
 const hash = v => crypto.createHash("sha256").update(v).digest("hex"), rnd = n => crypto.randomBytes(n).toString("base64url");
 const text = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n), okEmail = v => v.length <= 150 && /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(v), okPhone = v => /^[+\d][\d ()-]{6,39}$/.test(v), mailOf = v => text(v, 151).toLowerCase();
