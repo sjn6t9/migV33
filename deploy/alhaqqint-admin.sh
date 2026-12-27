@@ -13,7 +13,8 @@ PORT=$(grep -oE '^Environment=PORT=[0-9]+' "$UNIT" | grep -oE '[0-9]+$'); [ -n "
 
 say "1/3 service"
 [ -f /opt/alhaqqint-form/page.mjs ] && [ -f /var/www/alhaqqint.com/page.html ] || fail "the new files are not copied yet; will try again on the next update"
-curl -sf --max-time 10 "http://127.0.0.1:$PORT/" | grep -q 'AL-HAQQ' || { journalctl -u alhaqqint-form -n 20 --no-pager; fail "the service does not serve the home page"; }
+sleep 5; H=$(curl -sf --max-time 10 "http://127.0.0.1:$PORT/")   # kept in a variable: with pipefail, "curl | grep -q" fails on a long page
+[[ "$H" == *AL-HAQQ* ]] || { journalctl -u alhaqqint-form -n 20 --no-pager; fail "the service does not serve the home page"; }
 
 say "2/3 waiting for DNS (admin.alhaqqint.com -> $IP)"
 points_here() { curl -s --max-time 10 -H 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=$1&type=A" | grep -qF "\"data\":\"$IP\""; }
@@ -110,7 +111,7 @@ chmod 644 "$SITE"
 caddy validate --config "$CF" --adapter caddyfile >/tmp/alhaqqint-caddy.log 2>&1 || { tail -5 /tmp/alhaqqint-caddy.log; undo; fail "Caddy rejected the change (old site block restored)"; }
 systemctl reload caddy || { undo; fail "Caddy reload failed (old site block restored)"; }
 sleep 5
-curl -s --max-time 20 https://www.alhaqqint.com/ | grep -q 'AL-HAQQ' || { undo; fail "the home page did not load (old site block restored)"; }
+H=$(curl -s --max-time 20 https://www.alhaqqint.com/); [[ "$H" == *AL-HAQQ* ]] || { undo; fail "the home page did not load (old site block restored)"; }
 for i in $(seq 1 24); do C=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://admin.alhaqqint.com/); [ "$C" = 200 ] && break; sleep 10; done   # the certificate takes a moment
 say "  https://admin.alhaqqint.com/ -> HTTP $C"
 touch /var/lib/mam-site/alhaqqint-admin.done
