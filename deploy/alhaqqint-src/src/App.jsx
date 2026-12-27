@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
-import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Flights from "./Flights.jsx"; import { ADDRESS, DHAKA, EMAIL, MAP, PHONE, PLACES, STEPS, TEL, km, wa } from "./data.js";
+import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Flights, { Launch } from "./Flights.jsx"; import { ADDRESS, DHAKA, EMAIL, MAP, PHONE, PLACES, STEPS, TEL, km, wa } from "./data.js";
 
 const Mark = () => <svg className="mark" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 12h24v24H12z" /><path d="M24 7l17 17-17 17L7 24z" /></g><circle cx="24" cy="24" r="4" fill="currentColor" /></svg>;
 const Chat = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>;
@@ -93,16 +93,21 @@ function Contact({ dest, setDest, msg, setMsg }) {
 
 export default function App() {
   const [i, setI] = useState(0), [dest, setDest] = useState(""), [msg, setMsg] = useState(""), [want, setWant] = useState(null), [dock, setDock] = useState(false);
-  useEffect(() => { // on wide screens the WhatsApp button shows after the flight search and before the contact form, so it covers neither
-    const f = () => setDock(document.getElementById("flights").getBoundingClientRect().bottom < innerHeight * .6 && document.getElementById("contact").getBoundingClientRect().top > innerHeight * .75);
+  useEffect(() => { // on wide screens the WhatsApp button shows between the first screen and the contact form, which have their own
+    const f = () => setDock(scrollY > innerHeight * .8 && document.getElementById("contact").getBoundingClientRect().top > innerHeight * .75);
     f(); addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f);
   }, []);
-  const fly = code => { setWant({ code }); document.getElementById("flights").scrollIntoView(); };
+  const [air, setAir] = useState(false), mine = useRef(false);
+  useEffect(() => { const f = () => { const on = location.hash === "#flights"; if (!on) mine.current = false; setAir(on); }; f(); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
+  const fly = code => { if (code) setWant({ code }); mine.current = true; location.hash = "flights"; };
+  const shut = () => { if (mine.current) history.back(); else { history.replaceState(null, "", "/"); setAir(false); } };
+  const planFlight = (t, m) => { history.replaceState(null, "", "/"); mine.current = false; setAir(false); setTimeout(() => plan(t, m), 30); };
   const plan = (t, m) => { if (t) setDest(t); if (m) setMsg(m); document.getElementById("contact").scrollIntoView(); setTimeout(() => document.querySelector("#contact input[name=name]")?.focus({ preventScroll: true }), 700); };
   return <LazyMotion features={domAnimation} strict><MotionConfig reducedMotion="user">
-    <a className="skip" href="#flights">Skip to content</a>
-    <Header plan={plan} /><main><Hero i={i} setI={setI} fly={fly} /><Flights want={want} plan={plan} /><Places plan={plan} /><Services place={PLACES[i]} plan={plan} /><How /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
+    <a className="skip" href="#destinations">Skip to content</a>
+    <Header plan={plan} /><main><Hero i={i} setI={setI} fly={fly} /><Launch fly={fly} /><Places plan={plan} /><Services place={PLACES[i]} plan={plan} /><How /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
     <footer><div className="wrap foot"><div className="logo"><Mark /><span>AL-HAQQ <b>INTERNATIONAL</b></span></div><nav aria-label="Footer">{NAV.map(([t, h]) => <a key={h} href={h}>{t}</a>)}</nav><p>© {new Date().getFullYear()} AL-HAQQ INTERNATIONAL. All rights reserved.</p></div></footer>
+    <Flights open={air} want={want} onClose={shut} plan={planFlight} />
     <div className={"dock" + (dock ? " show" : "")}><a href={TEL} className="only-m"><Phone />Call</a><a href={wa()} target="_blank" rel="noopener"><Chat />WhatsApp</a></div>
   </MotionConfig></LazyMotion>;
 }
