@@ -1127,7 +1127,7 @@ const fmtFlight = (x, staff) => {
   const pax = (x.passengers || []).reduce((t, p) => t + Number(p.number || 0), 0) || 1;
   const mark = Number(db.settings.ticketMarkup || 0) * pax, gross = Math.round(Number(x.fare?.total_price || x.fare?.vendor_fare?.gross_fare || x.fare?.payable || 0));
   const avail = x.availability || [];
-  const legs = (x.flights || []).map((f, li) => ({ stops: f.stoppage ?? Math.max(0, (f.options || []).length - 1), minutes: f.elapsed_time || 0, layovers: (f.layover_time || []).slice(0, Math.max(0, (f.options || []).length - 1)),
+  const legs = (x.flights || []).map((f, li) => ({ stops: Math.max(Number(f.stoppage) || 0, (f.options || []).length - 1, 0), minutes: f.elapsed_time || 0, layovers: (f.layover_time || []).slice(0, Math.max(0, (f.options || []).length - 1)),
     segs: (f.options || []).map((o, si) => { const pa = avail[li]?.segments?.[si]?.passenger?.[0] || {}; return {
       from: o.departure?.airport_code, fromCity: String(o.departure?.city || "").split(" - ")[0], fromAirport: o.departure?.airport || "", fromTerm: o.departure?.terminal || "", dep: `${o.departure?.date || ""} ${String(o.departure?.time || "").slice(0, 5)}`,
       to: o.arrival?.airport_code, toCity: String(o.arrival?.city || "").split(" - ")[0], toAirport: o.arrival?.airport || "", toTerm: o.arrival?.terminal || "", arr: `${o.arrival?.date || ""} ${String(o.arrival?.time || "").slice(0, 5)}`,
@@ -1186,7 +1186,7 @@ A["flight.search"] = async (d, u) => {
     FLIGHTS.set(key, { at: Date.now(), raw, info }); if (FLIGHTS.size > 60) FLIGHTS.delete(FLIGHTS.keys().next().value);
   }
   const staff = u.role === "admin" || u.role === "staff";
-  const list = raw.filter(x => !x.booking_block).map(x => fmtFlight(x, staff)).sort((a, b) => a.price - b.price).slice(0, 80);
+  const list = raw.filter(x => !x.booking_block).map(x => fmtFlight(x, staff)).sort((a, b) => a.price - b.price).slice(0, 300); // all of them, so the stop and airline filters see every flight
   return { list, searchId: info?.search_id || "", q: { from, to, date: dep, returnDate: ret, adults, children, infants, cabin: d.cabin || "economy" }, total: raw.length };
 };
 const flightSnap = f => f && typeof f === "object" ? { id: str(f.id, 60), airline: str(f.airline, 80), code: str(f.code, 4), logo: /^https:\/\/m360-trabill\.s3\.[a-z0-9-]+\.amazonaws\.com\//.test(f.logo || "") ? String(f.logo).slice(0, 200) : "",

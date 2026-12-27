@@ -85,12 +85,20 @@ export function FlightCard({ f, staff, onPick, picked, compact }) {
 export function FlightSearch({ staff, onPick, pickedId }) {
   const [q, setQ] = React.useState(() => ({ from: "Dhaka (DAC)", to: "", date: "", returnDate: "", round: false, adults: 1, children: 0, infants: 0, cabin: "economy", ...(store.ui.flQ || {}) }));
   const [busy, setBusy] = React.useState(false), [res, setRes] = React.useState(null), [sort, setSort] = React.useState("price"), [air, setAir] = React.useState("");
+  const [stopF, setStopF] = React.useState({}), [refOnly, setRefOnly] = React.useState(false), [more, setMore] = React.useState(40); // stopF: leg → [allowed stop counts], as WFTT's own filter
   const ready = store.S.flightsReady;
   const go = async e => {
     e?.preventDefault(); if (!q.to) return toast("Choose where to fly."); if (!q.date) return toast("Choose the travel date.");
-    setBusy(true); setRes(null); const r = await act("flight.search", { ...q, returnDate: q.round ? q.returnDate : "" }, { quiet: true }); setBusy(false); if (r) setRes(r);
+    setBusy(true); setRes(null); setStopF({}); setAir(""); setRefOnly(false); setMore(40); const r = await act("flight.search", { ...q, returnDate: q.round ? q.returnDate : "" }, { quiet: true }); setBusy(false); if (r) setRes(r);
   };
-  const list = (res?.list || []).filter(f => !air || f.airline === air).sort((a, b) => sort === "time" ? (a.legs[0]?.minutes || 0) - (b.legs[0]?.minutes || 0) : sort === "stops" ? (a.legs[0]?.stops || 0) - (b.legs[0]?.stops || 0) || a.price - b.price : a.price - b.price);
+  const all = res?.list || [], nLegs = Math.max(1, ...all.map(f => f.legs.length));
+  const okStops = (f, skip) => Object.entries(stopF).every(([li, L]) => +li === skip || !L.length || L.includes(Math.min(f.legs[li]?.stops || 0, 2)));
+  const okRest = f => (!air || f.airline === air) && (!refOnly || f.refundable);
+  // the stop choices of each leg (Direct, 1 stop, 2+ stops) with how many flights and the lowest fare, counted with the other filters on
+  const stopOpts = Array.from({ length: nLegs }, (_, li) => [0, 1, 2].map(n => { const L = all.filter(f => okRest(f) && okStops(f, li) && Math.min(f.legs[li]?.stops || 0, 2) === n); return { n, count: L.length, low: L.length ? Math.min(...L.map(f => f.price)) : 0 }; }).filter(o => o.count || (stopF[li] || []).includes(o.n)));
+  const toggleStop = (li, n) => { const L = stopF[li] || []; setStopF({ ...stopF, [li]: L.includes(n) ? L.filter(x => x !== n) : [...L, n] }); setMore(40); };
+  const stopName = n => n === 0 ? "Direct" : n === 1 ? "1 stop" : "2+ stops";
+  const list = all.filter(f => okRest(f) && okStops(f)).sort((a, b) => sort === "time" ? (a.legs[0]?.minutes || 0) - (b.legs[0]?.minutes || 0) : sort === "stops" ? (a.legs[0]?.stops || 0) - (b.legs[0]?.stops || 0) || a.price - b.price : a.price - b.price);
   const airlines = [...new Set((res?.list || []).map(f => f.airline))];
   // a search started on the home page runs as soon as this opens
   React.useEffect(() => { if (store.ui.flQ && ready) { store.ui.flQ = null; go(); } else store.ui.flQ = null; }, []);
@@ -118,9 +126,16 @@ export function FlightSearch({ staff, onPick, pickedId }) {
     {res && <div className="fl-res">
       <div className="row between wrap mt14"><b>{list.length} flight{list.length === 1 ? "" : "s"} · {res.q.from} → {res.q.to} · {fdate(res.q.date)}{res.q.returnDate ? ` – ${fdate(res.q.returnDate)}` : ""}</b>
         <div className="row tight wrap"><select className="auto slim" value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort"><option value="price">Cheapest</option><option value="time">Fastest</option><option value="stops">Fewest stops</option></select>
-          {airlines.length > 1 && <select className="auto slim" value={air} onChange={e => setAir(e.target.value)} aria-label="Airline"><option value="">All airlines</option>{airlines.map(a => <option key={a}>{a}</option>)}</select>}</div></div>
+          {airlines.length > 1 && <select className="auto slim" value={air} onChange={e => { setAir(e.target.value); setMore(40); }} aria-label="Airline"><option value="">All airlines</option>{airlines.map(a => { const L = all.filter(f => f.airline === a); return <option key={a} value={a}>{a} · {L.length} · from {bdtFmt(Math.min(...L.map(f => f.price)))}</option>; })}</select>}
+          {all.some(f => f.refundable) && <label className="fl-chk"><input type="checkbox" checked={refOnly} onChange={e => { setRefOnly(e.target.checked); setMore(40); }} /> Refundable only</label>}</div></div>
+      <div className="fl-stops">{stopOpts.map((O, li) => <div key={li} className="fl-stop-row" role="group" aria-label={nLegs > 1 ? `Stops, ${li ? "return" : "outbound"} flight` : "Stops"}>
+        <span className="muted small">{nLegs > 1 ? (li ? "Return" : "Outbound") : "Stops"}</span>
+        {O.map(o => { const on = (stopF[li] || []).includes(o.n); return <button key={o.n} type="button" className={`fl-stop${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggleStop(li, o.n)}><b>{stopName(o.n)}</b><span>{o.count ? `${o.count} · ${bdtFmt(o.low)}` : "none"}</span></button>; })}
+        {(stopF[li] || []).length > 0 && <button type="button" className="btn sm link" onClick={() => { setStopF({ ...stopF, [li]: [] }); setMore(40); }}>All</button>}
+      </div>)}</div>
       <p className="muted small">Fares for {res.q.adults} adult{res.q.adults > 1 ? "s" : ""}{res.q.children ? `, ${res.q.children} child` : ""}{res.q.infants ? `, ${res.q.infants} infant` : ""}, in BDT. Seats and fares change; the agency confirms the final fare when it books.</p>
-      {list.length ? list.slice(0, 40).map(f => <FlightCard key={f.id} f={{ ...f, searchId: res.searchId }} staff={staff} picked={pickedId === f.id} onPick={onPick ? x => onPick({ ...x, searchId: res.searchId }, res.q) : null} />) : <p className="muted">No flights found for this date. Try another date or airport.</p>}
+      {list.length ? list.slice(0, more).map(f => <FlightCard key={f.id} f={{ ...f, searchId: res.searchId }} staff={staff} picked={pickedId === f.id} onPick={onPick ? x => onPick({ ...x, searchId: res.searchId }, res.q) : null} />) : <p className="muted">{all.length ? "No flights match these filters. Choose “All” or another airline." : "No flights found for this date. Try another date or airport."}</p>}
+      {list.length > more && <button type="button" className="btn soft mt10" onClick={() => setMore(more + 40)}>Show more flights ({list.length - more} more)</button>}
     </div>}
   </div>;
 }

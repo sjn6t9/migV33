@@ -2190,3 +2190,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 a.btn.btn-apple.btn-apple{width:100%;padding:12px 16px;background:#000!important;border-color:#000!important;color:#fff!important}a.btn.btn-apple.btn-apple:hover{background:#1c1c1e!important}.btn-apple svg{width:16px;height:20px;flex:none;margin-top:-3px}
 :root[data-theme=dark] a.btn.btn-apple.btn-apple{background:#fff!important;border-color:#fff!important;color:#000!important}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) a.btn.btn-apple.btn-apple{background:#fff!important;border-color:#fff!important;color:#000!important}}
 .or-line{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--muted);font-size:14px}.or-line:before,.or-line:after{content:"";flex:1;height:1px;background:var(--line)}
+/* flight search: stop filter (Direct / 1 stop / 2+ stops per leg, like WFTT's own) */
+.fl-stops{display:grid;gap:8px;margin:10px 0 4px}
+.fl-stop-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fl-stop-row>.muted{min-width:64px}
+.fl-stop{display:grid;gap:1px;text-align:left;min-height:46px;padding:6px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.fl-stop b{font-size:14px}.fl-stop span{font-size:12px;color:var(--muted)}
+.fl-stop:hover{border-color:var(--brand)}
+.fl-stop.on{background:var(--brand);border-color:var(--brand);color:#fff}.fl-stop.on span{color:rgba(255,255,255,.85)}
+.fl-chk{display:inline-flex;align-items:center;gap:6px;font-size:14px}
