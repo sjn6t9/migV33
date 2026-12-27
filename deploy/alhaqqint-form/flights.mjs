@@ -2,7 +2,7 @@
 //   1. SerpApi (Google Flights): live flights and prices; the free plan has 250 searches a month
 //   2. Travelpayouts (Aviasales data): lowest fares other people found in the last days; free, used when 1 is off or used up
 // The keys are typed in the admin panel and kept only on the server.
-import { read, write } from "./store.mjs";
+import crypto from "node:crypto"; import { read, write } from "./store.mjs";
 const E = process.env, SERP = E.SERP_URL || "https://serpapi.com", TP = E.TP_URL || "https://api.travelpayouts.com", FX = E.FX_URL || "https://open.er-api.com/v6/latest/USD";
 let keys = read("keys.json", {});
 const get = async (url, headers) => { const r = await fetch(url, { headers, signal: AbortSignal.timeout(45000) }); return { ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) }; };
@@ -25,13 +25,14 @@ export async function rates() { // yesterday's rates stay in use while a new try
   if ((!fx || Date.now() > fx.next + 6e5) && Date.now() - fxTry > (fx ? HOUR : 6e4)) { fxTry = Date.now(); fxWait = fresh().finally(() => fxWait = null); }
   if (fxWait && !fx) await fxWait; return fx && Date.now() - fx.at * 1000 < 7 * 24 * HOUR ? fx : null;
 }
-const taka = async () => (await rates())?.rates.BDT || 0;
+export const taka = () => fx?.rates.BDT || 0; const today = async () => (await rates())?.rates.BDT || 0;
 
 /* ---- the agency's own dollar rate and charge, put on top here, so the page only ever gets the final guide price ---- */
 export const FARES = { on: true, rate: 0, pct: 0, fee: 0, hotels: true, hotelPct: 0 };
 export const cleanFares = f => { const n = (v, b) => Math.max(0, Math.min(b, Math.round((Number(v) || 0) * 100) / 100)), rate = n(f?.rate, 1000); return { on: f?.on !== false, rate: rate >= 50 ? rate : 0, pct: n(f?.pct, 100), fee: n(f?.fee, 100000), hotels: f?.hotels !== false, hotelPct: n(f?.hotelPct, 100) }; };
-async function priced(v, q, f) {
-  const bdt = f.rate || await taka(), heads = v.mode === "live" ? q.adults + q.children + q.infants : 1, add = bdt ? f.fee * heads / bdt : 0;
+const priced = async (v, q, f) => put(v, q, f, f.rate || await today());
+function put(v, q, f, bdt) {
+  const heads = v.mode === "live" ? q.adults + q.children + q.infants : 1, add = bdt ? f.fee * heads / bdt : 0;
   return { ...v, bdt, list: v.list.map(x => ({ ...x, price: Math.round((x.price * (1 + f.pct / 100) + add) * 100) / 100 })) };
 }
 /* searches by month and route, for the panel */
@@ -51,7 +52,7 @@ async function live(q) {
   const r = { body: await serp({ engine: "google_flights", departure_id: q.from, arrival_id: q.to, outbound_date: q.out, type: q.back ? "1" : "2", travel_class: String(q.cabin), adults: String(q.adults), children: String(q.children), infants_on_lap: String(q.infants), currency: "USD", hl: "en", gl: "bd", ...(q.back && { return_date: q.back }) }) }; if (!r.body) return [];
   const seg = f => ({ from: f.departure_airport?.id, fromName: f.departure_airport?.name, dep: f.departure_airport?.time, to: f.arrival_airport?.id, toName: f.arrival_airport?.name, arr: f.arrival_airport?.time, min: f.duration, airline: f.airline, no: f.flight_number, plane: f.airplane });
   return [...(r.body.best_flights || []).map(x => [x, 1]), ...(r.body.other_flights || []).map(x => [x, 0])].filter(([x]) => x.price && x.flights?.length).slice(0, 40)
-    .map(([x, best]) => ({ price: x.price, best: !!best, min: x.total_duration, legs: x.flights.map(seg), stops: (x.layovers || []).map(l => ({ at: l.id, name: l.name, min: l.duration, night: !!l.overnight })) }));
+    .map(([x, best]) => ({ id: crypto.createHash("sha256").update(x.price + x.flights.map(f => f.flight_number + f.departure_airport?.time).join()).digest("hex").slice(0, 12), price: x.price, best: !!best, min: x.total_duration, legs: x.flights.map(seg), stops: (x.layovers || []).map(l => ({ at: l.id, name: l.name, min: l.duration, night: !!l.overnight })) }));
 }
 async function recent(q) {
   const ask = async (out, back) => { const p = new URLSearchParams({ origin: q.from, destination: q.to, departure_at: out, one_way: String(!q.back), currency: "usd", market: "us", sorting: "price", limit: "12", unique: "false" }); if (back) p.set("return_at", back);
@@ -86,6 +87,9 @@ export async function search(d, ip, fares) {
   }
   const [code, v] = await busy.get(id); return [code, code === 200 ? await priced(v, q, fares) : v];
 }
+
+// one flight of a search made in the last hours, with the price the visitor saw (for book.mjs)
+export function fareOf(q, id, f) { const c = cache.get(JSON.stringify(q)), bdt = f.rate || taka(); if (!c || c.v.mode !== "live" || Date.now() - c.at > 6 * HOUR) return null; const x = put(c.v, q, f, bdt).list.find(x => x.id === id); return x ? { ...x, bdt } : null; }
 
 /* ---- for the admin panel ---- */
 let left = { at: 0, v: null };

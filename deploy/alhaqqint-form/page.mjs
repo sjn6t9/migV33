@@ -21436,6 +21436,386 @@ function exact(v, c) {
 		maximumFractionDigits: 2
 	}));
 }
+// src/trip.js
+var DATE = /^\d{4}-\d\d-\d\d$/, NAME = /^[A-Za-z][A-Za-z .'’-]{0,59}$/;
+var age = (dob, on) => {
+	const [y, m, d] = dob.split("-"), [Y, M, D] = on.split("-");
+	return Y - y - (M < m || M === m && D < d ? 1 : 0);
+};
+var KIND = {
+	adult: "Adult",
+	child: "Child",
+	infant: "Infant"
+};
+var seats = (q) => [
+	...Array(q.adults).fill("adult"),
+	...Array(q.children).fill("child"),
+	...Array(q.infants).fill("infant")
+];
+var s = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+function checkTrip(d, q, today) {
+	const wrong = {}, list = Array.isArray(d.people) ? d.people : [], end = q.back || q.out;
+	const people = seats(q).map((kind, i) => {
+		const p = list[i] || {}, x = {
+			kind,
+			given: s(p.given, 60),
+			last: s(p.last, 60),
+			dob: s(p.dob, 10),
+			sex: p.sex === "M" || p.sex === "F" ? p.sex : ""
+		}, bad = (k, t) => {
+			wrong[`${k}${i}`] = t;
+		};
+		if (x.given && !NAME.test(x.given)) bad("given", "Use English letters, as in the passport.");
+		if (!NAME.test(x.last)) bad("last", x.last ? "Use English letters, as in the passport." : "Enter the surname.");
+		if (!x.sex) bad("sex", "Choose one.");
+		if (!DATE.test(x.dob) || isNaN(Date.parse(x.dob)) || new Date(x.dob).toISOString().slice(0, 10) !== x.dob || x.dob > today || x.dob < "1900-01-01") bad("dob", "Enter the date of birth.");
+		else {
+			const a = age(x.dob, q.out);
+			if (kind === "adult" && a < 12) bad("dob", "Under 12 on the day of travel. Search again with this person as a child.");
+			if (kind === "child" && (a < 2 || a > 11)) bad("dob", "A child must be 2 to 11 on the day of travel.");
+			if (kind === "infant" && age(x.dob, end) > 1) bad("dob", "An infant must be under 2 for the whole trip.");
+		}
+		return x;
+	});
+	const contact = {
+		email: s(d.email, 150),
+		phone: s(d.phone, 40),
+		note: String(d.note ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ").trim().slice(0, 1e3)
+	};
+	if (!/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(contact.email)) wrong.email = "Enter an email address, such as name@example.com.";
+	if (!/^[+\d][\d ()-]{6,}$/.test(contact.phone)) wrong.phone = "Enter a phone number with digits only.";
+	return {
+		people,
+		contact,
+		wrong
+	};
+}
+// src/Book.jsx
+var F = ({ label, hint, wrong, id, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+	className: "field" + (wrong ? " bad" : ""),
+	children: [
+		/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+			htmlFor: id,
+			children: [label, hint && /* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [" ", hint] })]
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+			id,
+			"aria-invalid": !!wrong || void 0,
+			"aria-describedby": wrong ? id + "e" : void 0,
+			...p
+		}),
+		wrong && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+			className: "err",
+			id: id + "e",
+			children: wrong
+		})
+	]
+});
+function Book({ x, f, m, live, trip, back }) {
+	const { contact } = useSite(), who = seats(x), [people, setPeople] = import_react.useState(() => who.map(() => ({
+		given: "",
+		last: "",
+		dob: "",
+		sex: ""
+	}))), [c, setC] = import_react.useState({
+		email: "",
+		phone: "",
+		note: ""
+	}), [wrong, setWrong] = import_react.useState({}), [st, setSt] = import_react.useState(""), [ref, setRef] = import_react.useState(""), top = import_react.useRef(null), form = import_react.useRef(null), trap = import_react.useRef(null);
+	const q = {
+		...x,
+		back: x.round ? x.back : ""
+	}, n = who.length;
+	import_react.useEffect(() => {
+		top.current.focus({ preventScroll: true });
+		top.current.closest(".win-b").scrollTop = 0;
+	}, [ref]);
+	const put = (i, p) => {
+		setPeople((l) => l.map((y, k) => k === i ? {
+			...y,
+			...p
+		} : y));
+		setWrong((w) => {
+			const o = { ...w };
+			for (const k of Object.keys(p)) delete o[k + i];
+			return o;
+		});
+	}, set = (p) => {
+		setC((o) => ({
+			...o,
+			...p
+		}));
+		setWrong((w) => {
+			const o = { ...w };
+			for (const k of Object.keys(p)) delete o[k];
+			return o;
+		});
+	};
+	const show = (w) => {
+		setWrong(w);
+		setSt("fields");
+		setTimeout(() => form.current?.querySelector("[aria-invalid=true]")?.focus(), 40);
+	};
+	async function send(e) {
+		e.preventDefault();
+		if (st === "busy") return;
+		const r = checkTrip({
+			people,
+			...c
+		}, q, iso(0));
+		if (Object.keys(r.wrong).length) return show(r.wrong);
+		setSt("busy");
+		try {
+			const j = await (await fetch("/api/book", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					q: {
+						from: x.from.code,
+						to: x.to.code,
+						out: x.out,
+						back: q.back,
+						adults: x.adults,
+						children: x.children,
+						infants: x.infants,
+						cabin: x.cabin
+					},
+					id: f.id,
+					fare: {
+						price: f.price,
+						min: f.min,
+						legs: f.legs,
+						each: !live
+					},
+					people,
+					...c,
+					website: trap.current.value
+				})
+			})).json();
+			if (j.ok) {
+				setRef(j.ref);
+				setSt("ok");
+			} else if (j.why === "fields") show(j.wrong);
+			else setSt(j.why === "limit" ? "limit" : "fail");
+		} catch {
+			setSt("fail");
+		}
+	}
+	const legs = f.legs.map((l) => `${l.airline} ${l.no}, ${l.from} to ${l.to}`).join("\n"), chat = wa(contact, `Assalamu Alaikum, ${ref ? `my booking number is ${ref}.` : "I want to book this flight."}\n${trip}\n${legs}\nPrice seen: ${cost(f.price, m)}`);
+	const flight = /* @__PURE__ */ import_jsx_runtime.jsxs("aside", {
+		className: "bk-f",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("h4", { children: [
+				x.from.city,
+				" to ",
+				x.to.city
+			] }),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [date(x.out), x.round ? ` to ${date(x.back)}` : ""] }),
+			/* @__PURE__ */ import_jsx_runtime.jsx(Lines$1, { legs: f.legs }),
+			live ? /* @__PURE__ */ import_jsx_runtime.jsx(Legs, { f }) : null,
+			x.round && /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "We choose the return flight with you." }),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "pr",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx(Money, {
+					v: f.price,
+					m
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: live ? `Guide price for ${n === 1 ? "1 traveller" : `all ${n} travellers`}` : "Guide price for one adult" })]
+			})
+		]
+	});
+	if (ref) return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "bk",
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "bk-m done",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+					tabIndex: "-1",
+					ref: top,
+					children: "Booking request sent"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Your booking number is" }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: ref }),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+					"We check the fare and seats, then call or message you on ",
+					c.phone,
+					". No seat is held and nothing is paid until you agree to the final price."
+				] }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Keep every traveller’s passport ready." }),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "acts",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						className: "btn blue",
+						href: chat,
+						target: "_blank",
+						rel: "noopener",
+						children: "Send the number on WhatsApp"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						className: "btn pale",
+						onClick: back,
+						children: "Back to flights"
+					})]
+				})
+			]
+		}), flight]
+	});
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "bk",
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+			className: "bk-m",
+			ref: form,
+			onSubmit: send,
+			noValidate: true,
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					className: "link",
+					onClick: back,
+					children: "Back to flights"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+					tabIndex: "-1",
+					ref: top,
+					children: "Book this flight"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Write names exactly as in the passport. We confirm the fare with you before anything is paid." }),
+				who.map((k, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("fieldset", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("legend", { children: n > 1 ? `Traveller ${i + 1}, ${KIND[k].toLowerCase()}` : "Traveller" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "bk-g",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
+							id: "bl" + i,
+							label: "Surname",
+							value: people[i].last,
+							maxLength: 60,
+							autoComplete: i ? "off" : "family-name",
+							spellCheck: "false",
+							wrong: wrong["last" + i],
+							onChange: (e) => put(i, { last: e.target.value })
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
+							id: "bg" + i,
+							label: "Given name",
+							hint: "if the passport has one",
+							value: people[i].given,
+							maxLength: 60,
+							autoComplete: i ? "off" : "given-name",
+							spellCheck: "false",
+							wrong: wrong["given" + i],
+							onChange: (e) => put(i, { given: e.target.value })
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
+							id: "bd" + i,
+							label: "Date of birth",
+							type: "date",
+							min: "1900-01-01",
+							max: iso(0),
+							value: people[i].dob,
+							autoComplete: i ? "off" : "bday",
+							wrong: wrong["dob" + i],
+							onChange: (e) => put(i, { dob: e.target.value })
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "field" + (wrong["sex" + i] ? " bad" : ""),
+							role: "radiogroup",
+							"aria-labelledby": "bs" + i,
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "lab",
+									id: "bs" + i,
+									children: "Sex in passport"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "sex",
+									children: [["M", "Male"], ["F", "Female"]].map(([v, t]) => /* @__PURE__ */ import_jsx_runtime.jsxs("label", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										type: "radio",
+										name: "sex" + i,
+										checked: people[i].sex === v,
+										"aria-invalid": !!wrong["sex" + i] || void 0,
+										onChange: () => put(i, { sex: v })
+									}), t] }, v))
+								}),
+								wrong["sex" + i] && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "err",
+									children: wrong["sex" + i]
+								})
+							]
+						})
+					]
+				})] }, i)),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("fieldset", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("legend", { children: "Contact" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "bk-g",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
+							id: "bp",
+							label: "Phone or WhatsApp",
+							type: "tel",
+							maxLength: 40,
+							autoComplete: "tel",
+							value: c.phone,
+							wrong: wrong.phone,
+							onChange: (e) => set({ phone: e.target.value })
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx(F, {
+							id: "be",
+							label: "Email",
+							type: "email",
+							maxLength: 150,
+							autoComplete: "email",
+							value: c.email,
+							wrong: wrong.email,
+							onChange: (e) => set({ email: e.target.value })
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+							className: "full",
+							htmlFor: "bn",
+							children: [
+								"Anything else ",
+								/* @__PURE__ */ import_jsx_runtime.jsx("small", { children: "optional" }),
+								/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
+									id: "bn",
+									rows: "3",
+									maxLength: "1000",
+									value: c.note,
+									onChange: (e) => set({ note: e.target.value })
+								})
+							]
+						})
+					]
+				})] }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+					ref: trap,
+					name: "website",
+					className: "trap",
+					tabIndex: "-1",
+					autoComplete: "off",
+					"aria-hidden": "true"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					className: "btn gold",
+					disabled: st === "busy",
+					children: st === "busy" ? "Sending…" : "Send booking request"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+					className: "note fail",
+					role: "alert",
+					children: [st === "fields" && !!Object.keys(wrong).length && "Correct the marked boxes, then send again.", (st === "fail" || st === "limit") && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+						st === "limit" ? "Too many requests from this connection in the last hour." : "Your booking request was not sent.",
+						" ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+							href: chat,
+							target: "_blank",
+							rel: "noopener",
+							children: "Send it on WhatsApp"
+						}),
+						" or call ",
+						contact.phone,
+						"."
+					] })]
+				})
+			]
+		}), flight]
+	});
+}
 // src/Flights.jsx
 var data = null, wait = null;
 var load = () => wait ||= fetch("/airports.json").then((r) => {
@@ -21618,6 +21998,34 @@ var cost = (v, m) => [...new Set([
 	fare(v, "BDT", m.rates),
 	fare(v, "USD")
 ].filter(Boolean))].join(", ");
+var names = {
+	BG: "Biman Bangladesh Airlines",
+	BS: "US-Bangla Airlines",
+	QR: "Qatar Airways",
+	EK: "Emirates",
+	EY: "Etihad Airways",
+	FZ: "flydubai",
+	G9: "Air Arabia",
+	SV: "Saudia",
+	KU: "Kuwait Airways",
+	WY: "Oman Air",
+	GF: "Gulf Air",
+	TK: "Turkish Airlines",
+	SQ: "Singapore Airlines",
+	MH: "Malaysia Airlines",
+	AK: "AirAsia",
+	TG: "Thai Airways",
+	CX: "Cathay Pacific",
+	CZ: "China Southern",
+	MU: "China Eastern",
+	"6E": "IndiGo",
+	AI: "Air India",
+	UL: "SriLankan Airlines",
+	J9: "Jazeera Airways",
+	XY: "flynas",
+	OV: "SalamAir",
+	OD: "Batik Air Malaysia"
+};
 var Stop = (n) => n ? many(n, "stop", "stops") : "Direct";
 function People({ q, put }) {
 	const [open, setOpen] = import_react.useState(false), box = import_react.useRef(null);
@@ -21710,8 +22118,61 @@ function People({ q, put }) {
 		]
 	});
 }
-function Fare({ f, m, ask, chat, tag }) {
-	const [open, setOpen] = import_react.useState(false), a = f.legs[0], z = f.legs.at(-1), names = [...new Set(f.legs.map((l) => l.airline))], d = plus(a.dep, z.arr);
+function Air({ no }) {
+	const c = /^([A-Z\d]{2}) ?\d/.exec(no || "")?.[1], [bad, setBad] = import_react.useState("");
+	return /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+		className: "mk",
+		"aria-hidden": "true",
+		children: c && bad !== c ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+			src: `/air/${c}.svg`,
+			alt: "",
+			loading: "lazy",
+			decoding: "async",
+			onError: () => setBad(c)
+		}) : c
+	});
+}
+var Lines$1 = ({ legs }) => /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
+	className: "lines",
+	children: legs.filter((l, i) => legs.findIndex((k) => k.airline === l.airline) === i).map((l) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Air, { no: l.no }), /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: l.airline })] }, l.airline))
+});
+var Legs = ({ f }) => /* @__PURE__ */ import_jsx_runtime.jsx("ol", {
+	className: "legs",
+	children: f.legs.map((l, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [
+		/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [
+			time(l.dep),
+			" ",
+			l.fromName,
+			" (",
+			l.from,
+			")"
+		] }),
+		/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+			l.airline,
+			" ",
+			l.no,
+			", ",
+			hm(l.min),
+			l.plane ? `, ${l.plane}` : ""
+		] }),
+		/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [
+			time(l.arr),
+			" ",
+			l.toName,
+			" (",
+			l.to,
+			")"
+		] }),
+		f.stops[k] && /* @__PURE__ */ import_jsx_runtime.jsxs("em", { children: [
+			hm(f.stops[k].min),
+			" between flights in ",
+			f.stops[k].name,
+			f.stops[k].night ? ", overnight" : ""
+		] })
+	] }, k))
+});
+function Fare({ f, m, book, chat, tag }) {
+	const [open, setOpen] = import_react.useState(false), a = f.legs[0], z = f.legs.at(-1), d = plus(a.dep, z.arr);
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
 		className: "fare",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -21724,7 +22185,7 @@ function Fare({ f, m, ask, chat, tag }) {
 							className: "tag",
 							children: tag
 						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: names.join(" and ") }),
+						/* @__PURE__ */ import_jsx_runtime.jsx(Lines$1, { legs: f.legs }),
 						/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: f.legs.map((l) => l.no).join(", ") })
 					]
 				}),
@@ -21755,8 +22216,8 @@ function Fare({ f, m, ask, chat, tag }) {
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						className: "btn blue small",
-						onClick: () => ask(f),
-						children: "Ask for this fare"
+						onClick: () => book(f),
+						children: "Book this flight"
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("a", {
 						className: "link",
 						href: chat(f),
@@ -21772,41 +22233,7 @@ function Fare({ f, m, ask, chat, tag }) {
 					})] })]
 				})
 			]
-		}), open && /* @__PURE__ */ import_jsx_runtime.jsx("ol", {
-			className: "legs",
-			children: f.legs.map((l, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [
-				/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [
-					time(l.dep),
-					" ",
-					l.fromName,
-					" (",
-					l.from,
-					")"
-				] }),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-					l.airline,
-					" ",
-					l.no,
-					", ",
-					hm(l.min),
-					l.plane ? `, ${l.plane}` : ""
-				] }),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [
-					time(l.arr),
-					" ",
-					l.toName,
-					" (",
-					l.to,
-					")"
-				] }),
-				f.stops[k] && /* @__PURE__ */ import_jsx_runtime.jsxs("em", { children: [
-					hm(f.stops[k].min),
-					" between flights in ",
-					f.stops[k].name,
-					f.stops[k].night ? ", overnight" : ""
-				] })
-			] }, k))
-		})]
+		}), open && /* @__PURE__ */ import_jsx_runtime.jsx(Legs, { f })]
 	});
 }
 var MoneyPick = ({ money, setMoney, has }) => /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
@@ -21856,7 +22283,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 		infants: 0,
 		cabin: 1
 	});
-	const [st, setSt] = import_react.useState({ s: "idle" }), [bad, setBad] = import_react.useState(false), [sort, setSort] = import_react.useState("best"), [direct, setDirect] = import_react.useState(false), [line, setLine] = import_react.useState(""), [min, setMin] = import_react.useState(""), res = import_react.useRef(null), run = import_react.useRef(0);
+	const [st, setSt] = import_react.useState({ s: "idle" }), [bad, setBad] = import_react.useState(false), [sort, setSort] = import_react.useState("best"), [direct, setDirect] = import_react.useState(false), [line, setLine] = import_react.useState(""), [min, setMin] = import_react.useState(""), res = import_react.useRef(null), run = import_react.useRef(0), [pick, setPick] = import_react.useState(null), at = import_react.useRef(0);
 	const put = (p) => {
 		setQ((x) => ({
 			...x,
@@ -21872,6 +22299,7 @@ function Flights({ want, plan, data, money, setMoney }) {
 		});
 	}, []);
 	import_react.useEffect(() => {
+		if (want) setPick(null);
 		if (want) load().then(() => {
 			const a = byCode(want.code);
 			if (a) put({ to: a });
@@ -21940,311 +22368,343 @@ function Flights({ want, plan, data, money, setMoney }) {
 	else if (sort === "time") list = [...list].sort((a, b) => a.min - b.min);
 	const lines = live ? [...new Set(st.list.flatMap((f) => f.legs.map((l) => l.airline)))].sort() : [], low = live ? Math.min(...st.list.map((f) => f.price)) : 0, quick = live ? Math.min(...st.list.map((f) => f.min)) : 0;
 	const tag = (f) => [f.price === low && "Lowest price", f.min === quick && "Fastest"].filter(Boolean).join(", ");
-	const about = (f) => live ? `${f.legs.map((l) => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${date(f.out)}\nGuide price seen: ${cost(f.price, m)}`, ask = (f) => send(x, about(f)), chat = (f) => wa(contact, "Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)));
+	const about = (f) => live ? `${f.legs.map((l) => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${date(f.out)}\nGuide price seen: ${cost(f.price, m)}`, chat = (f) => wa(contact, "Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)));
 	const same = bad && q.from && q.to && q.from.code === q.to.code;
-	return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
-		className: "fly",
-		onSubmit: go,
-		noValidate: true,
-		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "seg trip",
-				role: "group",
-				"aria-label": "Trip type",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					"aria-pressed": !q.round,
-					onClick: () => put({ round: false }),
-					children: "One way"
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					"aria-pressed": q.round,
-					onClick: () => put({
-						round: true,
-						back: q.back < q.out ? q.out : q.back
-					}),
-					children: "Round trip"
-				})]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "row",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx(Airport, {
-						label: "From",
-						value: q.from,
-						set: (a) => put({ from: a }),
-						bad: bad && !q.from
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						className: "swap",
-						"aria-label": "Swap from and to",
-						onClick: () => put({
-							from: q.to,
-							to: q.from
-						}),
-						children: /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
-							width: "1.25rem",
-							height: "1.25rem",
-							viewBox: "0 0 24 24",
-							fill: "none",
-							stroke: "currentColor",
-							strokeWidth: "2",
-							strokeLinecap: "round",
-							strokeLinejoin: "round",
-							"aria-hidden": "true",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" })
-						})
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx(Airport, {
-						label: "To",
-						value: q.to,
-						set: (a) => put({ to: a }),
-						bad: bad && (!q.to || same)
-					})
-				]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "row b",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "field",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsx("label", {
-								htmlFor: "fo",
-								children: "Leaving"
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								id: "fo",
-								type: "date",
-								min,
-								value: q.out,
-								onChange: (e) => put({
-									out: e.target.value,
-									...q.back < e.target.value ? { back: e.target.value } : {}
-								})
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "sub",
-								children: q.out ? date(q.out) : "\xA0"
-							})
-						]
-					}),
-					q.round && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "field",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsx("label", {
-								htmlFor: "fb",
-								children: "Returning"
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								id: "fb",
-								type: "date",
-								min: q.out || min,
-								value: q.back,
-								onChange: (e) => put({ back: e.target.value })
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "sub",
-								children: q.back ? date(q.back) : "\xA0"
-							})
-						]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx(People, {
-						q,
-						put
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						className: "btn gold find",
-						disabled: st.s === "busy",
-						children: st.s === "busy" ? "Searching…" : "Search flights"
-					})
-				]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-				className: "note fail",
-				role: "alert",
-				children: bad && (same ? "From and To are the same airport. Change one of them." : !q.to ? "Choose where you are flying to." : !q.from ? "Choose where you are flying from." : "Check the dates. The return must be on or after the day you leave.")
-			})
-		]
+	const book = (f) => {
+		at.current = res.current.closest(".win-b").scrollTop;
+		setPick(live ? f : {
+			...f,
+			legs: [{
+				from: f.from,
+				to: f.to,
+				dep: f.out,
+				airline: names[f.code] || f.code,
+				no: `${f.code} ${f.no || ""}`.trim()
+			}]
+		});
+	}, back = () => {
+		setPick(null);
+		setTimeout(() => {
+			res.current.closest(".win-b").scrollTop = at.current;
+		}, 0);
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [pick && /* @__PURE__ */ import_jsx_runtime.jsx(Book, {
+		x,
+		f: pick,
+		m,
+		live,
+		trip: text(x),
+		back
 	}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "res",
-		ref: res,
-		"aria-live": "polite",
-		children: [
-			st.s === "busy" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "load",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
-					"Looking for flights from ",
-					x.from.city,
-					" to ",
-					x.to.city,
-					". This can take up to 30 seconds."
-				] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
-			}),
-			st.s === "no" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "ask",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [
-						x.from.city,
-						" to ",
-						x.to.city,
-						": let us check this for you"
-					] }),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [st.why === "limit" ? "You have searched many times in a short while, so online results are paused for you." : "Online fares are not available right now.", " Send us these dates and we will reply with flights and prices."] }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						className: "btn blue",
-						onClick: () => send(x),
-						children: "Send this request"
-					})
-				]
-			}),
-			st.s === "ok" && !st.list.length && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "ask",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: "No flights found on these dates" }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Try a day earlier or later, or a bigger airport nearby. We can also check for you." }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						className: "btn blue",
-						onClick: () => send(x),
-						children: "Ask us to check"
-					})
-				]
-			}),
-			st.s === "ok" && !!st.list.length && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+		hidden: !!pick,
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+			className: "fly",
+			onSubmit: go,
+			noValidate: true,
+			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "res-h",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [
-						x.from.city,
-						" to ",
-						x.to.city,
-						/* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [
-							date(x.out),
-							x.round ? ` to ${date(x.back)}` : "",
-							", ",
-							people(x)
-						] })
-					] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "sort",
-						children: [
-							live && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "seg",
-								role: "group",
-								"aria-label": "Sort",
-								children: [
-									["best", "Best"],
-									["price", "Cheapest"],
-									["time", "Fastest"]
-								].map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									"aria-pressed": sort === k,
-									onClick: () => setSort(k),
-									children: t
-								}, k))
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx(MoneyPick, {
-								money,
-								setMoney,
-								has
-							}),
-							lines.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
-								className: "pickl",
-								children: ["Airline", /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
-									value: line,
-									onChange: (e) => setLine(e.target.value),
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-										value: "",
-										children: "All airlines"
-									}), lines.map((l) => /* @__PURE__ */ import_jsx_runtime.jsx("option", { children: l }, l))]
-								})]
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
-								className: "chk",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-									type: "checkbox",
-									checked: direct,
-									onChange: (e) => setDirect(e.target.checked)
-								}), "Direct only"]
-							})
-						]
+					className: "seg trip",
+					role: "group",
+					"aria-label": "Trip type",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						"aria-pressed": !q.round,
+						onClick: () => put({ round: false }),
+						children: "One way"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						"aria-pressed": q.round,
+						onClick: () => put({
+							round: true,
+							back: q.back < q.out ? q.out : q.back
+						}),
+						children: "Round trip"
 					})]
 				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("ul", {
-					className: "fares",
-					children: list.map((f, k) => live ? /* @__PURE__ */ import_jsx_runtime.jsx(Fare, {
-						f,
-						m,
-						ask,
-						chat,
-						tag: tag(f)
-					}, x.out + sort + k + f.price) : /* @__PURE__ */ import_jsx_runtime.jsx("li", {
-						className: "fare",
-						children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "fare-m rec",
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "row",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx(Airport, {
+							label: "From",
+							value: q.from,
+							set: (a) => put({ from: a }),
+							bad: bad && !q.from
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "swap",
+							"aria-label": "Swap from and to",
+							onClick: () => put({
+								from: q.to,
+								to: q.from
+							}),
+							children: /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+								width: "1.25rem",
+								height: "1.25rem",
+								viewBox: "0 0 24 24",
+								fill: "none",
+								stroke: "currentColor",
+								strokeWidth: "2",
+								strokeLinecap: "round",
+								strokeLinejoin: "round",
+								"aria-hidden": "true",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" })
+							})
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx(Airport, {
+							label: "To",
+							value: q.to,
+							set: (a) => put({ to: a }),
+							bad: bad && (!q.to || same)
+						})
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "row b",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "field",
 							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "al",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [
-										f.code,
-										" ",
-										f.no
-									] }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-										f.from,
-										" to ",
-										f.to
-									] })]
+								/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+									htmlFor: "fo",
+									children: "Leaving"
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "al",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [date(f.out), f.back ? ` to ${date(f.back)}` : ""] }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [Stop(f.stops), f.min ? `, ${hm(f.min)}` : ""] })]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "pr",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Money, {
-										v: f.price,
-										m
+								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									id: "fo",
+									type: "date",
+									min,
+									value: q.out,
+									onChange: (e) => put({
+										out: e.target.value,
+										...q.back < e.target.value ? { back: e.target.value } : {}
 									})
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "go",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										className: "btn blue small",
-										onClick: () => ask(f),
-										children: "Ask for this fare"
-									})
+								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "sub",
+									children: q.out ? date(q.out) : "\xA0"
 								})
 							]
+						}),
+						q.round && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "field",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+									htmlFor: "fb",
+									children: "Returning"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									id: "fb",
+									type: "date",
+									min: q.out || min,
+									value: q.back,
+									onChange: (e) => put({ back: e.target.value })
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "sub",
+									children: q.back ? date(q.back) : "\xA0"
+								})
+							]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx(People, {
+							q,
+							put
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							className: "btn gold find",
+							disabled: st.s === "busy",
+							children: st.s === "busy" ? "Searching…" : "Search flights"
 						})
-					}, k))
-				}),
-				!list.length && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "tip",
-					children: "No flights match these filters. Untick “Direct only” or choose “All airlines” to see the rest."
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-					className: "tip",
-					children: [
-						live ? `Guide prices${x.round ? " for the whole round trip" : ""}, for everyone in your search.${x.round ? " Times shown are for the outbound flight; we confirm the return with you." : ""}` : "Lowest prices found by other travellers in the last few days, for one adult in economy. They may have changed.",
-						" The final fare is confirmed when we book.",
-						m.rates && money !== "USD" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
-							" Prices in ",
-							cur(money).name,
-							" are converted from US dollars at today’s rate, ",
-							/* @__PURE__ */ import_jsx_runtime.jsx("a", {
-								href: "https://www.exchangerate-api.com",
-								target: "_blank",
-								rel: "noopener",
-								children: "rates by Exchange Rate API"
-							}),
-							"."
-						] }) : ""
 					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+					className: "note fail",
+					role: "alert",
+					children: bad && (same ? "From and To are the same airport. Change one of them." : !q.to ? "Choose where you are flying to." : !q.from ? "Choose where you are flying from." : "Check the dates. The return must be on or after the day you leave.")
 				})
-			] })
-		]
+			]
+		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "res",
+			ref: res,
+			"aria-live": "polite",
+			children: [
+				st.s === "busy" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "load",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+						"Looking for flights from ",
+						x.from.city,
+						" to ",
+						x.to.city,
+						". This can take up to 30 seconds."
+					] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", {})]
+				}),
+				st.s === "no" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "ask",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [
+							x.from.city,
+							" to ",
+							x.to.city,
+							": let us check this for you"
+						] }),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [st.why === "limit" ? "You have searched many times in a short while, so online results are paused for you." : "Online fares are not available right now.", " Send us these dates and we will reply with flights and prices."] }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "btn blue",
+							onClick: () => send(x),
+							children: "Send this request"
+						})
+					]
+				}),
+				st.s === "ok" && !st.list.length && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "ask",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: "No flights found on these dates" }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Try a day earlier or later, or a bigger airport nearby. We can also check for you." }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "btn blue",
+							onClick: () => send(x),
+							children: "Ask us to check"
+						})
+					]
+				}),
+				st.s === "ok" && !!st.list.length && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "res-h",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [
+							x.from.city,
+							" to ",
+							x.to.city,
+							/* @__PURE__ */ import_jsx_runtime.jsxs("small", { children: [
+								date(x.out),
+								x.round ? ` to ${date(x.back)}` : "",
+								", ",
+								people(x)
+							] })
+						] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "sort",
+							children: [
+								live && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "seg",
+									role: "group",
+									"aria-label": "Sort",
+									children: [
+										["best", "Best"],
+										["price", "Cheapest"],
+										["time", "Fastest"]
+									].map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										"aria-pressed": sort === k,
+										onClick: () => setSort(k),
+										children: t
+									}, k))
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx(MoneyPick, {
+									money,
+									setMoney,
+									has
+								}),
+								lines.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+									className: "pickl",
+									children: ["Airline", /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+										value: line,
+										onChange: (e) => setLine(e.target.value),
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: "",
+											children: "All airlines"
+										}), lines.map((l) => /* @__PURE__ */ import_jsx_runtime.jsx("option", { children: l }, l))]
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+									className: "chk",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										type: "checkbox",
+										checked: direct,
+										onChange: (e) => setDirect(e.target.checked)
+									}), "Direct only"]
+								})
+							]
+						})]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("ul", {
+						className: "fares",
+						children: list.map((f, k) => live ? /* @__PURE__ */ import_jsx_runtime.jsx(Fare, {
+							f,
+							m,
+							book,
+							chat,
+							tag: tag(f)
+						}, x.out + sort + k + f.price) : /* @__PURE__ */ import_jsx_runtime.jsx("li", {
+							className: "fare",
+							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "fare-m rec",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "al",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Lines$1, { legs: [{
+											airline: names[f.code] || f.code,
+											no: `${f.code} ${f.no || 0}`
+										}] }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+											f.code,
+											" ",
+											f.no,
+											", ",
+											f.from,
+											" to ",
+											f.to
+										] })]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "al",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [date(f.out), f.back ? ` to ${date(f.back)}` : ""] }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [Stop(f.stops), f.min ? `, ${hm(f.min)}` : ""] })]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "pr",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Money, {
+											v: f.price,
+											m
+										})
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "go",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											className: "btn blue small",
+											onClick: () => book(f),
+											children: "Book this flight"
+										})
+									})
+								]
+							})
+						}, k))
+					}),
+					!list.length && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "tip",
+						children: "No flights match these filters. Untick “Direct only” or choose “All airlines” to see the rest."
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+						className: "tip",
+						children: [
+							live ? `Guide prices${x.round ? " for the whole round trip" : ""}, for everyone in your search.${x.round ? " Times shown are for the outbound flight; we confirm the return with you." : ""}` : "Lowest prices found by other travellers in the last few days, for one adult in economy. They may have changed.",
+							" The final fare is confirmed when we book.",
+							m.rates && money !== "USD" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+								" Prices in ",
+								cur(money).name,
+								" are converted from US dollars at today’s rate, ",
+								/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+									href: "https://www.exchangerate-api.com",
+									target: "_blank",
+									rel: "noopener",
+									children: "rates by Exchange Rate API"
+								}),
+								"."
+							] }) : "",
+							" Airline names and logos belong to the airlines."
+						]
+					})
+				] })
+			]
+		})]
 	})] });
 }
 // src/Hotels.jsx
@@ -23966,4 +24426,4 @@ function page(template, s) {
 	};
 	return template.replace(/<!--(?:app|ld|site)-->|%(?:TITLE|DESC)%/g, (k) => put[k]);
 }
-export { DEFAULTS, clean, page };
+export { DEFAULTS, KIND, checkTrip, clean, page };

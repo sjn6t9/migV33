@@ -1,10 +1,10 @@
 // www.alhaqqint.com server: the home page filled with the panel's settings (page.mjs, built from deploy/alhaqqint-src), the admin panel (admin.mjs),
-// flight search and exchange rates (flights.mjs), and the inquiry form: POST /api/inquiry (JSON) -> an email to info@alhaqqint.com, with Reply-To set to the visitor.
+// flight search and exchange rates (flights.mjs), flight booking requests (book.mjs: POST /api/book), and the inquiry form: POST /api/inquiry (JSON) -> an email to info@alhaqqint.com, with Reply-To set to the visitor.
 // The request is also kept for the panel. Runs on 127.0.0.1 behind Caddy as the service "alhaqqint-form" (deploy/alhaqqint-form.sh).
 import http from "node:http";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
-import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { page } from "./page.mjs"; import { admin, fares, keep, media, roomFor, site, version } from "./admin.mjs";
+import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book } from "./book.mjs"; import { page } from "./page.mjs"; import { admin, fares, keep, media, roomFor, site, version } from "./admin.mjs";
 
 const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@aho.bd";
 let key = ""; try { key = fs.readFileSync(`${env.CREDENTIALS_DIRECTORY}/dkim`, "utf8"); } catch { /* unsigned */ }
@@ -65,8 +65,13 @@ http.createServer((req, res) => {
       if (url === "/api/hotels") return send(res, ...await hotels(d, ip, fares));
       if (url.startsWith("/api/admin/")) return send(res, ...await admin(req, d, ip, ask));
     } catch (e) { console.error("request failed:", e.message); return send(res, 502, { ok: false, why: "down" }); }
+    if (url === "/api/book") {
+      if (d.website) return send(res, 400, { ok: false, why: "input" }); // hidden field: only robots fill it
+      let r; try { r = book(d, fares, () => limited(ip)); } catch (e) { console.error("booking not kept:", e.message); return send(res, 502, { ok: false, why: "down" }); }
+      send(res, r[0], r[1]); if (r[2]) mailer.sendMail({ from: { name: "AL-HAQQ INTERNATIONAL Website", address: FROM }, to: TO, ...r[2] }).catch(e => console.error("booking not emailed:", e.message)); return; // it is in the panel either way
+    }
     if (url !== "/api/inquiry") return send(res, 404, { ok: false });
-    if (d.website) return send(res, 200, { ok: true }); // hidden field: only robots fill it
+    if (d.website) return send(res, 200, { ok: true });
     const name = line(d.name, 100), email = line(d.email, 150), phone = line(d.phone, 40), dest = line(d.destination, 200);
     const msg = String(d.message ?? "").replace(/\r/g, "").trim().slice(0, 4000);
     if (!name || !dest || !/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(email)) return send(res, 400, { ok: false });

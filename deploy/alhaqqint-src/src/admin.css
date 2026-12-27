@@ -22,3 +22,4 @@ dialog { margin: auto; border: 0; border-radius: 6px; padding: 28px; max-width: 
 }
 .mark { width: 52px; height: 34px; color: #fff; flex: none; } .lgs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; } .lgs img { width: 100%; padding: 28px; background: #fff; border-radius: 6px; } .lgs .dk { background: var(--lapis); } .dev a { min-height: 44px; display: flex; align-items: center; font-weight: 600; } @media (max-width: 560px) { .lgs { grid-template-columns: 1fr; } }
 .sp { margin-top: 34px; } .cap { text-transform: capitalize; }
+.bkg em { color: var(--soft); } .bkg .paid em { color: #17653f; } .bl { display: grid; gap: 6px; margin: 10px 0 14px; } .inq .bl li { background: none; margin: 0; } .more .sp { margin-top: 20px; } @media (min-width: 861px) { .inq.bkg .row { grid-template-columns: 1.2fr 1.4fr 110px 170px; } }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"; import { useSite, wa } from "./site.js"; import { CUR, TOP as MONEY, cur, fare } from "./money.js";
+import { useEffect, useId, useRef, useState } from "react"; import { useSite, wa } from "./site.js"; import { CUR, TOP as MONEY, cur, fare } from "./money.js"; import Book from "./Book.jsx";
 let data = null, wait = null;
 export const load = () => wait ||= fetch("/airports.json").then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => data = j.a.map(([code, city, name, cc, more]) => ({ code, city, name, country: j.c[cc] || cc, key: plain(`${city}|${name}|${j.c[cc]}|${more || ""}`) }))).catch(() => { wait = null; return []; });
 export const plain = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -27,9 +27,10 @@ const CABIN = ["", "Economy", "Premium economy", "Business", "First"];
 const people = q => [many(q.adults, "adult", "adults"), q.children && many(q.children, "child", "children"), q.infants && many(q.infants, "infant", "infants")].filter(Boolean).join(", ");
 export const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const date = s => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }), hm = m => m ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : "";
-const time = s => { const [h, m] = (s || "").slice(-5).split(":"); return `${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"}`; }, plus = (a, b) => Math.round((Date.parse(b?.slice(0, 10)) - Date.parse(a?.slice(0, 10))) / 864e5) || 0;
+export const time = s => { const [h, m] = (s || "").slice(-5).split(":"); return `${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"}`; }, plus = (a, b) => Math.round((Date.parse(b?.slice(0, 10)) - Date.parse(a?.slice(0, 10))) / 864e5) || 0;
 export const Money = ({ v, m }) => { const a = fare(v, m.cur, m.rates), b = m.cur === "USD" ? fare(v, "BDT", m.rates) : fare(v, "USD"); return a ? <><b>{a}</b><span>{b}</span></> : <b>{fare(v, "USD")}</b>; };
 export const cost = (v, m) => [...new Set([fare(v, m.cur, m.rates), fare(v, "BDT", m.rates), fare(v, "USD")].filter(Boolean))].join(", ");
+const names = { BG: "Biman Bangladesh Airlines", BS: "US-Bangla Airlines", QR: "Qatar Airways", EK: "Emirates", EY: "Etihad Airways", FZ: "flydubai", G9: "Air Arabia", SV: "Saudia", KU: "Kuwait Airways", WY: "Oman Air", GF: "Gulf Air", TK: "Turkish Airlines", SQ: "Singapore Airlines", MH: "Malaysia Airlines", AK: "AirAsia", TG: "Thai Airways", CX: "Cathay Pacific", CZ: "China Southern", MU: "China Eastern", "6E": "IndiGo", AI: "Air India", UL: "SriLankan Airlines", J9: "Jazeera Airways", XY: "flynas", OV: "SalamAir", OD: "Batik Air Malaysia" };
 const Stop = n => n ? many(n, "stop", "stops") : "Direct";
 
 function People({ q, put }) {
@@ -42,14 +43,18 @@ function People({ q, put }) {
   </div>;
 }
 
-function Fare({ f, m, ask, chat, tag }) {
-  const [open, setOpen] = useState(false), a = f.legs[0], z = f.legs.at(-1), names = [...new Set(f.legs.map(l => l.airline))], d = plus(a.dep, z.arr);
+/* an airline's mark, found by the two letters of its flight number; its code is shown when there is no mark for it */
+export function Air({ no }) { const c = /^([A-Z\d]{2}) ?\d/.exec(no || "")?.[1], [bad, setBad] = useState(""); return <span className="mk" aria-hidden="true">{c && bad !== c ? <img src={`/air/${c}.svg`} alt="" loading="lazy" decoding="async" onError={() => setBad(c)} /> : c}</span>; }
+export const Lines = ({ legs }) => <ul className="lines">{legs.filter((l, i) => legs.findIndex(k => k.airline === l.airline) === i).map(l => <li key={l.airline}><Air no={l.no} /><b>{l.airline}</b></li>)}</ul>;
+export const Legs = ({ f }) => <ol className="legs">{f.legs.map((l, k) => <li key={k}><b>{time(l.dep)} {l.fromName} ({l.from})</b><span>{l.airline} {l.no}, {hm(l.min)}{l.plane ? `, ${l.plane}` : ""}</span><b>{time(l.arr)} {l.toName} ({l.to})</b>{f.stops[k] && <em>{hm(f.stops[k].min)} between flights in {f.stops[k].name}{f.stops[k].night ? ", overnight" : ""}</em>}</li>)}</ol>;
+function Fare({ f, m, book, chat, tag }) {
+  const [open, setOpen] = useState(false), a = f.legs[0], z = f.legs.at(-1), d = plus(a.dep, z.arr);
   return <li className="fare"><div className="fare-m">
-    <div className="al">{tag && <em className="tag">{tag}</em>}<b>{names.join(" and ")}</b><span>{f.legs.map(l => l.no).join(", ")}</span></div>
+    <div className="al">{tag && <em className="tag">{tag}</em>}<Lines legs={f.legs} /><span>{f.legs.map(l => l.no).join(", ")}</span></div>
     <div className="tm"><div><b>{time(a.dep)}</b><span>{a.from}</span></div><div className="ln"><span>{hm(f.min)}</span><i>{f.stops.map((s, k) => <u key={k} />)}</i><span>{Stop(f.stops.length)}{f.stops.length ? ` in ${f.stops.map(s => s.at).join(", ")}` : ""}</span></div><div><b>{time(z.arr)}{d > 0 && <sup>+{d}</sup>}</b><span>{z.to}</span></div></div>
     <div className="pr"><Money v={f.price} m={m} /></div>
-    <div className="go"><button type="button" className="btn blue small" onClick={() => ask(f)}>Ask for this fare</button><div><a className="link" href={chat(f)} target="_blank" rel="noopener">WhatsApp</a><button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide details" : "Details"}</button></div></div></div>
-    {open && <ol className="legs">{f.legs.map((l, k) => <li key={k}><b>{time(l.dep)} {l.fromName} ({l.from})</b><span>{l.airline} {l.no}, {hm(l.min)}{l.plane ? `, ${l.plane}` : ""}</span><b>{time(l.arr)} {l.toName} ({l.to})</b>{f.stops[k] && <em>{hm(f.stops[k].min)} between flights in {f.stops[k].name}{f.stops[k].night ? ", overnight" : ""}</em>}</li>)}</ol>}
+    <div className="go"><button type="button" className="btn blue small" onClick={() => book(f)}>Book this flight</button><div><a className="link" href={chat(f)} target="_blank" rel="noopener">WhatsApp</a><button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide details" : "Details"}</button></div></div></div>
+    {open && <Legs f={f} />}
   </li>;
 }
 
@@ -59,10 +64,10 @@ export const MoneyPick = ({ money, setMoney, has }) => <label className="pickl">
 export default function Flights({ want, plan, data, money, setMoney }) {
   const { contact } = useSite();
   const [q, setQ] = useState({ from: { code: "DAC", city: "Dhaka", name: "Hazrat Shahjalal International", country: "Bangladesh" }, to: null, out: "", back: "", round: false, adults: 1, children: 0, infants: 0, cabin: 1 });
-  const [st, setSt] = useState({ s: "idle" }), [bad, setBad] = useState(false), [sort, setSort] = useState("best"), [direct, setDirect] = useState(false), [line, setLine] = useState(""), [min, setMin] = useState(""), res = useRef(null), run = useRef(0);
+  const [st, setSt] = useState({ s: "idle" }), [bad, setBad] = useState(false), [sort, setSort] = useState("best"), [direct, setDirect] = useState(false), [line, setLine] = useState(""), [min, setMin] = useState(""), res = useRef(null), run = useRef(0), [pick, setPick] = useState(null), at = useRef(0);
   const put = p => { setQ(x => ({ ...x, ...p })); setBad(false); };
   useEffect(() => { setMin(iso(0)); put({ out: iso(21), back: iso(28) }); }, []);
-  useEffect(() => { if (want) load().then(() => { const a = byCode(want.code); if (a) put({ to: a }); }); }, [want]);
+  useEffect(() => { if (want) setPick(null); if (want) load().then(() => { const a = byCode(want.code); if (a) put({ to: a }); }); }, [want]);
   const text = (x, extra) => `${x.round ? "Round trip" : "One way"}: ${x.from.city} (${x.from.code}) to ${x.to.city} (${x.to.code})\nLeaving ${date(x.out)} ${x.out.slice(0, 4)}${x.round ? `, returning ${date(x.back)} ${x.back.slice(0, 4)}` : ""}\n${people(x)}, ${CABIN[x.cabin].toLowerCase()}${extra ? "\n" + extra : ""}`;
   const send = (x, extra) => plan(`Flight ${x.from.code} to ${x.to.code}`, text(x, extra));
   async function go(e) {
@@ -78,9 +83,10 @@ export default function Flights({ want, plan, data, money, setMoney }) {
   let list = st.s === "ok" ? st.list.filter(f => (!direct || !len(f)) && (!line || !live || f.legs.some(l => l.airline === line))) : []; if (sort === "price" || !live) list = [...list].sort((a, b) => a.price - b.price); else if (sort === "time") list = [...list].sort((a, b) => a.min - b.min);
   const lines = live ? [...new Set(st.list.flatMap(f => f.legs.map(l => l.airline)))].sort() : [], low = live ? Math.min(...st.list.map(f => f.price)) : 0, quick = live ? Math.min(...st.list.map(f => f.min)) : 0;
   const tag = f => [f.price === low && "Lowest price", f.min === quick && "Fastest"].filter(Boolean).join(", ");
-  const about = f => (live ? `${f.legs.map(l => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${date(f.out)}\nGuide price seen: ${cost(f.price, m)}`), ask = f => send(x, about(f)), chat = f => wa(contact, "Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)));
+  const about = f => (live ? `${f.legs.map(l => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${date(f.out)}\nGuide price seen: ${cost(f.price, m)}`), chat = f => wa(contact, "Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)));
   const same = bad && q.from && q.to && q.from.code === q.to.code;
-  return <>
+  const book = f => { at.current = res.current.closest(".win-b").scrollTop; setPick(live ? f : { ...f, legs: [{ from: f.from, to: f.to, dep: f.out, airline: names[f.code] || f.code, no: `${f.code} ${f.no || ""}`.trim() }] }); }, back = () => { setPick(null); setTimeout(() => { res.current.closest(".win-b").scrollTop = at.current; }, 0); };
+  return <>{pick && <Book x={x} f={pick} m={m} live={live} trip={text(x)} back={back} />}<div hidden={!!pick}>
     <form className="fly" onSubmit={go} noValidate>
       <div className="seg trip" role="group" aria-label="Trip type"><button type="button" aria-pressed={!q.round} onClick={() => put({ round: false })}>One way</button><button type="button" aria-pressed={q.round} onClick={() => put({ round: true, back: q.back < q.out ? q.out : q.back })}>Round trip</button></div>
       <div className="row"><Airport label="From" value={q.from} set={a => put({ from: a })} bad={bad && !q.from} />
@@ -97,9 +103,9 @@ export default function Flights({ want, plan, data, money, setMoney }) {
       {st.s === "ok" && !st.list.length && <div className="ask"><h3>No flights found on these dates</h3><p>Try a day earlier or later, or a bigger airport nearby. We can also check for you.</p><button type="button" className="btn blue" onClick={() => send(x)}>Ask us to check</button></div>}
       {st.s === "ok" && !!st.list.length && <><div className="res-h"><h3>{x.from.city} to {x.to.city}<small>{date(x.out)}{x.round ? ` to ${date(x.back)}` : ""}, {people(x)}</small></h3>
         <div className="sort">{live && <div className="seg" role="group" aria-label="Sort">{[["best", "Best"], ["price", "Cheapest"], ["time", "Fastest"]].map(([k, t]) => <button type="button" key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{t}</button>)}</div>}<MoneyPick money={money} setMoney={setMoney} has={has} />{lines.length > 1 && <label className="pickl">Airline<select value={line} onChange={e => setLine(e.target.value)}><option value="">All airlines</option>{lines.map(l => <option key={l}>{l}</option>)}</select></label>}<label className="chk"><input type="checkbox" checked={direct} onChange={e => setDirect(e.target.checked)} />Direct only</label></div></div>
-        <ul className="fares">{list.map((f, k) => live ? <Fare key={x.out + sort + k + f.price} f={f} m={m} ask={ask} chat={chat} tag={tag(f)} /> : <li className="fare" key={k}><div className="fare-m rec"><div className="al"><b>{f.code} {f.no}</b><span>{f.from} to {f.to}</span></div><div className="al"><b>{date(f.out)}{f.back ? ` to ${date(f.back)}` : ""}</b><span>{Stop(f.stops)}{f.min ? `, ${hm(f.min)}` : ""}</span></div><div className="pr"><Money v={f.price} m={m} /></div><div className="go"><button type="button" className="btn blue small" onClick={() => ask(f)}>Ask for this fare</button></div></div></li>)}</ul>
+        <ul className="fares">{list.map((f, k) => live ? <Fare key={x.out + sort + k + f.price} f={f} m={m} book={book} chat={chat} tag={tag(f)} /> : <li className="fare" key={k}><div className="fare-m rec"><div className="al"><Lines legs={[{ airline: names[f.code] || f.code, no: `${f.code} ${f.no || 0}` }]} /><span>{f.code} {f.no}, {f.from} to {f.to}</span></div><div className="al"><b>{date(f.out)}{f.back ? ` to ${date(f.back)}` : ""}</b><span>{Stop(f.stops)}{f.min ? `, ${hm(f.min)}` : ""}</span></div><div className="pr"><Money v={f.price} m={m} /></div><div className="go"><button type="button" className="btn blue small" onClick={() => book(f)}>Book this flight</button></div></div></li>)}</ul>
         {!list.length && <p className="tip">No flights match these filters. Untick “Direct only” or choose “All airlines” to see the rest.</p>}
-        <p className="tip">{live ? `Guide prices${x.round ? " for the whole round trip" : ""}, for everyone in your search.${x.round ? " Times shown are for the outbound flight; we confirm the return with you." : ""}` : "Lowest prices found by other travellers in the last few days, for one adult in economy. They may have changed."} The final fare is confirmed when we book.{m.rates && money !== "USD" ? <> Prices in {cur(money).name} are converted from US dollars at today’s rate, <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">rates by Exchange Rate API</a>.</> : ""}</p></>}
-    </div></>;
+        <p className="tip">{live ? `Guide prices${x.round ? " for the whole round trip" : ""}, for everyone in your search.${x.round ? " Times shown are for the outbound flight; we confirm the return with you." : ""}` : "Lowest prices found by other travellers in the last few days, for one adult in economy. They may have changed."} The final fare is confirmed when we book.{m.rates && money !== "USD" ? <> Prices in {cur(money).name} are converted from US dollars at today’s rate, <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">rates by Exchange Rate API</a>.</> : ""} Airline names and logos belong to the airlines.</p></>}
+    </div></div></>;
 }
 

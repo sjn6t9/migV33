@@ -1,7 +1,7 @@
 // The admin panel's server side (admin.alhaqqint.com). Signing in takes a code sent to the agency's own mailbox; a device then stays signed
 // in for 30 days. Every call here needs that sign-in, the panel's own address, and a request made by the panel itself.
 import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto";
-import { DIR, read, write } from "./store.mjs"; import { DEFAULTS, clean } from "./page.mjs"; import { cleanFares, FARES, saveKeys, status } from "./flights.mjs";
+import { DIR, read, write } from "./store.mjs"; import { DEFAULTS, clean } from "./page.mjs"; import { bookings, change } from "./book.mjs"; import { cleanFares, FARES, saveKeys, status } from "./flights.mjs";
 const HOST = process.env.ADMIN_HOST || "admin.alhaqqint.com", ORIGIN = process.env.ADMIN_ORIGIN || `https://${HOST}`, DAY = 864e5, MEDIA = path.join(DIR, "media");
 fs.mkdirSync(MEDIA, { recursive: true });
 export let site = clean(read("site.json", DEFAULTS)), fares = cleanFares(read("fares.json", FARES)), version = 1;
@@ -29,7 +29,7 @@ function photo(d) {
 function tidy() { const used = JSON.stringify(site); for (const f of fs.readdirSync(MEDIA)) try { const p = path.join(MEDIA, f); if (!used.includes(f) && Date.now() - fs.statSync(p).mtimeMs > DAY) fs.rmSync(p); } catch { /* next time */ } }
 export function media(url) { const f = /^\/media\/([a-f0-9]{32}\.(webp|jpg))$/.exec(url); try { return f && { type: f[2] === "webp" ? "image/webp" : "image/jpeg", body: fs.readFileSync(path.join(MEDIA, f[1])) }; } catch { return null; } }
 
-const all = async me => ({ ok: true, site, defaults: DEFAULTS, fares, inbox, ...await status(), devices: sessions.filter(s => Date.now() - s.at < 30 * DAY).map(s => ({ id: s.h.slice(0, 12), at: s.at, seen: s.seen, ua: s.ua, me: s === me })) });
+const all = async me => ({ ok: true, site, defaults: DEFAULTS, fares, inbox, bookings, ...await status(), devices: sessions.filter(s => Date.now() - s.at < 30 * DAY).map(s => ({ id: s.h.slice(0, 12), at: s.at, seen: s.seen, ua: s.ua, me: s === me })) });
 // -> [code, body, extra headers]
 export async function admin(req, d, ip, mail) {
   const no = (c, why) => [c, { ok: false, why }], url = req.url.split("?")[0].slice(11); // after /api/admin/
@@ -58,6 +58,7 @@ export async function admin(req, d, ip, mail) {
     if (d.remove) inbox = inbox.filter(i => i !== x); else { if (["new", "talk", "done"].includes(d.status)) x.status = d.status; if (typeof d.note === "string") x.note = text(d.note, 1000); }
     write("inquiries.json", inbox); return [200, { ok: true, inbox }];
   }
+  if (url === "booking") return change(d) ? [200, { ok: true, bookings }] : no(404, "none");
   if (url === "keys") { const r = await saveKeys(d); return r[0] === 200 ? [200, await all(me)] : r; }
   if (url === "photo") return photo(d);
   return no(404, "none");
