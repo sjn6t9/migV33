@@ -32,3 +32,31 @@ dialog { margin: auto; border: 0; border-radius: 6px; padding: 28px; max-width: 
 .login .other { margin-top: 18px; border-top: 1px solid #e3e8f4; padding-top: 12px; } .who { padding: 0 22px 12px; color: #d5def7; font-size: 15px; }
 .bnl { font-size: 13px; font-weight: 600; background: #fff3d6; color: #6b4a00; padding: 1px 8px; border-radius: 10px; margin-left: 4px; }
 @media (max-width: 860px) { .who { display: none; } }
+
+/* Day / Night button */
+.thm { display: flex; align-items: center; gap: 8px; color: #d5def7; font-weight: 600; min-height: 40px; } .thm:hover { color: #fff; }
+.login .brand .tools { margin-left: auto; display: flex; gap: 14px; } .login .brand .thm { color: #fff; } .login .brand .thm span { display: none; } .login .brand .lang { margin-left: 0; }
+@media (max-width: 860px) { .end .thm span { display: none; } }
+
+/* ---- Night: navy surfaces, light text ---- */
+html.night { color-scheme: dark; --mist: #0b1433; --line: #2b3b74; --soft: #aab6dc; --deep: #edf1fb; --card: #152251; --field: #0c1536; --linkc: #9db9ff; }
+html.night body { background: var(--mist); color: var(--deep); }
+html.night a, html.night .t, html.night .inq .talk em, html.night .mv button { color: var(--linkc); }
+html.night .b { background: #3b5fd0; } html.night .b:hover { background: #2f4fb8; }
+html.night .login, html.night .cells button, html.night .ex, html.night .card, html.night .inq li, html.night .pl > li, html.night .add ul, html.night .dev li, html.night dialog { background: var(--card); color: var(--deep); }
+html.night .login .other { border-color: var(--line); }
+html.night input:not([type=checkbox], [type=range], [type=file]), html.night textarea, html.night select, html.night .card input:not([type=checkbox]), html.night .card textarea { background: var(--field); color: var(--deep); border-color: #5b6fae; }
+html.night input:focus, html.night textarea:focus { border-color: var(--linkc); }
+html.night aside, html.night .login .brand { background: #070e28; } html.night aside nav button:hover { background: #142152; }
+html.night aside [aria-current] { background: var(--card) !important; color: #fff; }
+html.night aside i { color: #0d1a42; }
+html.night .cells button:hover { box-shadow: inset 0 0 0 2px var(--linkc); }
+html.night .seg [aria-pressed=true] { background: #3b5fd0; }
+html.night .add li button:hover { background: #1d2c62; }
+html.night .tkt { background: #101c46; } html.night .tkt.ok { background: #0f3324; }
+html.night .up .file { background: var(--field); color: var(--linkc); box-shadow: inset 0 0 0 1.5px var(--linkc); }
+html.night .warn { background: #3a2c0c; color: #f7e2b0; } html.night .bnl { background: #3a2c0c; color: #f7e2b0; }
+html.night .red, html.night .bad, html.night .cells .low b { color: #ff9b8c; }
+html.night .good, html.night .inq .done em, html.night .bkg .paid em { color: #7fdba6; } html.night .inq .new em { color: #e8b54e; }
+html.night .sw input:checked + i { background: #2f9a62; } html.night .sw i { background: #5b6a92; }
+html.night .lgs img:not(.dk) { background: #fff; } html.night .lgs .dk { background: #14265c; }

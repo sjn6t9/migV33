@@ -19698,6 +19698,21 @@ var lang = {
 var L$1 = (en, bn) => lang.now === "bn" ? bn : en, isBn = () => lang.now === "bn";
 var bnOf = (o, k) => lang.now === "bn" && o?.[k + "Bn"] || o?.[k];
 var num = (n, o) => Number(n).toLocaleString(lang.now === "bn" ? "bn-BD" : "en-US", o);
+var theme = {
+	now: "day",
+	set: () => {}
+};
+function setTheme(v) {
+	theme.now = v === "night" ? "night" : "day";
+	try {
+		localStorage.setItem("ahi_theme", theme.now);
+	} catch {}
+	if (typeof document !== "undefined") {
+		document.documentElement.classList.toggle("night", theme.now === "night");
+		document.querySelector("meta[name=\"theme-color\"]")?.setAttribute("content", theme.now === "night" ? "#070d24" : "#14265c");
+	}
+	theme.set(theme.now);
+}
 function setLang(v) {
 	lang.now = v === "bn" ? "bn" : "en";
 	try {
@@ -24929,6 +24944,44 @@ var NAV = () => [
 	[L$1("How it works", "যেভাবে কাজ করি"), "#how"],
 	[L$1("Contact", "যোগাযোগ"), "#contact"]
 ];
+var Sun = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+	width: "1.3rem",
+	height: "1.3rem",
+	viewBox: "0 0 24 24",
+	fill: "none",
+	stroke: "currentColor",
+	strokeWidth: "1.9",
+	strokeLinecap: "round",
+	"aria-hidden": "true",
+	children: [/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+		cx: "12",
+		cy: "12",
+		r: "4.2"
+	}), /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" })]
+});
+var Moon = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+	width: "1.2rem",
+	height: "1.2rem",
+	viewBox: "0 0 24 24",
+	fill: "none",
+	stroke: "currentColor",
+	strokeWidth: "1.9",
+	strokeLinejoin: "round",
+	"aria-hidden": "true",
+	children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" })
+});
+var ThemeBtn = ({ wide }) => {
+	const night = theme.now === "night", t = night ? L$1("Day mode", "দিনের মোড") : L$1("Night mode", "রাতের মোড");
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+		type: "button",
+		className: wide ? "thm-m only-m" : "thm",
+		"aria-label": t,
+		title: t,
+		"aria-pressed": night,
+		onClick: () => setTheme(night ? "day" : "night"),
+		children: [night ? /* @__PURE__ */ import_jsx_runtime.jsx(Sun, {}) : /* @__PURE__ */ import_jsx_runtime.jsx(Moon, {}), wide && /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: t })]
+	});
+};
 var LangBtn = ({ className = "lng" }) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 	type: "button",
 	className,
@@ -24995,7 +25048,10 @@ function Header() {
 					className: open ? "open" : "",
 					"aria-label": L$1("Main", "প্রধান"),
 					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx(LangBtn, { className: "lng-m only-m" }),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mtools only-m",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(LangBtn, { className: "lng-m" }), /* @__PURE__ */ import_jsx_runtime.jsx(ThemeBtn, { wide: true })]
+						}),
 						NAV().filter((x) => x[1] !== "#how").map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							href: h,
 							onClick: () => setOpen(false),
@@ -25008,6 +25064,7 @@ function Header() {
 						})
 					]
 				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(ThemeBtn, {}),
 				/* @__PURE__ */ import_jsx_runtime.jsx(LangBtn, {}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
@@ -25402,9 +25459,12 @@ function Contact({ dest, setDest, msg, setMsg }) {
 function App({ site }) {
 	const [, relang] = import_react.useState(lang.now);
 	lang.set = relang;
+	const [, retheme] = import_react.useState(theme.now);
+	theme.set = retheme;
 	import_react.useEffect(() => {
 		try {
 			if (localStorage.getItem("ahi_lang") === "bn") setLang("bn");
+			if (document.documentElement.classList.contains("night")) setTheme("night");
 		} catch {}
 	}, []);
 	const { contact } = site, PLACES = site.places.filter((p) => p.on);

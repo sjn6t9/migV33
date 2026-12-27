@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
-import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, L, SiteCtx, bnOf, isBn, km, lang, map, num, photo, setLang, tel, useSite, wa } from "./site.js";
+import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, L, SiteCtx, bnOf, isBn, km, lang, map, num, photo, setLang, setTheme, tel, theme, useSite, wa } from "./site.js";
 
 const Chat = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>;
 const Phone = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" /></svg>;
 const NAV = () => [[L("Flights", "ফ্লাইট"), "#flights"], [L("Hotels", "হোটেল"), "#hotels"], [L("Visa", "ভিসা"), "#visa"], [L("Destinations", "গন্তব্য"), "#destinations"], [L("Services", "সেবা"), "#services"], [L("Rates", "রেট"), "#rates"], [L("How it works", "যেভাবে কাজ করি"), "#how"], [L("Contact", "যোগাযোগ"), "#contact"]];
+const Sun = () => <svg width="1.3rem" height="1.3rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" /></svg>;
+const Moon = () => <svg width="1.2rem" height="1.2rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" /></svg>;
+// Day / Night: the button shows the mode it switches to
+export const ThemeBtn = ({ wide }) => { const night = theme.now === "night", t = night ? L("Day mode", "দিনের মোড") : L("Night mode", "রাতের মোড"); return <button type="button" className={wide ? "thm-m only-m" : "thm"} aria-label={t} title={t} aria-pressed={night} onClick={() => setTheme(night ? "day" : "night")}>{night ? <Sun /> : <Moon />}{wide && <span>{t}</span>}</button>; };
 // English / Bangla: the button shows the other language, written in that language
 export const LangBtn = ({ className = "lng" }) => <button type="button" className={className} lang={isBn() ? "en" : "bn"} aria-label={isBn() ? "Show the site in English" : "সাইট বাংলায় দেখুন"} onClick={() => setLang(isBn() ? "en" : "bn")}>{isBn() ? "English" : "বাংলা"}</button>;
 
@@ -16,8 +20,8 @@ function Header() {
   useEffect(() => { const f = e => e.key === "Escape" && setOpen(false); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   return <header className={"head" + (solid || open ? " solid" : "")}>{notice.on && <p className="notice">{notice.link ? <a href={notice.link} target="_blank" rel="noopener">{bnOf(notice, "text")}</a> : bnOf(notice, "text")}</p>}<div className="wrap bar">
     <a href="#top" className="logo" onClick={() => setOpen(false)}><Mark /><span className="nm"><span>AL-HAQQ <b>INTERNATIONAL</b></span><small>{bnOf(text, "slogan")}</small></span></a>
-    <nav id="menu" className={open ? "open" : ""} aria-label={L("Main", "প্রধান")}><LangBtn className="lng-m only-m" />{NAV().filter(x => x[1] !== "#how").map(([t, h]) => <a key={h} href={h} onClick={() => setOpen(false)}>{t}</a>)}<a className="only-m" href={tel(contact.phone)}>{contact.phone}</a></nav>
-    <LangBtn /><button type="button" className="me" aria-label={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} title={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} onClick={() => { setOpen(false); account(); }}>{user?.name ? <span className="ini">{user.name[0].toUpperCase()}</span> : <Person />}<span className="me-t">{user ? L("Account", "Account") : L("Log in", "লগইন")}</span></button>
+    <nav id="menu" className={open ? "open" : ""} aria-label={L("Main", "প্রধান")}><div className="mtools only-m"><LangBtn className="lng-m" /><ThemeBtn wide /></div>{NAV().filter(x => x[1] !== "#how").map(([t, h]) => <a key={h} href={h} onClick={() => setOpen(false)}>{t}</a>)}<a className="only-m" href={tel(contact.phone)}>{contact.phone}</a></nav>
+    <ThemeBtn /><LangBtn /><button type="button" className="me" aria-label={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} title={user ? L("Your account", "আপনার account") : L("Log in or sign up", "লগইন বা নতুন account")} onClick={() => { setOpen(false); account(); }}>{user?.name ? <span className="ini">{user.name[0].toUpperCase()}</span> : <Person />}<span className="me-t">{user ? L("Account", "Account") : L("Log in", "লগইন")}</span></button>
     <button type="button" className={"burger" + (open ? " x" : "")} aria-label={open ? L("Close menu", "মেনু বন্ধ করুন") : L("Open menu", "মেনু খুলুন")} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}><i /><i /></button>
   </div></header>;
 }
@@ -97,8 +101,8 @@ function Contact({ dest, setDest, msg, setMsg }) {
 }
 
 export default function App({ site }) {
-  const [, relang] = useState(lang.now); lang.set = relang;
-  useEffect(() => { try { if (localStorage.getItem("ahi_lang") === "bn") setLang("bn"); } catch { /* English */ } }, []);
+  const [, relang] = useState(lang.now); lang.set = relang; const [, retheme] = useState(theme.now); theme.set = retheme;
+  useEffect(() => { try { if (localStorage.getItem("ahi_lang") === "bn") setLang("bn"); if (document.documentElement.classList.contains("night")) setTheme("night"); } catch { /* English, Day */ } }, []);
   const { contact } = site, PLACES = site.places.filter(p => p.on);
   const [i, setI] = useState(0), [dest, setDest] = useState(""), [msg, setMsg] = useState(""), [want, setWant] = useState(null), [dock, setDock] = useState(false);
   useEffect(() => { // on wide screens the WhatsApp button shows between the first screen and the contact form, which have their own

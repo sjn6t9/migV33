@@ -84,4 +84,8 @@ export const lang = { now: "en", set: () => {} };
 export const L = (en, bn) => lang.now === "bn" ? bn : en, isBn = () => lang.now === "bn";
 export const bnOf = (o, k) => (lang.now === "bn" && o?.[k + "Bn"]) || o?.[k];
 export const num = (n, o) => Number(n).toLocaleString(lang.now === "bn" ? "bn-BD" : "en-US", o);
+/* Day / Night: Day first; the choice is kept per browser in localStorage "ahi_theme" and set on <html> as class "night"
+   (index.html sets it before the page paints, so a Night visitor never sees a white flash) */
+export const theme = { now: "day", set: () => {} };
+export function setTheme(v) { theme.now = v === "night" ? "night" : "day"; try { localStorage.setItem("ahi_theme", theme.now); } catch { /* this visit only */ } if (typeof document !== "undefined") { document.documentElement.classList.toggle("night", theme.now === "night"); document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.now === "night" ? "#070d24" : "#14265c"); } theme.set(theme.now); }
 export function setLang(v) { lang.now = v === "bn" ? "bn" : "en"; try { localStorage.setItem("ahi_lang", lang.now); } catch { /* this visit only */ } if (typeof document !== "undefined") document.documentElement.lang = lang.now; lang.set(lang.now); }

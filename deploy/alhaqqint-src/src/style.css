@@ -145,4 +145,56 @@ footer { background: var(--deep); color: #b7c5ee; padding: 48px 0; font-size: 16
 .lng { display: flex; align-items: center; min-height: 44px; padding: 0 12px; margin-right: 10px; color: #fff; font-weight: 600; border-radius: 6px; white-space: nowrap; } .lng:hover { color: var(--gold); }
 .lng:lang(bn) { font-family: "Noto Sans Bengali", sans-serif; }
 html:lang(bn) body { line-height: 1.7; } html:lang(bn) h1, html:lang(bn) h2 { letter-spacing: 0; line-height: 1.35; }
-@media (max-width: 860px) { .bar > .lng { display: none; } } .lng-m { align-self: start; font-weight: 600; color: var(--gold); padding: 6px 14px; margin-bottom: 6px; border: 1.5px solid var(--gold); border-radius: 6px; } .head nav.open { overflow-y: auto; } .lng-m:lang(bn) { font-family: "Noto Sans Bengali", sans-serif; }
+@media (max-width: 860px) { .bar > .lng { display: none; } } .mtools { display: flex; gap: 10px; margin-bottom: 6px; } .lng-m, .thm-m { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; color: var(--gold); padding: 0 14px; border: 1.5px solid var(--gold); border-radius: 6px; } .head nav.open { overflow-y: auto; } .lng-m:lang(bn) { font-family: "Noto Sans Bengali", sans-serif; }
+
+/* Day / Night button in the header (on phones it is in the menu) */
+.thm { display: grid; place-items: center; width: 44px; height: 44px; margin-right: 4px; color: #fff; border-radius: 50%; } .thm:hover { color: var(--gold); background: rgba(255, 255, 255, .08); }
+@media (max-width: 860px) { .bar > .thm { display: none; } }
+
+/* ---- Night: deep navy surfaces, light text. Every text keeps at least 4.5:1 against what it sits on ---- */
+html.night { color-scheme: dark; --mist: #101b42; --line: #2b3b74; --soft: #aab6dc; --brass: #e8b54e; --pale: #f3dfae;
+  --bg: #080f2a; --card: #152251; --card2: #1b2a60; --ink: #edf1fb; --ink2: #c6cfec; --linkc: #9db9ff; --edge: #5b6fae; }
+html.night body { background: var(--bg); color: var(--ink); }
+html.night .skip { background: var(--card); color: var(--ink); }
+/* sections that were pale blue, and the window */
+html.night .launch, html.night .services, html.night .rates, html.night .flights { background: var(--mist); color: var(--ink); }
+html.night .how { background: var(--bg); }
+html.night .hero { background: radial-gradient(90% 90% at 78% 45%, #1b3380 0, #101d4d 48%, #060b20 100%); }
+html.night .head.solid, html.night .head nav { background: #0b1538; }
+html.night .contact { background: #0d1840; } html.night footer { background: #050a1d; }
+html.night .win-h { background: #0b1538; }
+/* white cards and panels */
+html.night .trio, html.night .fly, html.night .fare, html.night .visit, html.night .conv, html.night .contact form, html.night .bk-m, html.night .bk-f, html.night .trips > li, html.night .drop { background: var(--card); color: var(--ink); }
+html.night .fly { box-shadow: 0 20px 50px rgba(0, 0, 0, .35); } html.night .drop { border-color: var(--line); box-shadow: 0 18px 44px rgba(0, 0, 0, .5); }
+html.night .tab button:hover, html.night .tab [aria-pressed=true] { background: var(--card); }
+html.night .tabs [aria-selected=true] { background: var(--mist); color: var(--ink) !important; }
+/* fields */
+html.night .field input, html.night .box, html.night .contact form input, html.night textarea, html.night .ages select, html.night .step button, html.night .cab button { background: #0c1536; color: var(--ink); border-color: var(--edge); }
+html.night .field input:focus, html.night .box[aria-expanded=true], html.night .contact form input:focus, html.night textarea:focus, html.night .bk .field select:focus { background: #0a1230; border-color: var(--linkc); }
+html.night .pickl select, html.night .way, html.night .acct .field input { background: #0c1536; color: var(--ink); border-color: var(--edge); }
+html.night .bk .field select { background-color: #0c1536; color: var(--ink); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239db9ff' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E"); }
+html.night .copy .box { color: var(--linkc); border-color: var(--edge); } html.night .copy .box:hover, html.night .copy .has { background: #0c1536; color: var(--ink); }
+html.night input[type=date]::-webkit-calendar-picker-indicator { filter: invert(.85); }
+/* text that was dark blue or grey-blue */
+html.night .trio p, html.night .stay-t p, html.night .ask p, html.night .fold p, html.night .bk h3 + p, html.night .acct h3 + p { color: var(--ink2); }
+html.night .tab span b, html.night .svc-list h3 button:hover, html.night .svc-list .on h3 button, html.night .seg button:hover, html.night .copy .has { color: var(--ink); }
+html.night .link, html.night .swap, html.night .drop i, html.night .done strong, html.night .trip-h em, html.night .mk { color: var(--linkc) !important; } html.night .link:hover { color: var(--gold) !important; }
+html.night .step button, html.night .btn.pale { color: var(--linkc); } html.night .btn.pale { background: var(--card2); } html.night .btn.pale:hover { background: #24356f; }
+html.night .seg [aria-pressed=true], html.night .cab [aria-pressed=true] { background: #3b5fd0; color: #fff !important; }
+html.night .btn.blue { background: #3b5fd0; } html.night .btn.blue:hover { background: #2f4fb8; }
+html.night .btn.white { background: var(--ink); }
+html.night .ans { background: #0b1538; }
+html.night .svc-list, html.night .svc-list li, html.night .tab li { border-color: var(--line); }
+html.night .ln i, html.night .legs span { background: var(--edge); border-color: var(--edge); } html.night .ln u { background: var(--card); }
+html.night .or::before, html.night .or::after { background: var(--line); }
+html.night .heed { background: #3a2c0c; color: #f7e2b0; }
+html.night .ini { background: var(--ink); color: #14265c; }
+/* green and red messages, lighter so they read on navy */
+html.night .stay-t .ok, html.night .tag, html.night .note.sent, html.night .trip-h .done, html.night .trip-h .paid { color: #7fdba6; }
+html.night .stay-t .urgent, html.night .note.fail, html.night .err, html.night .trip-h .off { color: #ff9b8c; }
+html.night .field.bad input, html.night .bk .bad select, html.night .bk .bad .box { border-color: #ff9b8c; }
+html.night .btn.red { background: #c0392b; }
+/* the drawings keep their paper look, a little softer */
+html.night .svc-in svg { filter: brightness(.93); border-radius: 18px; }
+html.night .lgs img:not(.dk) { background: #fff; }
+html.night .flight g path { fill: #e9eefb; }
