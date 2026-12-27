@@ -65,25 +65,26 @@ function People({ q, put }) {
   </div>;
 }
 
-function Fare({ f, m, ask, chat, tag }) {
+function Fare({ f, m, ask, chat, tag, askLabel }) {
   const [open, setOpen] = useState(false), a = f.legs[0], z = f.legs.at(-1), names = [...new Set(f.legs.map(l => l.airline))], d = plus(a.dep, z.arr);
   return <li className="afl-fare"><div className="afl-fare-m">
     <div className="afl-al">{tag && <em className="afl-tag">{tag}</em>}<b>{names.join(" and ")}</b><span>{f.legs.map(l => l.no).join(", ")}</span></div>
     <div className="afl-tm"><div><b>{time(a.dep)}</b><span>{a.from}</span></div><div className="afl-ln"><span>{hm(f.min)}</span><i>{f.stops.map((s, k) => <u key={k} />)}</i><span>{Stop(f.stops.length)}{f.stops.length ? ` in ${f.stops.map(s => s.at).join(", ")}` : ""}</span></div><div><b>{time(z.arr)}{d > 0 && <sup>+{d}</sup>}</b><span>{z.to}</span></div></div>
     <div className="afl-pr"><Money v={f.price} m={m} /></div>
-    <div className="afl-go"><button type="button" className="btn pri sm" onClick={() => ask(f)}>Ask for this fare</button><div>{chat && <a className="afl-link" href={chat(f)} target="_blank" rel="noopener noreferrer"><FaWhatsapp /> WhatsApp</a>}<button type="button" className="afl-link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide details" : "Details"}</button></div></div></div>
+    <div className="afl-go"><button type="button" className="btn pri sm" onClick={() => ask(f)}>{askLabel}</button><div>{chat && <a className="afl-link" href={chat(f)} target="_blank" rel="noopener noreferrer"><FaWhatsapp /> WhatsApp</a>}<button type="button" className="afl-link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide details" : "Details"}</button></div></div></div>
     {open && <ol className="afl-legs">{f.legs.map((l, k) => <li key={k}><b>{time(l.dep)} {l.fromName} ({l.from})</b><span>{l.airline} {l.no}, {hm(l.min)}{l.plane ? `, ${l.plane}` : ""}</span><b>{time(l.arr)} {l.toName} ({l.to})</b>{f.stops[k] && <em>{hm(f.stops[k].min)} between flights in {f.stops[k].name}{f.stops[k].night ? ", overnight" : ""}</em>}</li>)}</ol>}
   </li>;
 }
 
 /* the window; want = an airport code to fly to (from the quick links), onAsk(text, query) = "Ask for this fare" */
-export function AirSearch({ open, want, onClose, onAsk }) {
+export function AirSearch({ open, want, onClose, onAsk, inline, askLabel = "Ask for this fare" }) {
   const dlg = useRef(null), s = store.S.settings || {}, wa = waNo(s.whatsapp);
   const [money, setMoney] = useState(firstCur), [rates, setRates] = useState(null);
   const [q, setQ] = useState({ from: { code: "DAC", city: "Dhaka", name: "Hazrat Shahjalal International", country: "Bangladesh" }, to: null, out: iso(21), back: iso(28), round: false, adults: 1, children: 0, infants: 0, cabin: 1 });
   const [st, setSt] = useState({ s: "idle" }), [bad, setBad] = useState(false), [sort, setSort] = useState("best"), [direct, setDirect] = useState(false), [line, setLine] = useState(""), res = useRef(null), run = useRef(0);
   const put = p => { setQ(x => ({ ...x, ...p })); setBad(false); };
-  useEffect(() => { const d = dlg.current; if (open && !d.open) { d.showModal(); load(); loadRates().then(setRates); document.documentElement.classList.add("afl-lock"); } if (!open && d.open) d.close(); if (!open) document.documentElement.classList.remove("afl-lock"); }, [open]);
+  useEffect(() => { if (inline) { load(); loadRates().then(setRates); } }, [inline]);
+  useEffect(() => { if (inline) return; const d = dlg.current; if (open && !d.open) { d.showModal(); load(); loadRates().then(setRates); document.documentElement.classList.add("afl-lock"); } if (!open && d.open) d.close(); if (!open) document.documentElement.classList.remove("afl-lock"); }, [open]);
   useEffect(() => () => document.documentElement.classList.remove("afl-lock"), []);
   useEffect(() => { if (want) load().then(() => { const a = byCode(want); if (a) put({ to: a }); }); }, [want]);
   const pickMoney = c => { setMoney(c); keepCur(c); };
@@ -105,8 +106,7 @@ export function AirSearch({ open, want, onClose, onAsk }) {
   const about = f => (live ? `${f.legs.map(l => `${l.no} ${l.from} ${time(l.dep)} to ${l.to} ${time(l.arr)}`).join("; ")}\nGuide price seen: ${cost(f.price, m)}` : `${f.code} ${f.no || ""} on ${date(f.out)}\nGuide price seen: ${cost(f.price, m)}`);
   const ask = f => send(x, about(f)), chat = wa ? f => `https://wa.me/${wa}?text=${encodeURIComponent("Assalamu Alaikum, please confirm this fare.\n" + text(x, about(f)))}` : null;
   const same = bad && q.from && q.to && q.from.code === q.to.code;
-  return <dialog ref={dlg} className="afl" aria-labelledby="afl-h" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dlg.current) onClose(); }}><div className="afl-win">
-    <div className="afl-win-h"><h2 id="afl-h"><LuPlane /> Search flights</h2><button type="button" className="afl-x" aria-label="Close flight search" onClick={onClose}><LuX /></button></div><div className="afl-win-b">
+  const body = <>
       <form className="afl-fly" onSubmit={go} noValidate>
         <div className="afl-seg" role="group" aria-label="Trip type"><button type="button" aria-pressed={!q.round} onClick={() => put({ round: false })}>One way</button><button type="button" aria-pressed={q.round} onClick={() => put({ round: true, back: q.back < q.out ? q.out : q.back })}>Round trip</button></div>
         <div className="afl-row"><Airport label="From" value={q.from} set={a => put({ from: a })} bad={bad && !q.from} />
@@ -126,8 +126,11 @@ export function AirSearch({ open, want, onClose, onAsk }) {
             <label className="afl-pick">Prices in<select value={money} onChange={e => pickMoney(e.target.value)}><optgroup label="Often used">{MONEY.filter(has).map(c => <option key={c} value={c}>{c}, {cur(c)?.name}</option>)}</optgroup><optgroup label="All currencies">{CUR.filter(c => has(c.code) && !MONEY.includes(c.code)).map(c => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</optgroup></select></label>
             {lines.length > 1 && <label className="afl-pick">Airline<select value={line} onChange={e => setLine(e.target.value)}><option value="">All airlines</option>{lines.map(l => <option key={l}>{l}</option>)}</select></label>}
             <label className="afl-chk"><input type="checkbox" checked={direct} onChange={e => setDirect(e.target.checked)} />Direct only</label></div></div>
-          <ul className="afl-fares">{shown.map((f, k) => live ? <Fare key={x.out + sort + k + f.price} f={f} m={m} ask={ask} chat={chat} tag={tag(f)} /> : <li className="afl-fare" key={k}><div className="afl-fare-m rec"><div className="afl-al"><b>{f.code} {f.no}</b><span>{f.from} to {f.to}</span></div><div className="afl-al"><b>{date(f.out)}{f.back ? ` to ${date(f.back)}` : ""}</b><span>{Stop(f.stops)}{f.min ? `, ${hm(f.min)}` : ""}</span></div><div className="afl-pr"><Money v={f.price} m={m} /></div><div className="afl-go"><button type="button" className="btn pri sm" onClick={() => ask(f)}>Ask for this fare</button></div></div></li>)}</ul>
+          <ul className="afl-fares">{shown.map((f, k) => live ? <Fare key={x.out + sort + k + f.price} f={f} m={m} ask={ask} chat={chat} tag={tag(f)} askLabel={askLabel} /> : <li className="afl-fare" key={k}><div className="afl-fare-m rec"><div className="afl-al"><b>{f.code} {f.no}</b><span>{f.from} to {f.to}</span></div><div className="afl-al"><b>{date(f.out)}{f.back ? ` to ${date(f.back)}` : ""}</b><span>{Stop(f.stops)}{f.min ? `, ${hm(f.min)}` : ""}</span></div><div className="afl-pr"><Money v={f.price} m={m} /></div><div className="afl-go"><button type="button" className="btn pri sm" onClick={() => ask(f)}>{askLabel}</button></div></div></li>)}</ul>
           {!shown.length && <p className="afl-tip">No flights match these filters. Untick “Direct only” or choose “All airlines” to see the rest.</p>}
           <p className="afl-tip">{live ? `Guide prices${x.round ? " for the whole round trip" : ""}, for everyone in your search.${x.round ? " Times shown are for the outbound flight; we confirm the return with you." : ""}` : "Lowest prices found by other travellers in the last few days, for one adult in economy. They may have changed."} The final fare is confirmed when we book.{m.rates && money !== "USD" ? <> Prices in {cur(money)?.name} are converted from US dollars at today’s rate, <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">rates by Exchange Rate API</a>.</> : ""}</p></>}
-      </div></div></div></dialog>;
+      </div></>;
+  if (inline) return <div className="afl-inline">{body}</div>;
+  return <dialog ref={dlg} className="afl" aria-labelledby="afl-h" onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dlg.current) onClose(); }}><div className="afl-win">
+    <div className="afl-win-h"><h2 id="afl-h"><LuPlane /> Search flights</h2><button type="button" className="afl-x" aria-label="Close flight search" onClick={onClose}><LuX /></button></div><div className="afl-win-b">{body}</div></div></dialog>;
 }

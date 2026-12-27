@@ -1,4 +1,4 @@
-import { FlightSearch, FlightRequest, TicketFlight } from "./Flights.jsx";
+import { FlightSearch, FlightsBlock, FlightRequest, TicketFlight } from "./Flights.jsx";
 import React from "react";
 import { PrayerTimes, PrayerAlarm } from "./Prayer.jsx";
 import { AgentBooks, AgentPassports } from "./AgentBooks.jsx";
@@ -200,7 +200,7 @@ export function Agent({ u }) {
     body = <>
       <h2>Air tickets</h2>{banner}
       <p className="muted">Search live fares, pick a flight and send it for a worker. The agency books the ticket and adds the fare to your account statement.</p>
-      {fp ? <FlightRequest pick={fp.f} q={fp.q} onClose={() => { ui.flightPick = null; commit(); }} onSend={sendPick} travellers={{ workers: W }} /> : <FlightSearch onPick={(f, q) => { ui.flightPick = { f, q }; commit(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+      {fp ? <FlightRequest pick={fp.f} q={fp.q} onClose={() => { ui.flightPick = null; commit(); }} onSend={sendPick} travellers={{ workers: W }} /> : <FlightsBlock onPick={(f, q) => { ui.flightPick = { f, q }; commit(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
       <details className="vf-det mt14" open={!S.flightsReady}><summary>Or send a request without choosing a flight</summary>
       {W.length ? (
         <form className="card fgrid" onSubmit={submit}>

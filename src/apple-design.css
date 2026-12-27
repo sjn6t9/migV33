@@ -643,3 +643,8 @@ dialog.afl[open]{display:flex}
   .afl-go{grid-column:1/-1;grid-template-columns:auto auto;justify-content:space-between;width:100%;gap:16px;align-items:center}
   .afl-legs{margin:0 16px}
 }
+/* panels: the alhaqqint.com search, hidden above the WFTT search */
+.afl-det{margin-bottom:12px}
+.afl-inline{padding:12px 0 4px}
+.afl-inline .afl-fly{border:1px solid var(--line)}
+.afl-inline .afl-fare{border:1px solid var(--line)}

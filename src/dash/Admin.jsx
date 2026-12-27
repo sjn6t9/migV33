@@ -38,7 +38,7 @@ import { AgentsPage, AgentInput } from "./AgentBook.jsx";
 import { PreEcCheck } from "./PreEc.jsx";
 import { tone } from "../sound.js";
 import { ClearanceCheck } from "./ClearanceCheck.jsx";
-import { FlightSearch, FlightCard, TicketFlight } from "./Flights.jsx";
+import { FlightSearch, FlightsBlock, FlightCard, TicketFlight } from "./Flights.jsx";
 import { agentRows } from "../statement.js";
 import { MFS, BANKS } from "../banks.js";
 import { LuKeyRound, LuNotebookPen, LuReceipt, LuLandmark, LuBanknote, LuScrollText, LuBookUser, LuFileCheck2, LuHandCoins, LuPlaneTakeoff, LuCalendarCheck, LuSettings2, LuLogOut, LuMegaphone, LuCirclePlus, LuListPlus, LuContact, LuGlobe, LuRefreshCw, LuShieldCheck, LuLogIn, LuCircleCheck } from "react-icons/lu";
@@ -104,7 +104,7 @@ export function Admin({ u }) {
     };
     body = <>
       <h2>Air tickets</h2>
-      <div className="mt10"><FlightSearch staff /></div>
+      <div className="mt10"><FlightsBlock staff /></div>
       {user(store.S.session)?.role === "admin" && <details className="vf-det mt10" open={wfttShown()} onToggle={e => { if (ui.wfttShow !== e.currentTarget.open) { ui.wfttShow = e.currentTarget.open; try { localStorage.setItem("wfttShow2", ui.wfttShow ? "1" : ""); } catch {} } }}>
         <summary>{store.S.wftt?.ready ? "WFTT BD sign-in" : "WFTT BD sign-in (not signed in)"}</summary><WfttPanel /></details>}
       <h3 className="mt14">Ticket requests</h3>

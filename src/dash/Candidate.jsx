@@ -4,7 +4,7 @@ import {
   LuCamera, LuDownload, LuCircleCheck, LuCircle, LuArrowLeft, LuArrowRight, LuMapPin, LuBriefcase, LuSearch, LuTicket, LuPlaneTakeoff, LuBookUser
 } from "react-icons/lu";
 import { store, commit, job, live, company, money, isHourly, fdate, kb, completeness, unread, bdtFmt, COUNTRIES, CATS } from "../store.js";
-import { FlightSearch, FlightRequest, TicketFlight } from "./Flights.jsx";
+import { FlightSearch, FlightsBlock, FlightRequest, TicketFlight } from "./Flights.jsx";
 import { toast, formData, withdraw, setTab, openModal, readUpload, downloadFile, fileExt, act, DOC_TYPES } from "../actions.js";
 import { FilePick, Rail, Tiles, Pipe, ClPipe, Pill, Empty, JobCard, CardDownload, Avatar } from "../ui.jsx";
 import { NotifPanel, Field, Options, ClCountryOptions } from "./shared.jsx";
@@ -282,7 +282,7 @@ export function Candidate({ u }) {
         <Field label="Passenger name (as in passport)"><input type="text" name="name" required maxLength={120} defaultValue={u.name} /></Field>
         <Field label="Passport number"><input type="text" name="passport" required maxLength={15} defaultValue={u.profile?.passportNo || ""} autoCapitalize="characters" /></Field>
         <Field label="Mobile"><input type="tel" name="phone" maxLength={30} defaultValue={u.profile?.phone || ""} /></Field>
-      </FlightRequest> : <FlightSearch onPick={(f, q) => { ui.flightPick = { f, q }; commit(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+      </FlightRequest> : <FlightsBlock onPick={(f, q) => { ui.flightPick = { f, q }; commit(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
       <details className="vf-det mt14" open={!S.flightsReady}><summary>Or send a request without choosing a flight</summary>
         <form className="card fgrid" onSubmit={manual}>
           <Field label="Passenger name"><input type="text" name="name" required defaultValue={u.name} /></Field>

@@ -5,6 +5,7 @@ import { store, fdate, bdtFmt } from "../store.js";
 import { act, toast, readUpload } from "../actions.js";
 import { Loader, Wait } from "../ui.jsx";
 import { Field } from "./shared.jsx";
+import { AirSearch } from "../AirSearch.jsx";
 
 const hm = m => m ? `${Math.floor(m / 60)}h ${m % 60}m` : "";
 const tm = s => String(s || "").split(" ")[1] || "";
@@ -79,6 +80,21 @@ export function FlightCard({ f, staff, onPick, picked, compact }) {
     </div>
     {open && <FlightDetail f={f} staff={staff} />}
   </div>;
+}
+
+/* the Air tickets search block of every panel: the alhaqqint.com search (any airport, guide fares) hidden on top,
+   the WFTT BD search (bookable fares) open under it; "Search in WFTT" on an alhaqqint fare runs that route and date in WFTT */
+export function FlightsBlock(props) {
+  const [k, setK] = React.useState(0), [open, setOpen] = React.useState(false);
+  const toWftt = (text, x) => {
+    store.ui.flQ = { from: `${x.from.city} (${x.from.code})`, to: `${x.to.city} (${x.to.code})`, date: x.out, returnDate: x.round ? x.back : "", round: x.round, adults: x.adults, children: x.children, infants: x.infants, cabin: ["", "economy", "premium", "business", "first"][x.cabin] || "economy" };
+    setK(k + 1); setTimeout(() => document.querySelector(".fl-search")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  };
+  return <>
+    <details className="vf-det afl-det" open={open} onToggle={e => setOpen(e.currentTarget.open)}><summary>Search flights on alhaqqint.com (any airport, guide fares)</summary>
+      {open && <AirSearch inline askLabel="Search in WFTT" onAsk={toWftt} />}</details>
+    <FlightSearch key={k} {...props} />
+  </>;
 }
 
 /* search form + results; onPick(flight, query) for the request */
