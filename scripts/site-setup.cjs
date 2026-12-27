@@ -4,11 +4,12 @@ const { execSync } = require("node:child_process");
 const fs = require("node:fs"), path = require("node:path");
 try {
   if (process.platform !== "linux" || process.getuid?.() !== 0) process.exit(0);
-  // www.alhaqqint.com: once it is set up, every update copies its pages again
+  // www.alhaqqint.com: once it is set up, every update copies its built pages again (source: deploy/alhaqqint-src, built with `npm run build` there)
   try {
     const from = path.join(__dirname, "..", "deploy", "alhaqqint"), to = "/var/www/alhaqqint.com";
-    if (fs.existsSync("/var/lib/mam-site/alhaqqint.done")) for (const f of ["style.css", "index.html"]) {
-      fs.copyFileSync(path.join(from, f), path.join(to, f)); fs.chmodSync(path.join(to, f), 0o644);
+    if (fs.existsSync("/var/lib/mam-site/alhaqqint.done")) {
+      fs.cpSync(from, to, { recursive: true, force: true }); execSync(`chmod -R a+rX ${to}`); fs.rmSync(path.join(to, "style.css"), { force: true });
+      for (const f of fs.readdirSync(path.join(to, "assets"))) if (!fs.existsSync(path.join(from, "assets", f))) fs.rmSync(path.join(to, "assets", f)); // the last version's files
     }
   } catch { /* the site keeps its current files */ }
   for (const site of ["aho", "aho-git", "aho-subdomains", "aho-admin-move", "aho-panels-move", "aho-team-photos", "aho-portal", "aho-portal-accounts", "aho-portal-live", "aho-portal-www", "aho-shared", "alhaqqint", "alhaqqint-form"]) {

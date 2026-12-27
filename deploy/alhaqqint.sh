@@ -11,9 +11,8 @@ SRC=/opt/mam-overseas/deploy/alhaqqint; WWW=/var/www/alhaqqint.com; SITE=/etc/ca
 IP=201.18.199.223
 
 say "1/3 website files"
-[ -f "$SRC/index.html" ] && [ -f "$SRC/style.css" ] || fail "no website files in $SRC"
-mkdir -p "$WWW" && install -m 644 "$SRC/index.html" "$SRC/style.css" "$WWW/" || fail "could not copy the files"
-chmod 755 "$WWW"
+[ -f "$SRC/index.html" ] || fail "no website files in $SRC"
+mkdir -p "$WWW" && cp -r "$SRC/." "$WWW/" && chmod -R a+rX "$WWW" || fail "could not copy the files"
 
 say "2/3 waiting for DNS (www.alhaqqint.com and alhaqqint.com -> $IP)"
 points_here() { curl -s --max-time 10 -H 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=$1&type=A" | grep -qF "\"data\":\"$IP\""; }
