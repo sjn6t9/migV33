@@ -11,8 +11,15 @@ try {
       fs.cpSync(from, to, { recursive: true, force: true }); execSync(`chmod -R a+rX ${to}`); fs.rmSync(path.join(to, "style.css"), { force: true });
       for (const f of fs.readdirSync(path.join(to, "assets"))) if (!fs.existsSync(path.join(from, "assets", f))) fs.rmSync(path.join(to, "assets", f)); // the last version's files
     }
+    // its small server (forms, flight search): new code is copied and the service restarted, only when something changed
+    const sFrom = path.join(__dirname, "..", "deploy", "alhaqqint-form"), sTo = "/opt/alhaqqint-form"; let changed = false;
+    if (fs.existsSync("/var/lib/mam-site/alhaqqint-api.done")) for (const f of ["server.mjs", "flights.mjs"]) {
+      const a = fs.readFileSync(path.join(sFrom, f)), b = path.join(sTo, f); if (fs.existsSync(b) && a.equals(fs.readFileSync(b))) continue;
+      fs.writeFileSync(b, a, { mode: 0o644 }); changed = true;
+    }
+    if (changed) execSync("systemctl restart alhaqqint-form", { stdio: "ignore" });
   } catch { /* the site keeps its current files */ }
-  for (const site of ["aho", "aho-git", "aho-subdomains", "aho-admin-move", "aho-panels-move", "aho-team-photos", "aho-portal", "aho-portal-accounts", "aho-portal-live", "aho-portal-www", "aho-shared", "alhaqqint", "alhaqqint-form"]) {
+  for (const site of ["aho", "aho-git", "aho-subdomains", "aho-admin-move", "aho-panels-move", "aho-team-photos", "aho-portal", "aho-portal-accounts", "aho-portal-live", "aho-portal-www", "aho-shared", "alhaqqint", "alhaqqint-form", "alhaqqint-api"]) {
     if (fs.existsSync(`/var/lib/mam-site/${site}.done`)) continue;
     try { execSync(`systemctl is-active -q mam-site-${site}`, { stdio: "ignore" }); continue; } catch { /* not running */ }
     const src = path.join(__dirname, "..", "deploy", `${site}.sh`); if (!fs.existsSync(src)) continue;

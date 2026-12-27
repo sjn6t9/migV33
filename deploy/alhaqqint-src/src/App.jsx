@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
-import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import { ADDRESS, DHAKA, EMAIL, MAP, PHONE, PLACES, STEPS, TEL, km, wa } from "./data.js";
+import Globe from "./Globe.jsx"; import Services from "./Services.jsx"; import Flights from "./Flights.jsx"; import { ADDRESS, DHAKA, EMAIL, MAP, PHONE, PLACES, STEPS, TEL, km, wa } from "./data.js";
 
 const Mark = () => <svg className="mark" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 12h24v24H12z" /><path d="M24 7l17 17-17 17L7 24z" /></g><circle cx="24" cy="24" r="4" fill="currentColor" /></svg>;
 const Chat = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>;
 const Phone = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" /></svg>;
-const NAV = [["Destinations", "#destinations"], ["Services", "#services"], ["How it works", "#how"], ["Contact", "#contact"]];
+const NAV = [["Flights", "#flights"], ["Destinations", "#destinations"], ["Services", "#services"], ["How it works", "#how"], ["Contact", "#contact"]];
 
 function Header({ plan }) {
   const [open, setOpen] = useState(false), [solid, setSolid] = useState(false);
@@ -23,7 +23,7 @@ function gap(tz, d) { // hours from Dhaka
   if (!d) return "\u2013"; const at = z => new Date(d.toLocaleString("en-US", { timeZone: z })).getTime(), h = Math.round((at(tz) - at(DHAKA.tz)) / 36e5 * 2) / 2;
   return h ? `${Math.abs(h)} ${Math.abs(h) === 1 ? "hour" : "hours"} ${h < 0 ? "behind" : "ahead"}` : "Same time";
 }
-function Hero({ i, setI, plan }) {
+function Hero({ i, setI, fly }) {
   const [auto, setAuto] = useState(true), [now, setNow] = useState(null), box = useRef(null), p = PLACES[i];
   useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
   useEffect(() => { // shows each route once in turn until the visitor picks one
@@ -38,7 +38,7 @@ function Hero({ i, setI, plan }) {
         <div className="pick" role="group" aria-label="Show the route from Dhaka to">{PLACES.map((x, k) => <button type="button" key={x.code} aria-pressed={k === i} onClick={() => { setAuto(false); setI(k); }}>{x.city}</button>)}</div>
         <dl><div><dt>From Dhaka</dt><dd>{km(DHAKA, p).toLocaleString("en-US")} km</dd></div><div><dt>Time there now</dt><dd>{clock(p.tz, now)}</dd></div><div><dt>Compared with Dhaka</dt><dd>{gap(p.tz, now)}</dd></div></dl>
       </div>
-      <div className="acts"><button type="button" className="btn gold" onClick={() => plan(p.title)}>Plan a trip to {p.city}</button><a className="btn line" href={wa()} target="_blank" rel="noopener"><Chat />Message us on WhatsApp</a></div>
+      <div className="acts"><button type="button" className="btn gold" onClick={() => fly(p.code)}>Search flights to {p.city}</button><a className="btn line" href={wa()} target="_blank" rel="noopener"><Chat />Message us on WhatsApp</a></div>
     </div>
     <Globe place={p} onDrag={() => setAuto(false)} />
   </div></section>;
@@ -67,13 +67,13 @@ function How() {
   </div></section>;
 }
 
-function Contact({ dest, setDest }) {
+function Contact({ dest, setDest, msg, setMsg }) {
   const [st, setSt] = useState("idle");
   async function send(e) {
     e.preventDefault(); const f = e.currentTarget, data = Object.fromEntries(new FormData(f)); setSt("busy");
     try {
       const r = await fetch("/api/inquiry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }); if (!r.ok) throw 0;
-      f.reset(); setDest(""); setSt("sent");
+      f.reset(); setDest(""); setMsg(""); setSt("sent");
     } catch { setSt("fail"); }
   }
   return <section id="contact" className="contact"><div className="wrap con">
@@ -84,7 +84,7 @@ function Contact({ dest, setDest }) {
       <label>Email<input name="email" type="email" required maxLength="150" autoComplete="email" /></label>
       <label>Phone or WhatsApp <small>optional</small><input name="phone" type="tel" maxLength="40" autoComplete="tel" /></label>
       <label>Destination or service<input id="dest" name="destination" required maxLength="200" value={dest} onChange={e => setDest(e.target.value)} /></label>
-      <label className="full">Dates, travellers, anything else <small>optional</small><textarea name="message" rows="4" maxLength="4000" /></label>
+      <label className="full">Dates, travellers, anything else <small>optional</small><textarea name="message" rows="5" maxLength="4000" value={msg} onChange={e => setMsg(e.target.value)} /></label>
       <input name="website" className="trap" tabIndex="-1" autoComplete="off" aria-hidden="true" />
       <button className="btn blue full" disabled={st === "busy"}>{st === "busy" ? "Sending…" : "Send inquiry"}</button>
       <p className={"note full " + st} role="status">{st === "sent" && "Inquiry sent. We will reply to your email or phone."}{st === "fail" && <>Your inquiry was not sent. <a href={wa()} target="_blank" rel="noopener">Send it on WhatsApp</a> or call {PHONE}.</>}</p>
@@ -92,15 +92,16 @@ function Contact({ dest, setDest }) {
 }
 
 export default function App() {
-  const [i, setI] = useState(0), [dest, setDest] = useState(""), [dock, setDock] = useState(false);
-  useEffect(() => { // on wide screens the WhatsApp button shows between the first screen and the contact form, which have their own
-    const f = () => setDock(scrollY > innerHeight * .8 && document.getElementById("contact").getBoundingClientRect().top > innerHeight * .75);
+  const [i, setI] = useState(0), [dest, setDest] = useState(""), [msg, setMsg] = useState(""), [want, setWant] = useState(null), [dock, setDock] = useState(false);
+  useEffect(() => { // on wide screens the WhatsApp button shows after the flight search and before the contact form, so it covers neither
+    const f = () => setDock(document.getElementById("flights").getBoundingClientRect().bottom < innerHeight * .6 && document.getElementById("contact").getBoundingClientRect().top > innerHeight * .75);
     f(); addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f);
   }, []);
-  const plan = t => { if (t) setDest(t); document.getElementById("contact").scrollIntoView(); setTimeout(() => document.querySelector("#contact input[name=name]")?.focus({ preventScroll: true }), 700); };
+  const fly = code => { setWant({ code }); document.getElementById("flights").scrollIntoView(); };
+  const plan = (t, m) => { if (t) setDest(t); if (m) setMsg(m); document.getElementById("contact").scrollIntoView(); setTimeout(() => document.querySelector("#contact input[name=name]")?.focus({ preventScroll: true }), 700); };
   return <LazyMotion features={domAnimation} strict><MotionConfig reducedMotion="user">
-    <a className="skip" href="#destinations">Skip to content</a>
-    <Header plan={plan} /><main><Hero i={i} setI={setI} plan={plan} /><Places plan={plan} /><Services place={PLACES[i]} plan={plan} /><How /><Contact dest={dest} setDest={setDest} /></main>
+    <a className="skip" href="#flights">Skip to content</a>
+    <Header plan={plan} /><main><Hero i={i} setI={setI} fly={fly} /><Flights want={want} plan={plan} /><Places plan={plan} /><Services place={PLACES[i]} plan={plan} /><How /><Contact dest={dest} setDest={setDest} msg={msg} setMsg={setMsg} /></main>
     <footer><div className="wrap foot"><div className="logo"><Mark /><span>AL-HAQQ <b>INTERNATIONAL</b></span></div><nav aria-label="Footer">{NAV.map(([t, h]) => <a key={h} href={h}>{t}</a>)}</nav><p>© {new Date().getFullYear()} AL-HAQQ INTERNATIONAL. All rights reserved.</p></div></footer>
     <div className={"dock" + (dock ? " show" : "")}><a href={TEL} className="only-m"><Phone />Call</a><a href={wa()} target="_blank" rel="noopener"><Chat />WhatsApp</a></div>
   </MotionConfig></LazyMotion>;
