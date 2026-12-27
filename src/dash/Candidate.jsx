@@ -283,7 +283,7 @@ export function Candidate({ u }) {
         <Field label="Passport number"><input type="text" name="passport" required maxLength={15} defaultValue={u.profile?.passportNo || ""} autoCapitalize="characters" /></Field>
         <Field label="Mobile"><input type="tel" name="phone" maxLength={30} defaultValue={u.profile?.phone || ""} /></Field>
       </FlightRequest> : <FlightsBlock onPick={(f, q) => { ui.flightPick = { f, q }; commit(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
-      <details className="vf-det mt14" open={!S.flightsReady}><summary>Or send a request without choosing a flight</summary>
+      <details className="vf-det mt14 fl-manual" open={!S.flightsReady || S.flSearch?.wftt === false}><summary>{S.flSearch?.wftt === false ? "Send a ticket request" : "Or send a request without choosing a flight"}</summary>
         <form className="card fgrid" onSubmit={manual}>
           <Field label="Passenger name"><input type="text" name="name" required defaultValue={u.name} /></Field>
           <Field label="Passport number"><input type="text" name="passport" required defaultValue={u.profile?.passportNo || ""} /></Field>

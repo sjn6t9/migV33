@@ -2199,3 +2199,5 @@ a.btn.btn-apple.btn-apple{width:100%;padding:12px 16px;background:#000!important
 .fl-stop:hover{border-color:var(--brand)}
 .fl-stop.on{background:var(--brand);border-color:var(--brand);color:#fff}.fl-stop.on span{color:rgba(255,255,255,.85)}
 .fl-chk{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.fl-pick{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;gap:6px}
+.fl-pick legend{font-weight:600;padding:0 6px}

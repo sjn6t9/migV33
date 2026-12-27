@@ -201,7 +201,7 @@ export function Agent({ u }) {
       <h2>Air tickets</h2>{banner}
       <p className="muted">Search live fares, pick a flight and send it for a worker. The agency books the ticket and adds the fare to your account statement.</p>
       {fp ? <FlightRequest pick={fp.f} q={fp.q} onClose={() => { ui.flightPick = null; commit(); }} onSend={sendPick} travellers={{ workers: W }} /> : <FlightsBlock onPick={(f, q) => { ui.flightPick = { f, q }; commit(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
-      <details className="vf-det mt14" open={!S.flightsReady}><summary>Or send a request without choosing a flight</summary>
+      <details className="vf-det mt14 fl-manual" open={!S.flightsReady || S.flSearch?.wftt === false}><summary>{S.flSearch?.wftt === false ? "Send a ticket request" : "Or send a request without choosing a flight"}</summary>
       {W.length ? (
         <form className="card fgrid" onSubmit={submit}>
           <h3 className="full">New ticket request</h3>

@@ -85,15 +85,23 @@ export function FlightCard({ f, staff, onPick, picked, compact }) {
 /* the Air tickets search block of every panel: the alhaqqint.com search (any airport, guide fares) hidden on top,
    the WFTT BD search (bookable fares) open under it; "Search in WFTT" on an alhaqqint fare runs that route and date in WFTT */
 export function FlightsBlock(props) {
-  const [k, setK] = React.useState(0), [open, setOpen] = React.useState(false);
+  const [k, setK] = React.useState(0), show = props.staff ? { wftt: true, ahi: true } : (store.S.flSearch || { wftt: true, ahi: true });
+  const [open, setOpen] = React.useState(!show.wftt);
   const toWftt = (text, x) => {
     store.ui.flQ = { from: `${x.from.city} (${x.from.code})`, to: `${x.to.city} (${x.to.code})`, date: x.out, returnDate: x.round ? x.back : "", round: x.round, adults: x.adults, children: x.children, infants: x.infants, cabin: ["", "economy", "premium", "business", "first"][x.cabin] || "economy" };
     setK(k + 1); setTimeout(() => document.querySelector(".fl-search")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
+  // without the WFTT search, a fare goes into the "send a request" form under it
+  const toRequest = (text, x) => {
+    const det = document.querySelector(".fl-manual"), f = det?.querySelector("form"); if (!f) return toast("Send the request with the form below.");
+    det.open = true; const set = (n, v) => { const el = f.elements[n]; if (el) el.value = v; };
+    set("from", `${x.from.city} (${x.from.code})`); set("to", `${x.to.city} (${x.to.code})`); set("prefDate", x.out); set("notes", text.replace(/\n/g, " · ").slice(0, 480));
+    setTimeout(() => f.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
   return <>
-    <details className="vf-det afl-det" open={open} onToggle={e => setOpen(e.currentTarget.open)}><summary>Search flights on alhaqqint.com (any airport, guide fares)</summary>
-      {open && <AirSearch inline askLabel="Search in WFTT" onAsk={toWftt} />}</details>
-    <FlightSearch key={k} {...props} />
+    {show.ahi && <details className="vf-det afl-det" open={open} onToggle={e => setOpen(e.currentTarget.open)}><summary>Search flights on alhaqqint.com (any airport, guide fares)</summary>
+      {open && <AirSearch inline askLabel={show.wftt ? "Search in WFTT" : "Ask for this fare"} onAsk={show.wftt ? toWftt : toRequest} />}</details>}
+    {show.wftt && <FlightSearch key={k} {...props} />}
   </>;
 }
 

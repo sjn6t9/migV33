@@ -300,7 +300,7 @@ function viewFor(u) {
     pub.applications = db.applications.filter(a => a.candidateId === u.id);
     pub.jobs = db.jobs.filter(j => j.status === "active" || pub.applications.some(a => a.jobId === j.id));
     pub.clearances = db.clearances.filter(c => c.candidateId === u.id).map(cleanCl);
-    pub.tickets = db.tickets.filter(t => t.candidateId === u.id); pub.flightsReady = !!db.wftt?.token;
+    pub.tickets = db.tickets.filter(t => t.candidateId === u.id); pub.flightsReady = !!db.wftt?.token; pub.flSearch = flSearch();
     pub.myPassports = myPassports(u);
   } else if (u.role === "employer") {
     const mine = db.jobs.filter(j => j.employerId === u.id);
@@ -315,7 +315,7 @@ function viewFor(u) {
     pub.clearances = db.clearances.filter(c => c.agentId === u.id).map(cleanCl);
     pub.applications = db.applications.filter(a => a.agentId === u.id);
     pub.jobs = db.jobs.filter(j => j.status === "active" || pub.applications.some(a => a.jobId === j.id));
-    pub.tickets = db.tickets.filter(t => t.agentId === u.id); pub.flightsReady = !!db.wftt?.token;
+    pub.tickets = db.tickets.filter(t => t.agentId === u.id); pub.flightsReady = !!db.wftt?.token; pub.flSearch = flSearch();
     pub.leaders = leaders().map(({ k, name, title }) => ({ k, name, title })); // agents can say they paid one of them
     pub.ledger = db.ledger.filter(l => l.agentId === u.id).map(l => (l.proof ? { ...l, proof: fileRef(l.proof) } : l));
     // My workers: the agent's workers the office entered in Visa applications (a few fields only)
@@ -350,7 +350,7 @@ function viewFor(u) {
     if (can(u, "ledger") || can(u, "office") || can(u, "receipts")) pub.leaders = leaders().map(({ k, name, title }) => ({ k, name, title }));
     if (can(u, "clearance") || u.role === "agent") pub.raimsReady = !!db.raims?.pass;
     if (u.role === "admin") pub.suspendNotes = db.suspendNotes || {}; // why an agent was suspended automatically (admin only)
-    if (can(u, "tickets")) { pub.wftt = db.wftt ? { ...(u.role === "admin" ? { email: db.wftt.email } : {}), since: db.wftt.since || null, ready: !!db.wftt.token, markup: Number(db.settings.ticketMarkup || 0) } : null; pub.flightsReady = !!db.wftt?.token; }
+    if (can(u, "tickets")) { pub.flSearch = flSearch(); pub.wftt = db.wftt ? { ...(u.role === "admin" ? { email: db.wftt.email } : {}), since: db.wftt.since || null, ready: !!db.wftt.token, markup: Number(db.settings.ticketMarkup || 0) } : null; pub.flightsReady = !!db.wftt?.token; }
     if (u.role === "admin") pub.raimsIds = { main: db.raims ? { email: db.raims.email, auto: db.raims.auto !== false, since: db.raims.since || null, last: db.raims.last ? { at: db.raims.last.at, ok: db.raims.last.ok, rows: db.raims.last.rows, updated: db.raims.last.updated?.length || 0, error: db.raims.last.error || "" } : null } : null,
       list: (db.raimsAccounts || []).map(a => ({ id: a.id, email: a.email, label: a.label || "", auto: a.auto !== false, since: a.since || null, added: a.added, last: a.last ? { at: a.last.at, ok: a.last.ok, rows: a.last.rows, matched: a.last.matched, updated: a.last.updated?.length || 0, error: a.last.error || "" } : null })) };
     if (can(u, "clearance")) pub.raims = db.raims ? { ...(u.role === "admin" ? { email: db.raims.email } : {}), auto: db.raims.auto, saved: !!db.raims.pass, since: db.raims.since || null, last: db.raims.last || null } : null;
@@ -1122,6 +1122,7 @@ A["flight.airports"] = async (d, u) => {
   const list = (j.data || []).slice(0, 15).map(a => ({ code: a.iata_code, name: a.name, city: a.city_name, country: a.country }));
   AIRPORTS.set(k, list); if (AIRPORTS.size > 500) AIRPORTS.delete(AIRPORTS.keys().next().value); return { list };
 };
+const flSearch = () => ({ wftt: db.settings.flSearch?.wftt !== false, ahi: db.settings.flSearch?.ahi !== false }); // set by the admin in Air tickets
 const FLIGHTS = new Map(); // search results kept 15 minutes, so a request can point at the flight that was shown
 const fmtFlight = (x, staff) => {
   const pax = (x.passengers || []).reduce((t, p) => t + Number(p.number || 0), 0) || 1;
@@ -1211,6 +1212,11 @@ A["admin.wftt"] = async (d, u) => {
     await wfLogin(); return { msg: "Signed in to WFTT. Flight search is on for agents and job seekers." };
   }
   if (d.op === "logout") { must(u.role === "admin", "Only the admin can do this.", 403); try { const t = unseal(db.wftt?.token || ""); if (t) await wfReq("/btob/profile/logout", { method: "POST", headers: { Authorization: `Bearer ${t}` } }); } catch {} delete db.wftt; return { msg: "Signed out of WFTT. Flight search is off." }; }
+  if (d.op === "flSearch") { // which flight searches agents and job seekers see in Air tickets
+    must(u.role === "admin", "Only the admin can change this.", 403);
+    db.settings.flSearch = { wftt: !!d.wftt, ahi: !!d.ahi }; save();
+    return { msg: `Agents and job seekers see: ${[d.wftt && "WFTT BD search", d.ahi && "alhaqqint.com search"].filter(Boolean).join(" and ") || "no flight search (requests only)"}.` };
+  }
   if (d.op === "markup") { must(u.role === "admin", "Only the admin can change this.", 403); db.settings.ticketMarkup = numv(d.markup, 0, 1e6); return { msg: `Service charge per ticket: ৳ ${db.settings.ticketMarkup}.` }; }
   must(false, "Unknown request.");
 };

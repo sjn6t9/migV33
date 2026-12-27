@@ -938,8 +938,18 @@ function WfttPanel() {
       <div className="full row tight wrap"><button className="btn pri" disabled={busy}>{busy ? "Signing in…" : W?.ready ? "Sign in again" : "Sign in to WFTT"}</button>
         {W?.ready && <button type="button" className="btn soft" onClick={() => confirmBox("Sign out of WFTT? Flight search stops for agents and job seekers.", () => act("admin.wftt", { op: "logout" }), "Sign out")}>Sign out of WFTT</button>}</div>
     </form>}
+    {admin && <FlSearchPick />}
     {admin && <div className="row tight wrap mt10"><label className="f">Service charge per ticket (BDT), added to the fare agents and job seekers see<input type="number" min="0" value={mk} onChange={e => setMk(e.target.value)} /></label><button type="button" className="btn sm" onClick={() => act("admin.wftt", { op: "markup", markup: Number(mk || 0) })}>Save</button></div>}
   </div>;
+}
+/* which flight searches agents and job seekers see in their Air tickets */
+function FlSearchPick() {
+  const cur = store.S.flSearch || { wftt: true, ahi: true }, [v, setV] = React.useState(cur);
+  const ch = k => e => { const n = { ...v, [k]: e.target.checked }; setV(n); act("admin.wftt", { op: "flSearch", ...n }); };
+  return <fieldset className="fl-pick mt10"><legend>Flight search in the Agent and Job seeker panels</legend>
+    <label className="fl-chk"><input type="checkbox" checked={v.wftt} onChange={ch("wftt")} /> WFTT BD search (bookable fares)</label>
+    <label className="fl-chk"><input type="checkbox" checked={v.ahi} onChange={ch("ahi")} /> alhaqqint.com search (any airport, guide fares)</label>
+    <p className="muted small">With both on, the alhaqqint.com search is hidden above the WFTT search; its fares open in WFTT. With WFTT off, a fare goes into the ticket request form. With both off, only the request form shows.</p></fieldset>;
 }
 /* the file's agent (reference): admin/staff can change it — a registered agent, or a name such as Self */
 function AgentCell({ c, via }) {
