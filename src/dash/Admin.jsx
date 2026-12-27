@@ -117,7 +117,7 @@ export function Admin({ u }) {
       </tbody></table></div>
       {sel && <form className="card fgrid" onSubmit={book} key={sel.id}>
         <h3 className="full">Book ticket: {sel.travellers ? sel.name : worker(sel.workerId)?.name || sel.name} · {sel.from} → {sel.to}</h3>
-        {sel.flight && <div className="full"><FlightCard f={sel.flight} compact /><p className="muted small">Book this flight in WFTT (b2b.wfttbd.com), then fill in the PNR here.</p></div>}
+        {sel.flight && <div className="full"><FlightCard f={sel.flight} compact /><p className="muted small">Book this flight in WFTT (agent.wfttbd.fly), then fill in the PNR here.</p></div>}
         {sel.travellers && <div className="full tbl"><table><thead><tr><th>Traveller</th><th>Date of birth</th><th>Nationality</th><th>Passport</th><th>Expiry</th><th>Copies</th></tr></thead><tbody>
           {sel.travellers.map((t, i) => <tr key={i}><td data-notr><b>{`${t.title} ${t.given} ${t.surname}`}</b><div className="muted small">{{ ADT: "Adult", CHD: "Child", INF: "Infant" }[t.type]}</div></td><td className="num">{t.dob}</td><td>{t.nationality}</td><td className="num" data-notr>{t.passport}</td><td className="num">{t.expiry}</td>
             <td><div className="row tight">{t.passportFile && <button type="button" className="btn sm" onClick={() => dlFile(`/api/files/${t.passportFile.id}`, t.passportFile.name)}><LuEye /> Passport</button>}{t.visaFile && <button type="button" className="btn sm" onClick={() => dlFile(`/api/files/${t.visaFile.id}`, t.visaFile.name)}><LuEye /> Visa</button>}</div></td></tr>)}</tbody></table></div>}
@@ -932,7 +932,7 @@ function WfttPanel() {
   return <div className={`card raims-panel${W?.ready ? " raims-on" : ""}`}>
     <h3 className="bulk-h"><LuPlaneTakeoff /> WFTT BD (live flight fares)</h3>
     {W?.ready ? <p className="small">Signed in as <b data-notr>{W.email}</b>{W.since ? ` since ${fdate(W.since)}` : ""}. Agents and job seekers can search flights; the sign-in stays until the admin signs out.</p>
-      : <p className="muted small">Sign in with the agency's WFTT B2B account (b2b.wfttbd.com). Agents and job seekers then see live fares and send ticket requests here.</p>}
+      : <p className="muted small">Sign in with the agency's WFTT B2B account (agent.wfttbd.fly). Agents and job seekers then see live fares and send ticket requests here.</p>}
     {admin && <form className="fgrid" onSubmit={save}>
       <Field label="WFTT email"><input type="email" value={f.email} required autoComplete="off" onChange={e => setF({ ...f, email: e.target.value })} /></Field>
       <Field label={W?.ready ? "Password (only to change it)" : "WFTT password"}><input type="password" value={f.password} autoComplete="new-password" onChange={e => setF({ ...f, password: e.target.value })} /></Field>

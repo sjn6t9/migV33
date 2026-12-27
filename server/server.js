@@ -1082,14 +1082,14 @@ A["agent.ticket"] = async (d, u) => {
   notifyAdmins(`Air ticket booking: ${w?.name || `${lead.given} ${lead.surname}`}, ${str(d.from, 80)} → ${str(d.to, 80)}${fl ? ` (${fl.airline}, ৳ ${fl.price})` : ""} (${agentName(u)}).`, "tickets");
   return { msg: "Booking request sent. The agency will book the ticket and confirm." };
 };
-/* ======================= Air tickets: live fares from WFTT BD (b2b.wfttbd.com), the agency's own B2B account =======================
+/* ======================= Air tickets: live fares from WFTT BD (agent.wfttbd.fly, before Dec 2026 b2b.wfttbd.com), the agency's own B2B account =======================
    The admin signs in once (email + password, kept sealed on this server); the server keeps the 15-minute token fresh.
    Agents and job seekers search flights here and send a request; the agency books it in WFTT. */
-const WFTT = process.env.WFTT_BASE || "https://wftt-server.m360ictapi.com/api/v1";
+const WFTT = process.env.WFTT_BASE || "https://wftt-server.m360ictapi.com/api/v1", WFTT_SITE = process.env.WFTT_SITE || "https://agent.wfttbd.fly"; // the agent site moved here in Dec 2026; same API server and account
 const wfJar = () => { const J = jar(); try { if (db.wftt?.cookies) Object.assign(J.c, JSON.parse(unseal(db.wftt.cookies))); } catch {} return J; };
 const jwtExp = t => { try { return JSON.parse(Buffer.from(String(t).split(".")[1], "base64url").toString()).exp * 1000; } catch { return 0; } };
 async function wfReq(path, opt = {}, J = wfJar()) {
-  const r = await fetch(WFTT + path, { ...opt, headers: { "User-Agent": "Mozilla/5.0 (MAM Overseas portal)", Accept: "application/json", Origin: "https://b2b.wfttbd.com", Referer: "https://b2b.wfttbd.com/", ...(opt.headers || {}), ...(J.get() ? { Cookie: J.get() } : {}) }, signal: opt.signal || AbortSignal.timeout(30000) });
+  const r = await fetch(WFTT + path, { ...opt, headers: { "User-Agent": "Mozilla/5.0 (MAM Overseas portal)", Accept: "application/json", Origin: WFTT_SITE, Referer: WFTT_SITE + "/", ...(opt.headers || {}), ...(J.get() ? { Cookie: J.get() } : {}) }, signal: opt.signal || AbortSignal.timeout(30000) });
   J.set(r); return { r, J };
 }
 function wfKeep(J, token) { db.wftt.token = seal(token); db.wftt.cookies = seal(JSON.stringify(J.c)); db.wftt.since = db.wftt.since || now(); save(); }
