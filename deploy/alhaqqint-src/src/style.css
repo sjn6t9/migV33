@@ -1,7 +1,7 @@
 @import "@fontsource/marcellus/latin-400.css";
 @import "@fontsource-variable/albert-sans/wght.css";
 @import "@fontsource/noto-sans-bengali/bengali-400.css"; @import "@fontsource/noto-sans-bengali/bengali-600.css"; /* only its Bangla letters; downloaded when Bangla shows */
-:root { --lapis: #14265c; --deep: #0d1a42; --royal: #1f3c96; --mist: #e9eef9; --line: #cbd5ee; --soft: #50608c; --gold: #f0c063; --brass: #a87211; --pale: #f3dfae; --disp: "Marcellus", "Noto Sans Bengali", "Palatino Linotype", serif; --ease: cubic-bezier(.2, .8, .2, 1); }
+:root { color-scheme: only light; --lapis: #14265c; --deep: #0d1a42; --royal: #1f3c96; --mist: #e9eef9; --line: #cbd5ee; --soft: #50608c; --gold: #f0c063; --brass: #a87211; --pale: #f3dfae; --disp: "Marcellus", "Noto Sans Bengali", "Palatino Linotype", serif; --ease: cubic-bezier(.2, .8, .2, 1); }
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
 /* The size of everything follows the window: 16px at a 1440 wide window, larger on big screens (but the first screen must still fit the height), a little smaller
    on small laptops. The fixed 25% part keeps the browser's own zoom (Ctrl + and -) working, which a pure vw size would cancel. */
@@ -26,7 +26,6 @@ button, input, textarea { font: inherit; color: inherit; } button { cursor: poin
 .bar { display: flex; align-items: center; gap: 32px; height: 76px; }
 .logo { display: flex; align-items: center; gap: 12px; font: 400 19px/1 var(--disp); letter-spacing: .02em; text-decoration: none; margin-right: auto; white-space: nowrap; } .logo b { font-weight: 400; color: var(--gold); } .mark { width: 60px; height: 39px; color: #fff; flex: none; overflow: visible; }
 .nm { display: grid; gap: 6px; } .nm small { font: 500 14.500px/1 "Albert Sans Variable", "Noto Sans Bengali", sans-serif; letter-spacing: .01em; color: #d5def7; } @media (min-width: 1290px) { .head .nm { display: flex; align-items: center; } .head .nm small { font-size: 15.500px; border-left: 1.5px solid var(--gold); margin-left: 8px; padding: 4px 0 4px 14px; } }
-@media (prefers-reduced-motion: no-preference) { .head .lg-r { animation: fly-in .9s .25s cubic-bezier(.5, 0, .3, 1) both; } .head .lg-s { transform-origin: 1044px 214px; animation: land .5s .95s var(--ease) both; } } @keyframes fly-in { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% 0 -20% 0); } } @keyframes land { from { transform: scale(0) rotate(-90deg); } }
 .head nav { display: flex; gap: 30px; } .head nav a { text-decoration: none; font-weight: 500; padding: 8px 0; box-shadow: 0 0 0 var(--gold); transition: box-shadow .2s; } .head nav a:hover { box-shadow: 0 2px 0 var(--gold); }
 .notice { background: var(--gold); color: var(--deep); text-align: center; font-weight: 600; font-size: 16px; line-height: 1.4; padding: 8px 20px; }
 .burger { display: none; width: 44px; height: 44px; position: relative; } .burger i { position: absolute; left: 10px; right: 10px; top: 17px; height: 2px; background: #fff; transition: transform .25s var(--ease); } .burger i + i { top: 26px; } .burger.x i { transform: translateY(4.5px) rotate(45deg); } .burger.x i + i { transform: translateY(-4.5px) rotate(-45deg); }
@@ -221,3 +220,6 @@ html.night .flight g path { fill: #e9eefb; }
 .world li button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 10px; text-align: left; line-height: 1.35; border-radius: 4px; } .world li button:hover { background: #fff; } .world li [aria-pressed=true] { background: var(--royal); color: #fff; } .world li b { display: block; font-weight: 650; } .world li small { font-size: 15px; color: var(--soft); } .world li [aria-pressed=true] small, .world li [aria-pressed=true] i { color: inherit; } .world li i { font: 400 1.15rem/1 var(--disp); color: var(--brass); }
 html.night .world-q { background: var(--card); } html.night .world li button:hover { background: var(--card); } html.night .world li i { color: var(--linkc); } html.night .world li [aria-pressed=true] { background: var(--royal); color: #fff; } html.night .world li [aria-pressed=true] i { color: #fff; }
 @media (max-width: 860px) { .world { width: 100vw; height: 100dvh; max-height: none; } .world .win-h { padding-left: 20px; } .world .win-h h2 { font-size: 1.35rem; } .world-q { padding: 14px 20px; } .world .win-b { padding: 8px 12px 30px; } .world ul { grid-template-columns: 1fr; } }
+
+/* the header's icons stay white even where the browser darkens pages by itself */
+.head .me > svg, .head .thm svg, .head .thm-m svg, .head .burger i, .win-h .burger i { filter: brightness(0) invert(1); }

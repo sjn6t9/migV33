@@ -13775,7 +13775,7 @@ var keyframesTransition = {
 * Default easing curve is a slightly shallower version of
 * the default browser easing curve.
 */
-var ease$1 = {
+var ease = {
 	type: "keyframes",
 	ease: [
 		.25,
@@ -13788,7 +13788,7 @@ var ease$1 = {
 var getDefaultTransition = (valueKey, { keyframes }) => {
 	if (keyframes.length > 2) return keyframesTransition;
 	else if (transformProps.has(valueKey)) return valueKey.startsWith("scale") ? criticallyDampedSpring(keyframes[1]) : underDampedSpring;
-	return ease$1;
+	return ease;
 };
 // node_modules/motion-dom/dist/es/animation/utils/resolve-transition.mjs
 /**
@@ -19929,28 +19929,49 @@ function sun() {
 	const d = /* @__PURE__ */ new Date(), day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5;
 	return vec((12 - d.getUTCHours() - d.getUTCMinutes() / 60) * 15, -23.44 * Math.cos((day + 10) * 2 * Math.PI / 365));
 }
-var ease = (t) => 1 - (1 - t) ** 3, HOME$1 = vec(DHAKA.lon, DHAKA.lat);
+var HOME$1 = vec(DHAKA.lon, DHAKA.lat);
 var PORTS = SPOTS.map((w) => [vec(w.lon, w.lat), w]);
 var PLANE = "M20 0C20 1.500 17.500 2.300 14 2.300L5.500 2.300L-4.500 16.500L-8 16.500L-3 2.300L-11.500 1.900L-15.500 6.600L-18 6.600L-15.800 0L-18 -6.600L-15.500 -6.600L-11.500 -1.900L-3 -2.300L-8 -16.500L-4.500 -16.500L5.500 -2.300L14 -2.300C17.500 -2.300 20 -1.500 20 0ZM3.500 6.200L6.600 6.200L6.600 8.300L2 8.300ZM3.500 -6.200L6.600 -6.200L6.600 -8.300L2 -8.300Z";
-function Globe({ place, onDrag, onPick }) {
+function Globe({ place, onDrag, onPick, onLand }) {
 	const ref = import_react.useRef(null), api = import_react.useRef(null), cb = import_react.useRef(null);
 	cb.current = {
 		onDrag,
-		onPick
+		onPick,
+		onLand
 	};
 	import_react.useEffect(() => {
 		const cv = ref.current, screen = cv.getContext("2d"), back = document.createElement("canvas"), earth = back.getContext("2d"), plane = new Path2D(PLANE), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 		let W = 0, H = 0, u = 1, raf = 0, view = {
 			lon: 78,
 			lat: 16
-		}, from = view, to = view, start = 0, prog = 1, air = .55, span = 3e3, px = 1, seen = "", dest = null, drag = null, shown = true;
-		const aim = (p) => {
-			const m = slerp(HOME$1, vec(p.lon, p.lat), .5);
-			return {
-				lon: Math.atan2(m[0], m[2]) / R$1,
-				lat: Math.asin(m[1]) / R$1 * .86
+		}, trip = null, last = 0, clockT = 0, follow = true, prog = 1, air = .55, px = 1, seen = "", dest = null, drag = null, shown = true;
+		function plan(p) {
+			const D = vec(p.lon, p.lat), w = Math.acos(dot(HOME$1, D)), n = 120, lon = [], lat = [];
+			for (let i = 0; i <= n; i++) {
+				const v = slerp(HOME$1, D, i / n), o = Math.atan2(v[0], v[2]) / R$1;
+				lat.push(Math.asin(v[1]) / R$1);
+				lon.push(i ? lon[i - 1] + ((o - lon[i - 1]) % 360 + 540) % 360 - 180 : o);
+			}
+			const near = Math.max(0, Math.min(1, (72 - Math.max(...lat.map(Math.abs))) / 20)), look = (t) => {
+				const x = t * n, i = Math.min(119, Math.floor(x)), f = x - i, mix = (a) => a[i] + (a[i + 1] - a[i]) * f, even = lon[0] + (lon[n] - lon[0]) * t;
+				return {
+					lon: even + (mix(lon) - even) * near,
+					lat: Math.max(-48, Math.min(50, mix(lat) * .9 - 9))
+				};
 			};
-		};
+			const a = look(0), d = ((a.lon - view.lon) % 360 + 540) % 360 - 180;
+			return {
+				look,
+				turn: 350 + 9 * Math.min(110, Math.hypot(d, a.lat - view.lat)),
+				from: {
+					lon: a.lon - d,
+					lat: view.lat
+				},
+				span: 5e3 + 1900 * w,
+				done: false
+			};
+		}
+		const glide = (t) => t < .15 ? t * t / .255 : t > .85 ? 1 - (1 - t) ** 2 / .255 : (t - .075) / .85;
 		function draw() {
 			let g = earth;
 			const r = Math.min(W, H) * .43, cx = W / 2, cy = H / 2, a = view.lon * R$1, b = view.lat * R$1, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
@@ -19962,7 +19983,8 @@ function Globe({ place, onDrag, onPick }) {
 					v[1] * sb + z * cb
 				];
 			};
-			const look = [
+			const flying = !!trip && !trip.done && r * .0088 * px < 6, look = [
+				flying,
 				view.lon,
 				view.lat,
 				W,
@@ -19994,8 +20016,11 @@ function Globe({ place, onDrag, onPick }) {
 					const p = rot(v);
 					if (p[2] < .04) continue;
 					const k = size * (.45 + .55 * p[2]), t = dot(v, s) > -.05 ? lit : dim, x = cx + p[0] * r, y = cy - p[1] * r;
-					t.moveTo(x + k, y);
-					t.arc(x, y, k, 0, 7);
+					if (flying) t.rect(x - k * .89, y - k * .89, k * 1.78, k * 1.78);
+					else {
+						t.moveTo(x + k, y);
+						t.arc(x, y, k, 0, 7);
+					}
 				}
 				g.fillStyle = "#7f9ae6";
 				g.fill(dim);
@@ -20019,7 +20044,7 @@ function Globe({ place, onDrag, onPick }) {
 			g.clearRect(0, 0, W, H);
 			if (W && H) g.drawImage(back, 0, 0, W, H);
 			if (!dest) return;
-			const D = vec(dest.lon, dest.lat), lift = Math.min(.3, Math.acos(dot(HOME$1, D)) * .24), pt = (t, up = 1) => {
+			const D = vec(dest.lon, dest.lat), way = Math.acos(dot(HOME$1, D)), lift = Math.min(.19, way * .2), pt = (t, up = 1) => {
 				const k = 1 + up * lift * Math.sin(Math.PI * t), p = rot(slerp(HOME$1, D, t));
 				return [
 					cx + p[0] * r * k,
@@ -20075,7 +20100,7 @@ function Globe({ place, onDrag, onPick }) {
 			};
 			city(hp, "Dhaka", !east);
 			city(dp, dest.city, east);
-			const a0 = Math.max(0, air - .01), a1 = Math.min(1, air + .01), size1 = 1.25 * u * Math.max(.72, Math.min(1, W / 640)) * (.5 + .5 * Math.min(1, Math.sin(Math.PI * air) * 2.4));
+			const a0 = Math.max(0, air - .01), a1 = Math.min(1, air + .01), size1 = 1.25 * u * Math.min(1, .55 + way * .9) * Math.max(.72, Math.min(1, W / 640)) * (.5 + .5 * Math.min(1, Math.sin(Math.PI * air) * 2.4));
 			const craft = (up, k, paint) => {
 				const p = pt(air, up), m = pt(a0, up), n = pt(a1, up);
 				if (p[2]) return;
@@ -20101,34 +20126,44 @@ function Globe({ place, onDrag, onPick }) {
 		}
 		function tick(t) {
 			raf = 0;
-			const k = ease(Math.min(1, (t - start) / 1100));
-			if (!drag) view = {
-				lon: from.lon + (to.lon - from.lon) * k,
-				lat: from.lat + (to.lat - from.lat) * k
-			};
-			const f = Math.max(0, t - start - 350);
-			prog = Math.min(1, f / span);
-			air = Math.min(1, f % (span + 1300) / span);
+			if (!trip) return;
+			clockT += Math.min(60, last ? t - last : 16);
+			last = t;
+			const e = Math.min(1, clockT / trip.turn), f = Math.min(1, Math.max(0, (clockT - trip.turn) / trip.span));
+			prog = air = glide(f);
+			if (follow && !drag) {
+				const a = trip.look(air), k = e < 1 ? e * e * (3 - 2 * e) : 1;
+				view = k < 1 ? {
+					lon: trip.from.lon + (a.lon - trip.from.lon) * k,
+					lat: trip.from.lat + (a.lat - trip.from.lat) * k
+				} : a;
+			}
 			draw();
-			if (shown) raf = requestAnimationFrame(tick);
+			if (f < 1) {
+				if (shown) raf = requestAnimationFrame(tick);
+			} else if (!trip.done) {
+				trip.done = true;
+				draw();
+				cb.current.onLand?.();
+			}
 		}
 		const kick = () => {
+			last = 0;
 			if (!raf && shown) raf = requestAnimationFrame(tick);
 		};
 		api.current = (p) => {
 			dest = p;
-			span = 2400 + 700 * Math.acos(dot(HOME$1, vec(p.lon, p.lat)));
-			from = view;
-			to = aim(p);
-			to.lon = from.lon + ((to.lon - from.lon) % 360 + 540) % 360 - 180;
+			follow = true;
+			trip = plan(p);
+			clockT = 0;
 			if (calm) {
-				view = to;
+				view = trip.look(.5);
 				prog = 1;
 				air = .55;
+				trip = null;
 				draw();
 				return;
 			}
-			start = performance.now();
 			prog = air = 0;
 			kick();
 		};
@@ -20149,7 +20184,7 @@ function Globe({ place, onDrag, onPick }) {
 		ro.observe(cv);
 		const io = new IntersectionObserver(([x]) => {
 			shown = x.isIntersecting;
-			if (shown && dest && !calm) kick();
+			if (shown && trip && !trip.done) kick();
 		});
 		io.observe(cv);
 		const clock = setInterval(() => {
@@ -20161,6 +20196,7 @@ function Globe({ place, onDrag, onPick }) {
 				e.clientY,
 				view
 			];
+			follow = false;
 			cv.setPointerCapture(e.pointerId);
 			cb.current.onDrag?.();
 		};
@@ -20190,7 +20226,6 @@ function Globe({ place, onDrag, onPick }) {
 		const up = (e) => {
 			if (!drag) return;
 			const still = Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 6;
-			from = to = view;
 			drag = null;
 			const w = still && e.type === "pointerup" && near(e);
 			if (w) cb.current.onPick?.(w);
@@ -23693,11 +23728,13 @@ var Ahi = (p) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", {
 		})
 	]
 });
-var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+var PIC = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="36 -14 1098 718"><style>@media (prefers-reduced-motion:no-preference){.r{animation:f .9s .25s cubic-bezier(.5,0,.3,1) both}.s{transform-origin:1044px 214px;animation:l .5s .95s cubic-bezier(.2,.8,.2,1) both}}@keyframes f{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% 0 -20% 0)}}@keyframes l{from{transform:scale(0) rotate(-90deg)}}</style><path fill="#fff" fill-rule="evenodd" d="${L}"/><path class="r" fill="#f0c063" d="${R}"/><path class="s" fill="#f0c063" d="${S}"/></svg>`);
+var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsx("img", {
 	className: "mark",
-	viewBox: "36 -14 1098 718",
-	"aria-hidden": "true",
-	children: /* @__PURE__ */ import_jsx_runtime.jsx(Ahi, {})
+	src: PIC,
+	alt: "",
+	width: "60",
+	height: "39"
 });
 // src/Services.jsx
 var CABINS = [
@@ -25679,17 +25716,19 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
 		const t = setInterval(() => setNow(/* @__PURE__ */ new Date()), 15e3);
 		return () => clearInterval(t);
 	}, []);
+	const [landed, setLanded] = import_react.useState(null);
 	import_react.useEffect(() => {
-		if (!auto || all || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-		const t = setInterval(() => {
-			if (!document.hidden && box.current.getBoundingClientRect().bottom > 200) setI((x) => step(x, 1));
-		}, 7e3);
-		return () => clearInterval(t);
+		if (landed !== p || !auto || all) return;
+		const t = setTimeout(() => {
+			setLanded(null);
+			setI((x) => step(x, 1));
+		}, 2200);
+		return () => clearTimeout(t);
 	}, [
+		landed,
+		p,
 		auto,
-		all,
-		setI,
-		PLACES.length
+		all
 	]);
 	return /* @__PURE__ */ import_jsx_runtime.jsx("section", {
 		className: "hero",
@@ -25783,7 +25822,8 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
 				/* @__PURE__ */ import_jsx_runtime.jsx(Globe, {
 					place: p,
 					onDrag: () => setAuto(false),
-					onPick: to
+					onPick: to,
+					onLand: () => setLanded(p)
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx(World, {
 					open: all,

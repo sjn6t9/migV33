@@ -43,10 +43,10 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
   const step = (from, d) => { let k = from; do k = (k + d + ALL.length) % ALL.length; while (k >= PLACES.length && (ALL[k].via || ALL[k].shut || PLACES.some(x => x.code === ALL[k].code))); return k; };
   const go = n => { setAuto(false); setI(step(i, n)); }, to = w => { setAuto(false); setAll(false); setI(ALL.indexOf(w)); };
   useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
-  useEffect(() => { // shows each route once in turn until the visitor picks one
-    if (!auto || all || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => { if (!document.hidden && box.current.getBoundingClientRect().bottom > 200) setI(x => step(x, 1)); }, 7000); return () => clearInterval(t);
-  }, [auto, all, setI, PLACES.length]);
+  const [landed, setLanded] = useState(null);
+  useEffect(() => { // each route is flown once; until the visitor picks one, the next follows a moment after the landing
+    if (landed !== p || !auto || all) return; const t = setTimeout(() => { setLanded(null); setI(x => step(x, 1)); }, 2200); return () => clearTimeout(t);
+  }, [landed, p, auto, all]);
   return <section className="hero" id="top" ref={box}><div className="wrap hero-in">
     <div className="hero-t">
       <h1>{bnOf(text, "heroTitle")}</h1>
@@ -58,7 +58,7 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
       </div>
       <div className="acts">{p.shut ? <button type="button" className="btn gold" onClick={() => plan(p.country)}>{L("Ask us about this trip", "এই যাত্রা নিয়ে জানতে চান")}</button> : <button type="button" className="btn gold" onClick={() => fly(p.code)}>{L(`Search flights to ${p.city}`, `${p.city} যাওয়ার ফ্লাইট খুঁজুন`)}</button>}<a className="btn line" href={wa(contact)} target="_blank" rel="noopener"><Chat />{L("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")}</a></div>
     </div>
-    <Globe place={p} onDrag={() => setAuto(false)} onPick={to} />
+    <Globe place={p} onDrag={() => setAuto(false)} onPick={to} onLand={() => setLanded(p)} />
     <World open={all} now={p} pick={to} close={() => setAll(false)} />
   </div></section>;
 }
