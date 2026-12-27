@@ -2,6 +2,9 @@
 @import "@fontsource-variable/albert-sans/wght.css";
 :root { --lapis: #14265c; --deep: #0d1a42; --royal: #1f3c96; --mist: #e9eef9; --line: #cbd5ee; --soft: #50608c; --gold: #f0c063; --brass: #a87211; --pale: #f3dfae; --disp: "Marcellus", "Palatino Linotype", serif; --ease: cubic-bezier(.2, .8, .2, 1); }
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
+/* The size of everything follows the window: 16px at a 1440 wide window, larger on big screens (but the first screen must still fit the height), a little smaller
+   on small laptops. The fixed 25% part keeps the browser's own zoom (Ctrl + and -) working, which a pure vw size would cancel. */
+html { font-size: clamp(93.75%, 82.5% + .72vw, 109%); } @media (min-width: 861px) { html { font-size: clamp(92%, min(25% + .833vw, 62.5% + 1.01vh), 180%); } }
 html { scroll-behavior: smooth; scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; }
 body { font: 400 17px/1.6 "Albert Sans Variable", system-ui, sans-serif; color: var(--deep); background: #fff; -webkit-font-smoothing: antialiased; }
 h1, h2, .disp { font-family: var(--disp); font-weight: 400; }

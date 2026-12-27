@@ -19671,7 +19671,7 @@ function Globe({ place, onDrag }) {
 	cb.current = onDrag;
 	import_react.useEffect(() => {
 		const cv = ref.current, g = cv.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-		let W = 0, H = 0, raf = 0, view = {
+		let W = 0, H = 0, u = 1, raf = 0, view = {
 			lon: 78,
 			lat: 16
 		}, from = view, to = view, start = 0, prog = 1, dest = null, drag = null, shown = true;
@@ -19749,29 +19749,29 @@ function Globe({ place, onDrag }) {
 				g.setLineDash([]);
 			};
 			g.lineCap = "round";
-			line(1, "rgba(255,255,255,.35)", 1.2, [2, 6]);
-			line(prog, "#ffc95c", 2.6, []);
+			line(1, "rgba(255,255,255,.35)", 1.2 * u, [2 * u, 6 * u]);
+			line(prog, "#ffc95c", 2.6 * u, []);
 			const city = (v, name, right) => {
 				const p = rot(v);
 				if (p[2] < 0) return;
 				const x = cx + p[0] * r, y = cy - p[1] * r;
 				g.fillStyle = "rgba(255,201,92,.28)";
 				g.beginPath();
-				g.arc(x, y, 10, 0, 7);
+				g.arc(x, y, 10 * u, 0, 7);
 				g.fill();
 				g.fillStyle = "#fff";
 				g.beginPath();
-				g.arc(x, y, 4, 0, 7);
+				g.arc(x, y, 4 * u, 0, 7);
 				g.fill();
-				g.font = "600 15px 'Albert Sans Variable', sans-serif";
+				g.font = `600 ${15 * u}px 'Albert Sans Variable', sans-serif`;
 				g.textAlign = right ? "left" : "right";
 				g.textBaseline = "middle";
-				g.lineWidth = 5;
+				g.lineWidth = 5 * u;
 				g.lineJoin = "round";
 				g.strokeStyle = "rgba(15,30,77,.85)";
-				const tx = x + (right ? 15 : -15);
-				g.strokeText(name, tx, y + 13);
-				g.fillText(name, tx, y + 13);
+				const tx = x + (right ? 15 : -15) * u;
+				g.strokeText(name, tx, y + 13 * u);
+				g.fillText(name, tx, y + 13 * u);
 			};
 			city(HOME, "Dhaka", true);
 			city(D, dest.city, false);
@@ -19781,6 +19781,7 @@ function Globe({ place, onDrag }) {
 					g.save();
 					g.translate(p[0], p[1]);
 					g.rotate(Math.atan2(p[1] - n[1], p[0] - n[0]));
+					g.scale(u, u);
 					g.fillStyle = "#fff";
 					g.beginPath();
 					g.moveTo(11, 0);
@@ -19823,6 +19824,7 @@ function Globe({ place, onDrag }) {
 		};
 		const ro = new ResizeObserver(() => {
 			const d = Math.min(2, devicePixelRatio || 1);
+			u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
 			W = cv.clientWidth;
 			H = cv.clientHeight;
 			cv.width = W * d;
@@ -21982,8 +21984,8 @@ function Flights({ open, want, onClose, plan, data, money, setMoney }) {
 										to: q.from
 									}),
 									children: /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
-										width: "20",
-										height: "20",
+										width: "1.25rem",
+										height: "1.25rem",
 										viewBox: "0 0 24 24",
 										fill: "none",
 										stroke: "currentColor",
@@ -22518,8 +22520,8 @@ function Rates({ data, home }) {
 }
 // src/App.jsx
 var Chat = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
-	width: "20",
-	height: "20",
+	width: "1.25rem",
+	height: "1.25rem",
 	viewBox: "0 0 24 24",
 	fill: "none",
 	stroke: "currentColor",
@@ -22530,8 +22532,8 @@ var Chat = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
 	children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" })
 });
 var Phone = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
-	width: "20",
-	height: "20",
+	width: "1.25rem",
+	height: "1.25rem",
 	viewBox: "0 0 24 24",
 	fill: "none",
 	stroke: "currentColor",
