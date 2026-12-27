@@ -6,6 +6,7 @@ export const DEFAULTS = {
   contact: { phone: "+880 1715-330358", whatsapp: "+880 1715-330358", email: "info@alhaqqint.com", address: "50, Naya Paltan, DIT Extension Road, Dhaka-1000", map: "", hours: "", facebook: "" },
   notice: { on: false, text: "", link: "" },
   text: {
+    slogan: "True to every journey",
     seoTitle: "AL-HAQQ INTERNATIONAL | Air tickets, visas, Umrah and holidays from Dhaka", seoDesc: "Travel agency in Naya Paltan, Dhaka. International air tickets, visa support, Umrah packages, corporate travel and private holidays.",
     heroTitle: "Wherever you’re headed, it starts in Dhaka.", heroLead: "Air tickets, visas, Umrah and private holidays, arranged by one team in Naya Paltan.",
     flightsTitle: "Flights to any country", flightsLead: "Times and guide prices in your own currency, for more than 4,000 airports.",
@@ -45,7 +46,7 @@ export function clean(s) {
   return {
     contact: { phone: or(c.phone, D.contact.phone, 40), whatsapp: or(c.whatsapp, D.contact.whatsapp, 40), email: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(str(c.email, 120)) ? str(c.email, 120) : D.contact.email, address: or(c.address, D.contact.address, 200), map: url(c.map), hours: str(c.hours, 120), facebook: url(c.facebook) },
     notice: { on: n.on === true && !!str(n.text, 200), text: str(n.text, 200), link: url(n.link) },
-    text: Object.fromEntries(Object.entries(D.text).map(([k, d]) => [k, or(t[k], d, 320)])),
+    text: Object.fromEntries(Object.entries(D.text).map(([k, d]) => [k, or(t[k], d, k === "slogan" ? 48 : 320)])),
     places: places.some(p => p.on) ? places : D.places,
     services: D.services.map(d => { const x = (Array.isArray(s.services) ? s.services : []).find(y => y?.id === d.id) || d; return { id: d.id, t: or(x.t, d.t, 50), d: or(x.d, d.d, 400), on: x.on !== false }; }),
     steps: D.steps.map((d, i) => { const x = (Array.isArray(s.steps) ? s.steps : [])[i] || d; return { t: or(x.t, d.t, 50), d: or(x.d, d.d, 200) }; }),

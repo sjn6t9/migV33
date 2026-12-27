@@ -1,3 +1,4 @@
+import { Ahi } from "./Logo.jsx";
 import { useState } from "react"; import { useSite } from "./site.js"; import { AnimatePresence, m } from "motion/react";
 const CABINS = [["Economy", "34K"], ["Business", "7A"], ["First", "1A"]];
 const Bars = ({ x, y, h }) => { let p = x; return [3, 1, 2, 4, 1, 3, 1, 1, 4, 2, 1, 3, 2, 1, 4, 1, 2, 3, 1, 2].map((w, i) => { const r = <rect key={i} x={p} y={y} width={w * 1.25} height={h} />; p += w * 1.25 + 2; return r; }); };
@@ -8,7 +9,7 @@ function Pass({ place }) {
     <svg viewBox="0 0 520 250" role="img" aria-label={`Sample boarding pass, Dhaka to ${place.city}, ${CABINS[c][0]}`}>
       <path d="M18 0H362a14 14 0 0 0 28 0H502a18 18 0 0 1 18 18V232a18 18 0 0 1-18 18H390a14 14 0 0 0-28 0H18a18 18 0 0 1-18-18V18A18 18 0 0 1 18 0Z" fill="#fff" />
       <path d="M0 58V18A18 18 0 0 1 18 0H362a14 14 0 0 0 14 14V58Z" fill="#14265c" /><path d="M376 58V14A14 14 0 0 0 390 0H502a18 18 0 0 1 18 18V58Z" fill="#14265c" />
-      <text x="26" y="36" fill="#f3dfae" fontSize="17" className="disp">AL-HAQQ INTERNATIONAL</text><text x="398" y="36" fill="#fff" fontSize="15">{CABINS[c][0]}</text>
+      <Ahi transform="translate(24 14) scale(.043)" color="#fff" /><text x="84" y="40" fill="#f3dfae" fontSize="16" className="disp">AL-HAQQ INTERNATIONAL</text><text x="398" y="36" fill="#fff" fontSize="15">{CABINS[c][0]}</text>
       <path d="M376 72V236" stroke="#b9c4e2" strokeWidth="2" strokeDasharray="2 8" strokeLinecap="round" />
       <g fill="#0d1a42" className="disp"><text x="26" y="132" fontSize="50">DAC</text><text x="348" y="132" fontSize="50" textAnchor="end">{place.code}</text><text x="398" y="112" fontSize="26">{place.code}</text></g>
       <g fill="#50608c" fontSize="14"><text x="26" y="156">Dhaka</text><text x="348" y="156" textAnchor="end">{place.city}</text><text x="26" y="196">Passenger</text><text x="178" y="196">Seat</text><text x="398" y="138">Seat</text></g>

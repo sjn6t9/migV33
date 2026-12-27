@@ -1,0 +1,4 @@
+// The ahi mark (drawn by logo/kit.py): letters in the text colour, the flight path and the star in gold.
+const L = "M352 334.3A200 200 0 1 0 352 665.7V700H440V300H352ZM240 388A112 112 0 1 1 240 612A112 112 0 1 1 240 388ZM520 116L608 107V334.3A200 200 0 0 1 920 500V700H832V500A112 112 0 0 0 608 500V700H520ZM1000 344H1088V700H1000Z", R = "M84 300C270 6 745 -46 966 112L934 146C735 20 300 62 84 300Z", S = "M1044.0 128.0L1069.2 153.2L1104.8 153.2L1104.8 188.8L1130.0 214.0L1104.8 239.2L1104.8 274.8L1069.2 274.8L1044.0 300.0L1018.8 274.8L983.2 274.8L983.2 239.2L958.0 214.0L983.2 188.8L983.2 153.2L1018.8 153.2Z";
+export const Ahi = p => <g {...p}><path fill="currentColor" fillRule="evenodd" d={L} /><path className="lg-r" fill="#f0c063" d={R} /><path className="lg-s" fill="#f0c063" d={S} /></g>;
+export const Mark = () => <svg className="mark" viewBox="36 -14 1098 718" aria-hidden="true"><Ahi /></svg>;

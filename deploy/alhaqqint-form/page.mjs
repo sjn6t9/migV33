@@ -19439,6 +19439,7 @@ var DEFAULTS = {
 		link: ""
 	},
 	text: {
+		slogan: "True to every journey",
 		seoTitle: "AL-HAQQ INTERNATIONAL | Air tickets, visas, Umrah and holidays from Dhaka",
 		seoDesc: "Travel agency in Naya Paltan, Dhaka. International air tickets, visa support, Umrah packages, corporate travel and private holidays.",
 		heroTitle: "Wherever you’re headed, it starts in Dhaka.",
@@ -19610,7 +19611,7 @@ function clean(s) {
 			text: str(n.text, 200),
 			link: url(n.link)
 		},
-		text: Object.fromEntries(Object.entries(D.text).map(([k, d]) => [k, or(t[k], d, 320)])),
+		text: Object.fromEntries(Object.entries(D.text).map(([k, d]) => [k, or(t[k], d, k === "slogan" ? 48 : 320)])),
 		places: places.some((p) => p.on) ? places : D.places,
 		services: D.services.map((d) => {
 			const x = (Array.isArray(s.services) ? s.services : []).find((y) => y?.id === d.id) || d;
@@ -19637,20 +19638,20 @@ var digits = (p) => {
 var digitsTel = (p) => "+" + digits(p), tel = (p) => "tel:+" + digits(p), wa = (c, t) => `https://wa.me/${digits(c.whatsapp)}?text=${encodeURIComponent(t || "Assalamu Alaikum, I have a travel inquiry.")}`;
 var map = (c) => c.map || "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(c.address);
 var photo = (img, w) => img.startsWith("unsplash:") ? `https://images.unsplash.com/photo-${img.slice(9)}?fit=crop&w=${w}&q=72&fm=webp` : img;
-var R$1 = Math.PI / 180;
+var R$2 = Math.PI / 180;
 function km(a, b) {
-	const h = Math.sin((b.lat - a.lat) * R$1 / 2) ** 2 + Math.cos(a.lat * R$1) * Math.cos(b.lat * R$1) * Math.sin((b.lon - a.lon) * R$1 / 2) ** 2;
+	const h = Math.sin((b.lat - a.lat) * R$2 / 2) ** 2 + Math.cos(a.lat * R$2) * Math.cos(b.lat * R$2) * Math.sin((b.lon - a.lon) * R$2 / 2) ** 2;
 	return Math.round(12742 * Math.asin(Math.sqrt(h)) / 10) * 10;
 }
 var SiteCtx = import_react.createContext(DEFAULTS);
 var useSite = () => import_react.useContext(SiteCtx);
 // src/Globe.jsx
-var R = Math.PI / 180, vec = (lon, lat) => {
-	const c = Math.cos(lat * R);
+var R$1 = Math.PI / 180, vec = (lon, lat) => {
+	const c = Math.cos(lat * R$1);
 	return [
-		c * Math.sin(lon * R),
-		Math.sin(lat * R),
-		c * Math.cos(lon * R)
+		c * Math.sin(lon * R$1),
+		Math.sin(lat * R$1),
+		c * Math.cos(lon * R$1)
 	];
 };
 var DOTS = [];
@@ -19677,12 +19678,12 @@ function Globe({ place, onDrag }) {
 		const aim = (p) => {
 			const m = slerp(HOME, vec(p.lon, p.lat), .5);
 			return {
-				lon: Math.atan2(m[0], m[2]) / R,
-				lat: Math.asin(m[1]) / R * .8
+				lon: Math.atan2(m[0], m[2]) / R$1,
+				lat: Math.asin(m[1]) / R$1 * .8
 			};
 		};
 		function draw() {
-			const r = Math.min(W, H) * .43, cx = W / 2, cy = H / 2, a = view.lon * R, b = view.lat * R, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+			const r = Math.min(W, H) * .43, cx = W / 2, cy = H / 2, a = view.lon * R$1, b = view.lat * R$1, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
 			const rot = (v) => {
 				const x = v[0] * ca - v[2] * sa, z = v[0] * sa + v[2] * ca;
 				return [
@@ -19887,6 +19888,34 @@ function Globe({ place, onDrag }) {
 		"aria-hidden": "true"
 	});
 }
+// src/Logo.jsx
+var L = "M352 334.3A200 200 0 1 0 352 665.7V700H440V300H352ZM240 388A112 112 0 1 1 240 612A112 112 0 1 1 240 388ZM520 116L608 107V334.3A200 200 0 0 1 920 500V700H832V500A112 112 0 0 0 608 500V700H520ZM1000 344H1088V700H1000Z", R = "M84 300C270 6 745 -46 966 112L934 146C735 20 300 62 84 300Z", S = "M1044.0 128.0L1069.2 153.2L1104.8 153.2L1104.8 188.8L1130.0 214.0L1104.8 239.2L1104.8 274.8L1069.2 274.8L1044.0 300.0L1018.8 274.8L983.2 274.8L983.2 239.2L958.0 214.0L983.2 188.8L983.2 153.2L1018.8 153.2Z";
+var Ahi = (p) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", {
+	...p,
+	children: [
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			fill: "currentColor",
+			fillRule: "evenodd",
+			d: L
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			className: "lg-r",
+			fill: "#f0c063",
+			d: R
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("path", {
+			className: "lg-s",
+			fill: "#f0c063",
+			d: S
+		})
+	]
+});
+var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+	className: "mark",
+	viewBox: "36 -14 1098 718",
+	"aria-hidden": "true",
+	children: /* @__PURE__ */ import_jsx_runtime.jsx(Ahi, {})
+});
 // src/Services.jsx
 var CABINS = [
 	["Economy", "34K"],
@@ -19948,11 +19977,15 @@ function Pass({ place }) {
 					d: "M376 58V14A14 14 0 0 0 390 0H502a18 18 0 0 1 18 18V58Z",
 					fill: "#14265c"
 				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(Ahi, {
+					transform: "translate(24 14) scale(.043)",
+					color: "#fff"
+				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("text", {
-					x: "26",
-					y: "36",
+					x: "84",
+					y: "40",
 					fill: "#f3dfae",
-					fontSize: "17",
+					fontSize: "16",
 					className: "disp",
 					children: "AL-HAQQ INTERNATIONAL"
 				}),
@@ -22484,23 +22517,6 @@ function Rates({ data, home }) {
 	});
 }
 // src/App.jsx
-var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-	className: "mark",
-	viewBox: "0 0 48 48",
-	"aria-hidden": "true",
-	children: [/* @__PURE__ */ import_jsx_runtime.jsxs("g", {
-		fill: "none",
-		stroke: "currentColor",
-		strokeWidth: "2",
-		strokeLinejoin: "round",
-		children: [/* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M12 12h24v24H12z" }), /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M24 7l17 17-17 17L7 24z" })]
-	}), /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
-		cx: "24",
-		cy: "24",
-		r: "4",
-		fill: "currentColor"
-	})]
-});
 var Chat = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
 	width: "20",
 	height: "20",
@@ -22534,7 +22550,7 @@ var NAV = [
 	["Contact", "#contact"]
 ];
 function Header({ plan }) {
-	const { contact, notice } = useSite();
+	const { contact, notice, text } = useSite();
 	const [open, setOpen] = import_react.useState(false), [solid, setSolid] = import_react.useState(false);
 	import_react.useEffect(() => {
 		const f = () => setSolid(scrollY > 24);
@@ -22564,7 +22580,10 @@ function Header({ plan }) {
 					href: "#top",
 					className: "logo",
 					onClick: () => setOpen(false),
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mark, {}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["AL-HAQQ ", /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: "INTERNATIONAL" })] })]
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mark, {}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+						className: "nm",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["AL-HAQQ ", /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: "INTERNATIONAL" })] }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: text.slogan })]
+					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("nav", {
 					id: "menu",
@@ -23048,7 +23067,10 @@ function App({ site }) {
 						children: [
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "logo",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mark, {}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["AL-HAQQ ", /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: "INTERNATIONAL" })] })]
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mark, {}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "nm",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["AL-HAQQ ", /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: "INTERNATIONAL" })] }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: site.text.slogan })]
+								})]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("nav", {
 								"aria-label": "Footer",
@@ -23108,12 +23130,14 @@ function page(template, s) {
 		"<!--app-->": import_server_node.renderToString(/* @__PURE__ */ import_jsx_runtime.jsx(App, { site: s })),
 		"%TITLE%": esc(s.text.seoTitle),
 		"%DESC%": esc(s.text.seoDesc),
-		"%PHOTO%": esc(photo(s.places.find((p) => p.on).img, 1200).replace("fm=webp", "fm=jpg").replace(/^\//, "https://www.alhaqqint.com/")),
 		"<!--ld-->": `<script type="application/ld+json">${json({
 			"@context": "https://schema.org",
 			"@type": "TravelAgency",
 			name: "AL-HAQQ INTERNATIONAL",
 			url: "https://www.alhaqqint.com/",
+			logo: "https://www.alhaqqint.com/icon-512.jpg",
+			image: "https://www.alhaqqint.com/share.jpg",
+			slogan: s.text.slogan,
 			email: s.contact.email,
 			telephone: digitsTel(s.contact.phone),
 			address: s.contact.address,
@@ -23121,6 +23145,6 @@ function page(template, s) {
 		})}<\/script>`,
 		"<!--site-->": `<script>window.__SITE__=${json(s)}<\/script>`
 	};
-	return template.replace(/<!--(?:app|ld|site)-->|%(?:TITLE|DESC|PHOTO)%/g, (k) => put[k]);
+	return template.replace(/<!--(?:app|ld|site)-->|%(?:TITLE|DESC)%/g, (k) => put[k]);
 }
 export { DEFAULTS, clean, page };

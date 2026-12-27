@@ -1,0 +1,21 @@
+{
+ "name": "AL-HAQQ INTERNATIONAL",
+ "short_name": "AHI Travel",
+ "start_url": "/",
+ "display": "standalone",
+ "background_color": "#14265c",
+ "theme_color": "#14265c",
+ "icons": [
+  {
+   "src": "/favicon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml"
+  },
+  {
+   "src": "/icon-512.jpg",
+   "sizes": "512x512",
+   "type": "image/jpeg",
+   "purpose": "any maskable"
+  }
+ ]
+}
