@@ -72,7 +72,7 @@ app.use(express.json());
 db.exec(`create table if not exists user_ips(user text, ip text, first int, last int, hits int default 1, ua text default '', via text default '', primary key(user,ip));
 create index if not exists user_ips_ip on user_ips(ip);
 create table if not exists ip_bans(ip text primary key, reason text default '', by text default '', ts int)`);
-for (const a_ of ["alter table users add column reg_ip text default ''", "alter table users add column last_ip text default ''", 'alter table users add column last_seen int default 0']) { try { db.exec(a_); } catch {} }
+for (const a_ of ["alter table users add column tv int default 0", "alter table users add column reg_ip text default ''", "alter table users add column last_ip text default ''", 'alter table users add column last_seen int default 0']) { try { db.exec(a_); } catch {} }
 const IPB = new Set(db.prepare('select ip from ip_bans').all().map(x => x.ip));
 const cip = q => String(q.ip || q.socket?.remoteAddress || '').replace(/^::ffff:/, '').slice(0, 64);
 const wsIp = req => { const x = String(req.headers['x-forwarded-for'] || '').split(',').map(t => t.trim()).filter(Boolean); return String(x.length ? x[x.length - 1] : req.socket?.remoteAddress || '').replace(/^::ffff:/, '').slice(0, 64); };
@@ -193,7 +193,7 @@ app.post('/api/call/decline', (q, r) => {   // the "Decline" button on the call 
   if (c && c.state === 'ring' && c.key && q.body?.key === c.key) callEnd(c, 'declined', c.to);
   r.json({ ok: true });
 });
-const sign = (id, name) => jwt.sign({ id, name }, SECRET, { expiresIn: '365d' });
+const sign = (id, name) => jwt.sign({ id, name, tv: (db.prepare('select tv from users where id=?').get(id) || {}).tv || 0 }, SECRET, { expiresIn: '365d' });   // tv = session version: bumping it ends every older login
 const bad = (r, m, s = 400) => r.status(s).json({ error: m });
 
 const pending = new Map(); // username -> signup waiting for its email code
@@ -301,7 +301,7 @@ app.post('/api/reset', (q, r) => {
   if (++p.tries > 5) { resets.delete(u.name.toLowerCase()); return bad(r, 'Too many wrong codes. Please request a new one.', 429); }
   if (String(code).trim() !== p.code) return bad(r, 'Wrong code.');
   if (String(pass).length < 6) return bad(r, 'Password must be at least 6 characters.');
-  db.prepare('update users set pass=? where name=?').run(bcrypt.hashSync(pass, 10), u.name);
+  db.prepare('update users set pass=?, tv=coalesce(tv,0)+1 where name=?').run(bcrypt.hashSync(pass, 10), u.name); try { kickOld(u.name); } catch {}
   resets.delete(u.name.toLowerCase());
   r.json({ ok: true });
 });
@@ -351,7 +351,7 @@ for (const [n, g] of GAME_ROOMS) { db.prepare('insert or ignore into rooms(name,
 const roomOk = n => /^dm:/.test(n) || !!db.prepare('select 1 from rooms where name=?').get(n);
 const auth = (q, r, next) => {
   let u;
-  try { const t = jwt.verify((q.headers.authorization || '').slice(7), SECRET); u = db.prepare('select name,banned,ban_reason from users where id=?').get(t.id); } catch {}
+  try { const t = jwt.verify((q.headers.authorization || '').slice(7), SECRET); u = db.prepare('select name,banned,ban_reason,tv from users where id=?').get(t.id); if (u && (t.tv || 0) !== (u.tv || 0)) u = null; } catch {}
   if (!u) return bad(r, 'Please log in again', 401);
   if (u.banned) return bad(r, 'Your account has been banned.' + (u.ban_reason ? ' Reason: ' + u.ban_reason : ''), 403);
   q.user = u.name; trackIp(u.name, cip(q), q.headers['user-agent'], 'api');
@@ -724,7 +724,16 @@ app.post('/api/password', auth, ok((q, r) => {
   const u = db.prepare('select pass from users where name=?').get(q.user);
   if (!bcrypt.compareSync(old, u.pass)) return bad(r, 'Current password is wrong', 403);
   if (pass.length < 6) return bad(r, 'New password must be at least 6 characters');
-  db.prepare('update users set pass=? where name=?').run(bcrypt.hashSync(pass, 10), q.user); r.json({ ok: true });
+  db.prepare('update users set pass=?, tv=coalesce(tv,0)+1 where name=?').run(bcrypt.hashSync(pass, 10), q.user);
+  const me_ = db.prepare('select id,name from users where name=?').get(q.user); kickOld(q.user);
+  r.json({ ok: true, token: sign(me_.id, me_.name) });   // this device keeps its login, every other one is signed out
+}));
+// Sign out of every OTHER device: bump the session version; the caller gets a fresh token
+function kickOld(name) { const v = (db.prepare('select tv from users where name=?').get(name) || {}).tv || 0; for (const w of wss.clients) if (w.user === name && (w.tv || 0) !== v) { try { w.close(); } catch {} } }
+app.post('/api/security/logout-others', auth, ok((q, r) => {
+  db.prepare('update users set tv=coalesce(tv,0)+1 where name=?').run(q.user);
+  const u = db.prepare('select id,name from users where name=?').get(q.user); kickOld(q.user);
+  r.json({ ok: true, token: sign(u.id, u.name) });
 }));
 
 for (const a of ["alter table posts add column image text default ''", 'alter table posts add column pinned int default 0', 'alter table posts add column locked int default 0',
@@ -1864,7 +1873,7 @@ app.post('/api/admin/users/:n/edit', auth, ok((q, r) => {
     if (db.prepare('select 1 from users where email=? and id!=?').get(em, u.id)) return bad(r, 'That email is already used by another account.', 409);
     db.prepare('update users set email=? where id=?').run(em, u.id); return done(em);
   }
-  if (a === 'password') { const pw = String(b.password || ''); if (pw.length < 6 || pw.length > 100) return bad(r, 'Password must be at least 6 characters.'); db.prepare('update users set pass=? where id=?').run(bcrypt.hashSync(pw, 10), u.id); return done('changed'); }
+  if (a === 'password') { const pw = String(b.password || ''); if (pw.length < 6 || pw.length > 100) return bad(r, 'Password must be at least 6 characters.'); db.prepare('update users set pass=?, tv=coalesce(tv,0)+1 where id=?').run(bcrypt.hashSync(pw, 10), u.id); try { kickOld(u.name); } catch {} return done('changed'); }
   if (a === 'role') {
     const role = String(b.role || ''); if (!ROLE_LIST.includes(role)) return bad(r, 'Invalid role');
     if (isMain(u.name)) return bad(r, 'The main staff role cannot be changed');
@@ -4022,7 +4031,7 @@ function onWsMessage(ws, raw) {
   {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'auth') {
-      try { const t = jwt.verify(m.token, SECRET), u = db.prepare('select name,banned from users where id=?').get(t.id); if (!u || u.banned) throw 0; ws.user = u.name; trackIp(u.name, ws.ip, ws.ua, 'ws'); ws.emb = !!m.emb; ws.vis = m.vis !== 0; } catch { return send(ws, { t: 'error', error: 'auth' }); }
+      try { const t = jwt.verify(m.token, SECRET), u = db.prepare('select name,banned,tv from users where id=?').get(t.id); if (!u || u.banned || (t.tv || 0) !== (u.tv || 0)) throw 0; ws.user = u.name; ws.tv = u.tv || 0; trackIp(u.name, ws.ip, ws.ua, 'ws'); ws.emb = !!m.emb; ws.vis = m.vis !== 0; } catch { return send(ws, { t: 'error', error: 'auth' }); }
       if (m.offline) db.prepare("update users set presence='offline' where name=?").run(ws.user);
       else db.prepare("update users set presence='online' where name=? and presence='offline'").run(ws.user);
       // The phone's connection dropped and came back (e.g. while the user was on Home/Friends): put them back in the room they were in, with the same 60-minute timer
