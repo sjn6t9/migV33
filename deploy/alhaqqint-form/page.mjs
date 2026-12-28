@@ -26521,7 +26521,7 @@ function Places({ plan, fly, PLACES }) {
 					className: "regs",
 					role: "group",
 					"aria-label": L$1("Part of the world", "পৃথিবীর কোন অংশ"),
-					children: REG().filter(([k]) => !k || every.some((c) => c.part === k)).map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					children: REG().filter(([k]) => !k || every.length === PLACES.length || every.some((c) => c.part === k)).map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						"aria-pressed": k === part,
 						onClick: () => choose(k),

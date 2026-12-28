@@ -76,7 +76,7 @@ function Places({ plan, fly, PLACES }) {
   const choose = k => { setPart(k); first.current = i !== 0; setI(0); row.current.scrollTo({ left: 0 }); };
   return <section id="destinations" className="places"><div className="wrap">
     <div className="two"><h2>{bnOf(text, "placesTitle")}</h2><p>{bnOf(text, "placesLead")}</p></div>
-    <div className="regs" role="group" aria-label={L("Part of the world", "পৃথিবীর কোন অংশ")}>{REG().filter(([k]) => !k || every.some(c => c.part === k)).map(([k, t]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => choose(k)}>{t}</button>)}</div>
+    <div className="regs" role="group" aria-label={L("Part of the world", "পৃথিবীর কোন অংশ")}>{REG().filter(([k]) => !k || every.length === PLACES.length || every.some(c => c.part === k)).map(([k, t]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => choose(k)}>{t}</button>)}</div>
     <div className={"panels" + (many ? " many" : "")} ref={row}>{list.map(({ p, w, key, sight, src, title = bnOf(p, "title"), text: t = bnOf(p, "text") }, k) => { const on = k === i || swipe; return <article key={key} className={(on ? "on" : "") + (title.length > 22 ? " long" : "")} onClick={() => setI(k)}>
       {w ? <img src={src} alt={sight} loading="lazy" decoding="async" /> : <img src={photo(p.img, 1100)} srcSet={p.img.startsWith("unsplash:") ? [700, 1100, 1600].map(x => `${photo(p.img, x)} ${x}w`).join(", ") : undefined} sizes="(max-width: 860px) 92vw, 60vw" alt={p.alt} loading="lazy" decoding="async" style={{ objectPosition: `${p.pos}% 50%` }} />}
       <h3><button type="button" aria-expanded={on} onClick={() => setI(k)}>{title}</button></h3>
