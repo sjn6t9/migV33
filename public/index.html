@@ -3511,23 +3511,96 @@ input,textarea,select{border-radius:var(--r2)}
 #ast .hm .lg.l{left:50%;margin-left:-17px;z-index:1}#ast .hm .lg.r{left:50%;margin-left:1px;z-index:3}
 #ast .hm .sk{top:23px;left:1.5px;width:13px;height:23px;border-radius:5px 5px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.1),rgba(0,0,0,.24)),var(--p);transform-origin:50% 5px}
 #ast .hm .sn{bottom:-5px;left:-3px;width:22px;height:10px;border-radius:7px 10px 3px 3px;background:linear-gradient(#fff,#e7ebf2);border-bottom:3px solid #2a3552;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-#ast .hm{--ln:0deg}
-#ast .hm.walk .lg.l{animation:anTh .6s infinite linear}
-#ast .hm.walk .lg.r{animation:anTh .6s infinite linear -.3s}
-#ast .hm.walk .lg.l .sk{animation:anKn .6s infinite linear}
-#ast .hm.walk .lg.r .sk{animation:anKn .6s infinite linear -.3s}
-#ast .hm.walk .ar.r{animation:anAr .6s infinite linear}
-#ast .hm.walk .ar.l{animation:anAr .6s infinite linear -.3s}
-#ast .hm.walk .ar.r .fa{animation:anEl .6s infinite linear}
-#ast .hm.walk .ar.l .fa{animation:anEl .6s infinite linear -.3s}
-#ast .hm.walk .bw{animation:anBw .6s infinite linear}
-#ast .hm.walk .hg{animation:anHd .6s infinite linear}
+#ast .hm{--ln:0deg;--cy:.6s}
+#ast .hm.run{--cy:.36s}
+#ast .hm.walk .lg.l{animation:anTh var(--cy) infinite linear}
+#ast .hm.walk .lg.r{animation:anTh var(--cy) infinite linear calc(var(--cy) / -2)}
+#ast .hm.walk .lg.l .sk{animation:anKn var(--cy) infinite linear}
+#ast .hm.walk .lg.r .sk{animation:anKn var(--cy) infinite linear calc(var(--cy) / -2)}
+#ast .hm.walk .ar.r{animation:anAr var(--cy) infinite linear}
+#ast .hm.walk .ar.l{animation:anAr var(--cy) infinite linear calc(var(--cy) / -2)}
+#ast .hm.walk .ar.r .fa{animation:anEl var(--cy) infinite linear}
+#ast .hm.walk .ar.l .fa{animation:anEl var(--cy) infinite linear calc(var(--cy) / -2)}
+#ast .hm.walk .bw{animation:anBw var(--cy) infinite linear}
+#ast .hm.walk .hg{animation:anHd var(--cy) infinite linear}
 @keyframes anTh{0%{transform:rotate(-25deg)}50%{transform:rotate(22deg)}100%{transform:rotate(-25deg)}}
 @keyframes anKn{0%{transform:rotate(3deg)}12%{transform:rotate(14deg)}38%{transform:rotate(3deg)}52%{transform:rotate(28deg)}68%{transform:rotate(64deg)}84%{transform:rotate(30deg)}100%{transform:rotate(3deg)}}
 @keyframes anAr{0%{transform:rotate(19deg)}50%{transform:rotate(-23deg)}100%{transform:rotate(19deg)}}
 @keyframes anEl{0%{transform:rotate(-4deg)}50%{transform:rotate(-40deg)}100%{transform:rotate(-4deg)}}
 @keyframes anBw{0%{transform:translateY(2px) rotate(calc(var(--ln) - 1.2deg))}25%{transform:translateY(-3px) rotate(var(--ln))}50%{transform:translateY(2px) rotate(calc(var(--ln) + 1.2deg))}75%{transform:translateY(-3px) rotate(var(--ln))}100%{transform:translateY(2px) rotate(calc(var(--ln) - 1.2deg))}}
 @keyframes anHd{0%{transform:translateY(2px) rotate(1.5deg)}25%{transform:translateY(-2px) rotate(0)}50%{transform:translateY(2px) rotate(-1.5deg)}75%{transform:translateY(-2px) rotate(0)}100%{transform:translateY(2px) rotate(1.5deg)}}
+#ast .hm .ea{top:44px;width:9px;height:14px;border-radius:50%;background:var(--s);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);z-index:0}
+#ast .hm .ea.l{left:50%;margin-left:-30px}#ast .hm .ea.r{left:50%;margin-left:21px}
+#ast .hm .hx{display:none}
+#ast .hm.hs0 .hb{height:43px}
+#ast .hm.hs2 .hb{height:43px}
+#ast .hm.hs2 .hx{display:block;top:2px;left:50%;margin-left:-11px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.22),transparent 55%),var(--hc);z-index:3}
+#ast .hm.hs3 .hb{top:9px;width:72px;height:68px;margin-left:-36px;border-radius:50%}
+#ast .hm.hs3 .hf{display:none}
+#ast .hm.hs4 .hb{height:38px}
+#ast .hm.hs4 .hf{top:12px;height:22px;margin-left:-29px;width:58px;border-radius:50% 50% 6px 6px/100% 100% 6px 6px;clip-path:none;background:linear-gradient(180deg,rgba(255,255,255,.25),transparent 60%),var(--cap);z-index:4}
+#ast .hm.hs4 .hx{display:block;top:31px;left:50%;margin-left:-31px;width:62px;height:7px;border-radius:4px;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(0,0,0,.25)),var(--cap);z-index:4;box-shadow:0 2px 3px rgba(0,0,0,.25)}
+#ast .hm .bt{top:113px;left:50%;margin-left:-20px;width:40px;height:5px;border-radius:2px;background:#2a2118;z-index:5}
+#ast .hm .bt::after{content:"";position:absolute;left:50%;top:-1px;width:7px;height:7px;margin-left:-3.5px;border-radius:2px;background:linear-gradient(135deg,#ffe38a,#c79a22)}
+#ast .hm.sh1 .bd{background:repeating-linear-gradient(0deg,rgba(255,255,255,.3) 0 4px,transparent 4px 10px),linear-gradient(90deg,rgba(255,255,255,.2),rgba(255,255,255,0) 35%,rgba(0,0,0,.18)),var(--c)}
+#ast .hm.sh2 .ar{background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(0,0,0,.16)),var(--s)}
+#ast .hm .hn::after{content:"";position:absolute;left:7px;top:-2px;width:5px;height:7px;border-radius:50%;background:var(--s);transform:rotate(25deg)}
+#ast .hm.nb .bd{animation:none!important}
+#ast .hm:not(.walk) .bd{animation:anBr 3.4s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes anBr{0%,100%{transform:scale(1,1)}50%{transform:scale(1.035,1.02)}}
+#ast .hm .ar,#ast .hm .fa{transition:transform .3s}
+#ast .hm.dn{--cy:.8s}
+#ast .hm.dn .bw{animation:anDb .4s infinite ease-in-out}
+#ast .hm.dn .hg{animation:anDh .8s infinite ease-in-out}
+#ast .hm.dn .ar.r{animation:anDa .8s infinite ease-in-out}
+#ast .hm.dn .ar.l{animation:anDal .8s infinite ease-in-out -.4s}
+#ast .hm.dn .fa{animation:anDf .4s infinite alternate ease-in-out}
+#ast .hm.dn .lg.l{animation:anDl .8s infinite ease-in-out}
+#ast .hm.dn .lg.r{animation:anDl .8s infinite ease-in-out -.4s}
+#ast .hm.dn .sk{animation:anDk .4s infinite ease-in-out}
+#ast .hm.dn2 .bw{animation:anDs .8s infinite ease-in-out}
+#ast .hm.dn2 .ar.l{animation:none;transform:rotate(30deg)}
+#ast .hm.dn2 .ar.l .fa{animation:none;transform:rotate(105deg)}
+#ast .hm.dn2 .ar.r{animation:anPt .8s infinite ease-in-out}
+@keyframes anDb{0%,100%{transform:translateY(0) rotate(-3deg)}25%{transform:translateY(-9px) rotate(0)}50%{transform:translateY(0) rotate(3deg)}75%{transform:translateY(-9px) rotate(0)}}
+@keyframes anDs{0%,100%{transform:translateX(-7px) rotate(-7deg)}50%{transform:translateX(7px) rotate(7deg)}}
+@keyframes anDh{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-3px) rotate(8deg)}}
+@keyframes anDa{0%,100%{transform:rotate(-150deg)}50%{transform:rotate(-30deg)}}
+@keyframes anDal{0%,100%{transform:rotate(150deg)}50%{transform:rotate(30deg)}}
+@keyframes anPt{0%,100%{transform:rotate(-140deg)}50%{transform:rotate(-80deg)}}
+@keyframes anDf{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}
+@keyframes anDl{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(-20deg)}}
+@keyframes anDk{0%,100%{transform:rotate(4deg)}50%{transform:rotate(30deg)}}
+#ast .hm.cl .ar.r{animation:anClR .28s infinite alternate ease-in-out}
+#ast .hm.cl .ar.l{animation:anClL .28s infinite alternate ease-in-out}
+#ast .hm.cl .ar.r .fa{animation:anClRf .28s infinite alternate ease-in-out}
+#ast .hm.cl .ar.l .fa{animation:anClLf .28s infinite alternate ease-in-out}
+@keyframes anClR{from{transform:rotate(26deg)}to{transform:rotate(44deg)}}
+@keyframes anClL{from{transform:rotate(-26deg)}to{transform:rotate(-44deg)}}
+@keyframes anClRf{from{transform:rotate(62deg)}to{transform:rotate(100deg)}}
+@keyframes anClLf{from{transform:rotate(-62deg)}to{transform:rotate(-100deg)}}
+#ast .hm.cry .ar.r{transform:rotate(30deg)}#ast .hm.cry .ar.r .fa{transform:rotate(150deg)}
+#ast .hm.cry .ar.l{transform:rotate(-30deg)}#ast .hm.cry .ar.l .fa{transform:rotate(-150deg)}
+#ast .hm.cry .bw{animation:anSob .26s infinite alternate ease-in-out}
+#ast .hm.cry .hg{transform:translateY(5px) rotate(5deg)}
+@keyframes anSob{from{transform:translateY(0) rotate(-1.5deg)}to{transform:translateY(2.5px) rotate(1.5deg)}}
+#ast .hm.lf .ar.r{transform:rotate(24deg)}#ast .hm.lf .ar.r .fa{transform:rotate(78deg)}
+#ast .hm.lf .ar.l{transform:rotate(-24deg)}#ast .hm.lf .ar.l .fa{transform:rotate(-78deg)}
+#ast .hm.lf .bw{animation:anLf .2s infinite alternate ease-in-out}
+#ast .hm.lf .hg{animation:anLh .2s infinite alternate ease-in-out}
+@keyframes anLf{from{transform:rotate(-5deg) translateY(0)}to{transform:rotate(4deg) translateY(-3px)}}
+@keyframes anLh{from{transform:translateY(0) rotate(-14deg)}to{transform:translateY(-3px) rotate(-6deg)}}
+#ast .hm.fxp .ar.l{animation:anFlL .5s infinite alternate ease-in-out}
+#ast .hm.fxp .ar.r{animation:anFlR .5s infinite alternate ease-in-out}
+#ast .hm.fxp .ar.l .fa{transform:rotate(100deg)}#ast .hm.fxp .ar.r .fa{transform:rotate(-100deg)}
+#ast .hm.fxp .hg{transform:translateY(-2px) rotate(-3deg)}
+@keyframes anFlL{from{transform:rotate(96deg) scale(1,1)}to{transform:rotate(96deg) scale(1.22,1.1)}}
+@keyframes anFlR{from{transform:rotate(-96deg) scale(1,1)}to{transform:rotate(-96deg) scale(1.22,1.1)}}
+#ast .wbn{position:absolute;top:-4px;left:50%;transform:translateX(-50%);max-width:92%;padding:8px 22px;border-radius:6px;background:linear-gradient(180deg,#ff5f6d,#d92b52);color:#fff;font:900 20px/1.1 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 16px rgba(120,0,40,.35);z-index:12;animation:anBn .5s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes anBn{from{transform:translate(-50%,-70px) scale(.7);opacity:0}to{transform:translate(-50%,0) scale(1);opacity:1}}
+#ast .cf{position:absolute;top:-10px;width:8px;height:12px;border-radius:2px;z-index:11;pointer-events:none}
+#ast .dsl{position:absolute;left:-10%;right:-10%;bottom:-6px;height:190px;pointer-events:none;background:radial-gradient(ellipse at 20% 100%,rgba(255,60,160,.38),transparent 55%),radial-gradient(ellipse at 80% 100%,rgba(60,190,255,.38),transparent 55%);animation:anDsl 1.2s linear infinite;z-index:0}
+@keyframes anDsl{to{filter:hue-rotate(360deg)}}
 #ast .hm.wave .ar.r{animation:anWaveU .9s infinite ease-in-out;transform:rotate(-150deg)}
 #ast .hm.wave .ar.r .fa{animation:anWaveF .45s infinite ease-in-out alternate}
 #ast .agb{position:absolute;top:96px;left:50%;margin-left:14px;line-height:1;z-index:8}
@@ -5433,14 +5506,23 @@ function anSnd(k){try{const A=window.AudioContext||window.webkitAudioContext;if(
   const g=(v,d)=>{const o=c.createGain();o.gain.setValueAtTime(v,t);o.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(c.destination);return o};
   const tone=(f1,f2,d,v=.3,type='sine',at=0)=>{const o=c.createOscillator(),x=c.createGain();o.type=type;o.frequency.setValueAtTime(f1,t+at);o.frequency.exponentialRampToValueAtTime(f2,t+at+d);x.gain.setValueAtTime(v,t+at);x.gain.exponentialRampToValueAtTime(.0001,t+at+d);o.connect(x);x.connect(c.destination);o.start(t+at);o.stop(t+at+d+.02)};
   const noise=(d,hp,v)=>{const n=Math.floor(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type=hp?'highpass':'lowpass';f.frequency.value=hp||600;s.connect(f);f.connect(g(v,d));s.start(t)};
+  const nb=(at,d,hp,v)=>{const n=Math.floor(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type='highpass';f.frequency.value=hp;const x=c.createGain();x.gain.value=v;s.connect(f);f.connect(x);x.connect(c.destination);s.start(t+at)};
   if(k==='slap'){noise(.14,1800,.9);tone(240,70,.12,.5)}
   else if(k==='punch'){noise(.12,500,.7);tone(150,45,.2,.8)}
   else if(k==='kick'){tone(200,50,.25,.8);noise(.35,0,.4);tone(300,900,.5,.12,'sine',.1)}
   else if(k==='kiss'){tone(700,1500,.07,.3);tone(1400,600,.1,.25,'sine',.08)}
   else if(k==='hug'){tone(330,330,.5,.15,'triangle');tone(415,415,.5,.12,'triangle');tone(495,495,.5,.1,'triangle')}
   else if(k==='gift'){[660,830,990,1320].forEach((f,i)=>tone(f,f,.22,.2,'triangle',i*.09))}
-  else if(k==='welcome'){tone(700,700,.18,.22,'triangle');tone(1050,1050,.3,.22,'triangle',.14)}
-  else if(k==='brb'){tone(820,480,.25,.22,'triangle')}
+  else if(k==='welcome'){[523,659,784,1047].forEach((f,i)=>tone(f,f,.3,.2,'triangle',i*.1));nb(.42,.3,3000,.3)}
+  else if(k==='brb'){for(let i=0;i<5;i++)tone(i%2?1000:1250,i%2?1000:1250,.03,.16,'square',i*.24)}
+  else if(k==='zoom'){nb(0,.4,700,.5);tone(300,1000,.4,.14,'sawtooth')}
+  else if(k==='poke'){tone(500,900,.07,.25);tone(900,500,.06,.15,'sine',.07)}
+  else if(k==='highfive'){nb(0,.09,2200,.9);tone(900,500,.1,.3,'triangle')}
+  else if(k==='clap'){for(let i=0;i<9;i++)nb(i*.27+(i%2)*.03,.07,1700,.6)}
+  else if(k==='cry'){[[392,370],[370,349],[349,330]].forEach((p,i)=>tone(p[0],p[1],.35,.2,'triangle',i*.4));tone(330,196,.9,.22,'triangle',1.2)}
+  else if(k==='laugh'){for(let i=0;i<9;i++)tone(540+(i%2)*130,400+(i%2)*90,.09,.18,'square',i*.13)}
+  else if(k==='flex'){tone(110,230,.5,.3,'sawtooth');tone(440,880,.3,.14,'triangle',.3)}
+  else if(k==='dance'){const N=[523,587,659,784,880],P=[0,2,4,2,3,1,4,2,0,3,4,2];for(let i=0;i<10;i++){tone(130,45,.15,.5,'sine',i*.45);nb(i*.45+.22,.04,6000,.25);tone(N[P[i]],N[P[i]],.2,.11,'triangle',i*.45+.1)}}
 }catch{}}
 function animPlay(m){if(!m||!$('chatbox')||document.hidden)return;try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch{}if(ANQ.length>=3)return;ANQ.push(m);if(!ANB)anNext()}
 async function anNext(){ANB=1;while(ANQ.length){const m=ANQ.shift();try{await anRun(m)}catch{}}ANB=0}
@@ -5453,18 +5535,19 @@ async function anRun(m){
   const SK=['#f6d3b3','#eab98d','#d79c6e','#b87a50','#8f5a37','#6f4226'],HC=['#1e1a17','#2c1d12','#4a2e1b','#7a4a26','#b98b4d','#d9b86c','#5a1f1f','#2a2f45'],PN=['#2b3b63','#1f2b46','#3a3f4d','#6a5a43','#3e5a7a','#2f2f2f'];
   const actor=(n,x,d)=>{const v=hs(n),h=document.createElement('div');h.className='hm';
     h.style.setProperty('--c',col(n));h.style.setProperty('--s',SK[v%SK.length]);h.style.setProperty('--hc',HC[(v>>3)%HC.length]);h.style.setProperty('--p',PN[(v>>6)%PN.length]);
-    const long=((v>>9)%3)===0;
-    h.innerHTML=`<b class="nm">${esc(n)}</b><i class="sh"></i><div class="bw"><div class="fl"><i class="lg l"><i class="sk"><i class="sn"></i></i></i><i class="lg r"><i class="sk"><i class="sn"></i></i></i><i class="ar l"><i class="fa"><i class="hn"></i></i></i><i class="nk"></i><i class="bd"></i><i class="ar r"><i class="fa"><i class="hn"></i></i></i></div></div><div class="hg"><i class="hb${long?' long':''}"></i><div class="hd">${avB(n,45)}</div><i class="hf"></i></div>`;
+    const hsn=(v>>9)%5;h.classList.add('hs'+hsn,'sh'+((v>>12)%3));h.style.setProperty('--cap',['#c0392b','#2c6fbb','#1f8a4c','#222a3a','#d99a00'][(v>>14)%5]);
+    h.innerHTML=`<b class="nm">${esc(n)}</b><i class="sh"></i><div class="bw"><div class="fl"><i class="lg l"><i class="sk"><i class="sn"></i></i></i><i class="lg r"><i class="sk"><i class="sn"></i></i></i><i class="ar l"><i class="fa"><i class="hn"></i></i></i><i class="nk"></i><i class="bd"></i><i class="bt"></i><i class="ar r"><i class="fa"><i class="hn"></i></i></i></div></div><div class="hg"><i class="ea l"></i><i class="ea r"></i><i class="hb${hsn===1?' long':''}"></i><div class="hd">${avB(n,45)}</div><i class="hf"></i><i class="hx"></i></div>`;
     h._x=x;h.style.transform=`translateX(${x}px)`;st.appendChild(h);dir(h,d);return h};
   const q=(h,s)=>h.querySelector(s),dir=(h,d)=>{q(h,'.fl').style.transform=`scaleX(${d})`;h.style.setProperty('--ln',(d*3)+'deg');h._d=d};
-  const SPD=150,PARTS='.lg,.sk,.ar,.fa,.bw,.hg';
-  const go=(h,x,ms,ease)=>{alive();const dx=x-h._x;if(Math.abs(dx)<2)return Promise.resolve();dir(h,dx>0?1:-1);const dur=Math.abs(dx)/SPD*1000;h.classList.add('walk');const a=h.animate([{transform:`translateX(${h._x}px)`},{transform:`translateX(${x}px)`}],{duration:dur,easing:'linear',fill:'forwards'});return a.finished.then(()=>{const keep=[...h.querySelectorAll(PARTS)].map(el=>[el,getComputedStyle(el).transform]);h._x=x;h.style.transform=`translateX(${x}px)`;a.cancel();h.classList.remove('walk');for(const[el,f]of keep){if(f&&f!=='none'){try{el.animate([{transform:f},{transform:'none'}],{duration:220,easing:'ease-out'})}catch(_){}}}})};
+  const PARTS='.lg,.sk,.ar,.fa,.bw,.hg';
+  const go=(h,x,ms,ease,run)=>{alive();const dx=x-h._x;if(Math.abs(dx)<2)return Promise.resolve();const d=dx>0?1:-1;dir(h,d);if(run){h.classList.add('run');h.style.setProperty('--ln',(d*9)+'deg')}const dur=Math.abs(dx)/(run?320:150)*1000;h.classList.add('walk');const a=h.animate([{transform:`translateX(${h._x}px)`},{transform:`translateX(${x}px)`}],{duration:dur,easing:'linear',fill:'forwards'});return a.finished.then(()=>{const keep=[...h.querySelectorAll(PARTS)].map(el=>[el,getComputedStyle(el).transform]);h._x=x;h.style.transform=`translateX(${x}px)`;a.cancel();h.classList.remove('walk','run');h.style.setProperty('--ln',(d*3)+'deg');for(const[el,f]of keep){if(f&&f!=='none'){try{el.animate([{transform:f},{transform:'none'}],{duration:220,easing:'ease-out'})}catch(_){}}}})};
   const pose=(el,tf,ms=160,ease='ease-out')=>{alive();const f=getComputedStyle(el).transform;const a=el.animate([{transform:f==='none'?'none':f},{transform:tf}],{duration:ms,easing:ease});a.onfinish=()=>{el.style.transform=tf};return a.finished};
   const say=(h,t,bx)=>{const b=document.createElement('span');b.className='sb';if(bx)b.style.setProperty('--bx',bx);b.textContent=t;h.appendChild(b);return b};
   const fx=(h,t,c)=>{const e=document.createElement('span');e.className='fxt';e.textContent=t;e.style.setProperty('--fc',c||'#e8431a');e.style.left=(h._x+(h._d>0?-6:-4))+'px';e.style.top='2px';st.appendChild(e);setTimeout(()=>e.remove(),1000)};
   const emo=(h,list,n,spread=40)=>{for(let i=0;i<n;i++)setTimeout(()=>{if(!st.isConnected)return;const e=document.createElement('span');e.className='fe';e.textContent=list[i%list.length];e.style.left=(h._x+16+Math.random()*30)+'px';e.style.top=(10+Math.random()*30)+'px';e.style.setProperty('--dx',(Math.random()*spread*2-spread)+'px');e.style.setProperty('--rt',(Math.random()*40-20)+'deg');st.appendChild(e);setTimeout(()=>e.remove(),1600)},i*90)};
   const meet=async(gap=16)=>{const A=actor(fr,-100,1),B=actor(to,W+36,-1);await Promise.all([go(A,mid-64-gap/2,1500),go(B,mid+gap/2,1500)]);return[A,B]};
   const leave=async(A,B)=>{dir(A,-1);dir(B,1);await Promise.all([go(A,-120,1500,'ease-in'),go(B,W+80,1500,'ease-in')])};
+  const confetti=n=>{const C=['#ff5f6d','#ffd34d','#3dd6a3','#5aa7ff','#c06bff','#ff9a3d'];for(let i=0;i<n;i++)setTimeout(()=>{if(!st.isConnected)return;const e=document.createElement('i');e.className='cf';e.style.left=(Math.random()*W)+'px';e.style.background=C[i%C.length];st.appendChild(e);e.animate([{transform:'translateY(0) rotate(0)',opacity:1},{transform:`translateY(${150+Math.random()*60}px) translateX(${Math.random()*50-25}px) rotate(${Math.random()*720-360}deg)`,opacity:.9}],{duration:1500+Math.random()*700,easing:'ease-in'}).onfinish=()=>e.remove()},i*45)};
   const shake=h=>{q(h,'.hd').classList.add('ouch');q(h,'.hg').animate([{transform:'translate(0,0) rotate(0)'},{transform:'translate(14px,2px) rotate(26deg)'},{transform:'translate(-6px,0) rotate(-14deg)'},{transform:'translate(5px,0) rotate(8deg)'},{transform:'none'}],{duration:650,easing:'ease-out'});setTimeout(()=>q(h,'.hd')&&q(h,'.hd').classList.remove('ouch'),800)};
   try{
     if(k==='slap'||k==='punch'){
@@ -5493,12 +5576,69 @@ async function anRun(m){
       pose(q(A,'.ar.r'),'none',250);say(B,'Thank you! 🥰');await sl(900);b2.remove();await leave(A,B);
     }else if(k==='welcome'){
       const A=actor(fr,-100,1),B=to?actor(to,W+36,-1):null;
-      if(B){await Promise.all([go(A,mid-70,1500),go(B,mid+6,1500)])}else await go(A,mid-32,1400);
-      A.classList.add('wave');anSnd('welcome');const b=say(A,B?'Welcome '+to+'! 🎉':'Welcome everyone! 🎉',B?'-68%':'');
-      if(B){await sl(500);B.classList.add('wave');say(B,'Thanks! 😊','-32%')}emo(A,['🎉','✨','👋'],6,60);await sl(2000);A.classList.remove('wave');if(B)B.classList.remove('wave');b.remove();
-      if(B)await leave(A,B);else{dir(A,1);await go(A,W+90,1500,'ease-in')}
+      if(B)await Promise.all([go(A,mid-74,0),go(B,mid+10,0)]);else await go(A,mid-32);
+      anSnd('welcome');const bn=document.createElement('div');bn.className='wbn';bn.textContent='Welcome'+(to?' '+to:'')+'!';st.appendChild(bn);confetti(34);
+      const bwA=q(A,'.bw'),hgA=q(A,'.hg'),arA=q(A,'.ar.r'),faA=q(A,'.ar.r .fa');
+      A.classList.add('nb');const bdA=q(A,'.bd');pose(arA,'rotate(40deg)',260);pose(faA,'rotate(120deg)',260);pose(bdA,'rotate(15deg)',420);await pose(hgA,'translate(15px,9px) rotate(20deg)',420);await sl(650);
+      pose(bdA,'none',320);pose(hgA,'none',320);pose(arA,'rotate(-82deg)',320);await pose(faA,'rotate(-8deg)',320);
+      if(B){const ra=q(B,'.ar.r'),la=q(B,'.ar.l');pose(ra,'rotate(-158deg)',200);pose(la,'rotate(158deg)',200);for(let i=0;i<2;i++){await pose(q(B,'.bw'),'translateY(-20px)',190);await pose(q(B,'.bw'),'none',190)}say(B,'Thanks! 😊','-30%')}else{pose(q(A,'.ar.l'),'rotate(158deg)',200);pose(arA,'rotate(-158deg)',200);for(let i=0;i<2;i++){await pose(bwA,'translateY(-20px)',190);await pose(bwA,'none',190)}}
+      emo(A,['🎉','✨','🎊'],6,60);await sl(1400);bn.remove();
+      for(const el of [arA,faA,q(A,'.ar.l')])pose(el,'none',200);if(B){pose(q(B,'.ar.r'),'none',200);pose(q(B,'.ar.l'),'none',200)}await sl(240);
+      if(B)await leave(A,B);else{await go(A,W+90)}
     }else if(k==='brb'){
-      const A=actor(fr,-100,1);await go(A,mid-32,1400);A.classList.add('wave');anSnd('brb');const b=say(A,'BRB ⏳');await sl(1700);A.classList.remove('wave');b.remove();emo(A,['💨'],2,10);dir(A,1);await go(A,W+90,1400,'ease-in');
+      const A=actor(fr,-100,1);await go(A,mid-32);anSnd('brb');
+      const la=q(A,'.ar.l'),lf=q(A,'.ar.l .fa');
+      pose(la,'rotate(-34deg)',300);await pose(lf,'rotate(-125deg)',300);const wt=say(A,'⌚ …','');await sl(900);
+      for(let i=0;i<3;i++){await pose(q(A,'.lg.r'),'rotate(-14deg)',140);await pose(q(A,'.lg.r'),'none',140)}
+      wt.remove();pose(la,'none',200);pose(lf,'none',200);await sl(150);
+      const b=say(A,'BRB ⏳');pose(q(A,'.ar.r'),'rotate(-150deg)',220);await sl(1100);b.remove();pose(q(A,'.ar.r'),'none',200);
+      fx(A,'BRB!','#7a3cff');emo(A,['💨','💨','💨'],3,14);anSnd('zoom');await sl(120);await go(A,W+110,0,0,true);
+    }else if(k==='poke'){
+      const[A,B]=await meet(26);await sl(250);const arm=q(A,'.ar.r');
+      await pose(arm,'rotate(-80deg)',240);
+      for(let i=0;i<3;i++){await pose(arm,'rotate(-94deg)',90,'ease-in');anSnd('poke');fx(B,'poke!','#7a3cff');pose(q(B,'.bw'),'translateX(8px) rotate(5deg)',90);if(i===1){pose(q(B,'.hg'),'translate(-4px,0) rotate(-10deg)',200);say(B,'Hey! 😒','-30%')}await pose(arm,'rotate(-78deg)',120);pose(q(B,'.bw'),'none',140);await sl(140)}
+      say(A,'hehe 😜','-70%');await sl(900);pose(arm,'none',240);pose(q(B,'.hg'),'none',240);await sl(260);await leave(A,B);
+    }else if(k==='highfive'){
+      const[A,B]=await meet(24);await sl(250);
+      pose(q(A,'.ar.r'),'rotate(-146deg)',260);await pose(q(B,'.ar.r'),'rotate(-146deg)',260);await sl(120);
+      pose(q(A,'.ar.r'),'rotate(-158deg)',80,'ease-in');await pose(q(B,'.ar.r'),'rotate(-158deg)',80,'ease-in');
+      anSnd('highfive');fx(B,'CLAP!','#e89a00');emo(A,['✋','⭐','✨'],7,50);
+      for(let i=0;i<2;i++){pose(q(A,'.bw'),'translateY(-14px)',170);await pose(q(B,'.bw'),'translateY(-14px)',170);pose(q(A,'.bw'),'none',170);await pose(q(B,'.bw'),'none',170)}
+      pose(q(A,'.ar.r'),'none',240);pose(q(B,'.ar.r'),'none',240);await sl(280);await leave(A,B);
+    }else if(k==='dance'){
+      const A=actor(fr,-100,1),B=to?actor(to,W+36,-1):null;
+      if(B)await Promise.all([go(A,mid-70,0),go(B,mid+6,0)]);else await go(A,mid-32);
+      const dl=document.createElement('div');dl.className='dsl';st.insertBefore(dl,st.firstChild);anSnd('dance');
+      const D=B?[A,B]:[A];D.forEach(x=>x.classList.add('dn'));emo(A,['🎵','🎶','🎵'],10,60);
+      await sl(2300);D.forEach(x=>{x.classList.remove('dn');x.classList.add('dn2')});emo(A,['🎶','✨','🎵'],8,60);await sl(2300);
+      D.forEach(x=>x.classList.remove('dn2'));dl.remove();await sl(250);
+      if(B)await leave(A,B);else await go(A,W+90);
+    }else if(k==='clap'){
+      const A=actor(fr,-100,1),B=to?actor(to,W+36,-1):null;
+      if(B)await Promise.all([go(A,mid-70,0),go(B,mid+6,0)]);else await go(A,mid-32);
+      A.classList.add('cl');anSnd('clap');const b=say(A,B?'Bravo '+to+'! 👏':'👏👏👏',B?'-60%':'');emo(A,['👏','✨','👏'],8,50);await sl(2300);
+      A.classList.remove('cl');b.remove();if(B){await pose(q(B,'.hg'),'translate(0,6px) rotate(8deg)',240);say(B,'Thanks! 😊','-30%');await sl(700);pose(q(B,'.hg'),'none',200)}await sl(200);
+      if(B)await leave(A,B);else await go(A,W+90);
+    }else if(k==='cry'){
+      const A=actor(fr,-100,1),B=to?actor(to,W+36,-1):null;
+      if(B)await Promise.all([go(A,mid-60,0),go(B,mid+2,0)]);else await go(A,mid-32);
+      A.classList.add('cry');anSnd('cry');const b=say(A,'😭',B?'-60%':'');
+      const tr=setInterval(()=>{if(!st.isConnected)return clearInterval(tr);emo(A,['💧'],2,12)},320);
+      await sl(900);if(B){pose(q(B,'.ar.r'),'rotate(-82deg)',260);for(let i=0;i<2;i++){await pose(q(B,'.ar.r'),'rotate(-92deg)',200);await pose(q(B,'.ar.r'),'rotate(-80deg)',200)}say(B,'There, there 🤗','-30%')}
+      await sl(B?900:1700);clearInterval(tr);A.classList.remove('cry');b.remove();if(B)pose(q(B,'.ar.r'),'none',200);await sl(250);
+      if(B)await leave(A,B);else await go(A,W+90);
+    }else if(k==='laugh'){
+      const A=actor(fr,-100,1),B=to?actor(to,W+36,-1):null;
+      if(B)await Promise.all([go(A,mid-70,0),go(B,mid+6,0)]);else await go(A,mid-32);
+      A.classList.add('lf');anSnd('laugh');fx(A,'HAHA!','#e8431a');emo(A,['😂','🤣','😆'],10,60);
+      if(B){await sl(700);say(B,'Hey! 😒','-30%')}await sl(B?1700:2300);A.classList.remove('lf');await sl(250);
+      if(B)await leave(A,B);else await go(A,W+90);
+    }else if(k==='flex'){
+      const A=actor(fr,-100,1),B=to?actor(to,W+36,-1):null;
+      if(B)await Promise.all([go(A,mid-70,0),go(B,mid+6,0)]);else await go(A,mid-32);
+      await sl(150);A.classList.add('fxp');anSnd('flex');fx(A,'FLEX!','#c0152f');emo(A,['💪','✨','🔥'],8,50);const b=say(A,'💪 Strong!',B?'-60%':'');
+      if(B){await sl(800);say(B,'Wow! 😲','-30%')}await sl(B?1700:2300);A.classList.remove('fxp');b.remove();await sl(350);
+      if(B)await leave(A,B);else await go(A,W+90);
     }
   }catch{}
   st.remove();

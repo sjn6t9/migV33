@@ -3856,7 +3856,7 @@ function animCast(ws, kind, t) {
     who = names.find(n => n.toLowerCase() === String(t).toLowerCase() && n !== u) || '';
     if (!who && kind !== 'welcome') return false;   // the other person has to be here to be slapped, kissed, kicked...
   }
-  if (['slap', 'kiss', 'punch', 'hug', 'kick', 'gift'].includes(kind) && !who) return false;
+  if (['slap', 'kiss', 'punch', 'hug', 'kick', 'gift', 'poke', 'highfive'].includes(kind) && !who) return false;
   if (now - (ws._anAt || 0) < 5000) return false; ws._anAt = now;   // one cartoon per person every 5 seconds
   const mu = db.prepare('select until from mutes where room=? and user=?').get(room, u);
   if ((mu && mu.until > now) || (!canMod(room, u) && cfg(room).silence_until > now)) return false;
@@ -3938,7 +3938,7 @@ function command(ws, line) {
     const t = !ACT_SOLO.has(c) && tgt ? tgt : null;
     if (t && !profile(t)) return reply(ws, 'User not found.');
     const V = ACTV[c], verb = V ? (t ? V[0] : V[1]) : null;
-    if (['slap', 'kiss', 'punch', 'hug', 'welcome', 'brb'].includes(c)) animCast(ws, c, t);
+    if (['slap', 'kiss', 'punch', 'hug', 'welcome', 'brb', 'poke', 'dance', 'clap', 'cry', 'laugh', 'flex', 'highfive', 'hfive'].includes(c)) animCast(ws, c === 'hfive' ? 'highfive' : c, t);
     return act(`${verb && verb[0] === '=' ? '' : u + ' '}${(verb && verb[0] === '=' ? verb.slice(1) : verb || (t ? `${c}${/s$/.test(c) ? '' : 's'} {t}` : `${c}${/s$/.test(c) ? '' : 's'}`)).replace(/\{t\}/g, t || '').replace(/\{u\}/g, u)}`.trim());
   }
   reply(ws, 'Unknown command. Open Explore → Command List.');
