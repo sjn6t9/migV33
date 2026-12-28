@@ -10884,13 +10884,13 @@ var isBlocked = (by) => average > interval * by && others > (isOver(layerLimits.
 * can't move them back and forth every second.
 */
 var isAway = false;
-var wait$1 = 0;
+var wait$2 = 0;
 var calm = 0;
 var calmFrames = 30;
 var release$1 = (layer) => layer.schedule(true);
 var move = (away) => {
 	isAway = away;
-	wait$1 = 12;
+	wait$2 = 12;
 	calm = 0;
 	if (away) {
 		held.forEach(release$1);
@@ -10927,7 +10927,7 @@ var judge = () => {
 		setTimeout(probe, probeDelay);
 	}
 	port$1?.postMessage(0);
-	if (wait$1 && --wait$1) return;
+	if (wait$2 && --wait$2) return;
 	if (!isAway) isBlocked(1.25) ? move(true) : accelerated.forEach(holdLayer);
 	else if (isBlocked(1.1)) calm = 0;
 	else if (++calm >= calmFrames) {
@@ -10966,7 +10966,7 @@ var nextFrame = () => {
 	else {
 		move(true);
 		isAway = false;
-		wait$1 = lastTime = others = work = 0;
+		wait$2 = lastTime = others = work = 0;
 		average = interval = 1e3 / 60;
 		calmFrames = 30;
 	}
@@ -19757,7 +19757,7 @@ var DEFAULTS = {
 		}
 	]
 };
-var BN = {
+var BN$1 = {
 	address: "৫০, নয়াপল্টন, ডিআইটি এক্সটেনশন রোড, ঢাকা-১০০০",
 	text: {
 		slogan: "প্রতিটি যাত্রায় বিশ্বস্ত",
@@ -19869,8 +19869,8 @@ function clean(s) {
 		pos: Math.max(0, Math.min(100, Math.round(+p.pos) || 0)),
 		alt: or(p.alt, or(p.title, p.city, 60), 160),
 		text: str(p.text, 260),
-		titleBn: str(p.titleBn, 60) || (BN.places[p.code] && p.title === D.places.find((d) => d.code === p.code)?.title ? BN.places[p.code][0] : ""),
-		textBn: str(p.textBn, 260) || (BN.places[p.code] && str(p.text, 260) === D.places.find((d) => d.code === p.code)?.text ? BN.places[p.code][1] : ""),
+		titleBn: str(p.titleBn, 60) || (BN$1.places[p.code] && p.title === D.places.find((d) => d.code === p.code)?.title ? BN$1.places[p.code][0] : ""),
+		textBn: str(p.textBn, 260) || (BN$1.places[p.code] && str(p.text, 260) === D.places.find((d) => d.code === p.code)?.text ? BN$1.places[p.code][1] : ""),
 		on: p.on !== false
 	}));
 	return {
@@ -19883,7 +19883,7 @@ function clean(s) {
 			hours: str(c.hours, 120),
 			facebook: url(c.facebook),
 			hoursBn: str(c.hoursBn, 120),
-			addressBn: str(c.addressBn, 200) || (or(c.address, D.contact.address, 200) === D.contact.address ? BN.address : "")
+			addressBn: str(c.addressBn, 200) || (or(c.address, D.contact.address, 200) === D.contact.address ? BN$1.address : "")
 		},
 		notice: {
 			on: n.on === true && !!str(n.text, 200),
@@ -19891,7 +19891,7 @@ function clean(s) {
 			textBn: str(n.textBn, 200),
 			link: url(n.link)
 		},
-		text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN.text[k] : "")]]])),
+		text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN$1.text[k] : "")]]])),
 		places: places.some((p) => p.on) ? places : D.places,
 		umrah: {
 			licence: str(s.umrah?.licence, 200),
@@ -19904,8 +19904,8 @@ function clean(s) {
 				id: d.id,
 				t: or(x.t, d.t, 50),
 				d: or(x.d, d.d, 400),
-				tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.services[d.id][0] : ""),
-				dBn: str(x.dBn, 500) || (or(x.d, d.d, 400) === d.d ? BN.services[d.id][1] : ""),
+				tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN$1.services[d.id][0] : ""),
+				dBn: str(x.dBn, 500) || (or(x.d, d.d, 400) === d.d ? BN$1.services[d.id][1] : ""),
 				on: x.on !== false
 			};
 		}),
@@ -19914,8 +19914,8 @@ function clean(s) {
 			return {
 				t: or(x.t, d.t, 50),
 				d: or(x.d, d.d, 200),
-				tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.steps[i][0] : ""),
-				dBn: str(x.dBn, 260) || (or(x.d, d.d, 200) === d.d ? BN.steps[i][1] : "")
+				tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN$1.steps[i][0] : ""),
+				dBn: str(x.dBn, 260) || (or(x.d, d.d, 200) === d.d ? BN$1.steps[i][1] : "")
 			};
 		})
 	};
@@ -20539,6 +20539,340 @@ function Umrah$1({ plan, book }) {
 			})
 		})
 	] });
+}
+var sights_default = {
+	AD: ["Andorra la Vella", "eu"],
+	AE: ["Burj Khalifa", "me"],
+	AF: ["Band-e Amir National Park", "as"],
+	AG: ["English Harbour", "am"],
+	AL: ["Berat Castle", "eu"],
+	AM: ["Khor Virap", "as"],
+	AO: ["Kalandula Falls", "af"],
+	AR: ["Perito Moreno Glacier", "am"],
+	AT: ["Hallstatt", "eu"],
+	AU: ["Sydney Opera House", "pa"],
+	AZ: ["Flame Towers", "as"],
+	BA: ["Stari Most", "eu"],
+	BB: ["Bathsheba, Barbados", "am"],
+	BE: ["Grand-Place", "eu"],
+	BF: ["Grand Mosque of Bobo-Dioulasso", "af"],
+	BG: ["Rila Monastery", "eu"],
+	BH: ["Bahrain World Trade Center", "me"],
+	BI: ["Bujumbura", "af"],
+	BJ: ["Ganvie", "af"],
+	BN: ["Omar Ali Saifuddien Mosque", "as"],
+	BO: ["Salar de Uyuni", "am"],
+	BR: ["Sugarloaf Mountain", "am"],
+	BS: ["Nassau, Bahamas", "am"],
+	BT: ["Paro Taktsang", "as"],
+	BW: ["Okavango Delta", "af"],
+	BY: ["Mir Castle Complex", "eu"],
+	BZ: ["Great Blue Hole", "am"],
+	CA: ["Moraine Lake", "am"],
+	CD: ["Mount Nyiragongo", "af"],
+	CF: ["Dzanga-Sangha Special Reserve", "af"],
+	CG: ["Brazzaville", "af"],
+	CH: ["Matterhorn", "eu"],
+	CI: [
+		"Basilica of Our Lady of Peace, Yamoussoukro",
+		"af",
+		"Basilica of Our Lady of Peace"
+	],
+	CL: ["Cordillera Paine", "am"],
+	CM: ["Mount Cameroon", "af"],
+	CN: ["Great Wall of China", "as"],
+	CO: ["Guatapé", "am"],
+	CR: ["Arenal Volcano", "am"],
+	CU: ["National Capitol of Cuba", "am"],
+	CV: ["Pico do Fogo", "af"],
+	CY: ["Paphos Castle", "eu"],
+	CZ: ["Charles Bridge", "eu"],
+	DE: ["Neuschwanstein Castle", "eu"],
+	DJ: ["Hamoudi Mosque", "af"],
+	DK: ["Nyhavn", "eu"],
+	DM: [
+		"Trafalgar Falls",
+		"am",
+		"Trafalgar, Dominica"
+	],
+	DO: ["Punta Cana", "am"],
+	DZ: ["Constantine, Algeria", "af"],
+	EC: ["Cotopaxi", "am"],
+	EE: ["Tallinn Town Hall", "eu"],
+	EG: ["Giza pyramid complex", "af"],
+	ER: ["Fiat Tagliero Building", "af"],
+	ES: ["Alhambra", "eu"],
+	ET: ["Church of Saint George, Lalibela", "af"],
+	FI: ["Suomenlinna", "eu"],
+	FJ: ["Mamanuca Islands", "pa"],
+	FM: ["Nan Madol", "pa"],
+	FR: ["Mont-Saint-Michel", "eu"],
+	GA: ["Libreville", "af"],
+	GB: ["Tower Bridge", "eu"],
+	GD: ["St. George's, Grenada", "am"],
+	GE: ["Gergeti Trinity Church", "as"],
+	GH: ["Cape Coast Castle", "af"],
+	GM: ["Arch 22", "af"],
+	GN: ["Grand Mosque of Conakry", "af"],
+	GQ: ["St. Elizabeth's Cathedral, Malabo", "af"],
+	GR: ["Oia, Greece", "eu"],
+	GT: ["Tikal", "am"],
+	GW: ["Bissau", "af"],
+	GY: ["Kaieteur Falls", "am"],
+	HK: ["Hong Kong Island", "as"],
+	HN: ["Copán", "am"],
+	HR: ["Dubrovnik", "eu"],
+	HT: ["Citadelle Laferrière", "am"],
+	HU: ["Hungarian Parliament Building", "eu"],
+	ID: ["Prambanan", "as"],
+	IE: ["Cliffs of Moher", "eu"],
+	IN: ["Taj Mahal", "as"],
+	IQ: ["Great Mosque of Samarra", "me"],
+	IR: ["Naqsh-e Jahan Square", "me"],
+	IS: ["Kirkjufell", "eu"],
+	IT: ["Colosseum", "eu"],
+	JM: ["Dunn's River Falls", "am"],
+	JO: ["Petra", "me"],
+	JP: ["Mount Fuji", "as"],
+	KE: ["Amboseli National Park", "af"],
+	KG: ["Issyk-Kul", "as"],
+	KH: ["Angkor Wat", "as"],
+	KI: ["South Tarawa", "pa"],
+	KM: ["Moroni, Comoros", "af"],
+	KN: ["Brimstone Hill Fortress National Park", "am"],
+	KP: ["Mount Paektu", "as"],
+	KR: ["Gyeongbokgung", "as"],
+	KW: ["Kuwait Towers", "me"],
+	KZ: ["Charyn Canyon", "as"],
+	LA: ["Pha That Luang", "as"],
+	LB: ["Raouché", "me"],
+	LC: [
+		"The Pitons",
+		"am",
+		"Pitons (Saint Lucia)"
+	],
+	LI: ["Vaduz Castle", "eu"],
+	LK: ["Sigiriya", "as"],
+	LR: ["Monrovia", "af"],
+	LS: ["Maletsunyane Falls", "af"],
+	LT: ["Trakai Island Castle", "eu"],
+	LU: ["Vianden Castle", "eu"],
+	LV: [
+		"House of the Blackheads, Riga",
+		"eu",
+		"House of the Blackheads (Riga)"
+	],
+	LY: ["Leptis Magna", "af"],
+	MA: ["Hassan II Mosque", "af"],
+	MC: ["Port Hercules", "eu"],
+	MD: ["Old Orhei", "eu"],
+	ME: ["Sveti Stefan", "eu"],
+	MG: ["Avenue of the Baobabs", "af"],
+	MH: ["Majuro", "pa"],
+	MK: ["Church of St. John at Kaneo", "eu"],
+	ML: ["Great Mosque of Djenné", "af"],
+	MM: [
+		"Shwedagon Pagoda, Yangon",
+		"as",
+		"Shwedagon Pagoda"
+	],
+	MN: ["Gorkhi-Terelj National Park", "as"],
+	MO: ["Ruins of Saint Paul's", "as"],
+	MR: ["Chinguetti", "af"],
+	MT: ["Valletta", "eu"],
+	MU: ["Le Morne Brabant", "af"],
+	MV: ["Malé", "as"],
+	MW: ["Cape Maclear", "af"],
+	MX: ["Chichen Itza", "am"],
+	MY: ["Putra Mosque", "as"],
+	MZ: ["Island of Mozambique", "af"],
+	NA: ["Sossusvlei", "af"],
+	NE: ["Agadez Mosque", "af"],
+	NG: ["Zuma Rock", "af"],
+	NI: ["Granada, Nicaragua", "am"],
+	NL: ["Kinderdijk", "eu"],
+	NO: ["Geirangerfjord", "eu"],
+	NP: ["Mount Everest", "as"],
+	NR: ["Buada Lagoon", "pa"],
+	NZ: ["Milford Sound", "pa"],
+	OM: [
+		"Sultan Qaboos Grand Mosque, Muscat",
+		"me",
+		"Sultan Qaboos Grand Mosque"
+	],
+	PA: ["Casco Viejo, Panama", "am"],
+	PE: ["Machu Picchu", "am"],
+	PG: ["Mount Hagen", "pa"],
+	PH: ["Chocolate Hills", "as"],
+	PK: ["Badshahi Mosque", "as"],
+	PL: ["Wawel Castle", "eu"],
+	PS: ["Al-Aqsa Mosque", "me"],
+	PT: ["Belém Tower", "eu"],
+	PW: ["Rock Islands", "pa"],
+	PY: ["Palacio de los López", "am"],
+	QA: ["Museum of Islamic Art, Doha", "me"],
+	RO: ["Bran Castle", "eu"],
+	RS: ["Church of Saint Sava", "eu"],
+	RU: ["Saint Basil's Cathedral", "eu"],
+	RW: ["Kigali Convention Centre", "af"],
+	SA: [
+		"Masjid al-Haram, Makkah",
+		"me",
+		"Masjid al-Haram"
+	],
+	SB: ["Honiara", "pa"],
+	SC: ["Anse Source d'Argent", "af"],
+	SD: ["Meroë", "af"],
+	SE: ["Gamla Stan", "eu"],
+	SG: ["Marina Bay Sands", "as"],
+	SI: ["Lake Bled", "eu"],
+	SK: ["Bratislava Castle", "eu"],
+	SL: ["Freetown", "af"],
+	SM: ["Guaita", "eu"],
+	SN: ["African Renaissance Monument", "af"],
+	SO: ["Mogadishu", "af"],
+	SR: ["Presidential Palace of Suriname", "am"],
+	SS: ["Juba", "af"],
+	ST: ["Pico Cão Grande", "af"],
+	SV: ["Santa Ana Volcano", "am"],
+	SY: ["Umayyad Mosque", "me"],
+	SZ: ["Sibebe", "af"],
+	TD: ["Ennedi Plateau", "af"],
+	TG: ["Koutammakou", "af"],
+	TH: ["Wat Arun", "as"],
+	TJ: ["Iskanderkul", "as"],
+	TL: ["Cristo Rei of Dili", "as"],
+	TM: ["Darvaza gas crater", "as"],
+	TN: ["Amphitheatre of El Jem", "af"],
+	TO: ["Haʻamonga ʻa Maui", "pa"],
+	TR: ["Hagia Sophia", "me"],
+	TT: [
+		"Pigeon Point",
+		"am",
+		"Pigeon Point, Tobago"
+	],
+	TV: ["Funafuti", "pa"],
+	TW: [
+		"Taipei skyline",
+		"as",
+		"File:Taipei skyline from Elephant Mountain.jpg"
+	],
+	TZ: ["Ngorongoro Conservation Area", "af"],
+	UA: ["Saint Sophia Cathedral, Kyiv", "eu"],
+	UG: ["Murchison Falls", "af"],
+	US: ["Statue of Liberty", "am"],
+	UY: ["Punta del Este", "am"],
+	UZ: ["Registan", "as"],
+	VA: ["St. Peter's Basilica", "eu"],
+	VC: ["Tobago Cays", "am"],
+	VE: ["Angel Falls", "am"],
+	VN: ["Hạ Long Bay", "as"],
+	VU: ["Mount Yasur", "pa"],
+	WS: ["Lalomanu", "pa"],
+	XK: ["Prizren", "eu"],
+	YE: ["Shibam", "me"],
+	ZA: ["Table Mountain", "af"],
+	ZM: ["Victoria Falls", "af"],
+	ZW: ["Great Zimbabwe", "af"]
+};
+// src/Every.jsx
+var got = null, wait$1 = null;
+var ask = () => wait$1 ||= fetch("/media/world/list.json").then((r) => {
+	if (!r.ok) throw 0;
+	return r.json();
+}).then((j) => got = j).catch(() => {
+	wait$1 = null;
+	return {};
+});
+function usePics(on = true) {
+	const [p, set] = import_react.useState(got || {});
+	import_react.useEffect(() => {
+		if (on) ask().then(set);
+	}, [on]);
+	return p;
+}
+var Pic = ({ cc, pics, small }) => pics[cc] ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+	className: "wpic",
+	src: `/media/world/${cc}${small ? "-s" : ""}.jpg?v=${pics[cc]}`,
+	alt: small ? "" : sights_default[cc][0],
+	loading: "lazy",
+	decoding: "async",
+	width: small ? 330 : 960,
+	height: small ? 220 : 640
+}) : small ? /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "wpic" }) : null;
+var REG = () => [
+	["", L$1("All", "সব")],
+	["as", L$1("Asia", "এশিয়া")],
+	["me", L$1("Middle East", "মধ্যপ্রাচ্য")],
+	["eu", L$1("Europe", "ইউরোপ")],
+	["af", L$1("Africa", "আফ্রিকা")],
+	["am", L$1("Americas", "আমেরিকা")],
+	["pa", L$1("Pacific", "প্রশান্ত মহাসাগর")]
+], STEP = 12;
+function Every({ plan, fly }) {
+	const pics = usePics(), [reg, setReg] = import_react.useState(""), [n, setN] = import_react.useState(STEP), all = WORLD.filter((w) => pics[w.cc]), list = all.filter((w) => !reg || sights_default[w.cc][1] === reg);
+	if (!all.length) return null;
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "every",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "every-h",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("Every country", "সব দেশ") }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "regs",
+					role: "group",
+					"aria-label": L$1("Part of the world", "পৃথিবীর কোন অংশ"),
+					children: REG().map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						"aria-pressed": k === reg,
+						onClick: () => {
+							setReg(k);
+							setN(STEP);
+						},
+						children: t
+					}, k))
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: list.slice(0, n).map((w) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "shot2",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Pic, {
+						cc: w.cc,
+						pics
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: sights_default[w.cc][0] })]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("h4", { children: bnOf(w, "country") }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: w.shut ? L$1("No passenger flights now", "এখন যাত্রীবাহী ফ্লাইট বন্ধ") : w.via ? L$1(`Through ${w.city} (${w.code})`, `${w.city} (${w.code}) হয়ে`) : `${w.city} (${w.code})` }),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [!w.shut && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					className: "link",
+					"aria-label": L$1(`Flights to ${w.country}`, `${w.countryBn} যাওয়ার ফ্লাইট`),
+					onClick: () => fly(w.code),
+					children: L$1("Flights", "ফ্লাইট")
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					className: "link",
+					"aria-label": L$1(`Plan a trip to ${w.country}`, `${w.countryBn} ট্রিপ সাজান`),
+					onClick: () => plan(w.country),
+					children: L$1("Plan a trip", "ট্রিপ সাজান")
+				})] })
+			] }, w.cc)) }),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "every-m",
+				children: [list.length > n && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					className: "btn blue",
+					onClick: () => setN(n + 24),
+					children: L$1(`Show more (${list.length - n})`, `আরও দেখুন (${num(list.length - n)})`)
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+					className: "link",
+					href: "/media/world/credits",
+					target: "_blank",
+					rel: "noopener",
+					children: L$1("Photo credits", "ছবির কৃতজ্ঞতা")
+				})]
+			})
+		]
+	});
 }
 // src/currencies.json
 var currencies_default = [
@@ -23914,7 +24248,7 @@ var ALL = WORLD.map((w) => ({
 	key: plain$1(`|${w.country}|${w.city}|${w.name}|${w.code}|`) + w.countryBn
 }));
 function World({ open, now, pick, close }) {
-	const dlg = import_react.useRef(null), box = import_react.useRef(null), [q, setQ] = import_react.useState(""), t = plain$1(q.trim());
+	const dlg = import_react.useRef(null), box = import_react.useRef(null), [q, setQ] = import_react.useState(""), t = plain$1(q.trim()), pics = usePics(open);
 	import_react.useEffect(() => {
 		const d = dlg.current;
 		if (open && !d.open) {
@@ -23981,7 +24315,15 @@ function World({ open, now, pick, close }) {
 						type: "button",
 						"aria-pressed": w === now,
 						onClick: () => pick(w),
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: bnOf(w, "country") }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: w.shut ? L$1("No passenger flights now", "এখন যাত্রীবাহী ফ্লাইট বন্ধ") : w.via ? L$1(`Through ${w.city}`, `${w.city} হয়ে`) : w.city })] }), /* @__PURE__ */ import_jsx_runtime.jsx("i", { children: w.code })]
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx(Pic, {
+								cc: w.cc,
+								pics,
+								small: true
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: bnOf(w, "country") }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: w.shut ? L$1("No passenger flights now", "এখন যাত্রীবাহী ফ্লাইট বন্ধ") : w.via ? L$1(`Through ${w.city}`, `${w.city} হয়ে`) : w.city })] }),
+							/* @__PURE__ */ import_jsx_runtime.jsx("i", { children: w.code })
+						]
 					}) }, w.cc)) }) : /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						role: "status",
 						children: L$1("No country matches. Try another spelling.", "এই নামে কোনো দেশ নেই। অন্য বানানে লিখে দেখুন।")
@@ -26158,7 +26500,7 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
 		})
 	});
 }
-function Places({ plan, PLACES }) {
+function Places({ plan, fly, PLACES }) {
 	const { text } = useSite(), [i, setI] = import_react.useState(0), [slim, setSlim] = import_react.useState(false), row = import_react.useRef(null), first = import_react.useRef(true), n = PLACES.length, many = n > FEW, swipe = many && slim;
 	import_react.useEffect(() => {
 		const q = matchMedia("(max-width: 860px)"), f = () => setSlim(q.matches);
@@ -26249,6 +26591,10 @@ function Places({ plan, PLACES }) {
 						"aria-label": L$1("Next place", "পরের জায়গা"),
 						onClick: () => go(1)
 					})]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(Every, {
+					plan,
+					fly
 				})
 			]
 		})
@@ -26596,6 +26942,7 @@ function App({ site }) {
 							/* @__PURE__ */ import_jsx_runtime.jsx(Launch, { open: book }),
 							/* @__PURE__ */ import_jsx_runtime.jsx(Places, {
 								plan,
+								fly,
 								PLACES
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx(Services, {
@@ -26787,4 +27134,4 @@ function route(p) {
 	}
 	return null;
 }
-export { DEFAULTS, KIND, abroad, checkTrip, clean, page, robots, route, sitemap };
+export { DEFAULTS, KIND, sights_default as SIGHTS, WORLD, abroad, checkTrip, clean, page, robots, route, sitemap };

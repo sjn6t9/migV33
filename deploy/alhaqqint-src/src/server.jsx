@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server"; import App from "./App.jsx"; import { FAQ } from "./Umrah.jsx"; import { DEFAULTS, KINDS, ORIGIN, clean, digitsTel, lang, metaOf, pathOf, where } from "./site.js";
-export { DEFAULTS, clean }; export { abroad, checkTrip, KIND } from "./trip.js";
+export { DEFAULTS, clean }; export { WORLD } from "./world.js"; export { default as SIGHTS } from "./sights.json"; export { abroad, checkTrip, KIND } from "./trip.js";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), json = o => JSON.stringify(o).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
 const agency = s => ({ "@type": "TravelAgency", "@id": ORIGIN + "/#agency", name: "AL-HAQQ INTERNATIONAL", url: ORIGIN + "/", logo: ORIGIN + "/icon-512.jpg", image: ORIGIN + "/share.jpg", slogan: s.text.slogan, email: s.contact.email, telephone: digitsTel(s.contact.phone), address: { "@type": "PostalAddress", streetAddress: s.contact.address, addressLocality: "Dhaka", addressCountry: "BD" }, areaServed: "BD", ...(s.contact.facebook && { sameAs: [s.contact.facebook] }) });
 const facts = (s, kind, l) => [agency(s), ...(kind === "umrah" ? [
