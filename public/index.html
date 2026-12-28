@@ -3987,7 +3987,10 @@ function openWin(r){if(EMB||!r||innerWidth<1000)return;if(!r.startsWith('dm:')&&
 function closeWin(w){try{w.el.querySelector('iframe').contentWindow.postMessage({t:'close'},'*')}catch{}
   const i=WINS.indexOf(w);if(i>=0)WINS.splice(i,1);w.el.classList.add('out');setTimeout(()=>w.el.remove(),380);wLayout();wSave()}
 function wLayout(){const d=wDock();if(EMB||innerWidth<1000||!me){d.style.display='none';return}d.style.display='';
-  const L=Math.max(0,Math.round($('app').getBoundingClientRect().left))+8;d.style.left=L+'px';const rc=$('rcol'),RR=rc&&rc.offsetParent?Math.max(8,Math.round(innerWidth-rc.getBoundingClientRect().left)+8):8;d.style.right=RR+'px';
+  const L=Math.max(0,Math.round($('app').getBoundingClientRect().left))+8;d.style.left=L+'px';const rc=$('rcol');let RR=rc&&rc.offsetParent?Math.max(8,Math.round(innerWidth-rc.getBoundingClientRect().left)+8):8;
+  /* not enough room for two windows beside the right column: let the windows slide over it, so a second room can stay open next to the first */
+  if(Math.floor((innerWidth-L-RR-PW)/(WW+WG))<2&&innerWidth-L-8-PW>=2*WW+WG)RR=PW+8;
+  d.style.right=RR+'px';
   const avail=innerWidth-L-RR,cand=WINS.filter(w=>!w.min).sort((a,b)=>b.ts-a.ts);
   let cap=Math.max(1,Math.floor((avail+WG)/(WW+WG)));
   if(WINS.some(w=>w.min)||cand.length>cap)cap=Math.max(1,Math.floor((avail-PW)/(WW+WG)));
