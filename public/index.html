@@ -3485,34 +3485,53 @@ input,textarea,select{border-radius:var(--r2)}
 
 #chatbox{position:relative}
 #ast{position:absolute;left:0;right:0;top:50%;height:210px;margin-top:-105px;overflow:hidden;pointer-events:none;z-index:40}
-#ast .hm{position:absolute;left:0;bottom:12px;width:64px;height:158px}
+#ast .hm{position:absolute;left:0;bottom:10px;width:64px;height:162px}
 #ast .hm *{box-sizing:border-box}
-#ast .hm .sh{position:absolute;left:8px;right:8px;bottom:-4px;height:10px;border-radius:50%;background:rgba(10,25,60,.22);filter:blur(2px)}
-#ast .hm .nm{position:absolute;top:-6px;left:50%;transform:translateX(-50%);z-index:6;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px;border-radius:11px;background:rgba(255,255,255,.95);color:#1b2a4a;font:800 12px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px rgba(10,30,70,.25)}
-#ast .hm .hd{position:absolute;top:22px;left:50%;margin-left:-25px;width:50px;height:50px;border-radius:50%;overflow:hidden;border:3px solid #fff;background:#dfe7f3;box-shadow:0 3px 10px rgba(10,30,70,.3);z-index:4}
-#ast .hm .hd .av{width:44px!important;height:44px!important;border-radius:50%;display:block}
+#ast .hm i{display:block;position:absolute}
+#ast .hm .sh{left:6px;right:6px;bottom:-2px;height:11px;border-radius:50%;background:rgba(10,25,60,.26);filter:blur(2.5px)}
+#ast .hm .nm{position:absolute;top:-8px;left:50%;transform:translateX(-50%);z-index:9;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px;border-radius:11px;background:rgba(255,255,255,.96);color:#1b2a4a;font:800 12px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px rgba(10,30,70,.25)}
+#ast .hm .hg{position:absolute;inset:0;z-index:6;pointer-events:none}
+#ast .hm .hb{top:17px;left:50%;margin-left:-28px;width:56px;height:55px;border-radius:50% 50% 42% 42%;background:linear-gradient(160deg,var(--hc),rgba(0,0,0,.35)),var(--hc);z-index:1}
+#ast .hm .hb.long{height:68px;width:58px;margin-left:-29px;border-radius:50% 50% 44% 44%/46% 46% 34% 34%}
+#ast .hm .hf{top:19px;left:50%;margin-left:-27px;width:54px;height:15px;border-radius:50% 50% 8% 8%/100% 100% 30% 30%;background:var(--hc);z-index:3;clip-path:polygon(0 0,100% 0,100% 55%,88% 100%,70% 62%,52% 100%,34% 60%,16% 100%,0 55%)}
+#ast .hm .hd{position:absolute;top:22px;left:50%;margin-left:-25px;width:50px;height:50px;border-radius:50%;overflow:hidden;border:2.5px solid #fff;background:#dfe7f3;box-shadow:0 3px 9px rgba(10,30,70,.35);z-index:2}
+#ast .hm .hd .av{width:45px!important;height:45px!important;border-radius:50%;display:block}
 #ast .hm .hd.ouch::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,40,40,.65),rgba(255,40,40,.1) 70%);animation:ouch .8s ease-out forwards}
-#ast .hm .bw{position:absolute;inset:0;transform-origin:50% 100%}
+#ast .hm .bw{position:absolute;inset:0;transform-origin:50% 100%;z-index:2}
 #ast .hm .fl{position:absolute;inset:0}
-#ast .hm .bd{position:absolute;top:70px;left:50%;margin-left:-15px;width:30px;height:48px;border-radius:13px 13px 9px 9px;background:var(--c,#3b7ddd);box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)}
-#ast .hm .ar{position:absolute;top:74px;width:10px;height:38px;border-radius:6px;background:var(--c,#3b7ddd);transform-origin:50% 5px;filter:brightness(.92)}
-#ast .hm .ar::after{content:"";position:absolute;left:0;bottom:-6px;width:10px;height:10px;border-radius:50%;background:#f1c9a5}
-#ast .hm .ar.l{left:50%;margin-left:-25px}#ast .hm .ar.r{left:50%;margin-left:15px}
-#ast .hm .lg{position:absolute;top:114px;width:12px;height:38px;border-radius:6px 6px 3px 3px;background:#2f3b57;transform-origin:50% 4px}
-#ast .hm .lg::after{content:"";position:absolute;left:-2px;bottom:-2px;width:18px;height:8px;border-radius:5px;background:#17203a}
-#ast .hm .lg.l{left:50%;margin-left:-14px}#ast .hm .lg.r{left:50%;margin-left:2px}
-#ast .hm.walk .lg.l,#ast .hm.walk .ar.r{animation:anLg .52s infinite ease-in-out}
-#ast .hm.walk .lg.r,#ast .hm.walk .ar.l{animation:anLg .52s infinite ease-in-out reverse}
-#ast .hm.walk .bw{animation:anBob .26s infinite ease-in-out}
-#ast .hm.wave .ar.r{animation:anWave .5s infinite ease-in-out}
-#ast .hm .agb{position:absolute;top:84px;left:50%;margin-left:14px;font-size:30px;line-height:1;z-index:5}
+#ast .hm .nk{top:66px;left:50%;margin-left:-6px;width:12px;height:14px;border-radius:4px;background:linear-gradient(90deg,rgba(0,0,0,.14),transparent 40%,rgba(0,0,0,.1)),var(--s);z-index:1}
+#ast .hm .bd{top:76px;left:50%;margin-left:-20px;width:40px;height:46px;border-radius:17px 17px 11px 11px/15px 15px 11px 11px;background:linear-gradient(90deg,rgba(255,255,255,.2),rgba(255,255,255,0) 35%,rgba(0,0,0,.18)),var(--c);box-shadow:inset 0 -9px 0 rgba(0,0,0,.1);z-index:4}
+#ast .hm .bd::before{content:"";position:absolute;top:-2px;left:50%;margin-left:-8px;width:16px;height:9px;border-radius:0 0 10px 10px;background:var(--s);box-shadow:inset 0 -2px 0 rgba(0,0,0,.12)}
+#ast .hm .bd::after{content:"";position:absolute;left:0;right:0;bottom:0;height:9px;border-radius:0 0 11px 11px;background:linear-gradient(90deg,rgba(255,255,255,.1),rgba(0,0,0,.2)),var(--p)}
+#ast .hm .ar{top:79px;width:13px;height:22px;border-radius:7px 7px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.2),rgba(0,0,0,.2)),var(--c);transform-origin:50% 7px;transform:rotate(3deg)}
+#ast .hm .ar.l{left:50%;margin-left:-29px;z-index:2}#ast .hm .ar.r{left:50%;margin-left:16px;z-index:6;transform:rotate(-3deg)}
+#ast .hm .fa{top:19px;left:1.5px;width:10px;height:21px;border-radius:5px 5px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(0,0,0,.16)),var(--s);transform-origin:50% 4px;transform:rotate(-7deg)}
+#ast .hm .hn{bottom:-6px;left:-1px;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.3),transparent 55%),var(--s)}
+#ast .hm .lg{top:114px;width:16px;height:27px;border-radius:7px 7px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.12),rgba(0,0,0,.22)),var(--p);transform-origin:50% 6px}
+#ast .hm .lg.l{left:50%;margin-left:-17px;z-index:1}#ast .hm .lg.r{left:50%;margin-left:1px;z-index:3}
+#ast .hm .sk{top:23px;left:1.5px;width:13px;height:23px;border-radius:5px 5px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.1),rgba(0,0,0,.24)),var(--p);transform-origin:50% 5px}
+#ast .hm .sn{bottom:-5px;left:-3px;width:22px;height:10px;border-radius:7px 10px 3px 3px;background:linear-gradient(#fff,#e7ebf2);border-bottom:3px solid #2a3552;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+#ast .hm.walk .lg.l,#ast .hm.walk .ar.r{animation:anLg .56s infinite ease-in-out}
+#ast .hm.walk .lg.r,#ast .hm.walk .ar.l{animation:anLg .56s infinite ease-in-out reverse}
+#ast .hm.walk .lg.l .sk{animation:anKn .56s infinite ease-in-out}
+#ast .hm.walk .lg.r .sk{animation:anKn .56s infinite ease-in-out reverse}
+#ast .hm.walk .ar.r .fa{animation:anEl .56s infinite ease-in-out}
+#ast .hm.walk .ar.l .fa{animation:anEl .56s infinite ease-in-out reverse}
+#ast .hm.walk .bw{animation:anBob .28s infinite ease-in-out}
+#ast .hm.walk .hg{animation:anBob .28s infinite ease-in-out}
+#ast .hm.wave .ar.r{animation:anWaveU .9s infinite ease-in-out;transform:rotate(-150deg)}
+#ast .hm.wave .ar.r .fa{animation:anWaveF .45s infinite ease-in-out alternate}
+#ast .agb{position:absolute;top:96px;left:50%;margin-left:14px;line-height:1;z-index:8}
+@keyframes anLg{0%,100%{transform:rotate(-27deg)}50%{transform:rotate(27deg)}}
+@keyframes anKn{0%,100%{transform:rotate(2deg)}25%{transform:rotate(10deg)}50%{transform:rotate(16deg)}75%{transform:rotate(46deg)}}
+@keyframes anEl{0%,100%{transform:rotate(-46deg)}50%{transform:rotate(-4deg)}}
+@keyframes anBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.5px)}}
+@keyframes anWaveU{0%,100%{transform:rotate(-156deg)}50%{transform:rotate(-146deg)}}
+@keyframes anWaveF{from{transform:rotate(-34deg)}to{transform:rotate(22deg)}}
 #ast .sb{--bx:-50%;position:absolute;top:-34px;left:50%;transform:translateX(var(--bx));z-index:7;white-space:nowrap;padding:6px 12px;border-radius:14px;background:#fff;color:#1b2a4a;font:800 13px/1 system-ui,sans-serif;box-shadow:0 3px 12px rgba(10,30,70,.28);animation:anPop .25s ease-out}
 #ast .sb::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
 #ast .fxt{position:absolute;z-index:8;font:900 30px/1 system-ui,sans-serif;color:var(--fc,#e8431a);-webkit-text-stroke:2px #fff;paint-order:stroke fill;text-shadow:0 3px 10px rgba(0,0,0,.25);animation:anBang .95s ease-out forwards;transform-origin:center}
 #ast .fe{position:absolute;z-index:8;font-size:24px;line-height:1;animation:anUp 1.5s ease-out forwards}
-@keyframes anLg{0%,100%{transform:rotate(-26deg)}50%{transform:rotate(26deg)}}
-@keyframes anBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-@keyframes anWave{0%,100%{transform:rotate(-150deg)}50%{transform:rotate(-105deg)}}
 @keyframes anPop{from{transform:translateX(var(--bx)) scale(.4);opacity:0}to{transform:translateX(var(--bx)) scale(1);opacity:1}}
 @keyframes anBang{0%{transform:scale(.3) rotate(-8deg);opacity:0}25%{transform:scale(1.35) rotate(5deg);opacity:1}70%{transform:scale(1) rotate(-3deg);opacity:1}100%{transform:scale(1.05) translateY(-26px);opacity:0}}
 @keyframes anUp{0%{transform:translate(0,0) scale(.5);opacity:0}15%{opacity:1}100%{transform:translate(var(--dx,0),-120px) scale(1.2) rotate(var(--rt,0deg));opacity:0}}
@@ -5425,8 +5444,12 @@ async function anRun(m){
   const st=document.createElement('div');st.id='ast';chat.appendChild(st);
   const W=st.clientWidth||360,mid=W/2,k=m.kind,fr=m.from,to=m.to;
   const sl=ms=>new Promise(r=>setTimeout(r,ms)),alive=()=>{if(!st.isConnected)throw 0};
-  const actor=(n,x,d)=>{const h=document.createElement('div');h.className='hm';h.style.setProperty('--c',col(n));
-    h.innerHTML=`<b class="nm">${esc(n)}</b><div class="hd">${avB(n,44)}</div><i class="sh"></i><div class="bw"><div class="fl"><i class="bd"></i><i class="ar l"></i><i class="ar r"></i><i class="lg l"></i><i class="lg r"></i></div></div>`;
+  const hs=s=>{let v=7;for(const c of s)v=(v*33+c.charCodeAt(0))>>>0;return v};
+  const SK=['#f6d3b3','#eab98d','#d79c6e','#b87a50','#8f5a37','#6f4226'],HC=['#1e1a17','#2c1d12','#4a2e1b','#7a4a26','#b98b4d','#d9b86c','#5a1f1f','#2a2f45'],PN=['#2b3b63','#1f2b46','#3a3f4d','#6a5a43','#3e5a7a','#2f2f2f'];
+  const actor=(n,x,d)=>{const v=hs(n),h=document.createElement('div');h.className='hm';
+    h.style.setProperty('--c',col(n));h.style.setProperty('--s',SK[v%SK.length]);h.style.setProperty('--hc',HC[(v>>3)%HC.length]);h.style.setProperty('--p',PN[(v>>6)%PN.length]);
+    const long=((v>>9)%3)===0;
+    h.innerHTML=`<b class="nm">${esc(n)}</b><i class="sh"></i><div class="bw"><div class="fl"><i class="lg l"><i class="sk"><i class="sn"></i></i></i><i class="lg r"><i class="sk"><i class="sn"></i></i></i><i class="ar l"><i class="fa"><i class="hn"></i></i></i><i class="nk"></i><i class="bd"></i><i class="ar r"><i class="fa"><i class="hn"></i></i></i></div></div><div class="hg"><i class="hb${long?' long':''}"></i><div class="hd">${avB(n,45)}</div><i class="hf"></i></div>`;
     h._x=x;h.style.transform=`translateX(${x}px)`;st.appendChild(h);dir(h,d);return h};
   const q=(h,s)=>h.querySelector(s),dir=(h,d)=>{q(h,'.fl').style.transform=`scaleX(${d})`;h._d=d};
   const go=(h,x,ms,ease='ease-in-out')=>{alive();h.classList.add('walk');const a=h.animate([{transform:`translateX(${h._x}px)`},{transform:`translateX(${x}px)`}],{duration:ms,easing:ease,fill:'forwards'});return a.finished.then(()=>{h._x=x;h.style.transform=`translateX(${x}px)`;a.cancel();h.classList.remove('walk')})};
@@ -5436,7 +5459,7 @@ async function anRun(m){
   const emo=(h,list,n,spread=40)=>{for(let i=0;i<n;i++)setTimeout(()=>{if(!st.isConnected)return;const e=document.createElement('span');e.className='fe';e.textContent=list[i%list.length];e.style.left=(h._x+16+Math.random()*30)+'px';e.style.top=(10+Math.random()*30)+'px';e.style.setProperty('--dx',(Math.random()*spread*2-spread)+'px');e.style.setProperty('--rt',(Math.random()*40-20)+'deg');st.appendChild(e);setTimeout(()=>e.remove(),1600)},i*90)};
   const meet=async(gap=16)=>{const A=actor(fr,-100,1),B=actor(to,W+36,-1);await Promise.all([go(A,mid-64-gap/2,1500),go(B,mid+gap/2,1500)]);return[A,B]};
   const leave=async(A,B)=>{dir(A,-1);dir(B,1);await Promise.all([go(A,-120,1500,'ease-in'),go(B,W+80,1500,'ease-in')])};
-  const shake=h=>{q(h,'.hd').classList.add('ouch');q(h,'.hd').animate([{transform:'translate(0,0) rotate(0)'},{transform:'translate(14px,2px) rotate(26deg)'},{transform:'translate(-6px,0) rotate(-14deg)'},{transform:'translate(5px,0) rotate(8deg)'},{transform:'none'}],{duration:650,easing:'ease-out'});setTimeout(()=>q(h,'.hd')&&q(h,'.hd').classList.remove('ouch'),800)};
+  const shake=h=>{q(h,'.hd').classList.add('ouch');q(h,'.hg').animate([{transform:'translate(0,0) rotate(0)'},{transform:'translate(14px,2px) rotate(26deg)'},{transform:'translate(-6px,0) rotate(-14deg)'},{transform:'translate(5px,0) rotate(8deg)'},{transform:'none'}],{duration:650,easing:'ease-out'});setTimeout(()=>q(h,'.hd')&&q(h,'.hd').classList.remove('ouch'),800)};
   try{
     if(k==='slap'||k==='punch'){
       const[A,B]=await meet(k==='punch'?30:14);await sl(260);const arm=q(A,'.ar.r');
@@ -5446,13 +5469,13 @@ async function anRun(m){
       await sl(850);pose(arm,'rotate(0deg)',250);if(k==='punch')pose(q(B,'.bw'),'none',300);say(B,'😠');await sl(350);await leave(A,B);
     }else if(k==='kiss'||k==='hug'){
       const[A,B]=await meet(k==='hug'?4:10);await sl(250);
-      pose(q(A,'.bw'),'rotate(7deg) translateX(8px)',320);pose(q(B,'.bw'),'rotate(-7deg) translateX(-8px)',320);pose(q(A,'.hd'),'translateX(8px) rotate(9deg)',320);await pose(q(B,'.hd'),'translateX(-8px) rotate(-9deg)',320);
+      pose(q(A,'.bw'),'rotate(7deg) translateX(8px)',320);pose(q(B,'.bw'),'rotate(-7deg) translateX(-8px)',320);pose(q(A,'.hg'),'translateX(8px) rotate(9deg)',320);await pose(q(B,'.hg'),'translateX(-8px) rotate(-9deg)',320);
       if(k==='hug'){pose(q(A,'.ar.r'),'rotate(-75deg)',260);pose(q(B,'.ar.r'),'rotate(-75deg)',260)}
       anSnd(k);emo(A,k==='kiss'?['💋','❤️','💕']:['🤗','💛','✨'],8,50);await sl(1500);
-      pose(q(A,'.bw'),'none',250);pose(q(B,'.bw'),'none',250);pose(q(A,'.hd'),'none',250);pose(q(B,'.hd'),'none',250);if(k==='hug'){pose(q(A,'.ar.r'),'none',250);pose(q(B,'.ar.r'),'none',250)}await sl(300);await leave(A,B);
+      pose(q(A,'.bw'),'none',250);pose(q(B,'.bw'),'none',250);pose(q(A,'.hg'),'none',250);pose(q(B,'.hg'),'none',250);if(k==='hug'){pose(q(A,'.ar.r'),'none',250);pose(q(B,'.ar.r'),'none',250)}await sl(300);await leave(A,B);
     }else if(k==='kick'){
       const A=actor(fr,-100,1),B=actor(to,W+36,-1);await Promise.all([go(A,mid-84,1500),go(B,mid+12,1300)]);await sl(220);
-      await pose(q(A,'.lg.r'),'rotate(-88deg)',160,'ease-in');anSnd('kick');fx(B,'KICK!','#1f7a3a');
+      pose(q(A,'.lg.r .sk'),'rotate(-6deg)',120);await pose(q(A,'.lg.r'),'rotate(-88deg)',160,'ease-in');anSnd('kick');fx(B,'KICK!','#1f7a3a');
       const x=B._x;B.animate([{transform:`translate(${x}px,0) rotate(0)`},{transform:`translate(${x+W*.35}px,-110px) rotate(360deg)`,offset:.5},{transform:`translate(${W+160}px,10px) rotate(760deg)`}],{duration:1150,easing:'ease-in',fill:'forwards'});
       await sl(500);pose(q(A,'.lg.r'),'none',260);await sl(700);emo(A,['😎'],1,5);dir(A,-1);await go(A,-120,1500,'ease-in');
     }else if(k==='gift'){
