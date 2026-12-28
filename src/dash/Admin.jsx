@@ -1118,11 +1118,24 @@ function DocForm({ d, onDone }) {
 }
 
 /* Staff & permissions: admin and staff IDs, made from an Expert Team member or by hand; each has a signature for money receipts */
+/* edit another admin/staff ID: name, login email, new password (e.g. forgotten) */
+function StaffEdit({ x, tm, done }) {
+  const save = e => { const [d] = formData(e); act("admin.staff", { op: "edit", id: x.id, name: d.name ?? x.name, email: d.email, pass: d.pass || "", pass2: d.pass2 || "" }).then(r => r && done()); };
+  return <form className="card fgrid soft-card" onSubmit={save}>
+    <h3 className="full">Edit ID · <span data-notr>{x.name}</span></h3>
+    {tm ? <p className="muted small full">The name comes from the Expert Team ({tm.name}). Change it there, or remove the link below.</p> : <Field label="Name"><input type="text" name="name" required defaultValue={x.name} maxLength={120} /></Field>}
+    <Field label="Email (login)"><input type="email" name="email" required defaultValue={x.email} /></Field>
+    <Field label="New password" hint="Leave empty to keep the password. At least 8 characters."><input type="password" name="pass" minLength={8} autoComplete="new-password" /></Field>
+    <Field label="New password again"><input type="password" name="pass2" minLength={8} autoComplete="new-password" /></Field>
+    <p className="muted small full">After a new password is saved, this person is signed out on every device and signs in with the new password. Tell them the password yourself.</p>
+    <div className="full row tight"><button className="btn pri" type="submit">Save</button><button className="btn" type="button" onClick={done}>Cancel</button></div>
+  </form>;
+}
 function StaffAdmin({ u }) {
   const S = store.S; const team = S.team || [];
   const ids = S.users.filter(x => (x.role === "staff" || x.role === "admin") && x.id !== u.id);
   const taken = new Set(S.users.map(x => x.memberId).filter(Boolean));
-  const [mid, setMid] = React.useState(""); const [role, setRole] = React.useState("staff");
+  const [mid, setMid] = React.useState(""); const [role, setRole] = React.useState("staff"); const [ed, setEd] = React.useState(null);
   const m = team.find(x => x.id === mid);
   const add = e => {
     const [d, fd] = formData(e); const form = e.currentTarget;
@@ -1152,7 +1165,8 @@ function StaffAdmin({ u }) {
         <div className="row between"><div className="row"><Avatar name={x.name} size={40} src={tm?.photo?.data} gold={x.idc?.goldUntil} /><div><IdName name={x.name} idc={x.idc} /> <span className="ec-badge">{x.role === "admin" ? "Admin" : "Staff"}</span><div className="muted small" data-notr>{x.email}</div>
           {x.role === "admin" && <LevelSet id={x.id} level={x.idc?.level || 1} />}
           {x.idc && <XpDayBtn id={x.id} className="small">{x.role === "staff" ? `Level ${x.idc.level} · ${x.idc.xp} XP` : `${x.idc.xp} XP`} · আজকের XP দেখুন</XpDayBtn>}</div><Pill s={x.status} /></div>
-          <div className="row tight">{x.status === "active" ? <button className="btn sm" onClick={() => act("admin.userState", { id: x.id, status: "suspended" })}><LuBan /> Suspend</button> : <button className="btn sm" onClick={() => act("admin.userState", { id: x.id, status: "active" })}>Reactivate</button>}<button className="btn sm danger" onClick={() => deleteUser(x.id)} aria-label={`Delete ${x.name}`}><LuTrash2 /></button></div></div>
+          <div className="row tight">{x.status === "active" ? <button className="btn sm" onClick={() => act("admin.userState", { id: x.id, status: "suspended" })}><LuBan /> Suspend</button> : <button className="btn sm" onClick={() => act("admin.userState", { id: x.id, status: "active" })}>Reactivate</button>}<button className="btn sm" onClick={() => setEd(ed === x.id ? null : x.id)} aria-expanded={ed === x.id}><LuPencil /> Edit ID</button><button className="btn sm danger" onClick={() => deleteUser(x.id)} aria-label={`Delete ${x.name}`}><LuTrash2 /></button></div></div>
+        {ed === x.id && <StaffEdit x={x} tm={tm} done={() => setEd(null)} />}
         <label className="f mr-link">Expert Team member<select value={x.memberId || ""} onChange={e => act("admin.staff", { op: "member", id: x.id, memberId: e.target.value })}><option value="">— Not linked —</option>
           {team.map(t => <option key={t.id} value={t.id} disabled={taken.has(t.id) && t.id !== x.memberId} data-notr>{`${t.name} · ${t.title}`}</option>)}</select></label>
         <SignatureBox u={x} title="Signature" note="Shown on money receipts this person enters or approves." />

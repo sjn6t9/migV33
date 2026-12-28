@@ -2800,6 +2800,19 @@ A["admin.staff"] = async (d, u) => {
     db.users.push({ id: id("u"), role, name: str(d.name, 120) || m?.name, email, pass: hashPass(String(d.pass)), status: "active", created: now(), perms: role === "admin" ? [] : perms, ...(m ? { memberId: m.id } : {}) });
     return { msg: role === "admin" ? "Admin account created." : "Staff account created." };
   }
+  if (d.op === "edit") { // the admin edits another admin/staff ID: name, login email, and a new password when it was forgotten
+    const x = user(d.id); must(x && (x.role === "staff" || x.role === "admin"), "Account not found."); must(x.id !== u.id, "Change your own ID in Settings.");
+    const email = str(d.email, 200).trim().toLowerCase(); must(emailOk(email), "Enter a valid email.");
+    must(!db.users.some(y => y.id !== x.id && y.email === email), "Another account already uses this email.");
+    const name = str(d.name, 120).trim(); must(x.memberId || name, "Enter the name.");
+    if (d.pass) { must(String(d.pass).length >= 8, "Password must be at least 8 characters."); must(d.pass === d.pass2, "The two passwords are not the same."); }
+    const changed = [];
+    if (!x.memberId && name !== x.name) { x.name = name; changed.push("name"); }
+    if (email !== x.email) { x.email = email; changed.push("email"); }
+    if (d.pass) { x.pass = hashPass(String(d.pass)); delete x.noPass; changed.push("password"); for (const [t, ss] of Object.entries(db.sessions)) if (ss.uid === x.id) delete db.sessions[t]; } // signed out everywhere: sign in again with the new password
+    if (!changed.length) return { msg: "Nothing changed." };
+    return { msg: `${x.name}: ${changed.join(", ")} updated.${d.pass ? " They are signed out and sign in with the new password." : ""}` };
+  }
   if (d.op === "perms") { const x = user(d.id); must(x?.role === "staff", "Staff member not found."); x.perms = perms; return {}; }
   if (d.op === "member") { // link an ID to an Expert Team member (name and designation on receipts)
     const x = user(d.id); must(x && (x.role === "staff" || x.role === "admin"), "Account not found.");
