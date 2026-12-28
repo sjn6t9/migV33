@@ -3846,6 +3846,23 @@ app.get('/api/fb/callback', async (q, r) => {
 });
 app.post('/api/fb/unlink', auth, ok((q, r) => { db.prepare('delete from fb_links where user=?').run(q.user); db.prepare('delete from fb_edges where a=? or b=?').run(q.user, q.user); r.json({ ok: true }); }));
 
+// ---------- Room animations: /slap /kiss /punch /hug /welcome /brb /kick /gift play a short cartoon in everyone's chat ----------
+function animCast(ws, kind, t) {
+  const room = ws.room, u = ws.user; if (!room) return false;
+  const dmRoom = room.startsWith('dm:'), now = Date.now();
+  let who = '';
+  if (t) {
+    const names = dmRoom ? room.slice(3).split(':') : [...new Set([...(members.get(room) || [])].map(w => w.user))];
+    who = names.find(n => n.toLowerCase() === String(t).toLowerCase() && n !== u) || '';
+    if (!who && kind !== 'welcome') return false;   // the other person has to be here to be slapped, kissed, kicked...
+  }
+  if (['slap', 'kiss', 'punch', 'hug', 'kick', 'gift'].includes(kind) && !who) return false;
+  if (now - (ws._anAt || 0) < 5000) return false; ws._anAt = now;   // one cartoon per person every 5 seconds
+  const mu = db.prepare('select until from mutes where room=? and user=?').get(room, u);
+  if ((mu && mu.until > now) || (!canMod(room, u) && cfg(room).silence_until > now)) return false;
+  cast(room, { t: 'anim', room, kind, from: u, to: who });
+  return true;
+}
 function command(ws, line) {
   const [raw, ...a] = line.slice(1).trim().split(/\s+/);
   const c = (raw || '').toLowerCase(), u = ws.user, room = ws.room, dm = room.startsWith('dm:');
@@ -3874,7 +3891,10 @@ function command(ws, line) {
     if (!p.length) return reply(ws, 'Usage: /gift username giftname   or   /gift all giftname');
     if (p[0].toLowerCase() === 'all') return dm ? reply(ws, 'Gift shower is unavailable in private chat.') : p[1] ? speak(() => shower(ws, p.slice(1).join(' '))) : reply(ws, 'Usage: /gift all giftname');
     if (dm && giftDef(p.join(' '))) return giftOne(ws, other, p.join(' '), note);
-    return p[1] ? giftOne(ws, p[0].replace(/^@/, ''), p.slice(1).join(' '), note) : reply(ws, 'Usage: /gift username giftname');
+    if (p[1]) return giftOne(ws, p[0].replace(/^@/, ''), p.slice(1).join(' '), note);
+    const gt = p[0].replace(/^@/, '');
+    if (profile(gt) && gt.toLowerCase() !== u.toLowerCase()) return speak(() => { say(room, u, `** ${u} hands ${gt} a gift 🎁 **`, 'emote'); animCast(ws, 'gift', gt); });   // /gift name = a free pretend gift; /gift name giftname = a real one
+    return reply(ws, 'Usage: /gift username giftname');
   }
   if (c === 'f' || c === 'follow') return friendAct(ws, tgt || other);
   if (c === 'block' || c === 'unblock') {
@@ -3902,7 +3922,11 @@ function command(ws, line) {
   // moderation
   if (c === 'dmod' && !tgt) return;
   if (['ban', 'unban', 'unkick', 'bump', 'mod', 'dmod', 'smod', 'dsmod'].includes(c)) return moderate(ws, c, tgt);
-  if (c === 'kick') return tgt ? moderate(ws, 'kick', tgt) : speak(() => say(room, u, '⚽ ' + u + ' kick'));
+  if (c === 'kick') {
+    if (tgt && !dm && canMod(room, u)) return moderate(ws, 'kick', tgt);   // moderators: the real 1-hour kick
+    if (tgt) { if (!profile(tgt)) return reply(ws, 'User not found.'); return speak(() => { say(room, u, `** ${u} kicks ${tgt} across the room ⚽ **`, 'emote'); animCast(ws, 'kick', tgt); }); }   // everyone else: just for fun
+    return speak(() => say(room, u, '⚽ ' + u + ' kick'));
+  }
   if (c === 'silence') return !a[0] ? reply(ws, 'Usage: /silence <seconds> or /silence <username> <seconds>') : /^\d+$/.test(a[0]) ? moderate(ws, 'silenceall', null, +a[0]) : moderate(ws, 'silence', tgt, +a[1] || 600);
   if (c === 'unsilence') return tgt ? moderate(ws, 'unsilence', tgt) : moderate(ws, 'unsilenceall');
   if (c === 'lock' || c === 'unlock') return moderate(ws, c);
@@ -3914,6 +3938,7 @@ function command(ws, line) {
     const t = !ACT_SOLO.has(c) && tgt ? tgt : null;
     if (t && !profile(t)) return reply(ws, 'User not found.');
     const V = ACTV[c], verb = V ? (t ? V[0] : V[1]) : null;
+    if (['slap', 'kiss', 'punch', 'hug', 'welcome', 'brb'].includes(c)) animCast(ws, c, t);
     return act(`${verb && verb[0] === '=' ? '' : u + ' '}${(verb && verb[0] === '=' ? verb.slice(1) : verb || (t ? `${c}${/s$/.test(c) ? '' : 's'} {t}` : `${c}${/s$/.test(c) ? '' : 's'}`)).replace(/\{t\}/g, t || '').replace(/\{u\}/g, u)}`.trim());
   }
   reply(ws, 'Unknown command. Open Explore → Command List.');
