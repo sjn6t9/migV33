@@ -797,6 +797,8 @@ app.get('/api/notifs', auth, ok((q, r) => {
     ? db.prepare('select id,grp,text,ref,ts,read from notifs where user=? and grp=? order by id desc limit 100').all(q.user, g)
     : db.prepare('select id,grp,text,ref,ts,read from notifs where user=? order by id desc limit 100').all(q.user);
   const cnt = {}; for (const x of db.prepare('select grp,count(*) n from notifs where user=? and read=0 group by grp').all(q.user)) cnt[x.grp] = x.n;
+  const clm = db.prepare('select 1 from mission_claim where day=? and user=? and k=?');
+  for (const x of rows) { const mk = /^rewards:(.+)$/.exec(x.ref || ''); if (mk) x.done = clm.get(dayKey(x.ts), q.user, mk[1]) ? 1 : 0; }   // already claimed -> the app shows "Claimed"
   r.json({ list: rows, unread: Object.values(cnt).reduce((a, b) => a + b, 0), counts: cnt });
 }));
 app.post('/api/notifs/read', auth, ok((q, r) => { db.prepare('update notifs set read=1 where user=?').run(q.user); r.json({ ok: true }); }));
@@ -4101,6 +4103,10 @@ function onWsMessage(ws, raw) {
       if (!isDm && gameOf(m.room) && gameOf(m.room) !== 'tp') { ws._gp = null; gpSend(m.room, ws); }
       if (games.has(m.room)) send(ws, unoState(games.get(m.room), ws.user));
     } else if (!ws.room) return;
+    else if (m.t === 'typing') {   // "…" bubble for the others in the room (throttled, never stored)
+      const now = Date.now(); if (now - (ws._typAt || 0) < 1500 || isInv(ws.user)) return; ws._typAt = now;
+      members.get(ws.room)?.forEach(w => { if (w !== ws && w.user !== ws.user && !isBlocked(ws.user, w.user)) send(w, { t: 'typing', room: ws.room, user: ws.user }); });
+    }
     else if (m.t === 'msg') {
       ws.roomAt = Date.now();   // talking restarts the 60-minute idle timer
       const text = String(m.text || '').trim().slice(0, 500);

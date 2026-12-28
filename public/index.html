@@ -3482,6 +3482,16 @@ input,textarea,select{border-radius:var(--r2)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 <style id="mscss">
+#typ{display:flex;align-items:center;gap:6px;padding:6px 10px 2px;animation:typin .2s ease}#typ .av{flex:none}
+#typ .tpb{display:inline-flex;align-items:center;gap:4px;padding:11px 14px;border-radius:18px;background:#e8edf5}
+#typ .tpb i{width:7px;height:7px;border-radius:50%;background:#aab3c5;animation:typd 1.2s infinite ease-in-out}
+#typ .tpb i:nth-child(2){animation-delay:.18s}#typ .tpb i:nth-child(3){animation-delay:.36s}
+#log.dark #typ .tpb,html[data-theme=dark] #typ .tpb{background:#2a3142}
+@keyframes typd{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1;background:#7f8aa6}}
+@keyframes typin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.ncd{flex:none;display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;background:#e6f6ec;color:#1f8a4c;white-space:nowrap}
+html[data-theme=dark] .ncd,.dark .ncd{background:#1b3a2a;color:#5fd18c}
+@media (prefers-reduced-motion:reduce){#typ .tpb i{animation:none;opacity:.7}}
 #offb{position:fixed;left:0;right:0;top:0;z-index:9600;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;text-align:center;background:#d93a3a;color:#fff;font-size:13px;font-weight:600;transform:translateY(-110%);transition:transform .3s}#offb.on{transform:none}
 /* ===== Landing page, splash, skeleton, first-time guide ===== */
 #lnd,#spl,#obv{display:none}
@@ -3911,6 +3921,8 @@ async function on(m){
   if(m.t==='members'&&m.room===room){RM=m.list;m.list.forEach(u=>ROLES[u.name]=u.role);drawOnline()}
   if(m.t==='history'&&$('log')&&(!m.room||m.room===room))m.items.forEach(add)
   if(m.t==='msg'&&window._drag&&window._vk&&m.room&&m.room===window._dfr&&m.room!==room){try{const L=$('log'),C=window._vk.querySelector('#log');if(L&&C){L.id='log_x';C.id='log';try{add(m)}finally{C.id='log';L.id='log';C.id='log'}}}catch{}}
+  if(m.t==='typing'){if(m.room===room&&m.user!==me)typOn(m.user);return}
+  if(m.t==='msg'&&m.room===room&&TYPS[m.user]){delete TYPS[m.user];setTimeout(typPaint,0)}else if(m.t==='msg'&&m.room===room)setTimeout(typPaint,0);
   if(m.t==='msg'){if(m.room===room&&$('log'))add(m);else if(m.room&&!m.room.startsWith('dm:')&&(m.room===room||OPEN.includes(m.room))){(BUF[m.room]=BUF[m.room]||[]).push(m);if(BUF[m.room].length>200)BUF[m.room].shift();if(m.bg&&m.room!==room){UNR[m.room]=(UNR[m.room]||0)+1;drawTabs()}}}
   if(m.t==='uno')renderUno(m);
   if(m.t==='ludo')ludoOn(m);
@@ -5021,6 +5033,7 @@ V.chat=async(r)=>{room=r;if(!r.startsWith('dm:'))lastRoom=r;target='';pend=null;
   {const h=$('hdr'),w=$('rbw');w.classList.add('hid');w.classList.remove('show');h.appendChild(w);const sr=document.createElement('div');sr.id='srow';sr.innerHTML='<div id="sbl"></div><div id="sbr"></div>';sr.insertBefore($('rbt'),sr.querySelector('#sbr'));h.appendChild(sr);songBar()}
   drawTabs();
   $('f').onsubmit=e=>{e.preventDefault();const t=$('t').value.trim();if(t){tx({t:'msg',text:t})}$('t').value=''};
+  {let lt=0;$('t').addEventListener('input',()=>{const v=$('t').value,n=Date.now();if(v.trim()&&v[0]!=='/'&&v[0]!=='!'&&n-lt>2500){lt=n;tx({t:'typing'})}})}
   $('log').onclick=e=>{if(e.target.dataset.big)return lightbox(e.target.dataset.big);const u=e.target.dataset.u;if(u&&u!==me)setTarget(u)};
   swipe($('chatbox'));TPV=null;GP.reset();
   $('phb').onclick=()=>$('pfile').click();$('emb').onclick=()=>emChat($('emb'));$('pfile').onchange=e=>{const f=e.target.files[0];e.target.value='';sendPhoto(f)};
@@ -5337,6 +5350,15 @@ async function trRun(d,toggle){const old=d.querySelector('.trx');if(old&&toggle)
 function trAttach(d,m){if(!d||(m.kind&&m.kind!=='msg')||d.dataset.bfu===undefined||!m.user||m.user===me)return;const t=String(m.text||'');if(t.length<3||t.length>500||!/\p{L}{2}/u.test(t)||/^[\/!]/.test(t))return;
   d._tt=t;const b=document.createElement('span');b.className='trb';b.setAttribute('role','button');b.title='Translate';b.textContent='🌐';d.append(b);if(trAuto())trRun(d,false)}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.trb');if(b){const d=b.closest('.b');if(d&&d._tt)trRun(d,true)}});
+/* "someone is typing…" bubble at the bottom of the chat */
+const TYPS={};let typT=0;
+function typOn(u){TYPS[u]=Date.now()+4500;typPaint();if(!typT)typT=setInterval(typPaint,1000)}
+function typPaint(){const L=$('log');const now=Date.now();for(const u in TYPS)if(TYPS[u]<now)delete TYPS[u];const us=Object.keys(TYPS);let e=document.getElementById('typ');
+  if(!L||!us.length){if(e)e.remove();if(!us.length&&typT){clearInterval(typT);typT=0}return}
+  const near=L.scrollHeight-L.scrollTop-L.clientHeight<90,key=us.slice(0,3).join('|');
+  if(!e){e=document.createElement('div');e.id='typ';e.setAttribute('aria-label','typing')}
+  if(e.dataset.k!==key){e.dataset.k=key;e.innerHTML=us.slice(0,3).map(u=>av(u,26)).join('')+'<span class="tpb"><i></i><i></i><i></i></span>'}
+  if(L.lastElementChild!==e)L.appendChild(e);if(near)L.scrollTop=L.scrollHeight}
 function add(m,hi){if(hi===undefined&&m&&/Maximum [\d,]+ coins per board/.test(String(m.text||'')))try{GS.deny()}catch{};if(m&&(!m.kind||m.kind==='msg')&&/^(Royale Battle|LowCard|Dice|Cricket|UNO)( Bot)?$|^Teen Patti Gold$/i.test(String(m.user||'')))m={...m,kind:'game'};if(['info','ok','err','emote','emotep','note','notel','notea','gift'].includes(m.kind)&&addFx(m))return;ROLES[m.user]=m.role;const d=document.createElement('div');if(m.kind==='sys'||m.kind==='action'){d.className=m.kind==='sys'?'g2':'act';d.textContent=m.text;$('log').append(d);$('log').scrollTop=1e9;return}const t=new Date(m.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' · '+new Date(m.ts).toLocaleDateString([],{day:'numeric',month:'short'}),stamp=()=>{const s=document.createElement('div');s.className='bts';s.textContent=t;return s};
   if(m.kind==='poll'){const pm=/^\[poll:(\d+)\]$/.exec(String(m.text));if(!pm)return;d.className='b pollb';d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,72)}">${esc(m.user)}</b> started a poll`+`<div class="pollc" data-poll="${pm[1]}">Loading poll…</div>`;$('log').append(d);$('log').scrollTop=1e9;return}
   if(m.kind==='song'){d.className='rl';d.innerHTML=`<span class="rn2">${esc(m.user)}:</span> ${esc(m.text)}`;$('log').append(d);$('log').scrollTop=1e9;return}
@@ -6454,7 +6476,7 @@ function notifPop(m,o){o=o||{};let box=document.getElementById('npops');if(!box)
   box.append(d);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>{if(d.isConnected)end()},o.ms||9000)}
 V.notifs=async g=>{g=NG.some(x=>x[0]===g)?g:'all';window._ng=g;const d=await api('GET','/notifs?group='+g),c=d.counts||{};
   view(`<h2 style="margin-top:12px">Notifications</h2><nav class="chips ntabs">${NG.map(([k,n])=>`<button data-g="${k}" class="${k===g?'on':''}">${n}${k!=='all'&&c[k]?` <b class="nbd">${c[k]}</b>`:k==='all'&&d.unread?` <b class="nbd">${d.unread}</b>`:''}</button>`).join('')}</nav>
-  ${d.list.length?d.list.map(x=>`<div class="card row nt${x.read?'':' un'}" data-ref="${esc(x.ref||'')}"><span class="nti">${NGI[x.grp]||'🔔'}</span><div class="g"><div>${esc(x.text)}</div><div class="mu">${ago(x.ts)} ago · ${x.grp[0].toUpperCase()+x.grp.slice(1)}</div></div>${/^rewards:/.test(x.ref||'')?'<button type="button" class="o nclm">Claim</button>':''}</div>`).join(''):'<div class="card mu" style="text-align:center">No notifications here yet.</div>'}`);
+  ${d.list.length?d.list.map(x=>`<div class="card row nt${x.read?'':' un'}" data-ref="${esc(x.ref||'')}"><span class="nti">${NGI[x.grp]||'🔔'}</span><div class="g"><div>${esc(x.text)}</div><div class="mu">${ago(x.ts)} ago · ${x.grp[0].toUpperCase()+x.grp.slice(1)}</div></div>${/^rewards:/.test(x.ref||'')?(x.done?'<span class="ncd">✓ Claimed</span>':'<button type="button" class="o nclm">Claim</button>'):''}</div>`).join(''):'<div class="card mu" style="text-align:center">No notifications here yet.</div>'}`);
   if(d.unread){api('POST','/notifs/read').then(()=>{NUN=0;paintBell()}).catch(()=>{})}
   $('view').onclick=e=>{const t=e.target.closest('[data-g]');if(t)return V.notifs(t.dataset.g);const n=e.target.closest('[data-ref]');if(!n)return;const ck=/^rewards:(.+)/.exec(n.dataset.ref||'');if(ck&&e.target.closest('.nclm')){claimMission(ck[1]).then(ok=>{if(ok)V.notifs(window._ng)});return}const [k,v]=(n.dataset.ref||'').split(/:(.*)/);
     if(k==='user'&&v)go('profile',v);else if(k==='rewards')goRw();else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}}};
@@ -6469,12 +6491,12 @@ async function hpOpen(kind){const was=document.getElementById('hpop');if(was&&wa
   $('hpx').onclick=hpClose;$('hpf').onclick=()=>{hpClose();go(kind==='mail'?'mail':'notifs')};
   const L=$('hpl'),M=$('hpm');let items=[];
   const paint=()=>{const un=items.filter(x=>x.un).length;M.disabled=!un;
-    L.innerHTML=items.length?items.map((x,i)=>kind==='mail'?`<div class="hpr${x.un?' un':''}" data-i="${i}">${av(x.o,38)}<div class="hm"><b style="color:${nc(x.o)}">${esc(x.o)}</b><span>${esc(x.sub)}</span></div><span class="ht">${esc(x.t)}</span>${x.un?'<i class="hd"></i>':''}</div>`:`<div class="hpr nt${x.un?' un':''}" data-i="${i}"><span class="hi">${NGI[x.g]||'🔔'}</span><div class="hm"><b style="white-space:normal">${esc(x.text)}</b><span>${esc(x.t)} ago</span></div>${/^rewards:/.test(x.ref||'')?'<button type="button" class="o nclm">Claim</button>':''}${x.un?'<i class="hd"></i>':''}</div>`).join(''):`<div class="mu" style="padding:26px;text-align:center">${kind==='mail'?'Your inbox is empty.':'No notifications yet.'}</div>`};
+    L.innerHTML=items.length?items.map((x,i)=>kind==='mail'?`<div class="hpr${x.un?' un':''}" data-i="${i}">${av(x.o,38)}<div class="hm"><b style="color:${nc(x.o)}">${esc(x.o)}</b><span>${esc(x.sub)}</span></div><span class="ht">${esc(x.t)}</span>${x.un?'<i class="hd"></i>':''}</div>`:`<div class="hpr nt${x.un?' un':''}" data-i="${i}"><span class="hi">${NGI[x.g]||'🔔'}</span><div class="hm"><b style="white-space:normal">${esc(x.text)}</b><span>${esc(x.t)} ago</span></div>${/^rewards:/.test(x.ref||'')?(x.done?'<span class="ncd">✓ Claimed</span>':'<button type="button" class="o nclm">Claim</button>'):''}${x.un?'<i class="hd"></i>':''}</div>`).join(''):`<div class="mu" style="padding:26px;text-align:center">${kind==='mail'?'Your inbox is empty.':'No notifications yet.'}</div>`};
   try{if(kind==='mail'){const d=await api('GET','/mail?box=inbox');setMailN(d.unread);items=d.items.slice(0,20).map(m=>({id:m.id,o:m.from_user,sub:m.subject||'(no subject)',t:mdate(m.ts),un:!m.read}))}
-    else{const d=await api('GET','/notifs?group=all');NUN=d.unread||0;paintBell();items=d.list.slice(0,30).map(x=>({text:x.text,ref:x.ref||'',g:x.grp,t:ago(x.ts),un:!x.read}))}}catch(e){hpClose();return fail(e)}
+    else{const d=await api('GET','/notifs?group=all');NUN=d.unread||0;paintBell();items=d.list.slice(0,30).map(x=>({text:x.text,ref:x.ref||'',g:x.grp,t:ago(x.ts),un:!x.read,done:!!x.done}))}}catch(e){hpClose();return fail(e)}
   if(!document.getElementById('hpop'))return;paint();
   M.onclick=async()=>{M.disabled=true;try{if(kind==='mail'){const r=await api('POST','/mail/read-all');setMailN(r.unread||0)}else{await api('POST','/notifs/read');NUN=0;paintBell()}items.forEach(x=>x.un=false);paint()}catch(e){M.disabled=false;fail(e)}};
-  L.onclick=e=>{const r=e.target.closest('[data-i]');if(!r)return;const x=items[+r.dataset.i];const ck=/^rewards:(.+)/.exec(x.ref||'');if(ck&&e.target.closest('.nclm')){claimMission(ck[1]).then(ok=>{if(ok){x.ref='rewards';paint()}});return}hpClose();
+  L.onclick=e=>{const r=e.target.closest('[data-i]');if(!r)return;const x=items[+r.dataset.i];const ck=/^rewards:(.+)/.exec(x.ref||'');if(ck&&e.target.closest('.nclm')){claimMission(ck[1]).then(ok=>{if(ok){x.done=true;paint()}});return}hpClose();
     if(kind==='mail')return go('mail',x.id);
     const [k,v]=(x.ref||'').split(/:(.*)/);if(k==='user'&&v)go('profile',v);else if(k==='rewards')goRw();else if(k==='post')go('home');else if(k==='contest')go('contests',{id:+v});else if(k==='group'&&v)go('group',+v);else if(k==='room'&&v){if(!OPEN.includes(v)){OPEN.push(v);saveOpen()}go('chat',v)}else go('notifs')}}
 $('hc').onclick=()=>hpOpen('mail');$('hb').onclick=()=>hpOpen('notifs');
