@@ -4,7 +4,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
-import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { arrive, leave, me, photoOf, ticketOf, whoIs } from "./users.mjs"; import { page } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
+import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { arrive, leave, me, photoOf, ticketOf, whoIs } from "./users.mjs"; import { page, robots, route, sitemap } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
 
 const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@alhaqqint.com";
 // the signing key is published at mail._domainkey.aho.bd; alhaqqint.com itself allows this server in its SPF record. Once
@@ -32,10 +32,10 @@ const line = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").t
 const send = (res, code, body, more) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...more }); res.end(JSON.stringify(body)); };
 
 // the home page is made again when the settings, the built files or the year change
-const PAGE = env.PAGE_FILE || "/var/www/alhaqqint.com/page.html"; let home = { id: "", html: "" };
-function front(res) {
-  const id = `${version} ${fs.statSync(PAGE).mtimeMs} ${new Date().getFullYear()}`; if (home.id !== id) home = { id, html: page(fs.readFileSync(PAGE, "utf8"), site) };
-  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(home.html);
+const PAGE = env.PAGE_FILE || "/var/www/alhaqqint.com/page.html"; let made = { id: "" };
+function front(res, kind = "home", l = "en") {
+  const id = `${version} ${fs.statSync(PAGE).mtimeMs} ${new Date().getFullYear()}`; if (made.id !== id) made = { id }; const html = made[kind + l] ||= page(fs.readFileSync(PAGE, "utf8"), site, kind, l);
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(html);
 }
 const ask = v => mailer.sendMail({ from: { name: "AL-HAQQ INTERNATIONAL Website", address: FROM }, to: TO, subject: `Admin panel sign-in code: ${v}`,
   text: `Your sign-in code for admin.alhaqqint.com is ${v}\n\nIt works for 15 minutes, only in the browser that asked for it. If you did not ask for it, ignore this email and do not share the code.\n` });
@@ -52,6 +52,8 @@ http.createServer((req, res) => {
   }
   if (req.method === "GET" || req.method === "HEAD") try {
     if (url === "/" || url === "/index.html") return front(res);
+    const at = route(url); if (at?.to) { res.writeHead(301, { Location: at.to }); return res.end(); } if (at) return front(res, at.kind, at.l);
+    if (url === "/robots.txt" || url === "/sitemap.xml") { res.writeHead(200, { "Content-Type": url === "/robots.txt" ? "text/plain; charset=utf-8" : "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" }); return res.end(url === "/robots.txt" ? robots : sitemap()); }
     if (url.startsWith("/media/")) { const f = media(url); if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
     if (url.startsWith("/api/admin/doc/")) { const f = doc(req, url.slice(15)); if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Content-Length": f.body.length, "Content-Disposition": f.type === "application/pdf" ? "attachment; filename=copy.pdf" : "inline", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }); return res.end(f.body); }
     if (url.startsWith("/api/admin/")) return admin(req, {}, ip).then(r => send(res, ...r)).catch(e => { console.error("panel:", e.message); send(res, 502, { ok: false, why: "down" }); });

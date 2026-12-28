@@ -21,7 +21,7 @@ export default function Globe({ place, onDrag, onPick, onLand }) {
   const ref = useRef(null), api = useRef(null), cb = useRef(null); cb.current = { onDrag, onPick, onLand };
   useEffect(() => {
     const cv = ref.current, screen = cv.getContext("2d"), back = document.createElement("canvas"), earth = back.getContext("2d"), plane = new Path2D(PLANE), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let W = 0, H = 0, u = 1, raf = 0, view = { lon: 78, lat: 16 }, trip = null, last = 0, clockT = 0, follow = true, prog = 1, air = .55, px = 1, seen = "", dest = null, drag = null, shown = true;
+    let W = 0, H = 0, vis = 0, u = 1, raf = 0, view = { lon: 78, lat: 16 }, trip = null, last = 0, clockT = 0, follow = true, prog = 1, air = .55, px = 1, seen = "", dest = null, drag = null, shown = true;
     // where the camera looks along the route: over the airliner and a little south of it, so that the arc shows. A route over the Arctic turns the earth
     // evenly instead, as the longitude there changes all at once. The nearer the place, the slower the flight.
     function plan(p) {
@@ -57,7 +57,7 @@ export default function Globe({ place, onDrag, onPick, onLand }) {
       const hp = rot(HOME), dp = rot(D), east = dp[0] >= hp[0];
       const city = (p, name, right) => { if (p[2] < 0) return; const x = cx + p[0] * r, y = cy - p[1] * r;
         g.fillStyle = "rgba(255,201,92,.28)"; g.beginPath(); g.arc(x, y, 10 * u, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, 4 * u, 0, 7); g.fill();
-        g.font = `600 ${15 * u}px 'Albert Sans Variable', sans-serif`; const w = g.measureText(name).width + 20 * u; if (right && x + w > W) right = false; else if (!right && x - w < 0) right = true;
+        g.font = `600 ${15 * u}px 'Albert Sans Variable', sans-serif`; const w = g.measureText(name).width + 20 * u; if (right && x + w > vis) right = false; else if (!right && x - w < 0) right = true;
         g.textAlign = right ? "left" : "right"; g.textBaseline = "middle"; g.lineWidth = 5 * u; g.lineJoin = "round"; g.strokeStyle = "rgba(15,30,77,.85)";
         const tx = x + (right ? 15 : -15) * u; g.strokeText(name, tx, y + 13 * u); g.fillText(name, tx, y + 13 * u); };
       city(hp, "Dhaka", !east); city(dp, dest.city, east);
@@ -74,7 +74,7 @@ export default function Globe({ place, onDrag, onPick, onLand }) {
     }
     const kick = () => { last = 0; if (!raf && shown) raf = requestAnimationFrame(tick); };
     api.current = p => { dest = p; follow = true; trip = plan(p); clockT = 0; if (calm) { view = trip.look(.5); prog = 1; air = .55; trip = null; draw(); return; } prog = air = 0; kick(); };
-    const ro = new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16; W = cv.clientWidth; H = cv.clientHeight; px = d; for (const [c, x] of [[cv, screen], [back, earth]]) { c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); } seen = ""; draw(); }); ro.observe(cv);
+    const ro = new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16; W = cv.clientWidth; H = cv.clientHeight; vis = Math.min(W, document.documentElement.clientWidth - cv.getBoundingClientRect().left); px = d; for (const [c, x] of [[cv, screen], [back, earth]]) { c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); } seen = ""; draw(); }); ro.observe(cv);
     const io = new IntersectionObserver(([x]) => { shown = x.isIntersecting; if (shown && trip && !trip.done) kick(); }); io.observe(cv);
     const clock = setInterval(() => { if (shown && !raf) draw(); }, 60000);
     const down = e => { drag = [e.clientX, e.clientY, view]; follow = false; cv.setPointerCapture(e.pointerId); cb.current.onDrag?.(); };

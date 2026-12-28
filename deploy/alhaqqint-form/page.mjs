@@ -19678,6 +19678,40 @@ var DEFAULTS = {
 			on: true
 		}
 	],
+	umrah: {
+		licence: "",
+		licenceBn: "",
+		packages: [
+			[
+				"economy",
+				"Economy",
+				"ইকোনমি"
+			],
+			[
+				"standard",
+				"Standard",
+				"স্ট্যান্ডার্ড"
+			],
+			[
+				"premium",
+				"Premium",
+				"প্রিমিয়াম"
+			]
+		].map(([id, name, nameBn]) => ({
+			id,
+			name,
+			nameBn,
+			on: false,
+			inc: [
+				"visa",
+				"ticket",
+				"hotel",
+				"road",
+				"visit",
+				"guide"
+			]
+		}))
+	},
 	services: [
 		{
 			id: "air",
@@ -19776,7 +19810,43 @@ var str = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]+
 	const s = str(v, 400);
 	return /^https:\/\/[^\s"'<>\\]+$/.test(s) ? s : "";
 };
-var photoOk = (v) => /^unsplash:[\w-]{8,60}$/.test(v) || /^\/media\/[a-f0-9]{16,64}\.(webp|jpg)$/.test(v) || url(v) === v && !!v && !/\.png(\?|$)/i.test(v);
+var photoOk = (v) => /^unsplash:[\w-]{8,60}$/.test(v) || /^\/media\/[a-f0-9]{16,64}\.(webp|jpg)$/.test(v) || url(v) === v && !!v && !/\.png(\?|$)/i.test(v), INCS = [
+	"visa",
+	"ticket",
+	"hotel",
+	"road",
+	"visit",
+	"guide",
+	"food"
+];
+var packReady = (p) => p.price > 0 && p.days > 0 && !!(p.hotelMak || p.hotelMad);
+var whole = (v, m) => Math.max(0, Math.min(m, Math.round(+v) || 0));
+function pack(p, i) {
+	const o = {
+		id: /^[a-z0-9]{3,20}$/.test(p.id) ? p.id : "p" + (i + 100),
+		name: str(p.name, 60) || "Umrah",
+		nameBn: str(p.nameBn, 60),
+		price: whole(p.price, 9999999),
+		days: whole(p.days, 90),
+		nightsMak: whole(p.nightsMak, 90),
+		nightsMad: whole(p.nightsMad, 90),
+		share: whole(p.share, 8),
+		inc: INCS.filter((k) => Array.isArray(p.inc) && p.inc.includes(k))
+	};
+	for (const [k, n] of [["hotelMak", 80], ["hotelMad", 80]]) o[k] = str(p[k], n);
+	for (const [k, n] of [
+		["distMak", 80],
+		["distMad", 80],
+		["air", 80],
+		["dates", 80],
+		["note", 300]
+	]) {
+		o[k] = str(p[k], n);
+		o[k + "Bn"] = str(p[k + "Bn"], n);
+	}
+	o.on = p.on === true && packReady(o);
+	return o;
+}
 var zone = (z) => {
 	try {
 		new Intl.DateTimeFormat("en", { timeZone: z });
@@ -19823,6 +19893,11 @@ function clean(s) {
 		},
 		text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN.text[k] : "")]]])),
 		places: places.some((p) => p.on) ? places : D.places,
+		umrah: {
+			licence: str(s.umrah?.licence, 200),
+			licenceBn: str(s.umrah?.licenceBn, 200),
+			packages: (Array.isArray(s.umrah?.packages) ? s.umrah.packages : D.umrah.packages).filter((p) => p && typeof p === "object").slice(0, 12).map(pack)
+		},
 		services: D.services.map((d) => {
 			const x = (Array.isArray(s.services) ? s.services : []).find((y) => y?.id === d.id) || d;
 			return {
@@ -19863,6 +19938,9 @@ var lang = {
 	now: "en",
 	set: () => {}
 };
+var ORIGIN = "https://www.alhaqqint.com", KINDS = ["home", "umrah"], where = { kind: "home" };
+var pathOf = (kind, l = lang.now) => (l === "bn" ? "/bn" : "") + (kind === "umrah" ? "/umrah" : "/");
+var metaOf = (s, kind, l) => kind === "umrah" ? l === "bn" ? ["উমরাহ প্যাকেজ, ঢাকা থেকে | AL-HAQQ INTERNATIONAL", "ঢাকা থেকে উমরাহ প্যাকেজ: ভিসা, এয়ার টিকিট, মক্কা ও মদিনায় হোটেল আর যাতায়াত। ভিসার কাগজের তালিকা দেখুন, দাম জানতে ফোন বা WhatsApp করুন। নয়াপল্টন, ঢাকা।"] : ["Umrah packages from Dhaka, Bangladesh | AL-HAQQ INTERNATIONAL", "Umrah from Dhaka with visa, air ticket, hotels in Makkah and Madinah and transport. See what the visa needs and ask for a price by phone or WhatsApp. Naya Paltan, Dhaka."] : l === "bn" ? ["AL-HAQQ INTERNATIONAL | ঢাকা থেকে এয়ার টিকিট, ভিসা, উমরাহ ও ভ্রমণ", "নয়াপল্টন, ঢাকার ট্রাভেল এজেন্সি। আন্তর্জাতিক এয়ার টিকিট, ভিসা সহায়তা, উমরাহ প্যাকেজ, হোটেল আর পারিবারিক ভ্রমণ।"] : [s.text.seoTitle, s.text.seoDesc];
 var L$1 = (en, bn) => lang.now === "bn" ? bn : en, isBn = () => lang.now === "bn";
 var bnOf = (o, k) => lang.now === "bn" && o?.[k + "Bn"] || o?.[k];
 var num = (n, o) => Number(n).toLocaleString(lang.now === "bn" ? "bn-BD" : "en-US", o);
@@ -19886,7 +19964,12 @@ function setLang(v) {
 	try {
 		localStorage.setItem("ahi_lang", lang.now);
 	} catch {}
-	if (typeof document !== "undefined") document.documentElement.lang = lang.now;
+	if (typeof document !== "undefined") {
+		document.documentElement.lang = lang.now;
+		const to = pathOf(where.kind);
+		if (location.pathname !== to) history.replaceState(history.state, "", to + location.search + location.hash);
+		document.title = metaOf(window.__SITE__ || DEFAULTS, where.kind, lang.now)[0];
+	}
 	lang.set(lang.now);
 }
 var ICON = {
@@ -19941,7 +20024,7 @@ function Globe({ place, onDrag, onPick, onLand }) {
 	};
 	import_react.useEffect(() => {
 		const cv = ref.current, screen = cv.getContext("2d"), back = document.createElement("canvas"), earth = back.getContext("2d"), plane = new Path2D(PLANE), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-		let W = 0, H = 0, u = 1, raf = 0, view = {
+		let W = 0, H = 0, vis = 0, u = 1, raf = 0, view = {
 			lon: 78,
 			lat: 16
 		}, trip = null, last = 0, clockT = 0, follow = true, prog = 1, air = .55, px = 1, seen = "", dest = null, drag = null, shown = true;
@@ -20087,7 +20170,7 @@ function Globe({ place, onDrag, onPick, onLand }) {
 				g.fill();
 				g.font = `600 ${15 * u}px 'Albert Sans Variable', sans-serif`;
 				const w = g.measureText(name).width + 20 * u;
-				if (right && x + w > W) right = false;
+				if (right && x + w > vis) right = false;
 				else if (!right && x - w < 0) right = true;
 				g.textAlign = right ? "left" : "right";
 				g.textBaseline = "middle";
@@ -20172,6 +20255,7 @@ function Globe({ place, onDrag, onPick, onLand }) {
 			u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
 			W = cv.clientWidth;
 			H = cv.clientHeight;
+			vis = Math.min(W, document.documentElement.clientWidth - cv.getBoundingClientRect().left);
 			px = d;
 			for (const [c, x] of [[cv, screen], [back, earth]]) {
 				c.width = W * d;
@@ -20254,6 +20338,207 @@ function Globe({ place, onDrag, onPick, onLand }) {
 		className: "globe",
 		"aria-hidden": "true"
 	});
+}
+// src/Umrah.jsx
+var taka$1 = (n) => "৳" + Number(n).toLocaleString(isBn() ? "bn-BD" : "en-IN"), HERO = "unsplash:1591604129939-f1efa4d9f7fa";
+var INC = {
+	visa: ["Umrah visa", "উমরাহ ভিসা"],
+	ticket: ["Return air ticket", "যাওয়া-আসার এয়ার টিকিট"],
+	hotel: ["Hotels in Makkah and Madinah", "মক্কা ও মদিনায় হোটেল"],
+	road: ["Transport between the cities and airport", "শহর আর এয়ারপোর্টের মাঝে যাতায়াত"],
+	visit: ["Ziyarah in Makkah and Madinah", "মক্কা ও মদিনায় জিয়ারত"],
+	guide: ["A guide with the group", "দলের সঙ্গে গাইড"],
+	food: ["Meals", "খাবার"]
+};
+var Stay = ({ city, hotel, dist, nights }) => hotel ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: city }), /* @__PURE__ */ import_jsx_runtime.jsxs("dd", { children: [hotel, /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: [nights > 0 && L$1(`${nights} ${nights === 1 ? "night" : "nights"}`, `${num(nights)} রাত`), dist].filter(Boolean).join(", ") })] })] }) : null;
+var Pack = ({ p, plan }) => {
+	const { contact } = useSite(), name = bnOf(p, "name"), out = Object.keys(INC).filter((k) => !p.inc.includes(k));
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
+		className: "pack",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "pack-h",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: name }), /* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [L$1(`${p.days} days`, `${num(p.days)} দিন`), p.dates && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [", ", bnOf(p, "dates")] })] })]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("dl", { children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx(Stay, {
+					city: L$1("Makkah", "মক্কা"),
+					hotel: p.hotelMak,
+					dist: bnOf(p, "distMak"),
+					nights: p.nightsMak
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(Stay, {
+					city: L$1("Madinah", "মদিনা"),
+					hotel: p.hotelMad,
+					dist: bnOf(p, "distMad"),
+					nights: p.nightsMad
+				}),
+				p.air && /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: L$1("Flight", "ফ্লাইট") }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: bnOf(p, "air") })] })
+			] }),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "pack-i",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: L$1("Included", "যা আছে") }), p.inc.map((k) => L$1(...INC[k])).join(", ")] }),
+					!!out.length && /* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: L$1("Not included", "যা নেই") }), out.map((k) => L$1(...INC[k])).join(", ")] }),
+					p.note && /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(p, "note") })
+				]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "pack-p",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: taka$1(p.price) }),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [L$1("per person", "জনপ্রতি"), p.share > 0 && L$1(`, ${p.share} to a room`, `, এক রুমে ${num(p.share)} জন`)] }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						className: "btn blue",
+						onClick: () => plan(`Umrah: ${p.name}`),
+						children: L$1("Ask for this package", "এই প্যাকেজ নিন")
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						className: "link",
+						href: wa(contact, `Assalamu Alaikum, I am interested in this Umrah package: ${p.name}, ${p.days} days, ${"BDT " + p.price} per person.`),
+						target: "_blank",
+						rel: "noopener",
+						children: "WhatsApp"
+					})
+				]
+			})
+		]
+	});
+};
+var NEED = () => [
+	[L$1("Passport", "পাসপোর্ট"), L$1("Valid for at least six months from the travel date, with two blank pages.", "যাত্রার তারিখ থেকে অন্তত ছয় মাস মেয়াদ আর দুটো খালি পাতা।")],
+	[L$1("Photo", "ছবি"), L$1("A recent passport-size photo on a white background.", "সাদা ব্যাকগ্রাউন্ডে সাম্প্রতিক পাসপোর্ট সাইজের ছবি।")],
+	[L$1("Meningitis vaccine", "মেনিনজাইটিস টিকা"), L$1("The ACWY vaccine certificate. Ask your doctor about it well before you travel.", "ACWY টিকার সনদ। যাত্রার বেশ আগে ডাক্তারের সঙ্গে কথা বলে নিন।")],
+	[L$1("Hotel and transport", "হোটেল ও যাতায়াত"), L$1("Both must be confirmed before the visa can be issued.", "ভিসার আগেই দুটো নিশ্চিত থাকতে হয়।")],
+	[L$1("Return ticket", "ফিরতি টিকিট"), L$1("The names on the ticket and passport must match exactly.", "টিকিট আর পাসপোর্টের নাম হুবহু এক হতে হবে।")],
+	[L$1("Fingerprints and face", "আঙুলের ছাপ ও মুখের ছবি"), L$1("Registered in the Saudi Visa Bio app when the visa is applied for.", "ভিসার আবেদনের সময় Saudi Visa Bio অ্যাপে নিবন্ধন করতে হয়।")]
+];
+var FAQ = (u) => [
+	[L$1("Can I get the visa first and choose the hotel later?", "আগে ভিসা নিয়ে পরে হোটেল ঠিক করা যাবে?"), L$1("No. The Saudi system ties the Umrah visa to a confirmed hotel and transport, so we settle those with you first.", "না। সৌদি নিয়মে নিশ্চিত হোটেল আর যাতায়াতের সঙ্গে ভিসা যুক্ত থাকে, তাই আগে এগুলো আপনার সঙ্গে ঠিক করি।")],
+	[L$1("Can I perform Hajj on an Umrah visa?", "উমরাহ ভিসায় কি হজ করা যায়?"), L$1("No. Hajj needs its own visa and registration.", "না। হজের জন্য আলাদা ভিসা ও নিবন্ধন লাগে।")],
+	[L$1("Can our family travel on its own dates?", "পরিবার নিয়ে নিজেদের তারিখে যাওয়া যাবে?"), L$1("Yes. Tell us the month, the number of people and the kind of hotel you want, and we will price it for you.", "হ্যাঁ। কোন মাসে, কতজন আর কেমন হোটেল চান জানান, আমরা দাম হিসাব করে জানাব।")],
+	[L$1("Who handles the Umrah visa?", "উমরাহ ভিসার কাজ কে করে?"), u.licence ? bnOf(u, "licence") : L$1("In Bangladesh, Umrah travel must go through an agency registered with the Ministry of Religious Affairs. Ask us for the agency’s name and licence number before you pay.", "বাংলাদেশ থেকে উমরাহ যাত্রা ধর্ম বিষয়ক মন্ত্রণালয়ে নিবন্ধিত এজেন্সির মাধ্যমে হতে হয়। টাকা দেওয়ার আগে আমাদের কাছে এজেন্সির নাম ও লাইসেন্স নম্বর জেনে নিন।")]
+];
+function Umrah$1({ plan, book }) {
+	const { umrah, contact } = useSite(), list = umrah.packages.filter((p) => p.on);
+	return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+		/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+			className: "um-hero",
+			id: "top",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+				src: photo(HERO, 1600),
+				srcSet: [
+					800,
+					1200,
+					1600,
+					2200
+				].map((w) => `${photo(HERO, w)} ${w}w`).join(", "),
+				sizes: "100vw",
+				alt: L$1("Al-Masjid an-Nabawi in Madinah with its green dome", "মদিনায় মসজিদে নববী ও তার সবুজ গম্বুজ"),
+				fetchPriority: "high"
+			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "wrap",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("h1", { children: L$1("Umrah packages from Dhaka", "ঢাকা থেকে উমরাহ প্যাকেজ") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "lead",
+						children: L$1("Visa, flights, hotels near the Haram and transport, arranged together for one person, a family or a group.", "ভিসা, ফ্লাইট, হারামের কাছে হোটেল আর যাতায়াত, একা, পরিবার বা দলের জন্য একসঙ্গে সাজানো।")
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "acts",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "btn gold",
+							onClick: () => plan("Umrah"),
+							children: L$1("Ask for a price", "দাম জানতে চান")
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+							className: "btn line",
+							href: wa(contact, "Assalamu Alaikum, I would like to know about Umrah packages."),
+							target: "_blank",
+							rel: "noopener",
+							children: L$1("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")
+						})]
+					})
+				]
+			})]
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("section", {
+			id: "packages",
+			className: "um-p",
+			children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "wrap",
+				children: [list.length ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "two",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: L$1("Packages and prices", "প্যাকেজ ও দাম") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Prices are in taka. Fares and hotel rates change, so we confirm the total in writing before you pay.", "দাম টাকায়। ভাড়া আর হোটেলের দাম বদলায়, তাই টাকা দেওয়ার আগে মোট দাম লিখে নিশ্চিত করি।") })]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "packs",
+					children: list.map((p) => /* @__PURE__ */ import_jsx_runtime.jsx(Pack, {
+						p,
+						plan
+					}, p.id))
+				})] }) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "um-ask",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: L$1("Your dates, your hotel, one price", "আপনার তারিখ, আপনার হোটেল, এক দাম") }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Tell us three things and we will send you a price: the month, how many people, and how close to the Haram you want to stay.", "তিনটা কথা জানান, আমরা দাম পাঠাব: কোন মাসে, কতজন, আর হারামের কত কাছে থাকতে চান।") }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "btn blue",
+							onClick: () => plan("Umrah"),
+							children: L$1("Send your details", "তথ্য পাঠান")
+						})
+					]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+					className: "um-l",
+					children: [
+						L$1("Want to compare for yourself?", "নিজে মিলিয়ে দেখতে চান?"),
+						" ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "link",
+							onClick: () => book("flights", { code: "JED" }),
+							children: L$1("Flights to Jeddah", "জেদ্দার ফ্লাইট")
+						}),
+						" ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "link",
+							onClick: () => book("hotels", { place: "Makkah, Saudi Arabia" }),
+							children: L$1("Hotels in Makkah", "মক্কার হোটেল")
+						}),
+						" ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "link",
+							onClick: () => book("hotels", { place: "Madinah, Saudi Arabia" }),
+							children: L$1("Hotels in Madinah", "মদিনার হোটেল")
+						})
+					]
+				})]
+			})
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("section", {
+			className: "um-n",
+			children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "wrap",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "two",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: L$1("What you need for the visa", "ভিসার জন্য যা লাগে") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Usual requirements for Bangladeshi passports, checked in December 2026. Rules change, so we confirm the list for your trip.", "বাংলাদেশি পাসপোর্টের সাধারণ শর্ত, ডিসেম্বর ২০২৬-এ যাচাই করা। নিয়ম বদলায়, তাই আপনার যাত্রার তালিকা আমরা নিশ্চিত করে দিই।") })]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("dl", { children: NEED().map(([t, d]) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("dt", { children: t }), /* @__PURE__ */ import_jsx_runtime.jsx("dd", { children: d })] }, t)) })]
+			})
+		}),
+		/* @__PURE__ */ import_jsx_runtime.jsx("section", {
+			className: "um-q",
+			children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "wrap",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: L$1("Questions people ask", "যা অনেকে জানতে চান") }), /* @__PURE__ */ import_jsx_runtime.jsx("div", { children: FAQ(umrah).map(([q, a]) => /* @__PURE__ */ import_jsx_runtime.jsxs("details", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("summary", { children: [q, /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "plus",
+					"aria-hidden": "true"
+				})] }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: a })] }, q)) })]
+			})
+		})
+	] });
 }
 // src/currencies.json
 var currencies_default = [
@@ -24357,12 +24642,20 @@ function Services({ place, plan }) {
 							className: "fold",
 							id: "svc" + k,
 							inert: k !== i,
-							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(s, "d") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "button",
-								className: "link",
-								onClick: () => plan(s.t),
-								children: L$1(`Ask about ${s.id === "umrah" ? s.t : s.t[0].toLowerCase() + s.t.slice(1)}`, `${bnOf(s, "t")} নিয়ে জানতে চান`)
-							})] })
+							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(s, "d") }),
+								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									className: "link",
+									onClick: () => plan(s.t),
+									children: L$1(`Ask about ${s.id === "umrah" ? s.t : s.t[0].toLowerCase() + s.t.slice(1)}`, `${bnOf(s, "t")} নিয়ে জানতে চান`)
+								}),
+								s.id === "umrah" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [" ", /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+									className: "link",
+									href: pathOf("umrah"),
+									children: L$1("Umrah packages", "উমরাহ প্যাকেজ")
+								})] })
+							] })
 						})]
 					}, s.id))
 				})]
@@ -25493,16 +25786,20 @@ var Phone = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
 	"aria-hidden": "true",
 	children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" })
 });
-var NAV = () => [
-	[L$1("Flights", "ফ্লাইট"), "#flights"],
-	[L$1("Hotels", "হোটেল"), "#hotels"],
-	[L$1("Visa", "ভিসা"), "#visa"],
-	[L$1("Destinations", "গন্তব্য"), "#destinations"],
-	[L$1("Services", "সেবা"), "#services"],
-	[L$1("Rates", "রেট"), "#rates"],
-	[L$1("How it works", "যেভাবে কাজ করি"), "#how"],
-	[L$1("Contact", "যোগাযোগ"), "#contact"]
-];
+var NAV = () => {
+	const home = where.kind === "home" ? "" : pathOf("home");
+	return [
+		[L$1("Flights", "ফ্লাইট"), "#flights"],
+		[L$1("Hotels", "হোটেল"), "#hotels"],
+		[L$1("Visa", "ভিসা"), "#visa"],
+		[L$1("Umrah", "উমরাহ"), pathOf("umrah")],
+		[L$1("Destinations", "গন্তব্য"), home + "#destinations"],
+		[L$1("Services", "সেবা"), home + "#services"],
+		[L$1("Rates", "রেট"), home + "#rates"],
+		[L$1("How it works", "যেভাবে কাজ করি"), home + "#how"],
+		[L$1("Contact", "যোগাযোগ"), "#contact"]
+	];
+};
 var Sun = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 	width: "1.3rem",
 	height: "1.3rem",
@@ -25594,7 +25891,7 @@ function Header() {
 			className: "wrap bar",
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("a", {
-					href: "#top",
+					href: where.kind === "home" ? "#top" : pathOf("home"),
 					className: "logo",
 					onClick: () => setOpen(false),
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mark, {}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
@@ -25611,8 +25908,9 @@ function Header() {
 							className: "mtools only-m",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx(LangBtn, { className: "lng-m" }), /* @__PURE__ */ import_jsx_runtime.jsx(ThemeBtn, { wide: true })]
 						}),
-						NAV().filter((x) => x[1] !== "#how").map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						NAV().filter((x) => !x[1].endsWith("#how")).map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							href: h,
+							"aria-current": h === pathOf(where.kind) ? "page" : void 0,
 							onClick: () => setOpen(false),
 							children: t
 						}, h)),
@@ -25683,8 +25981,33 @@ var Arrow = ({ back, ...p }) => /* @__PURE__ */ import_jsx_runtime.jsx("button",
 	})
 });
 var FEW = 7;
+var MORE = [
+	[
+		"MED",
+		"Prince Mohammad Bin Abdulaziz International Airport",
+		"Saudi Arabia",
+		"সৌদি আরব"
+	],
+	[
+		"CXB",
+		"Cox’s Bazar Airport",
+		"Bangladesh",
+		"বাংলাদেশ"
+	],
+	[
+		"PMO",
+		"Falcone Borsellino Airport",
+		"Italy",
+		"ইতালি"
+	]
+].map(([code, name, country, countryBn]) => ({
+	code,
+	name,
+	country,
+	countryBn
+}));
 var port = (p) => {
-	const w = p.name ? p : SPOTS.find((x) => x.code === p.code);
+	const w = p.name ? p : SPOTS.find((x) => x.code === p.code) || MORE.find((x) => x.code === p.code);
 	return w ? `${w.name} (${w.code}), ${w.via ? L$1(`for ${w.country}`, `${w.countryBn} যাওয়ার জন্য`) : bnOf(w, "country")}` : `${p.city} (${p.code})`;
 };
 function Hero({ i, setI, fly, plan, PLACES, ALL }) {
@@ -26153,7 +26476,7 @@ function App({ site }) {
 	theme.set = retheme;
 	import_react.useEffect(() => {
 		try {
-			if (localStorage.getItem("ahi_lang") === "bn") setLang("bn");
+			if (lang.now === "bn" || localStorage.getItem("ahi_lang") === "bn") setLang("bn");
 			if (document.documentElement.classList.contains("night")) setTheme("night");
 		} catch {}
 	}, []);
@@ -26176,7 +26499,7 @@ function App({ site }) {
 	const [user, setUser] = import_react.useState(null), [ways, setWays] = import_react.useState({}), [acct, setAcct] = import_react.useState("");
 	import_react.useEffect(() => {
 		const h = /^#account(?:-(\w+))?$/.exec(location.hash);
-		if (h) history.replaceState(null, "", "/");
+		if (h) history.replaceState(null, "", location.pathname);
 		fetch("/api/me").then((r) => r.json()).then((j) => {
 			if (j.ok) {
 				setUser(j.user);
@@ -26218,7 +26541,7 @@ function App({ site }) {
 	const wait = !!user && !user.ready && (air === "flights" || air === "visa");
 	import_react.useEffect(() => {
 		if (!wait) return;
-		history.replaceState(null, "", "/");
+		history.replaceState(null, "", location.pathname);
 		mine.current = false;
 		setAir("");
 		setAcct("go:" + air);
@@ -26226,12 +26549,12 @@ function App({ site }) {
 	const shut = () => {
 		if (mine.current) history.back();
 		else {
-			history.replaceState(null, "", "/");
+			history.replaceState(null, "", location.pathname);
 			setAir("");
 		}
 	};
 	const planFlight = (t, m) => {
-		history.replaceState(null, "", "/");
+		history.replaceState(null, "", location.pathname);
 		mine.current = false;
 		setAir("");
 		setTimeout(() => plan(t, m), 30);
@@ -26254,11 +26577,14 @@ function App({ site }) {
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							className: "skip",
-							href: "#destinations",
+							href: where.kind === "home" ? "#destinations" : "#packages",
 							children: L$1("Skip to content", "মূল অংশে যান")
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx(Header, {}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("main", { children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("main", { children: [where.kind === "umrah" ? /* @__PURE__ */ import_jsx_runtime.jsx(Umrah$1, {
+							plan,
+							book
+						}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 							/* @__PURE__ */ import_jsx_runtime.jsx(Hero, {
 								i,
 								setI,
@@ -26280,14 +26606,13 @@ function App({ site }) {
 							/* @__PURE__ */ import_jsx_runtime.jsx(Rates, {
 								data: rates,
 								home: money
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx(Contact, {
-								dest,
-								setDest,
-								msg,
-								setMsg
 							})
-						] }),
+						] }), /* @__PURE__ */ import_jsx_runtime.jsx(Contact, {
+							dest,
+							setDest,
+							msg,
+							setMsg
+						})] }),
 						/* @__PURE__ */ import_jsx_runtime.jsx("footer", { children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "wrap foot",
 							children: [
@@ -26369,26 +26694,97 @@ var esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({
 	">": "&gt;",
 	"\"": "&quot;"
 })[c]), json = (o) => JSON.stringify(o).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
-function page(template, s) {
-	const put = {
-		"<!--app-->": import_server_node.renderToString(/* @__PURE__ */ import_jsx_runtime.jsx(App, { site: s })),
-		"%TITLE%": esc(s.text.seoTitle),
-		"%DESC%": esc(s.text.seoDesc),
-		"<!--ld-->": `<script type="application/ld+json">${json({
-			"@context": "https://schema.org",
-			"@type": "TravelAgency",
-			name: "AL-HAQQ INTERNATIONAL",
-			url: "https://www.alhaqqint.com/",
-			logo: "https://www.alhaqqint.com/icon-512.jpg",
-			image: "https://www.alhaqqint.com/share.jpg",
-			slogan: s.text.slogan,
-			email: s.contact.email,
-			telephone: digitsTel(s.contact.phone),
-			address: s.contact.address,
-			...s.contact.facebook && { sameAs: [s.contact.facebook] }
-		})}<\/script>`,
-		"<!--site-->": `<script>window.__SITE__=${json(s)}<\/script>`
-	};
-	return template.replace(/<!--(?:app|ld|site)-->|%(?:TITLE|DESC)%/g, (k) => put[k]);
+var agency = (s) => ({
+	"@type": "TravelAgency",
+	"@id": ORIGIN + "/#agency",
+	name: "AL-HAQQ INTERNATIONAL",
+	url: ORIGIN + "/",
+	logo: ORIGIN + "/icon-512.jpg",
+	image: ORIGIN + "/share.jpg",
+	slogan: s.text.slogan,
+	email: s.contact.email,
+	telephone: digitsTel(s.contact.phone),
+	address: {
+		"@type": "PostalAddress",
+		streetAddress: s.contact.address,
+		addressLocality: "Dhaka",
+		addressCountry: "BD"
+	},
+	areaServed: "BD",
+	...s.contact.facebook && { sameAs: [s.contact.facebook] }
+});
+var facts = (s, kind, l) => [agency(s), ...kind === "umrah" ? [
+	{
+		"@type": "BreadcrumbList",
+		itemListElement: [["AL-HAQQ INTERNATIONAL", "home"], [l === "bn" ? "উমরাহ" : "Umrah", "umrah"]].map(([name, k], i) => ({
+			"@type": "ListItem",
+			position: i + 1,
+			name,
+			item: ORIGIN + pathOf(k, l)
+		}))
+	},
+	{
+		"@type": "FAQPage",
+		mainEntity: FAQ(s.umrah).map(([q, a]) => ({
+			"@type": "Question",
+			name: q,
+			acceptedAnswer: {
+				"@type": "Answer",
+				text: a
+			}
+		}))
+	},
+	...s.umrah.packages.filter((p) => p.on).map((p) => ({
+		"@type": "TouristTrip",
+		name: `Umrah: ${p.name}, ${p.days} days`,
+		provider: { "@id": ORIGIN + "/#agency" },
+		offers: {
+			"@type": "Offer",
+			price: p.price,
+			priceCurrency: "BDT",
+			url: ORIGIN + pathOf("umrah", l)
+		}
+	}))
+] : [{
+	"@type": "WebSite",
+	name: "AL-HAQQ INTERNATIONAL",
+	url: ORIGIN + "/",
+	inLanguage: ["en", "bn"]
+}]];
+function page(template, s, kind = "home", l = "en") {
+	const before = [lang.now, where.kind];
+	lang.now = l;
+	where.kind = kind;
+	try {
+		const [title, desc] = metaOf(s, kind, l), url = ORIGIN + pathOf(kind, l), put = {
+			"<!--app-->": import_server_node.renderToString(/* @__PURE__ */ import_jsx_runtime.jsx(App, { site: s })),
+			"%TITLE%": esc(title),
+			"%DESC%": esc(desc),
+			"<!--ld-->": `<link rel="alternate" hreflang="en" href="${ORIGIN + pathOf(kind, "en")}"><link rel="alternate" hreflang="bn" href="${ORIGIN + pathOf(kind, "bn")}"><link rel="alternate" hreflang="x-default" href="${ORIGIN + pathOf(kind, "en")}"><script type="application/ld+json">${json({
+				"@context": "https://schema.org",
+				"@graph": facts(s, kind, l)
+			})}<\/script>`,
+			"<!--site-->": `<script>window.__SITE__=${json(s)};window.__PAGE__=${json({
+				kind,
+				lang: l
+			})}<\/script>`
+		};
+		return template.replace(/<!--(?:app|ld|site)-->|%(?:TITLE|DESC)%/g, (k) => put[k]).replace("<html lang=\"en\"", `<html lang="${l}"`).replace("rel=\"canonical\" href=\"https://www.alhaqqint.com/\"", `rel="canonical" href="${url}"`).replace("property=\"og:url\" content=\"https://www.alhaqqint.com/\"", `property="og:url" content="${url}"`);
+	} finally {
+		[lang.now, where.kind] = before;
+	}
 }
-export { DEFAULTS, KIND, abroad, checkTrip, clean, page };
+var sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${KINDS.flatMap((k) => ["en", "bn"].map((l) => `<url><loc>${ORIGIN + pathOf(k, l)}</loc>${["en", "bn"].map((x) => `<xhtml:link rel="alternate" hreflang="${x}" href="${ORIGIN + pathOf(k, x)}"/>`).join("")}</url>`)).join("")}<url><loc>${ORIGIN}/privacy.html</loc></url></urlset>\n`;
+var robots = `User-agent: *\nDisallow: /api/\n\nSitemap: ${ORIGIN}/sitemap.xml\n`;
+function route(p) {
+	for (const kind of KINDS) for (const l of ["en", "bn"]) {
+		const a = pathOf(kind, l);
+		if (p === a) return {
+			kind,
+			l
+		};
+		if (p.replace(/\/$/, "") === a.replace(/\/$/, "")) return { to: a };
+	}
+	return null;
+}
+export { DEFAULTS, KIND, abroad, checkTrip, clean, page, robots, route, sitemap };

@@ -34,6 +34,7 @@ export const DEFAULTS = {
     { city: "Palermo", code: "PMO", lat: 38.176, lon: 13.091, tz: "Europe/Rome", title: "Palermo, Italy", img: U("1629035125571-26da2893cc43"), pos: 40, alt: "Domes and rooftops of old Palermo below the hills", text: "Sicily’s old capital, with markets, domes and beaches close by. Schengen visa help and flights through Rome or Milan.", on: true },
     { city: "Amman", code: "AMM", lat: 31.723, lon: 35.993, tz: "Asia/Amman", title: "Palestine", img: U("1712410246639-d5cd985b7191"), pos: 50, alt: "The Dome of the Rock in the Al-Aqsa compound, Jerusalem", text: "Al-Aqsa and Jerusalem, reached through Jordan. Entry and passport rules are strict, so ask us what is possible before you plan.", on: true },
   ],
+  umrah: { licence: "", licenceBn: "", packages: [["economy", "Economy", "ইকোনমি"], ["standard", "Standard", "স্ট্যান্ডার্ড"], ["premium", "Premium", "প্রিমিয়াম"]].map(([id, name, nameBn]) => ({ id, name, nameBn, on: false, inc: ["visa", "ticket", "hotel", "road", "visit", "guide"] })) },
   services: [
     { id: "air", t: "Air tickets", d: "Economy, business and first class on international airlines. We compare routes and fares, and explain the change and refund rules before you pay.", on: true },
     { id: "visa", t: "Visa support", d: "A clear document list, form filling, appointment booking and a check of the whole file before it goes to the embassy. The decision is always the embassy's.", on: true },
@@ -81,6 +82,14 @@ export const BN = {
 export const MOST = 24; // destinations that can be kept
 const str = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ").trim().slice(0, n), url = v => { const s = str(v, 400); return /^https:\/\/[^\s"'<>\\]+$/.test(s) ? s : ""; };
 export const photoOk = v => /^unsplash:[\w-]{8,60}$/.test(v) || /^\/media\/[a-f0-9]{16,64}\.(webp|jpg)$/.test(v) || (url(v) === v && !!v && !/\.png(\?|$)/i.test(v));
+export const INCS = ["visa", "ticket", "hotel", "road", "visit", "guide", "food"], PACKS = 12;
+export const packReady = p => p.price > 0 && p.days > 0 && !!(p.hotelMak || p.hotelMad); // a package shows only with a price, its days and a hotel
+const whole = (v, m) => Math.max(0, Math.min(m, Math.round(+v) || 0));
+function pack(p, i) {
+  const o = { id: /^[a-z0-9]{3,20}$/.test(p.id) ? p.id : "p" + (i + 100), name: str(p.name, 60) || "Umrah", nameBn: str(p.nameBn, 60), price: whole(p.price, 9999999), days: whole(p.days, 90), nightsMak: whole(p.nightsMak, 90), nightsMad: whole(p.nightsMad, 90), share: whole(p.share, 8), inc: INCS.filter(k => Array.isArray(p.inc) && p.inc.includes(k)) };
+  for (const [k, n] of [["hotelMak", 80], ["hotelMad", 80]]) o[k] = str(p[k], n); for (const [k, n] of [["distMak", 80], ["distMad", 80], ["air", 80], ["dates", 80], ["note", 300]]) { o[k] = str(p[k], n); o[k + "Bn"] = str(p[k + "Bn"], n); }
+  o.on = p.on === true && packReady(o); return o;
+}
 const zone = z => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return true; } catch { return false; } };
 // what is saved, with anything missing or wrong put back to its starting value
 export function clean(s) {
@@ -92,6 +101,7 @@ export function clean(s) {
     notice: { on: n.on === true && !!str(n.text, 200), text: str(n.text, 200), textBn: str(n.textBn, 200), link: url(n.link) },
     text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...(k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN.text[k] : "")]])])),
     places: places.some(p => p.on) ? places : D.places,
+    umrah: { licence: str(s.umrah?.licence, 200), licenceBn: str(s.umrah?.licenceBn, 200), packages: (Array.isArray(s.umrah?.packages) ? s.umrah.packages : D.umrah.packages).filter(p => p && typeof p === "object").slice(0, PACKS).map(pack) },
     services: D.services.map(d => { const x = (Array.isArray(s.services) ? s.services : []).find(y => y?.id === d.id) || d; return { id: d.id, t: or(x.t, d.t, 50), d: or(x.d, d.d, 400), tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.services[d.id][0] : ""), dBn: str(x.dBn, 500) || (or(x.d, d.d, 400) === d.d ? BN.services[d.id][1] : ""), on: x.on !== false }; }),
     steps: D.steps.map((d, i) => { const x = (Array.isArray(s.steps) ? s.steps : [])[i] || d; return { t: or(x.t, d.t, 50), d: or(x.d, d.d, 200), tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.steps[i][0] : ""), dBn: str(x.dBn, 260) || (or(x.d, d.d, 200) === d.d ? BN.steps[i][1] : "") }; }),
   };
@@ -106,6 +116,11 @@ export const SiteCtx = createContext(DEFAULTS); export const useSite = () => use
 /* the site's language: English first (the server-made page is English); the Bangla button switches every text, kept per browser in
    localStorage "ahi_lang". L(en, bn) picks a text; bnOf(o, k) the admin's Bangla copy of a setting, or the English one if there is none. */
 export const lang = { now: "en", set: () => {} };
+// the site's pages, each with an English and a Bangla address, so that Google can show both
+export const ORIGIN = "https://www.alhaqqint.com", KINDS = ["home", "umrah"], where = { kind: "home" };
+export const pathOf = (kind, l = lang.now) => (l === "bn" ? "/bn" : "") + (kind === "umrah" ? "/umrah" : "/");
+export const metaOf = (s, kind, l) => kind === "umrah" ? (l === "bn" ? ["উমরাহ প্যাকেজ, ঢাকা থেকে | AL-HAQQ INTERNATIONAL", "ঢাকা থেকে উমরাহ প্যাকেজ: ভিসা, এয়ার টিকিট, মক্কা ও মদিনায় হোটেল আর যাতায়াত। ভিসার কাগজের তালিকা দেখুন, দাম জানতে ফোন বা WhatsApp করুন। নয়াপল্টন, ঢাকা।"] : ["Umrah packages from Dhaka, Bangladesh | AL-HAQQ INTERNATIONAL", "Umrah from Dhaka with visa, air ticket, hotels in Makkah and Madinah and transport. See what the visa needs and ask for a price by phone or WhatsApp. Naya Paltan, Dhaka."])
+  : l === "bn" ? ["AL-HAQQ INTERNATIONAL | ঢাকা থেকে এয়ার টিকিট, ভিসা, উমরাহ ও ভ্রমণ", "নয়াপল্টন, ঢাকার ট্রাভেল এজেন্সি। আন্তর্জাতিক এয়ার টিকিট, ভিসা সহায়তা, উমরাহ প্যাকেজ, হোটেল আর পারিবারিক ভ্রমণ।"] : [s.text.seoTitle, s.text.seoDesc];
 export const L = (en, bn) => lang.now === "bn" ? bn : en, isBn = () => lang.now === "bn";
 export const bnOf = (o, k) => (lang.now === "bn" && o?.[k + "Bn"]) || o?.[k];
 export const num = (n, o) => Number(n).toLocaleString(lang.now === "bn" ? "bn-BD" : "en-US", o);
@@ -113,6 +128,6 @@ export const num = (n, o) => Number(n).toLocaleString(lang.now === "bn" ? "bn-BD
    (index.html sets it before the page paints, so a Night visitor never sees a white flash) */
 export const theme = { now: "day", set: () => {} };
 export function setTheme(v) { theme.now = v === "night" ? "night" : "day"; try { localStorage.setItem("ahi_theme", theme.now); } catch { /* this visit only */ } if (typeof document !== "undefined") { document.documentElement.classList.toggle("night", theme.now === "night"); document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.now === "night" ? "#070d24" : "#14265c"); } theme.set(theme.now); }
-export function setLang(v) { lang.now = v === "bn" ? "bn" : "en"; try { localStorage.setItem("ahi_lang", lang.now); } catch { /* this visit only */ } if (typeof document !== "undefined") document.documentElement.lang = lang.now; lang.set(lang.now); }
+export function setLang(v) { lang.now = v === "bn" ? "bn" : "en"; try { localStorage.setItem("ahi_lang", lang.now); } catch { /* this visit only */ } if (typeof document !== "undefined") { document.documentElement.lang = lang.now; const to = pathOf(where.kind); if (location.pathname !== to) history.replaceState(history.state, "", to + location.search + location.hash); document.title = metaOf(window.__SITE__ || DEFAULTS, where.kind, lang.now)[0]; } lang.set(lang.now); }
 
 export const ICON = { flights: "M21 15.500 13.500 11V5.500a1.500 1.500 0 0 0-3 0V11L3 15.500v2l7.500-2.300V19L8.500 20.500V22l3.500-1 3.500 1v-1.500L13.500 19v-3.800L21 17.500z", hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0", visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6" }; // drawings of the flight, hotel and visa parts
