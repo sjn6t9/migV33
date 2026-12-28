@@ -20718,7 +20718,7 @@ var sights_default = {
 	RO: ["Bran Castle", "eu"],
 	RS: ["Church of Saint Sava", "eu"],
 	RU: ["Saint Basil's Cathedral", "eu"],
-	RW: ["Lake Kivu", "af"],
+	RW: ["Kigali Convention Centre", "af"],
 	SA: [
 		"Masjid al-Haram, Makkah",
 		"me",
@@ -20756,7 +20756,11 @@ var sights_default = {
 		"Pigeon Point, Tobago"
 	],
 	TV: ["Funafuti", "pa"],
-	TW: ["Sun Moon Lake", "as"],
+	TW: [
+		"Taipei skyline",
+		"as",
+		"File:Taipei skyline from Elephant Mountain.jpg"
+	],
 	TZ: ["Ngorongoro Conservation Area", "af"],
 	UA: ["Saint Sophia Cathedral, Kyiv", "eu"],
 	UG: ["Murchison Falls", "af"],
