@@ -3511,21 +3511,26 @@ input,textarea,select{border-radius:var(--r2)}
 #ast .hm .lg.l{left:50%;margin-left:-17px;z-index:1}#ast .hm .lg.r{left:50%;margin-left:1px;z-index:3}
 #ast .hm .sk{top:23px;left:1.5px;width:13px;height:23px;border-radius:5px 5px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.1),rgba(0,0,0,.24)),var(--p);transform-origin:50% 5px}
 #ast .hm .sn{bottom:-5px;left:-3px;width:22px;height:10px;border-radius:7px 10px 3px 3px;background:linear-gradient(#fff,#e7ebf2);border-bottom:3px solid #2a3552;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-#ast .hm.walk .lg.l,#ast .hm.walk .ar.r{animation:anLg .56s infinite ease-in-out}
-#ast .hm.walk .lg.r,#ast .hm.walk .ar.l{animation:anLg .56s infinite ease-in-out reverse}
-#ast .hm.walk .lg.l .sk{animation:anKn .56s infinite ease-in-out}
-#ast .hm.walk .lg.r .sk{animation:anKn .56s infinite ease-in-out reverse}
-#ast .hm.walk .ar.r .fa{animation:anEl .56s infinite ease-in-out}
-#ast .hm.walk .ar.l .fa{animation:anEl .56s infinite ease-in-out reverse}
-#ast .hm.walk .bw{animation:anBob .28s infinite ease-in-out}
-#ast .hm.walk .hg{animation:anBob .28s infinite ease-in-out}
+#ast .hm{--ln:0deg}
+#ast .hm.walk .lg.l{animation:anTh .6s infinite linear}
+#ast .hm.walk .lg.r{animation:anTh .6s infinite linear -.3s}
+#ast .hm.walk .lg.l .sk{animation:anKn .6s infinite linear}
+#ast .hm.walk .lg.r .sk{animation:anKn .6s infinite linear -.3s}
+#ast .hm.walk .ar.r{animation:anAr .6s infinite linear}
+#ast .hm.walk .ar.l{animation:anAr .6s infinite linear -.3s}
+#ast .hm.walk .ar.r .fa{animation:anEl .6s infinite linear}
+#ast .hm.walk .ar.l .fa{animation:anEl .6s infinite linear -.3s}
+#ast .hm.walk .bw{animation:anBw .6s infinite linear}
+#ast .hm.walk .hg{animation:anHd .6s infinite linear}
+@keyframes anTh{0%{transform:rotate(-25deg)}50%{transform:rotate(22deg)}100%{transform:rotate(-25deg)}}
+@keyframes anKn{0%{transform:rotate(3deg)}12%{transform:rotate(14deg)}38%{transform:rotate(3deg)}52%{transform:rotate(28deg)}68%{transform:rotate(64deg)}84%{transform:rotate(30deg)}100%{transform:rotate(3deg)}}
+@keyframes anAr{0%{transform:rotate(19deg)}50%{transform:rotate(-23deg)}100%{transform:rotate(19deg)}}
+@keyframes anEl{0%{transform:rotate(-4deg)}50%{transform:rotate(-40deg)}100%{transform:rotate(-4deg)}}
+@keyframes anBw{0%{transform:translateY(2px) rotate(calc(var(--ln) - 1.2deg))}25%{transform:translateY(-3px) rotate(var(--ln))}50%{transform:translateY(2px) rotate(calc(var(--ln) + 1.2deg))}75%{transform:translateY(-3px) rotate(var(--ln))}100%{transform:translateY(2px) rotate(calc(var(--ln) - 1.2deg))}}
+@keyframes anHd{0%{transform:translateY(2px) rotate(1.5deg)}25%{transform:translateY(-2px) rotate(0)}50%{transform:translateY(2px) rotate(-1.5deg)}75%{transform:translateY(-2px) rotate(0)}100%{transform:translateY(2px) rotate(1.5deg)}}
 #ast .hm.wave .ar.r{animation:anWaveU .9s infinite ease-in-out;transform:rotate(-150deg)}
 #ast .hm.wave .ar.r .fa{animation:anWaveF .45s infinite ease-in-out alternate}
 #ast .agb{position:absolute;top:96px;left:50%;margin-left:14px;line-height:1;z-index:8}
-@keyframes anLg{0%,100%{transform:rotate(-27deg)}50%{transform:rotate(27deg)}}
-@keyframes anKn{0%,100%{transform:rotate(2deg)}25%{transform:rotate(10deg)}50%{transform:rotate(16deg)}75%{transform:rotate(46deg)}}
-@keyframes anEl{0%,100%{transform:rotate(-46deg)}50%{transform:rotate(-4deg)}}
-@keyframes anBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.5px)}}
 @keyframes anWaveU{0%,100%{transform:rotate(-156deg)}50%{transform:rotate(-146deg)}}
 @keyframes anWaveF{from{transform:rotate(-34deg)}to{transform:rotate(22deg)}}
 #ast .sb{--bx:-50%;position:absolute;top:-34px;left:50%;transform:translateX(var(--bx));z-index:7;white-space:nowrap;padding:6px 12px;border-radius:14px;background:#fff;color:#1b2a4a;font:800 13px/1 system-ui,sans-serif;box-shadow:0 3px 12px rgba(10,30,70,.28);animation:anPop .25s ease-out}
@@ -5451,8 +5456,9 @@ async function anRun(m){
     const long=((v>>9)%3)===0;
     h.innerHTML=`<b class="nm">${esc(n)}</b><i class="sh"></i><div class="bw"><div class="fl"><i class="lg l"><i class="sk"><i class="sn"></i></i></i><i class="lg r"><i class="sk"><i class="sn"></i></i></i><i class="ar l"><i class="fa"><i class="hn"></i></i></i><i class="nk"></i><i class="bd"></i><i class="ar r"><i class="fa"><i class="hn"></i></i></i></div></div><div class="hg"><i class="hb${long?' long':''}"></i><div class="hd">${avB(n,45)}</div><i class="hf"></i></div>`;
     h._x=x;h.style.transform=`translateX(${x}px)`;st.appendChild(h);dir(h,d);return h};
-  const q=(h,s)=>h.querySelector(s),dir=(h,d)=>{q(h,'.fl').style.transform=`scaleX(${d})`;h._d=d};
-  const go=(h,x,ms,ease='ease-in-out')=>{alive();h.classList.add('walk');const a=h.animate([{transform:`translateX(${h._x}px)`},{transform:`translateX(${x}px)`}],{duration:ms,easing:ease,fill:'forwards'});return a.finished.then(()=>{h._x=x;h.style.transform=`translateX(${x}px)`;a.cancel();h.classList.remove('walk')})};
+  const q=(h,s)=>h.querySelector(s),dir=(h,d)=>{q(h,'.fl').style.transform=`scaleX(${d})`;h.style.setProperty('--ln',(d*3)+'deg');h._d=d};
+  const SPD=150,PARTS='.lg,.sk,.ar,.fa,.bw,.hg';
+  const go=(h,x,ms,ease)=>{alive();const dx=x-h._x;if(Math.abs(dx)<2)return Promise.resolve();dir(h,dx>0?1:-1);const dur=Math.abs(dx)/SPD*1000;h.classList.add('walk');const a=h.animate([{transform:`translateX(${h._x}px)`},{transform:`translateX(${x}px)`}],{duration:dur,easing:'linear',fill:'forwards'});return a.finished.then(()=>{const keep=[...h.querySelectorAll(PARTS)].map(el=>[el,getComputedStyle(el).transform]);h._x=x;h.style.transform=`translateX(${x}px)`;a.cancel();h.classList.remove('walk');for(const[el,f]of keep){if(f&&f!=='none'){try{el.animate([{transform:f},{transform:'none'}],{duration:220,easing:'ease-out'})}catch(_){}}}})};
   const pose=(el,tf,ms=160,ease='ease-out')=>{alive();const f=getComputedStyle(el).transform;const a=el.animate([{transform:f==='none'?'none':f},{transform:tf}],{duration:ms,easing:ease});a.onfinish=()=>{el.style.transform=tf};return a.finished};
   const say=(h,t,bx)=>{const b=document.createElement('span');b.className='sb';if(bx)b.style.setProperty('--bx',bx);b.textContent=t;h.appendChild(b);return b};
   const fx=(h,t,c)=>{const e=document.createElement('span');e.className='fxt';e.textContent=t;e.style.setProperty('--fc',c||'#e8431a');e.style.left=(h._x+(h._d>0?-6:-4))+'px';e.style.top='2px';st.appendChild(e);setTimeout(()=>e.remove(),1000)};
