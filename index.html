@@ -3482,7 +3482,6 @@ input,textarea,select{border-radius:var(--r2)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 <style id="mscss">
-@media (min-width:1000px){body.in #view{padding-right:var(--wpr,0px);transition:padding-right .25s ease}}
 #typ{display:flex;align-items:center;gap:6px;padding:6px 10px 2px;animation:typin .2s ease}#typ .av{flex:none}
 #typ .tpb{display:inline-flex;align-items:center;gap:4px;padding:11px 14px;border-radius:18px;background:#e8edf5}
 #typ .tpb i{width:7px;height:7px;border-radius:50%;background:#aab3c5;animation:typd 1.2s infinite ease-in-out}
@@ -3997,8 +3996,6 @@ function wLayout(){const d=wDock();if(EMB||innerWidth<1000||!me){d.style.display
   if(WINS.some(w=>w.min)||cand.length>cap)cap=Math.max(1,Math.floor((avail-PW)/(WW+WG)));
   const vis=new Set(cand.slice(0,cap));
   WINS.forEach(w=>{const on=vis.has(w);w.el.classList.toggle('vis',on);if(on)w.n=0});
-  /* keep the page content out from under the open windows, so rows beside/behind a window stay clickable */
-  try{const vw=$('view'),n=vis.size;let pad=0;if(vw&&n){const wl=innerWidth-RR-n*WW-(n-1)*WG;pad=Math.max(0,Math.round(vw.getBoundingClientRect().right-wl+8))}document.body.style.setProperty('--wpr',pad+'px')}catch{}
   const hid=WINS.filter(w=>!vis.has(w));
   hid.sort((a,b)=>(!!b.n-!!a.n)||((b.act||b.ts)-(a.act||a.ts)));
   const sig=hid.map(w=>w.r+':'+w.n).join('|'),tot=hid.reduce((t,w)=>t+w.n,0),wp=$('wpills');
