@@ -3511,24 +3511,8 @@ input,textarea,select{border-radius:var(--r2)}
 #ast .hm .lg.l{left:50%;margin-left:-17px;z-index:1}#ast .hm .lg.r{left:50%;margin-left:1px;z-index:3}
 #ast .hm .sk{top:23px;left:1.5px;width:13px;height:23px;border-radius:5px 5px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.1),rgba(0,0,0,.24)),var(--p);transform-origin:50% 5px}
 #ast .hm .sn{bottom:-5px;left:-3px;width:22px;height:10px;border-radius:7px 10px 3px 3px;background:linear-gradient(#fff,#e7ebf2);border-bottom:3px solid #2a3552;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-#ast .hm{--ln:0deg;--cy:.6s}
-#ast .hm.run{--cy:.36s}
-#ast .hm.walk .lg.l{animation:anTh var(--cy) infinite linear}
-#ast .hm.walk .lg.r{animation:anTh var(--cy) infinite linear calc(var(--cy) / -2)}
-#ast .hm.walk .lg.l .sk{animation:anKn var(--cy) infinite linear}
-#ast .hm.walk .lg.r .sk{animation:anKn var(--cy) infinite linear calc(var(--cy) / -2)}
-#ast .hm.walk .ar.r{animation:anAr var(--cy) infinite linear}
-#ast .hm.walk .ar.l{animation:anAr var(--cy) infinite linear calc(var(--cy) / -2)}
-#ast .hm.walk .ar.r .fa{animation:anEl var(--cy) infinite linear}
-#ast .hm.walk .ar.l .fa{animation:anEl var(--cy) infinite linear calc(var(--cy) / -2)}
-#ast .hm.walk .bw{animation:anBw var(--cy) infinite linear}
-#ast .hm.walk .hg{animation:anHd var(--cy) infinite linear}
-@keyframes anTh{0%{transform:rotate(-25deg)}50%{transform:rotate(22deg)}100%{transform:rotate(-25deg)}}
-@keyframes anKn{0%{transform:rotate(3deg)}12%{transform:rotate(14deg)}38%{transform:rotate(3deg)}52%{transform:rotate(28deg)}68%{transform:rotate(64deg)}84%{transform:rotate(30deg)}100%{transform:rotate(3deg)}}
-@keyframes anAr{0%{transform:rotate(19deg)}50%{transform:rotate(-23deg)}100%{transform:rotate(19deg)}}
-@keyframes anEl{0%{transform:rotate(-4deg)}50%{transform:rotate(-40deg)}100%{transform:rotate(-4deg)}}
-@keyframes anBw{0%{transform:translateY(2px) rotate(calc(var(--ln) - 1.2deg))}25%{transform:translateY(-3px) rotate(var(--ln))}50%{transform:translateY(2px) rotate(calc(var(--ln) + 1.2deg))}75%{transform:translateY(-3px) rotate(var(--ln))}100%{transform:translateY(2px) rotate(calc(var(--ln) - 1.2deg))}}
-@keyframes anHd{0%{transform:translateY(2px) rotate(1.5deg)}25%{transform:translateY(-2px) rotate(0)}50%{transform:translateY(2px) rotate(-1.5deg)}75%{transform:translateY(-2px) rotate(0)}100%{transform:translateY(2px) rotate(1.5deg)}}
+#ast .hm{--ln:0deg;--cy:.6s;--tf:28deg;--tb:24deg;--kn:64deg;--af:28deg;--ab:24deg;--ef:50deg;--eb:6deg;--bb:3px;--lean:4deg}
+#ast .hm.run{--cy:.36s;--tf:46deg;--tb:40deg;--kn:105deg;--af:58deg;--ab:48deg;--ef:95deg;--eb:80deg;--bb:4px;--lean:12deg}
 #ast .hm .ea{top:44px;width:9px;height:14px;border-radius:50%;background:var(--s);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);z-index:0}
 #ast .hm .ea.l{left:50%;margin-left:-30px}#ast .hm .ea.r{left:50%;margin-left:21px}
 #ast .hm .hx{display:none}
@@ -3601,6 +3585,69 @@ input,textarea,select{border-radius:var(--r2)}
 #ast .cf{position:absolute;top:-10px;width:8px;height:12px;border-radius:2px;z-index:11;pointer-events:none}
 #ast .dsl{position:absolute;left:-10%;right:-10%;bottom:-6px;height:190px;pointer-events:none;background:radial-gradient(ellipse at 20% 100%,rgba(255,60,160,.38),transparent 55%),radial-gradient(ellipse at 80% 100%,rgba(60,190,255,.38),transparent 55%);animation:anDsl 1.2s linear infinite;z-index:0}
 @keyframes anDsl{to{filter:hue-rotate(360deg)}}
+#ast .hm .vw{position:absolute;inset:0;z-index:2}
+#ast .hm .bd{clip-path:polygon(0 12%,9% 2%,24% 0,76% 0,91% 2%,100% 12%,100% 52%,94% 100%,6% 100%,0 52%);width:42px;margin-left:-21px}
+#ast .hm .bd::before{top:0}
+#ast .hm .nk{width:14px;margin-left:-7px;top:64px;height:16px}
+#ast .hm .hp{top:110px;left:50%;margin-left:-20px;width:40px;height:16px;border-radius:9px 9px 7px 7px;background:linear-gradient(90deg,rgba(255,255,255,.1),rgba(0,0,0,.2)),var(--p);z-index:3}
+#ast .hm .lg{width:17px;height:28px;border-radius:9px 9px 7px 7px}
+#ast .hm .lg.l{margin-left:-18px}#ast .hm .lg.r{margin-left:1px}
+#ast .hm .sv{position:absolute;inset:0;display:none;z-index:2}
+#ast .hm.walk .sv{display:block}
+#ast .hm.walk .bw{display:none}
+#ast .hm .sv i,#ast .hm .sv div{position:absolute;display:block;box-sizing:border-box}
+#ast .hm .szx,#ast .hm .sbd,#ast .hm .sh2{inset:0}
+#ast .hm .sbd{transform-origin:50% 118px;z-index:2}
+#ast .hm .sh2{transform-origin:50% 72px;z-index:4}
+#ast .hm .sv .sl{top:112px;left:50%;margin-left:-8px;width:16px;height:29px;border-radius:8px 8px 6px 6px;background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(0,0,0,.22)),var(--p);transform-origin:50% 8px;z-index:1}
+#ast .hm .sv .sl.f{filter:brightness(.7);z-index:0}
+#ast .hm .sv .sl .sk{top:23px;left:1px;width:14px;height:26px;border-radius:6px 6px 5px 5px;background:inherit;transform-origin:50% 5px}
+#ast .hm .sv .sl .sf{left:-6px;bottom:-5px;width:26px;height:10px;top:auto;border-radius:5px 13px 4px 4px;background:linear-gradient(#fff,#e2e7f0);border-bottom:3px solid #2a3552;box-shadow:none;transform-origin:13px 3px}
+#ast .hm .sv .sp{top:106px;left:50%;margin-left:-13px;width:26px;height:17px;border-radius:9px;background:linear-gradient(90deg,rgba(255,255,255,.1),rgba(0,0,0,.2)),var(--p);z-index:1}
+#ast .hm .sv .snk{top:63px;left:50%;margin-left:-5px;width:10px;height:17px;border-radius:4px;background:linear-gradient(90deg,rgba(0,0,0,.12),transparent),var(--s);z-index:1}
+#ast .hm .sv .st{top:75px;left:50%;margin-left:-13px;width:26px;height:42px;border-radius:12px 14px 9px 10px/14px 14px 9px 9px;background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,0) 40%,rgba(0,0,0,.2)),var(--c);box-shadow:inset 0 -9px 0 rgba(0,0,0,.08);z-index:2}
+#ast .hm.sh1 .sv .st{background:repeating-linear-gradient(0deg,rgba(255,255,255,.3) 0 4px,transparent 4px 10px),linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,0) 40%,rgba(0,0,0,.2)),var(--c)}
+#ast .hm .sv .sbt{top:112px;left:50%;margin-left:-13px;width:26px;height:5px;border-radius:2px;background:#2a2118;z-index:3}
+#ast .hm .sv .sbt::after{content:"";position:absolute;right:1px;top:-1px;width:6px;height:7px;border-radius:2px;background:linear-gradient(135deg,#ffe38a,#c79a22)}
+#ast .hm .sv .sa{top:79px;left:50%;margin-left:-6px;width:12px;height:23px;border-radius:6px 6px 5px 5px;background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(0,0,0,.22)),var(--c);transform-origin:50% 6px;z-index:5}
+#ast .hm.sh2 .sv .sa{background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(0,0,0,.16)),var(--s)}
+#ast .hm .sv .sa.f{filter:brightness(.72);z-index:0}
+#ast .hm .sv .sa .fa{top:19px;left:1.5px;width:9px;height:21px;border-radius:5px 5px 6px 6px;transform-origin:50% 4px;transform:none}
+#ast .hm .sv .shb{top:14px;left:50%;margin-left:-26px;width:42px;height:34px;border-radius:48% 52% 40% 45%;background:var(--hc);z-index:0}
+#ast .hm .sv .shd{top:21px;left:50%;margin-left:-19px;width:41px;height:50px;border-radius:46% 54% 50% 50%/48% 48% 52% 52%;overflow:hidden;border:2.5px solid #fff;background:#dfe7f3;box-shadow:0 3px 9px rgba(10,30,70,.35);z-index:1}
+#ast .hm .sv .shd .av{width:36px!important;height:45px!important;border-radius:0!important;display:block}
+#ast .hm .sv .shf{top:17px;left:50%;margin-left:-23px;width:45px;height:15px;border-radius:50% 55% 20% 60%/100% 100% 30% 30%;background:var(--hc);z-index:3}
+#ast .hm .sv .shx{display:none}
+#ast .hm .sv .snz{top:43px;left:50%;margin-left:19px;width:8px;height:9px;border-radius:40% 75% 75% 40%;background:var(--s);z-index:2;box-shadow:inset -1px -1px 0 rgba(0,0,0,.15)}
+#ast .hm .sv .sea{top:44px;left:50%;margin-left:-11px;width:8px;height:12px;border-radius:50%;background:var(--s);box-shadow:inset -1.5px 0 rgba(0,0,0,.22);z-index:3}
+#ast .hm.hs1 .sv .shb{height:80px;width:32px;margin-left:-30px;border-radius:40% 40% 50% 50%}
+#ast .hm.hs2 .sv .shx{display:block;top:3px;left:50%;margin-left:-26px;width:20px;height:20px;border-radius:50%;background:var(--hc);z-index:0}
+#ast .hm.hs3 .sv .shb{top:6px;margin-left:-37px;width:62px;height:62px;border-radius:50%}
+#ast .hm.hs3 .sv .shf{display:none}
+#ast .hm.hs4 .sv .shf{top:12px;margin-left:-25px;width:50px;height:22px;border-radius:50% 50% 4px 4px/100% 100% 4px 4px;background:linear-gradient(180deg,rgba(255,255,255,.25),transparent 60%),var(--cap)}
+#ast .hm.hs4 .sv .shx{display:block;top:28px;left:50%;margin-left:10px;width:24px;height:6px;border-radius:3px;background:var(--cap);z-index:4;box-shadow:0 2px 3px rgba(0,0,0,.25)}
+#ast .hm.hs4 .sv .shb{height:26px}
+#ast .hm.walk .sl.n{animation:sTh var(--cy) linear infinite}
+#ast .hm.walk .sl.f{animation:sTh var(--cy) linear infinite calc(var(--cy) / -2)}
+#ast .hm.walk .sl.n .sk{animation:sKn var(--cy) linear infinite}
+#ast .hm.walk .sl.f .sk{animation:sKn var(--cy) linear infinite calc(var(--cy) / -2)}
+#ast .hm.walk .sl.n .sf{animation:sFt var(--cy) linear infinite}
+#ast .hm.walk .sl.f .sf{animation:sFt var(--cy) linear infinite calc(var(--cy) / -2)}
+#ast .hm.walk .sa.n{animation:sAr var(--cy) linear infinite}
+#ast .hm.walk .sa.f{animation:sAr var(--cy) linear infinite calc(var(--cy) / -2)}
+#ast .hm.walk .sa.n .fa{animation:sEl var(--cy) linear infinite}
+#ast .hm.walk .sa.f .fa{animation:sEl var(--cy) linear infinite calc(var(--cy) / -2)}
+#ast .hm.walk .szx{animation:sBob calc(var(--cy) / 2) ease-in-out infinite}
+#ast .hm.walk .sbd{animation:sLn var(--cy) ease-in-out infinite}
+#ast .hm.walk .sh2{animation:sHd calc(var(--cy) / 2) ease-in-out infinite}
+@keyframes sTh{0%,100%{transform:rotate(calc(var(--tf) * -1))}50%{transform:rotate(var(--tb))}}
+@keyframes sKn{0%{transform:rotate(3deg)}12%{transform:rotate(14deg)}38%{transform:rotate(3deg)}52%{transform:rotate(calc(var(--kn) * .44))}68%{transform:rotate(var(--kn))}84%{transform:rotate(calc(var(--kn) * .47))}100%{transform:rotate(3deg)}}
+@keyframes sFt{0%,100%{transform:rotate(22deg)}12%{transform:rotate(0)}38%{transform:rotate(-14deg)}52%{transform:rotate(-26deg)}68%{transform:rotate(-62deg)}84%{transform:rotate(-22deg)}}
+@keyframes sAr{0%,100%{transform:rotate(var(--ab))}50%{transform:rotate(calc(var(--af) * -1))}}
+@keyframes sEl{0%,100%{transform:rotate(calc(var(--eb) * -1))}50%{transform:rotate(calc(var(--ef) * -1))}}
+@keyframes sBob{0%,100%{transform:translateY(var(--bb))}50%{transform:translateY(calc(var(--bb) * -.8))}}
+@keyframes sLn{0%,100%{transform:rotate(calc(var(--lean) - 1deg))}50%{transform:rotate(calc(var(--lean) + 1deg))}}
+@keyframes sHd{0%,100%{transform:rotate(calc(var(--lean) * -.7)) translateY(0)}50%{transform:rotate(calc(var(--lean) * -.7)) translateY(-1.5px)}}
 #ast .hm.wave .ar.r{animation:anWaveU .9s infinite ease-in-out;transform:rotate(-150deg)}
 #ast .hm.wave .ar.r .fa{animation:anWaveF .45s infinite ease-in-out alternate}
 #ast .agb{position:absolute;top:96px;left:50%;margin-left:14px;line-height:1;z-index:8}
@@ -5536,11 +5583,15 @@ async function anRun(m){
   const actor=(n,x,d)=>{const v=hs(n),h=document.createElement('div');h.className='hm';
     h.style.setProperty('--c',col(n));h.style.setProperty('--s',SK[v%SK.length]);h.style.setProperty('--hc',HC[(v>>3)%HC.length]);h.style.setProperty('--p',PN[(v>>6)%PN.length]);
     const hsn=(v>>9)%5;h.classList.add('hs'+hsn,'sh'+((v>>12)%3));h.style.setProperty('--cap',['#c0392b','#2c6fbb','#1f8a4c','#222a3a','#d99a00'][(v>>14)%5]);
-    h.innerHTML=`<b class="nm">${esc(n)}</b><i class="sh"></i><div class="bw"><div class="fl"><i class="lg l"><i class="sk"><i class="sn"></i></i></i><i class="lg r"><i class="sk"><i class="sn"></i></i></i><i class="ar l"><i class="fa"><i class="hn"></i></i></i><i class="nk"></i><i class="bd"></i><i class="bt"></i><i class="ar r"><i class="fa"><i class="hn"></i></i></i></div></div><div class="hg"><i class="ea l"></i><i class="ea r"></i><i class="hb${hsn===1?' long':''}"></i><div class="hd">${avB(n,45)}</div><i class="hf"></i><i class="hx"></i></div>`;
+    h.innerHTML=`<b class="nm">${esc(n)}</b><i class="sh"></i><div class="vw"><div class="sv"><div class="szx"><i class="sl f"><i class="sk"><i class="sf"></i></i></i><i class="sl n"><i class="sk"><i class="sf"></i></i></i><i class="sp"></i><div class="sbd"><i class="sa f"><i class="fa"><i class="hn"></i></i></i><i class="snk"></i><i class="st"></i><i class="sbt"></i><div class="sh2"><i class="shb"></i><i class="shx"></i><div class="shd">${avB(n,45)}</div><i class="shf"></i><i class="snz"></i><i class="sea"></i></div><i class="sa n"><i class="fa"><i class="hn"></i></i></i></div></div></div><div class="bw"><div class="fl"><i class="lg l"><i class="sk"><i class="sn"></i></i></i><i class="lg r"><i class="sk"><i class="sn"></i></i></i><i class="hp"></i><i class="ar l"><i class="fa"><i class="hn"></i></i></i><i class="nk"></i><i class="bd"></i><i class="bt"></i><i class="ar r"><i class="fa"><i class="hn"></i></i></i></div><div class="hg"><i class="ea l"></i><i class="ea r"></i><i class="hb${hsn===1?' long':''}"></i><div class="hd">${avB(n,45)}</div><i class="hf"></i><i class="hx"></i></div></div></div>`;
     h._x=x;h.style.transform=`translateX(${x}px)`;st.appendChild(h);dir(h,d);return h};
-  const q=(h,s)=>h.querySelector(s),dir=(h,d)=>{q(h,'.fl').style.transform=`scaleX(${d})`;h.style.setProperty('--ln',(d*3)+'deg');h._d=d};
-  const PARTS='.lg,.sk,.ar,.fa,.bw,.hg';
-  const go=(h,x,ms,ease,run)=>{alive();const dx=x-h._x;if(Math.abs(dx)<2)return Promise.resolve();const d=dx>0?1:-1;dir(h,d);if(run){h.classList.add('run');h.style.setProperty('--ln',(d*9)+'deg')}const dur=Math.abs(dx)/(run?320:150)*1000;h.classList.add('walk');const a=h.animate([{transform:`translateX(${h._x}px)`},{transform:`translateX(${x}px)`}],{duration:dur,easing:'linear',fill:'forwards'});return a.finished.then(()=>{const keep=[...h.querySelectorAll(PARTS)].map(el=>[el,getComputedStyle(el).transform]);h._x=x;h.style.transform=`translateX(${x}px)`;a.cancel();h.classList.remove('walk','run');h.style.setProperty('--ln',(d*3)+'deg');for(const[el,f]of keep){if(f&&f!=='none'){try{el.animate([{transform:f},{transform:'none'}],{duration:220,easing:'ease-out'})}catch(_){}}}})};
+  const q=(h,s)=>h.querySelector(s),dir=(h,d)=>{q(h,'.fl').style.transform=`scaleX(${d})`;q(h,'.sv').style.transform=`scaleX(${d})`;h.style.setProperty('--ln',(d*3)+'deg');h._d=d};
+  const sq=(h,a,b,ms)=>{const v=q(h,'.vw');v.style.transform=`scaleX(${a})`;const an=v.animate([{transform:`scaleX(${a})`},{transform:`scaleX(${b})`}],{duration:ms,easing:'ease-in-out'});return an.finished.then(()=>{v.style.transform=b===1?'':`scaleX(${b})`})};
+  const go=async(h,x,ms,ease,run)=>{alive();const dx=x-h._x;if(Math.abs(dx)<2)return;const d=dx>0?1:-1;dir(h,d);
+    await sq(h,1,.2,120);alive();h.classList.add('walk');if(run)h.classList.add('run');sq(h,.2,1,150);
+    const dur=Math.abs(dx)/(run?320:150)*1000;const a=h.animate([{transform:`translateX(${h._x}px)`},{transform:`translateX(${x}px)`}],{duration:dur,easing:'linear',fill:'forwards'});
+    await a.finished;h._x=x;h.style.transform=`translateX(${x}px)`;a.cancel();
+    await sq(h,1,.2,110);alive();h.classList.remove('walk','run');await sq(h,.2,1,140)};
   const pose=(el,tf,ms=160,ease='ease-out')=>{alive();const f=getComputedStyle(el).transform;const a=el.animate([{transform:f==='none'?'none':f},{transform:tf}],{duration:ms,easing:ease});a.onfinish=()=>{el.style.transform=tf};return a.finished};
   const say=(h,t,bx)=>{const b=document.createElement('span');b.className='sb';if(bx)b.style.setProperty('--bx',bx);b.textContent=t;h.appendChild(b);return b};
   const fx=(h,t,c)=>{const e=document.createElement('span');e.className='fxt';e.textContent=t;e.style.setProperty('--fc',c||'#e8431a');e.style.left=(h._x+(h._d>0?-6:-4))+'px';e.style.top='2px';st.appendChild(e);setTimeout(()=>e.remove(),1000)};
