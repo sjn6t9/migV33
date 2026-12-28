@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
-import Globe from "./Globe.jsx"; import Umrah from "./Umrah.jsx"; import Every from "./Every.jsx"; import World from "./World.jsx"; import { SPOTS, WORLD } from "./world.js"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Face, Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, L, SiteCtx, bnOf, isBn, km, lang, map, num, photo, setLang, setTheme, tel, theme, useSite, wa, where, pathOf } from "./site.js";
+import { useEffect, useMemo, useRef, useState } from "react"; import { LazyMotion, domAnimation, MotionConfig, m, useScroll, useSpring, useTransform } from "motion/react";
+import Globe from "./Globe.jsx"; import Umrah from "./Umrah.jsx"; import { REG, cards, partOf, usePics } from "./Every.jsx"; import World from "./World.jsx"; import { SPOTS, WORLD } from "./world.js"; import Services from "./Services.jsx"; import Booking, { Launch, TABS } from "./Booking.jsx"; import Rates from "./Rates.jsx"; import Account, { Face, Me, useMe } from "./Account.jsx"; import { Mark } from "./Logo.jsx"; import { firstCur, keepCur, loadRates } from "./money.js"; import { DHAKA, L, SiteCtx, bnOf, isBn, km, lang, map, num, photo, setLang, setTheme, tel, theme, useSite, wa, where, pathOf } from "./site.js";
 
 const Chat = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>;
 const Phone = () => <svg width="1.25rem" height="1.25rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" /></svg>;
@@ -65,21 +65,24 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
 }
 
 function Places({ plan, fly, PLACES }) {
-  const { text } = useSite(), [i, setI] = useState(0), [slim, setSlim] = useState(false), row = useRef(null), first = useRef(true), n = PLACES.length, many = n > FEW, swipe = many && slim;
+  const { text } = useSite(), [i, setI] = useState(0), [slim, setSlim] = useState(false), row = useRef(null), first = useRef(true), pics = usePics(), [part, setPart] = useState("");
+  // the panel's destinations first, then every country, one after another in the same row
+  const list = useMemo(() => [...PLACES.map(p => ({ p, key: p.code, part: partOf(p.code) })), ...cards(pics)].filter(c => !part || c.part === part), [PLACES, pics, part]), n = list.length, many = n > FEW, swipe = many && slim;
   useEffect(() => { const q = matchMedia("(max-width: 860px)"), f = () => setSlim(q.matches); f(); q.addEventListener("change", f); return () => q.removeEventListener("change", f); }, []);
   useEffect(() => { // brings the opened photo to the middle; the widths are worked out, as they are still changing
     if (first.current) { first.current = false; return; } if (!many || slim) return; const r = row.current, k = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, step = 102 * k; r.scrollTo({ left: i * step - (r.clientWidth - Math.min(640 * k, r.clientWidth * .6)) / 2, behavior: "smooth" });
   }, [i]);
   const go = d => { if (swipe) { const r = row.current; r.scrollBy({ left: d * (r.children[0].offsetWidth + 10), behavior: "smooth" }); } else setI((i + d + n) % n); };
+  const choose = k => { setPart(k); first.current = i !== 0; setI(0); row.current.scrollTo({ left: 0 }); };
   return <section id="destinations" className="places"><div className="wrap">
     <div className="two"><h2>{bnOf(text, "placesTitle")}</h2><p>{bnOf(text, "placesLead")}</p></div>
-    <div className={"panels" + (many ? " many" : "")} ref={row}>{PLACES.map((p, k) => <article key={p.code} className={k === i || swipe ? "on" : ""} onClick={() => setI(k)}>
-      <img src={photo(p.img, 1100)} srcSet={p.img.startsWith("unsplash:") ? [700, 1100, 1600].map(w => `${photo(p.img, w)} ${w}w`).join(", ") : undefined} sizes="(max-width: 860px) 92vw, 60vw" alt={p.alt} loading="lazy" decoding="async" style={{ objectPosition: `${p.pos}% 50%` }} />
-      <h3><button type="button" aria-expanded={k === i || swipe} onClick={() => setI(k)}>{bnOf(p, "title")}</button></h3>
-      <div className="panel-t" inert={k !== i && !swipe}><p>{bnOf(p, "text")}</p><button type="button" className="btn white small" onClick={e => { e.stopPropagation(); plan(p.title); }}>{L("Plan this trip", "এই ট্রিপ সাজান")}</button></div>
-    </article>)}</div>
-    {many && <div className="arws"><Arrow back aria-label={L("Previous place", "আগের জায়গা")} onClick={() => go(-1)} /><Arrow aria-label={L("Next place", "পরের জায়গা")} onClick={() => go(1)} /></div>}
-    <Every plan={plan} fly={fly} />
+    <div className="regs" role="group" aria-label={L("Part of the world", "পৃথিবীর কোন অংশ")}>{REG().map(([k, t]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => choose(k)}>{t}</button>)}</div>
+    <div className={"panels" + (many ? " many" : "")} ref={row}>{list.map(({ p, w, key, sight, src, title = bnOf(p, "title"), text: t = bnOf(p, "text") }, k) => { const on = k === i || swipe; return <article key={key} className={(on ? "on" : "") + (title.length > 22 ? " long" : "")} onClick={() => setI(k)}>
+      {w ? <img src={src} alt={sight} loading="lazy" decoding="async" /> : <img src={photo(p.img, 1100)} srcSet={p.img.startsWith("unsplash:") ? [700, 1100, 1600].map(x => `${photo(p.img, x)} ${x}w`).join(", ") : undefined} sizes="(max-width: 860px) 92vw, 60vw" alt={p.alt} loading="lazy" decoding="async" style={{ objectPosition: `${p.pos}% 50%` }} />}
+      <h3><button type="button" aria-expanded={on} onClick={() => setI(k)}>{title}</button></h3>
+      <div className="panel-t" inert={!on}><p>{w && <b>{sight}</b>}{t}</p><div><button type="button" className="btn white small" onClick={e => { e.stopPropagation(); plan(w ? w.country : p.title); }}>{L("Plan this trip", "এই ট্রিপ সাজান")}</button>{w && !w.shut && <button type="button" className="link" onClick={e => { e.stopPropagation(); fly(w.code); }}>{L("Find flights", "ফ্লাইট খুঁজুন")}</button>}</div></div>
+    </article>; })}</div>
+    <div className="arws"><a className="link" href="/media/world/credits" target="_blank" rel="noopener">{L("Photo credits", "ছবির কৃতজ্ঞতা")}</a>{many && <><Arrow back aria-label={L("Previous place", "আগের জায়গা")} onClick={() => go(-1)} /><Arrow aria-label={L("Next place", "পরের জায়গা")} onClick={() => go(1)} /></>}</div>
   </div></section>;
 }
 

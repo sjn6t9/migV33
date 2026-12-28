@@ -20812,72 +20812,26 @@ var REG = () => [
 	["af", L$1("Africa", "আফ্রিকা")],
 	["am", L$1("Americas", "আমেরিকা")],
 	["pa", L$1("Pacific", "প্রশান্ত মহাসাগর")]
-], STEP = 12;
-function Every({ plan, fly }) {
-	const pics = usePics(), [reg, setReg] = import_react.useState(""), [n, setN] = import_react.useState(STEP), all = WORLD.filter((w) => pics[w.cc]), list = all.filter((w) => !reg || sights_default[w.cc][1] === reg);
-	if (!all.length) return null;
-	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "every",
-		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "every-h",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("Every country", "সব দেশ") }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "regs",
-					role: "group",
-					"aria-label": L$1("Part of the world", "পৃথিবীর কোন অংশ"),
-					children: REG().map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						"aria-pressed": k === reg,
-						onClick: () => {
-							setReg(k);
-							setN(STEP);
-						},
-						children: t
-					}, k))
-				})]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: list.slice(0, n).map((w) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", { children: [
-				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "shot2",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Pic, {
-						cc: w.cc,
-						pics
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: sights_default[w.cc][0] })]
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("h4", { children: bnOf(w, "country") }),
-				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: w.shut ? L$1("No passenger flights now", "এখন যাত্রীবাহী ফ্লাইট বন্ধ") : w.via ? L$1(`Through ${w.city} (${w.code})`, `${w.city} (${w.code}) হয়ে`) : `${w.city} (${w.code})` }),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [!w.shut && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					className: "link",
-					"aria-label": L$1(`Flights to ${w.country}`, `${w.countryBn} যাওয়ার ফ্লাইট`),
-					onClick: () => fly(w.code),
-					children: L$1("Flights", "ফ্লাইট")
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					className: "link",
-					"aria-label": L$1(`Plan a trip to ${w.country}`, `${w.countryBn} ট্রিপ সাজান`),
-					onClick: () => plan(w.country),
-					children: L$1("Plan a trip", "ট্রিপ সাজান")
-				})] })
-			] }, w.cc)) }),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "every-m",
-				children: [list.length > n && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					className: "btn blue",
-					onClick: () => setN(n + 24),
-					children: L$1(`Show more (${list.length - n})`, `আরও দেখুন (${num(list.length - n)})`)
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
-					className: "link",
-					href: "/media/world/credits",
-					target: "_blank",
-					rel: "noopener",
-					children: L$1("Photo credits", "ছবির কৃতজ্ঞতা")
-				})]
-			})
-		]
-	});
-}
+];
+var OWN = {
+	MED: "me",
+	CXB: "as",
+	PMO: "eu",
+	AMM: "me"
+};
+var partOf = (code) => {
+	const w = WORLD.find((x) => x.code === code && !x.via);
+	return OWN[code] || (w ? sights_default[w.cc][1] : "");
+};
+var cards = (pics) => WORLD.filter((w) => pics[w.cc]).map((w) => ({
+	w,
+	key: w.cc,
+	part: sights_default[w.cc][1],
+	sight: sights_default[w.cc][0],
+	src: `/media/world/${w.cc}.jpg?v=${pics[w.cc]}`,
+	title: bnOf(w, "country"),
+	text: w.shut ? L$1("No passenger flights now.", "এখন যাত্রীবাহী ফ্লাইট বন্ধ।") : w.via ? L$1(`Fly to ${w.city} (${w.code}), then go on from there.`, `${w.city} (${w.code}) পর্যন্ত ফ্লাইট, সেখান থেকে বাকি পথ।`) : L$1(`Flights from Dhaka to ${w.city} (${w.code}).`, `ঢাকা থেকে ${w.city} (${w.code}) পর্যন্ত ফ্লাইট।`)
+}));
 // src/currencies.json
 var currencies_default = [
 	[
@@ -26505,7 +26459,16 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
 	});
 }
 function Places({ plan, fly, PLACES }) {
-	const { text } = useSite(), [i, setI] = import_react.useState(0), [slim, setSlim] = import_react.useState(false), row = import_react.useRef(null), first = import_react.useRef(true), n = PLACES.length, many = n > FEW, swipe = many && slim;
+	const { text } = useSite(), [i, setI] = import_react.useState(0), [slim, setSlim] = import_react.useState(false), row = import_react.useRef(null), first = import_react.useRef(true), pics = usePics(), [part, setPart] = import_react.useState("");
+	const list = import_react.useMemo(() => [...PLACES.map((p) => ({
+		p,
+		key: p.code,
+		part: partOf(p.code)
+	})), ...cards(pics)].filter((c) => !part || c.part === part), [
+		PLACES,
+		pics,
+		part
+	]), n = list.length, many = n > FEW, swipe = many && slim;
 	import_react.useEffect(() => {
 		const q = matchMedia("(max-width: 860px)"), f = () => setSlim(q.matches);
 		f();
@@ -26533,6 +26496,12 @@ function Places({ plan, fly, PLACES }) {
 			});
 		} else setI((i + d + n) % n);
 	};
+	const choose = (k) => {
+		setPart(k);
+		first.current = i !== 0;
+		setI(0);
+		row.current.scrollTo({ left: 0 });
+	};
 	return /* @__PURE__ */ import_jsx_runtime.jsx("section", {
 		id: "destinations",
 		className: "places",
@@ -26544,61 +26513,90 @@ function Places({ plan, fly, PLACES }) {
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "placesTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "placesLead") })]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "regs",
+					role: "group",
+					"aria-label": L$1("Part of the world", "পৃথিবীর কোন অংশ"),
+					children: REG().map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						"aria-pressed": k === part,
+						onClick: () => choose(k),
+						children: t
+					}, k))
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 					className: "panels" + (many ? " many" : ""),
 					ref: row,
-					children: PLACES.map((p, k) => /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
-						className: k === i || swipe ? "on" : "",
-						onClick: () => setI(k),
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsx("img", {
-								src: photo(p.img, 1100),
-								srcSet: p.img.startsWith("unsplash:") ? [
-									700,
-									1100,
-									1600
-								].map((w) => `${photo(p.img, w)} ${w}w`).join(", ") : void 0,
-								sizes: "(max-width: 860px) 92vw, 60vw",
-								alt: p.alt,
-								loading: "lazy",
-								decoding: "async",
-								style: { objectPosition: `${p.pos}% 50%` }
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "button",
-								"aria-expanded": k === i || swipe,
-								onClick: () => setI(k),
-								children: bnOf(p, "title")
-							}) }),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "panel-t",
-								inert: k !== i && !swipe,
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(p, "text") }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					children: list.map(({ p, w, key, sight, src, title = bnOf(p, "title"), text: t = bnOf(p, "text") }, k) => {
+						const on = k === i || swipe;
+						return /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
+							className: (on ? "on" : "") + (title.length > 22 ? " long" : ""),
+							onClick: () => setI(k),
+							children: [
+								w ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+									src,
+									alt: sight,
+									loading: "lazy",
+									decoding: "async"
+								}) : /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+									src: photo(p.img, 1100),
+									srcSet: p.img.startsWith("unsplash:") ? [
+										700,
+										1100,
+										1600
+									].map((x) => `${photo(p.img, x)} ${x}w`).join(", ") : void 0,
+									sizes: "(max-width: 860px) 92vw, 60vw",
+									alt: p.alt,
+									loading: "lazy",
+									decoding: "async",
+									style: { objectPosition: `${p.pos}% 50%` }
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
-									className: "btn white small",
-									onClick: (e) => {
-										e.stopPropagation();
-										plan(p.title);
-									},
-									children: L$1("Plan this trip", "এই ট্রিপ সাজান")
-								})]
-							})
-						]
-					}, p.code))
+									"aria-expanded": on,
+									onClick: () => setI(k),
+									children: title
+								}) }),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "panel-t",
+									inert: !on,
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [w && /* @__PURE__ */ import_jsx_runtime.jsx("b", { children: sight }), t] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										className: "btn white small",
+										onClick: (e) => {
+											e.stopPropagation();
+											plan(w ? w.country : p.title);
+										},
+										children: L$1("Plan this trip", "এই ট্রিপ সাজান")
+									}), w && !w.shut && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										className: "link",
+										onClick: (e) => {
+											e.stopPropagation();
+											fly(w.code);
+										},
+										children: L$1("Find flights", "ফ্লাইট খুঁজুন")
+									})] })]
+								})
+							]
+						}, key);
+					})
 				}),
-				many && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "arws",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						className: "link",
+						href: "/media/world/credits",
+						target: "_blank",
+						rel: "noopener",
+						children: L$1("Photo credits", "ছবির কৃতজ্ঞতা")
+					}), many && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
 						back: true,
 						"aria-label": L$1("Previous place", "আগের জায়গা"),
 						onClick: () => go(-1)
 					}), /* @__PURE__ */ import_jsx_runtime.jsx(Arrow, {
 						"aria-label": L$1("Next place", "পরের জায়গা"),
 						onClick: () => go(1)
-					})]
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx(Every, {
-					plan,
-					fly
+					})] })]
 				})
 			]
 		})
