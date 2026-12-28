@@ -20686,7 +20686,7 @@ var sights_default = {
 	MX: ["Chichen Itza", "am"],
 	MY: ["Putra Mosque", "as"],
 	MZ: ["Island of Mozambique", "af"],
-	NA: ["Sossusvlei", "af"],
+	NA: ["Etosha National Park", "af"],
 	NE: ["Agadez Mosque", "af"],
 	NG: ["Zuma Rock", "af"],
 	NI: ["Granada, Nicaragua", "am"],
