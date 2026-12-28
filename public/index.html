@@ -3648,6 +3648,16 @@ input,textarea,select{border-radius:var(--r2)}
 @keyframes sBob{0%,100%{transform:translateY(var(--bb))}50%{transform:translateY(calc(var(--bb) * -.8))}}
 @keyframes sLn{0%,100%{transform:rotate(calc(var(--lean) - 1deg))}50%{transform:rotate(calc(var(--lean) + 1deg))}}
 @keyframes sHd{0%,100%{transform:rotate(calc(var(--lean) * -.7)) translateY(0)}50%{transform:rotate(calc(var(--lean) * -.7)) translateY(-1.5px)}}
+#ast .hm .hd,#ast .hm .sv .shd{display:block}
+#ast .hm .hd .av,#ast .hm .sv .shd .av{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border-radius:0!important;display:flex!important;align-items:center;justify-content:center;margin:0!important;font-size:25px!important;font-weight:800;line-height:1;color:#fff;background-size:cover!important;background-position:center!important}
+#ast .hm .hd{top:21px;margin-left:-26px;width:52px;height:52px}
+#ast .hm .hb{top:15px;margin-left:-30px;width:60px}
+#ast .hm .hf{top:17px;margin-left:-28px;width:56px}
+#ast .hm .ea{top:44px}
+#ast .hm{perspective:420px}
+#ast .hm .vw{transform-style:flat}
+#ast .hm .hgi{position:absolute;inset:0;transform:scale(.85);transform-origin:50% 74px}
+#ast .hm .sv .hgi{transform-origin:50% 72px}
 #ast .hm.wave .ar.r{animation:anWaveU .9s infinite ease-in-out;transform:rotate(-150deg)}
 #ast .hm.wave .ar.r .fa{animation:anWaveF .45s infinite ease-in-out alternate}
 #ast .agb{position:absolute;top:96px;left:50%;margin-left:14px;line-height:1;z-index:8}
@@ -5583,15 +5593,16 @@ async function anRun(m){
   const actor=(n,x,d)=>{const v=hs(n),h=document.createElement('div');h.className='hm';
     h.style.setProperty('--c',col(n));h.style.setProperty('--s',SK[v%SK.length]);h.style.setProperty('--hc',HC[(v>>3)%HC.length]);h.style.setProperty('--p',PN[(v>>6)%PN.length]);
     const hsn=(v>>9)%5;h.classList.add('hs'+hsn,'sh'+((v>>12)%3));h.style.setProperty('--cap',['#c0392b','#2c6fbb','#1f8a4c','#222a3a','#d99a00'][(v>>14)%5]);
-    h.innerHTML=`<b class="nm">${esc(n)}</b><i class="sh"></i><div class="vw"><div class="sv"><div class="szx"><i class="sl f"><i class="sk"><i class="sf"></i></i></i><i class="sl n"><i class="sk"><i class="sf"></i></i></i><i class="sp"></i><div class="sbd"><i class="sa f"><i class="fa"><i class="hn"></i></i></i><i class="snk"></i><i class="st"></i><i class="sbt"></i><div class="sh2"><i class="shb"></i><i class="shx"></i><div class="shd">${avB(n,45)}</div><i class="shf"></i><i class="snz"></i><i class="sea"></i></div><i class="sa n"><i class="fa"><i class="hn"></i></i></i></div></div></div><div class="bw"><div class="fl"><i class="lg l"><i class="sk"><i class="sn"></i></i></i><i class="lg r"><i class="sk"><i class="sn"></i></i></i><i class="hp"></i><i class="ar l"><i class="fa"><i class="hn"></i></i></i><i class="nk"></i><i class="bd"></i><i class="bt"></i><i class="ar r"><i class="fa"><i class="hn"></i></i></i></div><div class="hg"><i class="ea l"></i><i class="ea r"></i><i class="hb${hsn===1?' long':''}"></i><div class="hd">${avB(n,45)}</div><i class="hf"></i><i class="hx"></i></div></div></div>`;
+    h.innerHTML=`<b class="nm">${esc(n)}</b><i class="sh"></i><div class="vw"><div class="sv"><div class="szx"><i class="sl f"><i class="sk"><i class="sf"></i></i></i><i class="sl n"><i class="sk"><i class="sf"></i></i></i><i class="sp"></i><div class="sbd"><i class="sa f"><i class="fa"><i class="hn"></i></i></i><i class="snk"></i><i class="st"></i><i class="sbt"></i><div class="sh2"><div class="hgi"><i class="shb"></i><i class="shx"></i><div class="shd">${avB(n,45)}</div><i class="shf"></i><i class="snz"></i><i class="sea"></i></div></div><i class="sa n"><i class="fa"><i class="hn"></i></i></i></div></div></div><div class="bw"><div class="fl"><i class="lg l"><i class="sk"><i class="sn"></i></i></i><i class="lg r"><i class="sk"><i class="sn"></i></i></i><i class="hp"></i><i class="ar l"><i class="fa"><i class="hn"></i></i></i><i class="nk"></i><i class="bd"></i><i class="bt"></i><i class="ar r"><i class="fa"><i class="hn"></i></i></i></div><div class="hg"><div class="hgi"><i class="ea l"></i><i class="ea r"></i><i class="hb${hsn===1?' long':''}"></i><div class="hd">${avB(n,45)}</div><i class="hf"></i><i class="hx"></i></div></div></div></div>`;
     h._x=x;h.style.transform=`translateX(${x}px)`;st.appendChild(h);dir(h,d);return h};
   const q=(h,s)=>h.querySelector(s),dir=(h,d)=>{q(h,'.fl').style.transform=`scaleX(${d})`;q(h,'.sv').style.transform=`scaleX(${d})`;h.style.setProperty('--ln',(d*3)+'deg');h._d=d};
-  const sq=(h,a,b,ms)=>{const v=q(h,'.vw');v.style.transform=`scaleX(${a})`;const an=v.animate([{transform:`scaleX(${a})`},{transform:`scaleX(${b})`}],{duration:ms,easing:'ease-in-out'});return an.finished.then(()=>{v.style.transform=b===1?'':`scaleX(${b})`})};
-  const go=async(h,x,ms,ease,run)=>{alive();const dx=x-h._x;if(Math.abs(dx)<2)return;const d=dx>0?1:-1;dir(h,d);
-    await sq(h,1,.2,120);alive();h.classList.add('walk');if(run)h.classList.add('run');sq(h,.2,1,150);
+  const sq=(h,a,b,ms)=>{const v=q(h,'.vw'),f=x=>`rotateY(${x}deg)`;v.style.transform=f(a);const an=v.animate([{transform:f(a)},{transform:f(b)}],{duration:ms,easing:'ease-in-out'});return an.finished.then(()=>{v.style.transform=b===0?'':f(b)})};
+  const go=async(h,x,ms,ease,run)=>{alive();const dx=x-h._x;if(Math.abs(dx)<2)return;const d=dx>0?1:-1;dir(h,d);const T=52*d;
+    const hd=q(h,'.hg');hd.animate([{transform:'none'},{transform:`translateX(${d*4}px) rotate(${d*3}deg)`}],{duration:110,easing:'ease-out',fill:'forwards'});
+    await sq(h,0,T,130);alive();hd.getAnimations().forEach(a=>a.cancel());h.classList.add('walk');if(run)h.classList.add('run');sq(h,-T,0,150);
     const dur=Math.abs(dx)/(run?320:150)*1000;const a=h.animate([{transform:`translateX(${h._x}px)`},{transform:`translateX(${x}px)`}],{duration:dur,easing:'linear',fill:'forwards'});
     await a.finished;h._x=x;h.style.transform=`translateX(${x}px)`;a.cancel();
-    await sq(h,1,.2,110);alive();h.classList.remove('walk','run');await sq(h,.2,1,140)};
+    await sq(h,0,T,120);alive();h.classList.remove('walk','run');await sq(h,-T,0,150)};
   const pose=(el,tf,ms=160,ease='ease-out')=>{alive();const f=getComputedStyle(el).transform;const a=el.animate([{transform:f==='none'?'none':f},{transform:tf}],{duration:ms,easing:ease});a.onfinish=()=>{el.style.transform=tf};return a.finished};
   const say=(h,t,bx)=>{const b=document.createElement('span');b.className='sb';if(bx)b.style.setProperty('--bx',bx);b.textContent=t;h.appendChild(b);return b};
   const fx=(h,t,c)=>{const e=document.createElement('span');e.className='fxt';e.textContent=t;e.style.setProperty('--fc',c||'#e8431a');e.style.left=(h._x+(h._d>0?-6:-4))+'px';e.style.top='2px';st.appendChild(e);setTimeout(()=>e.remove(),1000)};
