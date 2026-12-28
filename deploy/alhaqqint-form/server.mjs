@@ -4,7 +4,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
-import { rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { arrive, leave, me, photoOf, ticketOf, whoIs } from "./users.mjs"; import { world } from "./world.mjs"; import { page, robots, route, sitemap } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
+import { popular, rates, search } from "./flights.mjs"; import { hotels } from "./hotels.mjs"; import { jobs, photo as jobPhoto } from "./jobs.mjs"; import { book, tidyBookings } from "./book.mjs"; import { upload } from "./docs.mjs"; import { arrive, leave, me, photoOf, ticketOf, whoIs } from "./users.mjs"; import { world } from "./world.mjs"; import { page, robots, route, sitemap } from "./page.mjs"; import { admin, doc, fares, keep, media, roomFor, site, version } from "./admin.mjs";
 
 const env = process.env, PORT = Number(env.PORT || 3190), TO = env.MAIL_TO || "info@alhaqqint.com", FROM = env.MAIL_FROM || "noreply@alhaqqint.com";
 // the signing key is published at mail._domainkey.aho.bd; alhaqqint.com itself allows this server in its SPF record. Once
@@ -71,6 +71,7 @@ http.createServer((req, res) => {
   }
   if (req.method === "GET" && url === "/api/jobs") return jobs().then(r => send(res, ...r)).catch(() => send(res, 503, { ok: false }));
   if (req.method === "GET" && url.startsWith("/api/jobs/pic/")) return jobPhoto(url.slice(14)).catch(() => null).then(f => { if (!f) return send(res, 404, { ok: false }); res.writeHead(200, { "Content-Type": f.type, "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff" }); res.end(f.body); });
+  if (req.method === "GET" && url === "/api/popular") return popular(fares).then(r => send(res, 200, r)).catch(() => send(res, 503, { ok: false }));
   if (req.method === "GET" && url === "/api/rates") return rates().then(r => send(res, r ? 200 : 503, r || { ok: false }));
   if (req.method === "GET") return send(res, 200, { ok: true });
   if (req.method !== "POST") return send(res, 405, { ok: false });

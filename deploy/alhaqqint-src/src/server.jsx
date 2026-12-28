@@ -6,7 +6,7 @@ const facts = (s, kind, l) => [agency(s), ...(kind === "umrah" ? [
   { "@type": "BreadcrumbList", itemListElement: [["AL-HAQQ INTERNATIONAL", "home"], [l === "bn" ? "উমরাহ" : "Umrah", "umrah"]].map(([name, k], i) => ({ "@type": "ListItem", position: i + 1, name, item: ORIGIN + pathOf(k, l) })) },
   { "@type": "FAQPage", mainEntity: FAQ(s.umrah).map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
   ...s.umrah.packages.filter(p => p.on).map(p => ({ "@type": "TouristTrip", name: `Umrah: ${p.name}, ${p.days} days`, provider: { "@id": ORIGIN + "/#agency" }, offers: { "@type": "Offer", price: p.price, priceCurrency: "BDT", url: ORIGIN + pathOf("umrah", l) } })),
-] : [{ "@type": "WebSite", name: "AL-HAQQ INTERNATIONAL", url: ORIGIN + "/", inLanguage: ["en", "bn"] }])];
+] : [{ "@type": "WebSite", name: "AL-HAQQ INTERNATIONAL", url: ORIGIN + "/", inLanguage: ["en", "bn"] }, ...(s.faq.on && s.faq.list.length ? [{ "@type": "FAQPage", mainEntity: s.faq.list.map(x => ({ "@type": "Question", name: l === "bn" && x.qBn || x.q, acceptedAnswer: { "@type": "Answer", text: l === "bn" && x.aBn || x.a } })) }] : [])])];
 // one page of the site for these settings, from the built index.html
 export function page(template, s, kind = "home", l = "en") {
   const before = [lang.now, where.kind]; lang.now = l; where.kind = kind;

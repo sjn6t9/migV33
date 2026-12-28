@@ -70,7 +70,7 @@ export default function Flights({ want, plan, data, money, setMoney }) {
   const [st, setSt] = useState({ s: "idle" }), [bad, setBad] = useState(false), [sort, setSort] = useState("best"), [direct, setDirect] = useState(false), [line, setLine] = useState(""), [min, setMin] = useState(""), res = useRef(null), run = useRef(0), [pick, setPick] = useState(null), at = useRef(0);
   const put = p => { setQ(x => ({ ...x, ...p })); setBad(false); };
   useEffect(() => { setMin(iso(0)); put({ out: iso(21), back: iso(28) }); }, []);
-  useEffect(() => { if (want) setPick(null); if (want) load().then(() => { const a = byCode(want.code); if (a) put({ to: a }); }); }, [want]);
+  useEffect(() => { if (want) setPick(null); if (want) load().then(() => { const a = byCode(want.code); if (a) put({ to: a, ...(want.out >= iso(0) && { out: want.out, round: false }) }); }); }, [want]);
   const text = (x, extra) => `${x.round ? "Round trip" : "One way"}: ${x.from.city} (${x.from.code}) to ${x.to.city} (${x.to.code})\nLeaving ${dateEn(x.out)} ${x.out.slice(0, 4)}${x.round ? `, returning ${dateEn(x.back)} ${x.back.slice(0, 4)}` : ""}\n${peopleEn(x)}, ${CAB[x.cabin].toLowerCase()}${extra ? "\n" + extra : ""}`; // for the agency: always English
   const send = (x, extra) => plan(`Flight ${x.from.code} to ${x.to.code}`, text(x, extra));
   async function go(e) {

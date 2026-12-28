@@ -1,4 +1,5 @@
 // Everything on the site that the admin panel can change: the starting values, and the one check that both the panel's server and the page use.
+import { ROUTES, SHOWN } from "./routes.js";
 import { createContext, useContext } from "react";
 export const DHAKA = { city: "Dhaka", code: "DAC", lat: 23.8433, lon: 90.3978, tz: "Asia/Dhaka" };
 const U = id => "unsplash:" + id;
@@ -10,6 +11,8 @@ export const DEFAULTS = {
     seoTitle: "AL-HAQQ INTERNATIONAL | Air tickets, visas, Umrah and holidays from Dhaka", seoDesc: "Travel agency in Naya Paltan, Dhaka. International air tickets, visa support, Umrah packages, corporate travel and private holidays.",
     heroTitle: "Wherever you’re headed, it starts in Dhaka.", heroLead: "Air tickets, visas, Umrah and private holidays, arranged by one team in Naya Paltan.",
     flightsTitle: "Search flights, hotels and visa jobs", flightsLead: "Guide prices in your own currency. We confirm and book with you.",
+    faresTitle: "Fares from Dhaka", faresLead: "The lowest one-way fare seen in recent searches, for one adult. Choose a city to see today’s price.",
+    faqTitle: "Questions people ask",
     placesTitle: "Places to start from", placesLead: "Have somewhere else in mind? Tell us and we will plan that instead.",
     servicesTitle: "One office for the whole journey", howTitle: "From first message to take-off",
     ratesTitle: "Check an exchange rate", ratesLead: "For the money of any country, before you travel or send money home.",
@@ -34,6 +37,17 @@ export const DEFAULTS = {
     { city: "Palermo", code: "PMO", lat: 38.176, lon: 13.091, tz: "Europe/Rome", title: "Palermo, Italy", img: U("1629035125571-26da2893cc43"), pos: 40, alt: "Domes and rooftops of old Palermo below the hills", text: "Sicily’s old capital, with markets, domes and beaches close by. Schengen visa help and flights through Rome or Milan.", on: true },
     { city: "Amman", code: "AMM", lat: 31.723, lon: 35.993, tz: "Asia/Amman", title: "Palestine", img: U("1712410246639-d5cd985b7191"), pos: 50, alt: "The Dome of the Rock in the Al-Aqsa compound, Jerusalem", text: "Al-Aqsa and Jerusalem, reached through Jordan. Entry and passport rules are strict, so ask us what is possible before you plan.", on: true },
   ],
+  board: { on: true, pins: [] }, // the fares from Dhaka: airports to show first
+  faq: { on: false, list: [ // questions on the home page, off until the agency has read them
+    {"q": "Is the price on the site final?", "qBn": "সাইটে যে দাম দেখি, সেটাই কি চূড়ান্ত?", "a": "It is a guide price. Fares can change within hours, so we check again and tell you the final price before you pay.", "aBn": "এটা আনুমানিক দাম। ভাড়া কয়েক ঘণ্টায়ও বদলাতে পারে, তাই টাকা দেওয়ার আগে আবার দেখে চূড়ান্ত দাম জানাই।"},
+    {"q": "How do I book a ticket?", "qBn": "টিকিট বুক করব কীভাবে?", "a": "Search a flight, choose one and send the passengers’ details. We contact you, confirm the price and tell you how to pay.", "aBn": "ফ্লাইট খুঁজে একটা বেছে নিন, যাত্রীদের তথ্য পাঠান। আমরা যোগাযোগ করে দাম নিশ্চিত করি আর টাকা দেওয়ার উপায় জানাই।"},
+    {"q": "When do I get my ticket?", "qBn": "টিকিট কখন পাব?", "a": "We issue it once your payment has reached us. It comes to your email as a PDF and stays in your account on this site.", "aBn": "আপনার টাকা আমাদের কাছে পৌঁছালে টিকিট করি। PDF আকারে ইমেইলে যায়, এই সাইটে আপনার account-এও থাকে।"},
+    {"q": "Can I change or cancel a ticket?", "qBn": "টিকিট বদলানো বা বাতিল করা যাবে?", "a": "It depends on the airline and the fare. Some tickets can be changed or refunded for a charge, some cannot. We tell you the rule of your ticket before you pay.", "aBn": "এটা এয়ারলাইন আর ভাড়ার ধরনের উপর নির্ভর করে। কিছু টিকিট চার্জ দিয়ে বদলানো বা ফেরত দেওয়া যায়, কিছু যায় না। আপনার টিকিটের নিয়ম টাকা দেওয়ার আগেই জানিয়ে দিই।"},
+    {"q": "How long does a refund take?", "qBn": "রিফান্ড পেতে কত দিন লাগে?", "a": "The airline approves the refund and sends it to us first. We tell you the expected time when you cancel, and pay you once it reaches us.", "aBn": "এয়ারলাইন আগে রিফান্ড অনুমোদন করে আমাদের কাছে পাঠায়। বাতিলের সময় আনুমানিক কত দিন লাগবে জানাই, আর টাকা পৌঁছালে আপনাকে দিয়ে দিই।"},
+    {"q": "What if my visa is refused?", "qBn": "ভিসা না হলে কী হবে?", "a": "The decision is the embassy’s, and its fee is normally not returned. Before you apply we tell you in writing which costs can come back and which cannot.", "aBn": "সিদ্ধান্ত দূতাবাসের, আর তাদের ফি সাধারণত ফেরত হয় না। কোন খরচ ফেরত পাবেন আর কোনটা পাবেন না, আবেদনের আগেই লিখে জানাই।"},
+    {"q": "What do you need from me to book?", "qBn": "বুকিং করতে কী কী লাগবে?", "a": "Each passenger’s name as in the passport, date of birth, passport number and expiry date. Many countries ask for a passport that is valid for six more months.", "aBn": "প্রত্যেক যাত্রীর পাসপোর্ট অনুযায়ী নাম, জন্মতারিখ, পাসপোর্ট নম্বর ও মেয়াদ। অনেক দেশ পাসপোর্টে আরও ছয় মাস মেয়াদ চায়।"},
+    {"q": "Can I come to your office?", "qBn": "অফিসে এসে কথা বলা যাবে?", "a": "Yes. We are at 50, Naya Paltan, DIT Extension Road, Dhaka. Call before you come, so that someone is free to help you.", "aBn": "হ্যাঁ। ঠিকানা ৫০, নয়াপল্টন, ডিআইটি এক্সটেনশন রোড, ঢাকা। আসার আগে ফোন করলে আপনার জন্য সময় রাখতে পারি।"},
+  ] },
   off: [], // countries (two letters) switched off in the panel
   umrah: { licence: "", licenceBn: "", packages: [["economy", "Economy", "ইকোনমি"], ["standard", "Standard", "স্ট্যান্ডার্ড"], ["premium", "Premium", "প্রিমিয়াম"]].map(([id, name, nameBn]) => ({ id, name, nameBn, on: false, inc: ["visa", "ticket", "hotel", "road", "visit", "guide"] })) },
   services: [
@@ -54,6 +68,8 @@ export const BN = {
   address: "৫০, নয়াপল্টন, ডিআইটি এক্সটেনশন রোড, ঢাকা-১০০০",
   text: { slogan: "প্রতিটি যাত্রায় বিশ্বস্ত", heroTitle: "যেখানেই যান, শুরু ঢাকা থেকে।", heroLead: "এয়ার টিকিট, ভিসা, উমরাহ আর পারিবারিক ভ্রমণ, নয়াপল্টনের এক টিমের হাতে।",
     flightsTitle: "ফ্লাইট, হোটেল আর ভিসার চাকরি খুঁজুন", flightsLead: "আপনার নিজের মুদ্রায় আনুমানিক দাম। নিশ্চিত করে বুক করি আপনার সঙ্গে কথা বলে।",
+    faresTitle: "ঢাকা থেকে ভাড়া", faresLead: "সাম্প্রতিক সার্চে পাওয়া সবচেয়ে কম একমুখী ভাড়া, একজনের। আজকের দাম দেখতে শহর বেছে নিন।",
+    faqTitle: "যা অনেকে জানতে চান",
     placesTitle: "শুরু করার মতো কিছু জায়গা", placesLead: "অন্য কোথাও যেতে চান? জানান, সেটাই সাজিয়ে দেব।",
     servicesTitle: "পুরো যাত্রার জন্য এক অফিস", howTitle: "প্রথম মেসেজ থেকে উড়ে যাওয়া পর্যন্ত",
     ratesTitle: "মুদ্রার রেট দেখুন", ratesLead: "যেকোনো দেশের টাকার রেট, ভ্রমণের আগে বা দেশে টাকা পাঠানোর আগে।",
@@ -80,6 +96,7 @@ export const BN = {
   steps: [["ভ্রমণের কথা বলুন", "কোথায়, কবে, কতজন। একটা মেসেজ বা ফোনই যথেষ্ট।"], ["উপায়গুলো মিলিয়ে দেখুন", "ফ্লাইট, হোটেল আর পরিষ্কার দাম পাঠাই। যা খুশি বদলাতে পারেন।"],
     ["কাগজ ও ভিসা", "কাগজের তালিকা দিই, অ্যাপয়েন্টমেন্ট নিই, জমার আগে ফাইল যাচাই করি।"], ["উড়ে যান", "টিকিট আর ভ্রমণসূচি আপনার হাতে, পরিকল্পনা বদলালে ফোন করার নম্বরও।"]],
 };
+export const ASKS = 15; // questions that can be kept
 export const MOST = 24; // destinations that can be kept
 const str = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ").trim().slice(0, n), url = v => { const s = str(v, 400); return /^https:\/\/[^\s"'<>\\]+$/.test(s) ? s : ""; };
 export const photoOk = v => /^unsplash:[\w-]{8,60}$/.test(v) || /^\/media\/[a-f0-9]{16,64}\.(webp|jpg)$/.test(v) || (url(v) === v && !!v && !/\.png(\?|$)/i.test(v));
@@ -102,6 +119,8 @@ export function clean(s) {
     notice: { on: n.on === true && !!str(n.text, 200), text: str(n.text, 200), textBn: str(n.textBn, 200), link: url(n.link) },
     text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...(k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN.text[k] : "")]])])),
     places: places.some(p => p.on) ? places : D.places,
+    board: { on: s.board?.on !== false, pins: [...new Set((Array.isArray(s.board?.pins) ? s.board.pins : []).filter(c => typeof c === "string" && Object.hasOwn(ROUTES, c)))].slice(0, SHOWN) },
+    faq: { on: s.faq?.on === true, list: (Array.isArray(s.faq?.list) ? s.faq.list : D.faq.list).slice(0, ASKS).map(x => ({ q: str(x?.q, 160), qBn: str(x?.qBn, 160), a: str(x?.a, 600), aBn: str(x?.aBn, 600) })).filter(x => x.q && x.a) },
     off: [...new Set((Array.isArray(s.off) ? s.off : []).filter(c => typeof c === "string" && /^[A-Z]{2}$/.test(c)))].slice(0, 300),
     umrah: { licence: str(s.umrah?.licence, 200), licenceBn: str(s.umrah?.licenceBn, 200), packages: (Array.isArray(s.umrah?.packages) ? s.umrah.packages : D.umrah.packages).filter(p => p && typeof p === "object").slice(0, PACKS).map(pack) },
     services: D.services.map(d => { const x = (Array.isArray(s.services) ? s.services : []).find(y => y?.id === d.id) || d; return { id: d.id, t: or(x.t, d.t, 50), d: or(x.d, d.d, 400), tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.services[d.id][0] : ""), dBn: str(x.dBn, 500) || (or(x.d, d.d, 400) === d.d ? BN.services[d.id][1] : ""), on: x.on !== false }; }),

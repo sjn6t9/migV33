@@ -71,6 +71,20 @@ export async function serp(q) {
   if (err || !r.ok) throw new Error(`live source: ${r.status} ${/run out|limit|throughput/i.test(err) ? "searches used up" : "refused"}`); return r.body;
 }
 
+/* the lowest fares customers' searches found from Dhaka (one adult, economy, one way), for the home page's fare board. It never searches by itself */
+let seen = read("seen.json", {}); const KEEP = 7 * 24 * HOUR;
+function note(q, list) {
+  if (q.from !== "DAC" || q.back || q.adults !== 1 || q.children || q.infants || q.cabin !== 1 || !list.length) return;
+  const low = Math.min(...list.map(x => x.price)); if (!(low > 0)) return;
+  seen[q.to] = [{ usd: low, out: q.out, at: Date.now() }, ...(seen[q.to] || []).filter(x => x.out !== q.out)].slice(0, 12);
+  for (const c of Object.keys(seen)) { seen[c] = seen[c].filter(x => Date.now() - x.at < KEEP); if (!seen[c].length) delete seen[c]; } try { write("seen.json", seen); } catch { /* kept in memory */ }
+}
+export async function popular(f) {
+  const n = {}; for (const m of Object.values(stats)) for (const [r, k] of Object.entries(m.routes || {})) if (r.startsWith("DAC ")) n[r.slice(4)] = (n[r.slice(4)] || 0) + k;
+  const bdt = f.rate || await today(), out = {}; if (f.on && bdt) for (const [c, v] of Object.entries(seen)) { const ok = v.filter(x => Date.now() - x.at < KEEP && x.out >= day()).sort((a, b) => a.usd - b.usd)[0]; if (ok) out[c] = { price: Math.round((ok.usd * (1 + f.pct / 100) + f.fee / bdt) * 100) / 100, bdt, out: ok.out, at: ok.at }; }
+  return { ok: true, most: Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 30), fares: out };
+}
+
 const cache = new Map(), busy = new Map();
 export async function search(d, ip, fares) {
   const q = query(d); if (!q) return [400, { ok: false, why: "input" }]; count("flight", `${q.from} ${q.to}`);
@@ -80,7 +94,7 @@ export async function search(d, ip, fares) {
     if (limited(ip)) return [429, { ok: false, why: "limit" }];
     busy.set(id, (async () => {
       let v = null;
-      if (keys.serpapi) try { v = { ok: true, mode: "live", list: await live(q) }; } catch (e) { console.error(e.message); }
+      if (keys.serpapi) try { v = { ok: true, mode: "live", list: await live(q) }; note(q, v.list); } catch (e) { console.error(e.message); }
       if (!v && keys.travelpayouts) try { v = { ok: true, mode: "recent", list: await recent(q) }; } catch (e) { console.error(e.message); }
       if (!v) return [502, { ok: false, why: "down" }];
       if (cache.size > 400) cache.delete(cache.keys().next().value); cache.set(id, { at: Date.now(), v }); return [200, v];
