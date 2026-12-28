@@ -20570,7 +20570,11 @@ var sights_default = {
 	BZ: ["Great Blue Hole", "am"],
 	CA: ["Moraine Lake", "am"],
 	CD: ["Mount Nyiragongo", "af"],
-	CF: ["Dzanga-Sangha Special Reserve", "af"],
+	CF: [
+		"Boali waterfalls",
+		"af",
+		"Boali"
+	],
 	CG: ["Brazzaville", "af"],
 	CH: ["Matterhorn", "eu"],
 	CI: [
@@ -20617,7 +20621,7 @@ var sights_default = {
 	GQ: ["St. Elizabeth's Cathedral, Malabo", "af"],
 	GR: ["Oia, Greece", "eu"],
 	GT: ["Tikal", "am"],
-	GW: ["Bissau", "af"],
+	GW: ["Orango National Park", "af"],
 	GY: ["Kaieteur Falls", "am"],
 	HK: ["Hong Kong Island", "as"],
 	HN: ["Copán", "am"],
@@ -20714,7 +20718,7 @@ var sights_default = {
 	RO: ["Bran Castle", "eu"],
 	RS: ["Church of Saint Sava", "eu"],
 	RU: ["Saint Basil's Cathedral", "eu"],
-	RW: ["Kigali Convention Centre", "af"],
+	RW: ["Lake Kivu", "af"],
 	SA: [
 		"Masjid al-Haram, Makkah",
 		"me",
@@ -20736,7 +20740,7 @@ var sights_default = {
 	ST: ["Pico Cão Grande", "af"],
 	SV: ["Santa Ana Volcano", "am"],
 	SY: ["Umayyad Mosque", "me"],
-	SZ: ["Sibebe", "af"],
+	SZ: ["Mlilwane Wildlife Sanctuary", "af"],
 	TD: ["Ennedi Plateau", "af"],
 	TG: ["Koutammakou", "af"],
 	TH: ["Wat Arun", "as"],
@@ -20752,11 +20756,7 @@ var sights_default = {
 		"Pigeon Point, Tobago"
 	],
 	TV: ["Funafuti", "pa"],
-	TW: [
-		"Taipei skyline",
-		"as",
-		"File:Taipei skyline from Elephant Mountain.jpg"
-	],
+	TW: ["Sun Moon Lake", "as"],
 	TZ: ["Ngorongoro Conservation Area", "af"],
 	UA: ["Saint Sophia Cathedral, Kyiv", "eu"],
 	UG: ["Murchison Falls", "af"],
