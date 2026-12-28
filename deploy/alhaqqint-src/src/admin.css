@@ -68,3 +68,8 @@ html.night .lgs img:not(.dk) { background: #fff; } html.night .lgs .dk { backgro
 .end .out { background: #b3261e; color: #fff !important; font-weight: 600; padding: 8px 18px; min-height: 44px; border-radius: 6px; margin-top: 6px; } .end .out:hover { background: #931c15; } @media (max-width: 860px) { .end .out { padding: 4px 14px; min-height: 36px; margin: 0; } }
 
 .nm.np { grid-template-columns: 1fr; padding: 6px 10px; } .incs { border: 0; padding: 0; margin: 18px 0; display: flex; flex-wrap: wrap; gap: 8px 22px; } .incs legend { font-weight: 600; margin-bottom: 8px; } .incs label { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+
+/* every country, with a switch */
+.lands { margin-top: 44px; } .lbar { margin: 14px 0 16px; } .lpart { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; } .lpart button { min-height: 40px; font-weight: 600; color: var(--soft); border-bottom: 3px solid transparent; } .lpart [aria-pressed=true] { color: var(--deep); border-color: var(--gold); } .lall { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 8px; } .lall button:disabled { opacity: .4; }
+.pl.land { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .pl.land > li { margin: 0; } .isoff .nm { opacity: .5; } @media (max-width: 1080px) { .pl.land { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { aside .brand b { display: none; } }

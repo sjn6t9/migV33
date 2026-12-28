@@ -34,6 +34,7 @@ export const DEFAULTS = {
     { city: "Palermo", code: "PMO", lat: 38.176, lon: 13.091, tz: "Europe/Rome", title: "Palermo, Italy", img: U("1629035125571-26da2893cc43"), pos: 40, alt: "Domes and rooftops of old Palermo below the hills", text: "Sicily’s old capital, with markets, domes and beaches close by. Schengen visa help and flights through Rome or Milan.", on: true },
     { city: "Amman", code: "AMM", lat: 31.723, lon: 35.993, tz: "Asia/Amman", title: "Palestine", img: U("1712410246639-d5cd985b7191"), pos: 50, alt: "The Dome of the Rock in the Al-Aqsa compound, Jerusalem", text: "Al-Aqsa and Jerusalem, reached through Jordan. Entry and passport rules are strict, so ask us what is possible before you plan.", on: true },
   ],
+  off: [], // countries (two letters) switched off in the panel
   umrah: { licence: "", licenceBn: "", packages: [["economy", "Economy", "ইকোনমি"], ["standard", "Standard", "স্ট্যান্ডার্ড"], ["premium", "Premium", "প্রিমিয়াম"]].map(([id, name, nameBn]) => ({ id, name, nameBn, on: false, inc: ["visa", "ticket", "hotel", "road", "visit", "guide"] })) },
   services: [
     { id: "air", t: "Air tickets", d: "Economy, business and first class on international airlines. We compare routes and fares, and explain the change and refund rules before you pay.", on: true },
@@ -101,6 +102,7 @@ export function clean(s) {
     notice: { on: n.on === true && !!str(n.text, 200), text: str(n.text, 200), textBn: str(n.textBn, 200), link: url(n.link) },
     text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...(k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN.text[k] : "")]])])),
     places: places.some(p => p.on) ? places : D.places,
+    off: [...new Set((Array.isArray(s.off) ? s.off : []).filter(c => typeof c === "string" && /^[A-Z]{2}$/.test(c)))].slice(0, 300),
     umrah: { licence: str(s.umrah?.licence, 200), licenceBn: str(s.umrah?.licenceBn, 200), packages: (Array.isArray(s.umrah?.packages) ? s.umrah.packages : D.umrah.packages).filter(p => p && typeof p === "object").slice(0, PACKS).map(pack) },
     services: D.services.map(d => { const x = (Array.isArray(s.services) ? s.services : []).find(y => y?.id === d.id) || d; return { id: d.id, t: or(x.t, d.t, 50), d: or(x.d, d.d, 400), tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.services[d.id][0] : ""), dBn: str(x.dBn, 500) || (or(x.d, d.d, 400) === d.d ? BN.services[d.id][1] : ""), on: x.on !== false }; }),
     steps: D.steps.map((d, i) => { const x = (Array.isArray(s.steps) ? s.steps : [])[i] || d; return { t: or(x.t, d.t, 50), d: or(x.d, d.d, 200), tBn: str(x.tBn, 60) || (or(x.t, d.t, 50) === d.t ? BN.steps[i][0] : ""), dBn: str(x.dBn, 260) || (or(x.d, d.d, 200) === d.d ? BN.steps[i][1] : "") }; }),

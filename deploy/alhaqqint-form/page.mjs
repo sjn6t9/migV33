@@ -19678,6 +19678,7 @@ var DEFAULTS = {
 			on: true
 		}
 	],
+	off: [],
 	umrah: {
 		licence: "",
 		licenceBn: "",
@@ -19893,6 +19894,7 @@ function clean(s) {
 		},
 		text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN$1.text[k] : "")]]])),
 		places: places.some((p) => p.on) ? places : D.places,
+		off: [...new Set((Array.isArray(s.off) ? s.off : []).filter((c) => typeof c === "string" && /^[A-Z]{2}$/.test(c)))].slice(0, 300),
 		umrah: {
 			licence: str(s.umrah?.licence, 200),
 			licenceBn: str(s.umrah?.licenceBn, 200),
@@ -20015,7 +20017,7 @@ function sun() {
 var HOME$1 = vec(DHAKA.lon, DHAKA.lat);
 var PORTS = SPOTS.map((w) => [vec(w.lon, w.lat), w]);
 var PLANE = "M20 0C20 1.500 17.500 2.300 14 2.300L5.500 2.300L-4.500 16.500L-8 16.500L-3 2.300L-11.500 1.900L-15.500 6.600L-18 6.600L-15.800 0L-18 -6.600L-15.500 -6.600L-11.500 -1.900L-3 -2.300L-8 -16.500L-4.500 -16.500L5.500 -2.300L14 -2.300C17.500 -2.300 20 -1.500 20 0ZM3.500 6.200L6.600 6.200L6.600 8.300L2 8.300ZM3.500 -6.200L6.600 -6.200L6.600 -8.300L2 -8.300Z";
-function Globe({ place, onDrag, onPick, onLand }) {
+function Globe({ place, off, onDrag, onPick, onLand }) {
 	const ref = import_react.useRef(null), api = import_react.useRef(null), cb = import_react.useRef(null);
 	cb.current = {
 		onDrag,
@@ -20023,6 +20025,7 @@ function Globe({ place, onDrag, onPick, onLand }) {
 		onLand
 	};
 	import_react.useEffect(() => {
+		const ports = PORTS.filter(([, w]) => !off.includes(w.cc));
 		const cv = ref.current, screen = cv.getContext("2d"), back = document.createElement("canvas"), earth = back.getContext("2d"), plane = new Path2D(PLANE), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 		let W = 0, H = 0, vis = 0, u = 1, raf = 0, view = {
 			lon: 78,
@@ -20110,7 +20113,7 @@ function Globe({ place, onDrag, onPick, onLand }) {
 				g.fillStyle = "#f3dfae";
 				g.fill(lit);
 				const spots = new Path2D();
-				for (const [v] of PORTS) {
+				for (const [v] of ports) {
 					const p = rot(v);
 					if (p[2] < .08) continue;
 					const x = cx + p[0] * r, y = cy - p[1] * r, k = 2.3 * u * (.5 + .5 * p[2]);
@@ -20296,7 +20299,7 @@ function Globe({ place, onDrag, onPick, onLand }) {
 		const near = (e) => {
 			const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = Math.min(W, H) * .43, a = view.lon * R$1, q = view.lat * R$1;
 			let best = null, far = 20 * u;
-			for (const [v, w] of PORTS) {
+			for (const [v, w] of ports) {
 				const X = v[0] * Math.cos(a) - v[2] * Math.sin(a), z = v[0] * Math.sin(a) + v[2] * Math.cos(a), Y = v[1] * Math.cos(q) - z * Math.sin(q);
 				if (v[1] * Math.sin(q) + z * Math.cos(q) < .08) continue;
 				const k = Math.hypot(W / 2 + X * r - x, H / 2 - Y * r - y);
@@ -20823,7 +20826,7 @@ var partOf = (code) => {
 	const w = WORLD.find((x) => x.code === code && !x.via);
 	return OWN[code] || (w ? sights_default[w.cc][1] : "");
 };
-var cards = (pics) => WORLD.filter((w) => pics[w.cc]).map((w) => ({
+var cards = (pics, off) => WORLD.filter((w) => pics[w.cc] && !off.includes(w.cc)).map((w) => ({
 	w,
 	key: w.cc,
 	part: sights_default[w.cc][1],
@@ -24205,7 +24208,7 @@ var ALL = WORLD.map((w) => ({
 	w,
 	key: plain$1(`|${w.country}|${w.city}|${w.name}|${w.code}|`) + w.countryBn
 }));
-function World({ open, now, pick, close }) {
+function World({ open, off, now, pick, close }) {
 	const dlg = import_react.useRef(null), box = import_react.useRef(null), [q, setQ] = import_react.useState(""), t = plain$1(q.trim()), pics = usePics(open);
 	import_react.useEffect(() => {
 		const d = dlg.current;
@@ -24220,7 +24223,7 @@ function World({ open, now, pick, close }) {
 			document.documentElement.classList.remove("lock");
 		}
 	}, [open]);
-	const list = import_react.useMemo(() => ALL.filter((x) => !t || x.key.includes(t)).sort((a, b) => t ? b.key.startsWith("|" + t) - a.key.startsWith("|" + t) : 0).map((x) => x.w), [t]);
+	const list = import_react.useMemo(() => ALL.filter((x) => !off.includes(x.w.cc) && (!t || x.key.includes(t))).sort((a, b) => t ? b.key.startsWith("|" + t) - a.key.startsWith("|" + t) : 0).map((x) => x.w), [t]);
 	return /* @__PURE__ */ import_jsx_runtime.jsx("dialog", {
 		ref: dlg,
 		className: "flights world",
@@ -26311,7 +26314,7 @@ var port = (p) => {
 	return w ? `${w.name} (${w.code}), ${w.via ? L$1(`for ${w.country}`, `${w.countryBn} যাওয়ার জন্য`) : bnOf(w, "country")}` : `${p.city} (${p.code})`;
 };
 function Hero({ i, setI, fly, plan, PLACES, ALL }) {
-	const { contact, text } = useSite(), [auto, setAuto] = import_react.useState(true), [now, setNow] = import_react.useState(null), box = import_react.useRef(null), row = import_react.useRef(null), many = PLACES.length > FEW, p = ALL[i], [all, setAll] = import_react.useState(false);
+	const { contact, text, off } = useSite(), [auto, setAuto] = import_react.useState(true), [now, setNow] = import_react.useState(null), box = import_react.useRef(null), row = import_react.useRef(null), many = PLACES.length > FEW, p = ALL[i], [all, setAll] = import_react.useState(false);
 	import_react.useEffect(() => {
 		const r = row.current, b = r.children[i];
 		if (many && b) r.scrollTo({
@@ -26444,12 +26447,14 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx(Globe, {
 					place: p,
+					off,
 					onDrag: () => setAuto(false),
 					onPick: to,
 					onLand: () => setLanded(p)
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx(World, {
 					open: all,
+					off,
 					now: p,
 					pick: to,
 					close: () => setAll(false)
@@ -26459,16 +26464,16 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
 	});
 }
 function Places({ plan, fly, PLACES }) {
-	const { text } = useSite(), [i, setI] = import_react.useState(0), [slim, setSlim] = import_react.useState(false), row = import_react.useRef(null), first = import_react.useRef(true), pics = usePics(), [part, setPart] = import_react.useState("");
-	const list = import_react.useMemo(() => [...PLACES.map((p) => ({
+	const { text, off } = useSite(), [i, setI] = import_react.useState(0), [slim, setSlim] = import_react.useState(false), row = import_react.useRef(null), first = import_react.useRef(true), pics = usePics(), [part, setPart] = import_react.useState("");
+	const every = import_react.useMemo(() => [...PLACES.map((p) => ({
 		p,
 		key: p.code,
 		part: partOf(p.code)
-	})), ...cards(pics)].filter((c) => !part || c.part === part), [
+	})), ...cards(pics, off)], [
 		PLACES,
 		pics,
-		part
-	]), n = list.length, many = n > FEW, swipe = many && slim;
+		off
+	]), list = every.filter((c) => !part || c.part === part), n = list.length, many = n > FEW, swipe = many && slim;
 	import_react.useEffect(() => {
 		const q = matchMedia("(max-width: 860px)"), f = () => setSlim(q.matches);
 		f();
@@ -26516,7 +26521,7 @@ function Places({ plan, fly, PLACES }) {
 					className: "regs",
 					role: "group",
 					"aria-label": L$1("Part of the world", "পৃথিবীর কোন অংশ"),
-					children: REG().map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					children: REG().filter(([k]) => !k || every.some((c) => c.part === k)).map(([k, t]) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						"aria-pressed": k === part,
 						onClick: () => choose(k),
@@ -26828,7 +26833,7 @@ function App({ site }) {
 			if (document.documentElement.classList.contains("night")) setTheme("night");
 		} catch {}
 	}, []);
-	const { contact } = site, PLACES = site.places.filter((p) => p.on), ALL = [...PLACES, ...WORLD];
+	const { contact } = site, PLACES = site.places.filter((p) => p.on), ALL = [...PLACES, ...WORLD.filter((w) => !site.off.includes(w.cc))];
 	const [i, setI] = import_react.useState(0), [dest, setDest] = import_react.useState(""), [msg, setMsg] = import_react.useState(""), [want, setWant] = import_react.useState(null), [dock, setDock] = import_react.useState(false);
 	import_react.useEffect(() => {
 		const f = () => setDock(scrollY > innerHeight * .8 && document.getElementById("contact").getBoundingClientRect().top > innerHeight * .75);

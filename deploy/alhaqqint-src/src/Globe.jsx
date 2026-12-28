@@ -10,16 +10,17 @@ function sun() { // where the sun is overhead now
 }
 const HOME = vec(DHAKA.lon, DHAKA.lat);
 
-const PORTS = SPOTS.map(w => [vec(w.lon, w.lat), w]);
+const PORTS = SPOTS.map(w => [vec(w.lon, w.lat), w]); // the airports drawn as dots, without the countries that are switched off
 // an airliner from above, nose to the right, 40 units long
 const PLANE = "M20 0C20 1.500 17.500 2.300 14 2.300L5.500 2.300L-4.500 16.500L-8 16.500L-3 2.300L-11.500 1.900L-15.500 6.600L-18 6.600L-15.800 0L-18 -6.600L-15.500 -6.600L-11.500 -1.900L-3 -2.300L-8 -16.500L-4.500 -16.500L5.500 -2.300L14 -2.300C17.500 -2.300 20 -1.500 20 0ZM3.500 6.200L6.600 6.200L6.600 8.300L2 8.300ZM3.500 -6.200L6.600 -6.200L6.600 -8.300L2 -8.300Z";
 
 /* The earth seen from space, lit by the real sun, with an airliner that flies once from Dhaka to `place` while the earth turns under it, and a point for the airport of every country, which can be
    tapped. The earth is drawn once into a picture and drawn again only when it turns. */
 
-export default function Globe({ place, onDrag, onPick, onLand }) {
+export default function Globe({ place, off, onDrag, onPick, onLand }) {
   const ref = useRef(null), api = useRef(null), cb = useRef(null); cb.current = { onDrag, onPick, onLand };
   useEffect(() => {
+    const ports = PORTS.filter(([, w]) => !off.includes(w.cc));
     const cv = ref.current, screen = cv.getContext("2d"), back = document.createElement("canvas"), earth = back.getContext("2d"), plane = new Path2D(PLANE), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let W = 0, H = 0, vis = 0, u = 1, raf = 0, view = { lon: 78, lat: 16 }, trip = null, last = 0, clockT = 0, follow = true, prog = 1, air = .55, px = 1, seen = "", dest = null, drag = null, shown = true;
     // where the camera looks along the route: over the airliner and a little south of it, so that the arc shows. A route over the Arctic turns the earth
@@ -47,7 +48,7 @@ export default function Globe({ place, onDrag, onPick, onLand }) {
       const size = r * .0088, lit = new Path2D(), dim = new Path2D();
       for (const v of DOTS) { const p = rot(v); if (p[2] < .04) continue; const k = size * (.45 + .55 * p[2]), t = dot(v, s) > -.05 ? lit : dim, x = cx + p[0] * r, y = cy - p[1] * r; if (flying) t.rect(x - k * .89, y - k * .89, k * 1.78, k * 1.78); else { t.moveTo(x + k, y); t.arc(x, y, k, 0, 7); } }
       g.fillStyle = "#7f9ae6"; g.fill(dim); g.fillStyle = "#f3dfae"; g.fill(lit);
-      const spots = new Path2D(); for (const [v] of PORTS) { const p = rot(v); if (p[2] < .08) continue; const x = cx + p[0] * r, y = cy - p[1] * r, k = 2.3 * u * (.5 + .5 * p[2]); spots.moveTo(x + k, y); spots.arc(x, y, k, 0, 7); }
+      const spots = new Path2D(); for (const [v] of ports) { const p = rot(v); if (p[2] < .08) continue; const x = cx + p[0] * r, y = cy - p[1] * r, k = 2.3 * u * (.5 + .5 * p[2]); spots.moveTo(x + k, y); spots.arc(x, y, k, 0, 7); }
       g.strokeStyle = "rgba(13,26,66,.8)"; g.lineWidth = 1.6 * u; g.stroke(spots); g.fillStyle = "#fff"; g.fill(spots); }
       g = screen; g.clearRect(0, 0, W, H); if (W && H) g.drawImage(back, 0, 0, W, H);
       if (!dest) return;
@@ -80,7 +81,7 @@ export default function Globe({ place, onDrag, onPick, onLand }) {
     const down = e => { drag = [e.clientX, e.clientY, view]; follow = false; cv.setPointerCapture(e.pointerId); cb.current.onDrag?.(); };
     const move = e => { if (!drag) return; const k = 90 / (Math.min(W, H) * .43); view = { lon: drag[2].lon - (e.clientX - drag[0]) * k * .7, lat: Math.max(-60, Math.min(70, drag[2].lat + (e.clientY - drag[1]) * k * .7)) }; if (!raf) draw(); };
     const near = e => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, r = Math.min(W, H) * .43, a = view.lon * R, q = view.lat * R; let best = null, far = 20 * u;
-      for (const [v, w] of PORTS) { const X = v[0] * Math.cos(a) - v[2] * Math.sin(a), z = v[0] * Math.sin(a) + v[2] * Math.cos(a), Y = v[1] * Math.cos(q) - z * Math.sin(q); if (v[1] * Math.sin(q) + z * Math.cos(q) < .08) continue; const k = Math.hypot(W / 2 + X * r - x, H / 2 - Y * r - y); if (k < far) { far = k; best = w; } } return best; };
+      for (const [v, w] of ports) { const X = v[0] * Math.cos(a) - v[2] * Math.sin(a), z = v[0] * Math.sin(a) + v[2] * Math.cos(a), Y = v[1] * Math.cos(q) - z * Math.sin(q); if (v[1] * Math.sin(q) + z * Math.cos(q) < .08) continue; const k = Math.hypot(W / 2 + X * r - x, H / 2 - Y * r - y); if (k < far) { far = k; best = w; } } return best; };
     const up = e => { if (!drag) return; const still = Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 6; drag = null; const w = still && e.type === "pointerup" && near(e); if (w) cb.current.onPick?.(w); };
     cv.addEventListener("pointerdown", down); cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     document.fonts?.ready.then(() => !raf && draw());

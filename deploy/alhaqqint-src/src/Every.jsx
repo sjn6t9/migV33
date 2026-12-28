@@ -7,5 +7,5 @@ export const REG = () => [["", L("All", "সব")], ["as", L("Asia", "এশি�
 // the part of the world one of the panel's destinations is in, by its airport
 const OWN = { MED: "me", CXB: "as", PMO: "eu", AMM: "me" }; export const partOf = code => { const w = WORLD.find(x => x.code === code && !x.via); return OWN[code] || (w ? SIGHTS[w.cc][1] : ""); };
 /* the countries with a photo, as cards for the slider that starts with the panel's destinations */
-export const cards = pics => WORLD.filter(w => pics[w.cc]).map(w => ({ w, key: w.cc, part: SIGHTS[w.cc][1], sight: SIGHTS[w.cc][0], src: `/media/world/${w.cc}.jpg?v=${pics[w.cc]}`,
+export const cards = (pics, off) => WORLD.filter(w => pics[w.cc] && !off.includes(w.cc)).map(w => ({ w, key: w.cc, part: SIGHTS[w.cc][1], sight: SIGHTS[w.cc][0], src: `/media/world/${w.cc}.jpg?v=${pics[w.cc]}`,
   title: bnOf(w, "country"), text: w.shut ? L("No passenger flights now.", "এখন যাত্রীবাহী ফ্লাইট বন্ধ।") : w.via ? L(`Fly to ${w.city} (${w.code}), then go on from there.`, `${w.city} (${w.code}) পর্যন্ত ফ্লাইট, সেখান থেকে বাকি পথ।`) : L(`Flights from Dhaka to ${w.city} (${w.code}).`, `ঢাকা থেকে ${w.city} (${w.code}) পর্যন্ত ফ্লাইট।`) }));

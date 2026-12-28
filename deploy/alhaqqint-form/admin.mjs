@@ -85,6 +85,7 @@ export async function admin(req, d, ip, mail, deliver) {
   if (url === "device") { sessions = sessions.filter(s => s === me || s.h.slice(0, 12) !== d.id); write("sessions.json", sessions); return [200, await all(me)]; }
   if (url === "save") {
     if (d.part === "fares") { fares = cleanFares(d.value); write("fares.json", fares); return [200, { ok: true, fares }]; }
+    if (d.part === "dest") { const v = d.value || {}, next = clean({ ...site, places: v.places, off: v.off }); if (next.places.length !== v.places?.length) return no(400, "places"); site = next; version++; write("site.json", site); tidy(); return [200, { ok: true, site }]; } // the destinations and the countries that are off
     if (!Object.hasOwn(DEFAULTS, d.part)) return no(400, "input");
     const next = clean({ ...site, [d.part]: d.value }); if (d.part === "places" && next.places.length !== d.value?.length) return no(400, "places");
     site = next; version++; write("site.json", site); tidy(); return [200, { ok: true, site }];

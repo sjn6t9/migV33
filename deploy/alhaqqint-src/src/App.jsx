@@ -38,7 +38,7 @@ const MORE = [["MED", "Prince Mohammad Bin Abdulaziz International Airport", "Sa
 // the airport a route ends at, in words
 const port = p => { const w = p.name ? p : SPOTS.find(x => x.code === p.code) || MORE.find(x => x.code === p.code); return w ? `${w.name} (${w.code}), ${w.via ? L(`for ${w.country}`, `${w.countryBn} যাওয়ার জন্য`) : bnOf(w, "country")}` : `${p.city} (${p.code})`; };
 function Hero({ i, setI, fly, plan, PLACES, ALL }) {
-  const { contact, text } = useSite(), [auto, setAuto] = useState(true), [now, setNow] = useState(null), box = useRef(null), row = useRef(null), many = PLACES.length > FEW, p = ALL[i], [all, setAll] = useState(false);
+  const { contact, text, off } = useSite(), [auto, setAuto] = useState(true), [now, setNow] = useState(null), box = useRef(null), row = useRef(null), many = PLACES.length > FEW, p = ALL[i], [all, setAll] = useState(false);
   useEffect(() => { const r = row.current, b = r.children[i]; if (many && b) r.scrollTo({ left: b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: "smooth" }); }, [i, many]);
   // the panel's destinations first, then every other country, each airport once
   const step = (from, d) => { let k = from; do k = (k + d + ALL.length) % ALL.length; while (k >= PLACES.length && (ALL[k].via || ALL[k].shut || PLACES.some(x => x.code === ALL[k].code))); return k; };
@@ -59,15 +59,15 @@ function Hero({ i, setI, fly, plan, PLACES, ALL }) {
       </div>
       <div className="acts">{p.shut ? <button type="button" className="btn gold" onClick={() => plan(p.country)}>{L("Ask us about this trip", "এই যাত্রা নিয়ে জানতে চান")}</button> : <button type="button" className="btn gold" onClick={() => fly(p.code)}>{L(`Search flights to ${p.city}`, `${p.city} যাওয়ার ফ্লাইট খুঁজুন`)}</button>}<a className="btn line" href={wa(contact)} target="_blank" rel="noopener"><Chat />{L("Message us on WhatsApp", "WhatsApp-এ মেসেজ দিন")}</a></div>
     </div>
-    <Globe place={p} onDrag={() => setAuto(false)} onPick={to} onLand={() => setLanded(p)} />
-    <World open={all} now={p} pick={to} close={() => setAll(false)} />
+    <Globe place={p} off={off} onDrag={() => setAuto(false)} onPick={to} onLand={() => setLanded(p)} />
+    <World open={all} off={off} now={p} pick={to} close={() => setAll(false)} />
   </div></section>;
 }
 
 function Places({ plan, fly, PLACES }) {
-  const { text } = useSite(), [i, setI] = useState(0), [slim, setSlim] = useState(false), row = useRef(null), first = useRef(true), pics = usePics(), [part, setPart] = useState("");
+  const { text, off } = useSite(), [i, setI] = useState(0), [slim, setSlim] = useState(false), row = useRef(null), first = useRef(true), pics = usePics(), [part, setPart] = useState("");
   // the panel's destinations first, then every country, one after another in the same row
-  const list = useMemo(() => [...PLACES.map(p => ({ p, key: p.code, part: partOf(p.code) })), ...cards(pics)].filter(c => !part || c.part === part), [PLACES, pics, part]), n = list.length, many = n > FEW, swipe = many && slim;
+  const every = useMemo(() => [...PLACES.map(p => ({ p, key: p.code, part: partOf(p.code) })), ...cards(pics, off)], [PLACES, pics, off]), list = every.filter(c => !part || c.part === part), n = list.length, many = n > FEW, swipe = many && slim;
   useEffect(() => { const q = matchMedia("(max-width: 860px)"), f = () => setSlim(q.matches); f(); q.addEventListener("change", f); return () => q.removeEventListener("change", f); }, []);
   useEffect(() => { // brings the opened photo to the middle; the widths are worked out, as they are still changing
     if (first.current) { first.current = false; return; } if (!many || slim) return; const r = row.current, k = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, step = 102 * k; r.scrollTo({ left: i * step - (r.clientWidth - Math.min(640 * k, r.clientWidth * .6)) / 2, behavior: "smooth" });
@@ -76,7 +76,7 @@ function Places({ plan, fly, PLACES }) {
   const choose = k => { setPart(k); first.current = i !== 0; setI(0); row.current.scrollTo({ left: 0 }); };
   return <section id="destinations" className="places"><div className="wrap">
     <div className="two"><h2>{bnOf(text, "placesTitle")}</h2><p>{bnOf(text, "placesLead")}</p></div>
-    <div className="regs" role="group" aria-label={L("Part of the world", "পৃথিবীর কোন অংশ")}>{REG().map(([k, t]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => choose(k)}>{t}</button>)}</div>
+    <div className="regs" role="group" aria-label={L("Part of the world", "পৃথিবীর কোন অংশ")}>{REG().filter(([k]) => !k || every.some(c => c.part === k)).map(([k, t]) => <button type="button" key={k} aria-pressed={k === part} onClick={() => choose(k)}>{t}</button>)}</div>
     <div className={"panels" + (many ? " many" : "")} ref={row}>{list.map(({ p, w, key, sight, src, title = bnOf(p, "title"), text: t = bnOf(p, "text") }, k) => { const on = k === i || swipe; return <article key={key} className={(on ? "on" : "") + (title.length > 22 ? " long" : "")} onClick={() => setI(k)}>
       {w ? <img src={src} alt={sight} loading="lazy" decoding="async" /> : <img src={photo(p.img, 1100)} srcSet={p.img.startsWith("unsplash:") ? [700, 1100, 1600].map(x => `${photo(p.img, x)} ${x}w`).join(", ") : undefined} sizes="(max-width: 860px) 92vw, 60vw" alt={p.alt} loading="lazy" decoding="async" style={{ objectPosition: `${p.pos}% 50%` }} />}
       <h3><button type="button" aria-expanded={on} onClick={() => setI(k)}>{title}</button></h3>
@@ -125,7 +125,7 @@ function Contact({ dest, setDest, msg, setMsg }) {
 export default function App({ site }) {
   const [, relang] = useState(lang.now); lang.set = relang; const [, retheme] = useState(theme.now); theme.set = retheme;
   useEffect(() => { try { if (lang.now === "bn" || localStorage.getItem("ahi_lang") === "bn") setLang("bn"); if (document.documentElement.classList.contains("night")) setTheme("night"); } catch { /* English, Day */ } }, []);
-  const { contact } = site, PLACES = site.places.filter(p => p.on), ALL = [...PLACES, ...WORLD];
+  const { contact } = site, PLACES = site.places.filter(p => p.on), ALL = [...PLACES, ...WORLD.filter(w => !site.off.includes(w.cc))];
   const [i, setI] = useState(0), [dest, setDest] = useState(""), [msg, setMsg] = useState(""), [want, setWant] = useState(null), [dock, setDock] = useState(false);
   useEffect(() => { // on wide screens the WhatsApp button shows between the first screen and the contact form, which have their own
     const f = () => setDock(scrollY > innerHeight * .8 && document.getElementById("contact").getBoundingClientRect().top > innerHeight * .75);
