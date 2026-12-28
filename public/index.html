@@ -3804,7 +3804,7 @@ const api=(m,u,b)=>{if(m!=='GET'){APIC.clear();return apiRaw(m,u,b)}
   if(hit&&SWR===1){SWRP.push(apiRaw('GET',u).then(d=>{const j=JSON.stringify(d);if(j!==hit){SWRCH=1;if(j.length<400000)APIC.set(u,j)}}).catch(()=>{}));return Promise.resolve(JSON.parse(hit))}
   return apiRaw(m,u,b).then(keep)};
 const fail=e=>toast('⚠ '+(e&&e.message||'Something went wrong'),1);
-const view=h=>{try{window.splHide&&splHide()}catch{}const t=window.VIEW_TARGET||$('view');t.innerHTML=h;try{if(t.id==='view'&&!window._drag&&typeof cur!=='undefined'&&cur!=='chat'&&h.indexOf('id="chatbox"')<0&&h.indexOf('id="recbar"')<0)(window.VCACHE=window.VCACHE||{})[cur+(CURA?':'+CURA:'')]=h;const _k=Object.keys(window.VCACHE);if(_k.length>30)delete window.VCACHE[_k[0]]}catch{};if(!window.MXG&&t.id==='view')try{window._drag?0:window._ptr?mxApply():(Date.now()-(window._navAt||0)<1200&&mxFade(t))}catch{}};
+const view=h=>{try{window.splHide&&splHide()}catch{}const t=window.VIEW_TARGET||$('view');if(window._quiet){if(t._qh===h)return;const st=t.scrollTop;t._qh=h;t.innerHTML=h;t.scrollTop=st}else{t._qh=h;t.innerHTML=h}try{if(t.id==='view'&&!window._drag&&typeof cur!=='undefined'&&cur!=='chat'&&h.indexOf('id="chatbox"')<0&&h.indexOf('id="recbar"')<0)(window.VCACHE=window.VCACHE||{})[cur+(CURA?':'+CURA:'')]=h;const _k=Object.keys(window.VCACHE);if(_k.length>30)delete window.VCACHE[_k[0]]}catch{};if(!window.MXG&&t.id==='view')try{window._drag?0:window._ptr?mxApply():(Date.now()-(window._navAt||0)<1200&&mxFade(t))}catch{}};
 /* ---------- auth ---------- */
 function show(w){['lf','s1','s2','fp'].forEach(k=>$(k).style.display=k===w?'grid':'none');$('tl').style.display=w==='lf'?'none':'';$('ts').style.display=w==='lf'?'':'none';$('auth').querySelector('h1').textContent=w==='lf'?'Join the Fun!':w==='s1'?'Create Account':w==='fp'?'Reset Password':'Verify Email';$('err').textContent=''}
 $('tl').onclick=()=>show('lf');$('ts').onclick=()=>show('s1');$('ce').onclick=()=>show('s1');
@@ -3948,7 +3948,9 @@ let TNE=null,CNE=null;function placeHdr(on){TNE=TNE||$('tn');CNE=CNE||$('coins')
 
 /* right column (desktop): online friends + chats */
 let RFR=[],RFT=0;
-function drawRcol(){const c=$('rcl');if(!c||!me||EMB||innerWidth<1100)return;
+/* re-drawing a box with identical HTML makes images flash and the layout jump: skip it */
+function idem(e){if(!e||e._idem)return;e._idem=1;const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');Object.defineProperty(e,'innerHTML',{get(){return d.get.call(this)},set(v){if(this._h===v)return;this._h=v;d.set.call(this,v)},configurable:true})}
+function drawRcol(){const c=$('rcl');if(!c||!me||EMB||innerWidth<1100)return;idem(c);idem($('rfl'));
   c.className='rbox col';
   c.innerHTML=WINS.length?WINS.map(w=>{const r=w.r,dm=r.startsWith('dm:'),u=w.n,f=!dm&&RF[r]?fu(RF[r]):'';return `<button class="rc${w.el&&w.el.classList.contains('vis')?' on':''}" data-r="${esc(r)}"><span class="ic">${dm?av(rtitle(r),36):f?`<img src="${esc(f)}" alt="">`:'💬'}</span><span class="t"><b>${esc(rtitle(r))}</b><small>${dm?'Direct message':'Chatroom'}${w.min?' · minimized':' · open'}</small></span>${u?`<em>${u>99?'99+':u}</em>`:''}</button>`}).join(''):'<div class="mu2">No open chats. Join a room to start.</div>';
   const f=$('rfl');f.className='rbox col';f.innerHTML=RFR.length?RFR.map(u=>`<div class="rfr" data-u="${esc(u.name)}"><span class="p">${av(u.name,38)}<i class="${u.presence||'online'}"></i></span><span class="t"><b>${esc(u.name)}</b><small>${esc(u.status_text||(u.presence==='away'?'Away':u.presence==='busy'?'Busy':'Online'))}</small></span>${callBtns(u.name)}</div>`).join(''):'<div class="mu2">No friends online right now.</div>';
@@ -3956,7 +3958,7 @@ function drawRcol(){const c=$('rcl');if(!c||!me||EMB||innerWidth<1100)return;
 async function loadRfr(){if(!me||innerWidth<1100)return;try{const d=await api('GET','/friends');RFR=d.friends.filter(u=>u.presence&&u.presence!=='offline'&&u.presence!=='invisible');RFR.forEach(u=>ROLES[u.name]=u.role)}catch{}drawRcol()}
 let RRT=0,RRH=0;const RRC={'Top Level Rooms':1,'Favorite rooms':1,'Official rooms':1,'Game rooms':1};
 const rrHide=()=>{clearTimeout(RRT);const b=$('rrb');if(b)b.hidden=true};let RRM=0,RRL=0;const rrArm=()=>{return;clearTimeout(RRT);if(RRH)return;RRT=setTimeout(()=>{if(!RRH)rrHide()},5000)};
-async function rrShow(){const b=$('rrb');if(!b)return;b.hidden=false;rrArm();
+async function rrShow(){const b=$('rrb');if(!b)return;idem(b);b.hidden=false;rrArm();
   try{const rs=await api('GET','/rooms');if(!Array.isArray(rs))return;rs.forEach(x=>{RF[x.name]=x.flag||'';RLV[x.name]=x.lvl||1;RG[x.name]=x.cat==='game'});
    const TOPL=[...rs].filter(x=>x.cat!=='game').sort((a,b)=>(b.lvl||1)-(a.lvl||1)||(b.xp||0)-(a.xp||0)).slice(0,10);
    const S=[['Top Level Rooms',TOPL,'#e8431a'],['Favorite rooms',rs.filter(x=>x.fav||x.owner===me),'#f7931e'],['Official rooms',rs.filter(x=>x.cat==='official'),'#4aa8e8'],['Game rooms',rs.filter(x=>x.cat==='game'),'#9b59d0']];
@@ -4448,6 +4450,7 @@ async function loadHeadline(){try{const h=await api('GET','/headline');if(cur!==
   if(sh.top!==false&&h.top.length)part.push(cs('top','h5')+HI.top+'Top 3 User: '+h.top.map(u=>`<b>${esc(u.name)}</b> Lv ${u.level}`).join(', ')+'</span>');
   const el=$('strip');if(!part.length){el.style.display='none';return}
   const unit=part.join('<span class="tkd"> | </span>')+'<span class="tkd"> | </span>';
+  if(el._u===unit&&el.firstChild)return;el._u=unit;
   el.style.display='flex';el.innerHTML=`<div class="tk"><span>${unit}</span></div>`;
   const w=el.querySelector('.tk span').offsetWidth||300,k=Math.max(1,Math.ceil((el.clientWidth+40)/w)),half=unit.repeat(k);
   // two identical halves, each at least as wide as the bar: scrolling left by exactly one half loops with no gap and no jump
@@ -5002,7 +5005,7 @@ const RLV={};
 function rlvPaint(){try{if(cur==='chat'&&room&&!room.startsWith('dm:')&&$('stt'))$('stt').innerHTML=rfl(room)+esc(rtitle(room));drawTabs();if(typeof wLayout==='function')wLayout();
   document.querySelectorAll('.cw .wi').forEach(i=>{const w=WINS.find(x=>x.el&&x.el.contains(i));if(w)i.innerHTML=wIcon(w.r,26)})}catch{}}
 setInterval(()=>{try{if(!me||document.hidden)return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))return;
-  if(cur==='rooms')V.rooms();else if(cur==='lboard')V.lboard();else if(cur==='account')return}catch{}},20000);
+  window._quiet=1;const qe=()=>{window._quiet=0};try{if(cur==='rooms')Promise.resolve(V.rooms()).then(qe,qe);else if(cur==='lboard')Promise.resolve(V.lboard()).then(qe,qe);else{qe();if(cur==='account')return}}catch{qe()}}catch{}},20000);
 const RMI='<svg class="flg rfl rmi" viewBox="0 0 24 24" fill="none" stroke="#3b7ddd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v8.5a2.5 2.5 0 0 1-2.5 2.5h-8l-5 4v-4H5A2.5 2.5 0 0 1 2.5 14.5V6A2.5 2.5 0 0 1 5 3.5z"/><circle cx="8" cy="10" r=".7"/><circle cx="12" cy="10" r=".7"/><circle cx="16" cy="10" r=".7"/></svg>';
 const RMG=RMI.replace(/<path d="[^"]*"\/>.*<\/svg>/,'<path d="'+PADP+'"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="16" cy="11" r=".7"/><circle cx="17.8" cy="13.2" r=".7"/></svg>');
 const rfl=n=>n&&n.startsWith('dm:')?`<span class="rfl rav">${av(rtitle(n),24)}</span>`:n?`<span class="rfw">${RG[n]?RMG:RMI}${RLV[n]?`<b class="rlv">${RLV[n]}</b>`:''}</span>`:'';  // private chat: the other user's profile photo instead of a flag
