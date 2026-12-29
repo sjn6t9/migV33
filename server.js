@@ -3863,12 +3863,68 @@ function animCast(ws, kind, t) {
   cast(room, { t: 'anim', room, kind, from: u, to: who });
   return true;
 }
+// ---------- Admin Bot ----------
+// A built-in staff-badged account that welcomes new users, answers /rules, auto-moderates obvious spam / flooding / abuse in public rooms and
+// lets staff broadcast announcements. Turn it off with the env var ADMIN_BOT=off. Moderators, room owners, admins and staff are never screened.
+const ABOT = 'Admin Bot', ABOT_ON = (process.env.ADMIN_BOT || 'on').toLowerCase() !== 'off';
+const AB_RULES = ['📜 Chat rules:', '1. Be respectful: no abuse, hate speech or threats.', '2. No spam, flooding or advertising.', '3. No scam links, adult content or sharing of personal details.', '4. Do not beg for coins, gifts or ranks.', '5. Moderators have the final say. Problems? Use /report or the Help page.'];
+const AB_BAD = /\b(fuck(?:er|ing|ed)?|motherfucker|bitch(?:es)?|asshole|slut|whore|bastard|madarchod|behenchod|bhenchod|khankir\s*chele|magir\s*chele)\b/i;
+const AB_LINK = /(https?:\/\/|www\.)\S+|\b[a-z0-9-]{2,}\.(?:com|net|org|xyz|info|ru|tk|ly|link|click|shop|top|site|online)\b/i;
+const abCast = (room, text) => cast(room, { t: 'msg', room, user: ABOT, text, kind: 'msg', ts: Date.now(), role: 'staff', xp: 0 });
+const abTell = (ws, text) => send(ws, { t: 'msg', room: ws.room, user: ABOT, text, kind: 'msg', ts: Date.now(), role: 'staff', xp: 0 });
+const AB_W = new Map(), AB_RT = new Map(), AB_STRIKE = new Map();
+const abJoined = u => { const j = db.prepare('select joined from users where name=?').get(u)?.joined; return j ? (Date.parse(j) || +j || 0) : 0; };
+function abWelcome(ws, room) {   // one short greeting for brand-new accounts: once per user and room a day, at most one per room every 20 s
+  if (!ABOT_ON || isSA(ws.user) || isInv(ws.user) || gameOf(room)) return;
+  const j = abJoined(ws.user); if (!j || Date.now() - j > 3 * 864e5) return;
+  const k = ws.user + '|' + room, now = Date.now();
+  if (now - (AB_W.get(k) || 0) < 864e5 || now - (AB_RT.get(room) || 0) < 20e3) return;
+  AB_W.set(k, now); AB_RT.set(room, now);
+  setTimeout(() => { if ([...(members.get(room) || [])].some(w => w.user === ws.user)) abCast(room, `Welcome to ${room}, ${ws.user}! 👋 Please be kind and avoid spam. Type /rules to see the chat rules.`); }, 1500);
+}
+function abSilence(ws, secs, why) {
+  db.prepare('insert or replace into mutes values(?,?,?)').run(ws.room, ws.user, Date.now() + secs * 1000);
+  abCast(ws.room, `⚠️ ${ws.user} was silenced for ${fmt(secs)} (${why}).`);
+}
+// Returns true when the message was stopped. Only public rooms, only people without moderator powers.
+function abScreen(ws, text) {
+  if (!ABOT_ON || !ws.room || ws.room.startsWith('dm:') || canMod(ws.room, ws.user)) return false;
+  const now = Date.now(), st = ws._ab || (ws._ab = { t: [], last: '', same: 0, at: 0 });
+  st.t = st.t.filter(x => now - x < 8000); st.t.push(now);
+  const norm = text.toLowerCase().replace(/\s+/g, ' ');
+  if (norm === st.last && now - st.at < 20000) st.same++; else st.same = 1;
+  st.last = norm; st.at = now;
+  if (st.t.length > 6 || st.same >= 3) { st.t = []; st.same = 0; abSilence(ws, 120, 'flooding'); return true; }
+  const strike = why => {
+    const s = AB_STRIKE.get(ws.user) || { n: 0, at: 0 }; if (now - s.at > 3600e3) s.n = 0; s.n++; s.at = now; AB_STRIKE.set(ws.user, s);
+    if (s.n >= 3) { s.n = 0; abSilence(ws, 600, why); } else abTell(ws, `⚠️ Your message was not sent: ${why}. Warning ${s.n}/3. Type /rules to read the chat rules.`);
+    return true;
+  };
+  if (AB_BAD.test(text)) return strike('abusive language is not allowed');
+  if (AB_LINK.test(text) && now - abJoined(ws.user) < 864e5) return strike('new accounts cannot post links during their first day');
+  return false;
+}
+function abCommand(ws, c, a, line) {   // /rules, /adminbot, /announce — returns true when handled
+  if (c === 'rules') { AB_RULES.forEach((l, i) => setTimeout(() => abTell(ws, l), i * 120)); return true; }
+  if (c === 'adminbot') { [`I am the Admin Bot${ABOT_ON ? '' : ' (currently switched off)'}.`, 'I welcome new members, stop spam and abuse, and post official announcements.', 'Commands: /rules · /announce text (staff only)'].forEach((l, i) => setTimeout(() => abTell(ws, l), i * 120)); return true; }
+  if (c === 'announce') {
+    if (!isSA(ws.user)) { reply(ws, 'Only staff and admins can send announcements.'); return true; }
+    const all = /^all$/i.test(a[0] || ''), txt = line.replace(/^\/announce\s*(all\s+)?/i, '').trim().slice(0, 300);
+    if (!txt) { reply(ws, 'Usage: /announce your message   (this room)   or   /announce all your message   (every public room)'); return true; }
+    const rooms = all ? [...members.keys()].filter(r => !r.startsWith('dm:') && (members.get(r)?.size || 0) > 0) : [ws.room];
+    for (const r of rooms) abCast(r, '📢 ' + txt);
+    if (all) reply(ws, `Announcement sent to ${rooms.length} room(s).`);
+    return true;
+  }
+  return false;
+}
 function command(ws, line) {
   const [raw, ...a] = line.slice(1).trim().split(/\s+/);
   const c = (raw || '').toLowerCase(), u = ws.user, room = ws.room, dm = room.startsWith('dm:');
   const other = dm ? room.slice(3).split(':').find(x => x !== u) : null, tgt = a[0] ? a[0].replace(/^@/, '') : null;
   const online = () => [...new Set([...(members.get(room) || [])].map(w => w.user))].filter(n => n !== u);
   const speak = fn => { if (speakOk(ws)) fn(); };
+  if (['rules', 'adminbot', 'announce'].includes(c) && abCommand(ws, c, a, line)) return;
   if (c === 'poll') {
     if (dm) return reply(ws, 'Polls are for chat rooms.');
     const parts = line.replace(/^\/poll\s*/i, '').split('|'), p = pollClean(parts[0], parts.slice(1));
@@ -4133,6 +4189,7 @@ function onWsMessage(ws, raw) {
       const roomHist = (!isDm && sinceTs && !m.have) ? db.prepare('select user,text,kind,ts,(select role from users where name=msgs.user) role,(select xp from users where name=msgs.user) xp from msgs where room=? and ts>=? and not exists(select 1 from blocks where (a=? and b=msgs.user) or (b=? and a=msgs.user)) order by id desc limit 100').all(m.room, sinceTs, ws.user, ws.user).reverse() : [];
       send(ws, { t: 'history', room: m.room, items: isDm ? hist : roomHist });   // rooms: you only see what is said while you are inside
       if (!isDm) { if (!wasHere && !isInv(ws.user)) entMark(ws.user, m.room); if (!wasHere && !isInv(ws.user)) cast(m.room, { t: 'enter', room: m.room, user: ws.user, role: roleOf(ws.user), xp: xpOf(ws.user), ts: Date.now() }); castRoster(m.room); }
+      if (!isDm && !wasHere) abWelcome(ws, m.room);
       if (tp && isTpRoom(m.room)) { ensureTp(m.room); setTimeout(() => send(ws, { t: 'tp', room: m.room, view: tp.getView(m.room, ws.user) }), 50); }
       if (!isDm && gameOf(m.room) && gameOf(m.room) !== 'tp') { ws._gp = null; gpSend(m.room, ws); }
       if (games.has(m.room)) send(ws, unoState(games.get(m.room), ws.user));
@@ -4150,6 +4207,7 @@ function onWsMessage(ws, raw) {
       if (text[0] === '/') return command(ws, text);
       if (text[0] === '!') return gameRoute(ws, text);
       if (!speakOk(ws)) return;
+      if (abScreen(ws, text)) return;
       const o = { user: ws.user, text, kind: 'msg', ts: Date.now(), role: roleOf(ws.user), xp: xpOf(ws.user) };
       db.prepare('insert into msgs(room,user,text,kind,ts) values(?,?,?,?,?)').run(ws.room, o.user, o.text, o.kind, o.ts); actAdd(o.user, 'msg', 1);
       if (!ws.room.startsWith('dm:')) notifyMentions(text, ws.user, `in ${ws.room}`, 'room:' + ws.room);
