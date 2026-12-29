@@ -12,6 +12,7 @@ export const DEFAULTS = {
     heroTitle: "Wherever you’re headed, it starts in Dhaka.", heroLead: "Air tickets, visas, Umrah and private holidays, arranged by one team in Naya Paltan.",
     flightsTitle: "Search flights, hotels and visa jobs", flightsLead: "Guide prices in your own currency. We confirm and book with you.",
     faresTitle: "Fares from Dhaka", faresLead: "The lowest one-way fare seen in recent searches, for one adult. Choose a city to see today’s price.",
+    bmetTitle: "BMET clearance for work abroad", bmetLead: "Open an account, apply online and follow it until the smart card. AL-HAQQ OVERSEAS handles it, a Government licensed recruiting agency, RL 2584.",
     faqTitle: "Questions people ask",
     placesTitle: "Places to start from", placesLead: "Have somewhere else in mind? Tell us and we will plan that instead.",
     servicesTitle: "One office for the whole journey", howTitle: "From first message to take-off",
@@ -38,6 +39,7 @@ export const DEFAULTS = {
     { city: "Amman", code: "AMM", lat: 31.723, lon: 35.993, tz: "Asia/Amman", title: "Palestine", img: U("1712410246639-d5cd985b7191"), pos: 50, alt: "The Dome of the Rock in the Al-Aqsa compound, Jerusalem", text: "Al-Aqsa and Jerusalem, reached through Jordan. Entry and passport rules are strict, so ask us what is possible before you plan.", on: true },
   ],
   board: { on: true, pins: [] }, // the fares from Dhaka: airports to show first
+  bmet: { on: true, link: "https://agent.aho.bd/#bmet" }, // where people apply for BMET clearance
   faq: { on: false, list: [ // questions on the home page, off until the agency has read them
     {"q": "Is the price on the site final?", "qBn": "সাইটে যে দাম দেখি, সেটাই কি চূড়ান্ত?", "a": "It is a guide price. Fares can change within hours, so we check again and tell you the final price before you pay.", "aBn": "এটা আনুমানিক দাম। ভাড়া কয়েক ঘণ্টায়ও বদলাতে পারে, তাই টাকা দেওয়ার আগে আবার দেখে চূড়ান্ত দাম জানাই।"},
     {"q": "How do I book a ticket?", "qBn": "টিকিট বুক করব কীভাবে?", "a": "Search a flight, choose one and send the passengers’ details. We contact you, confirm the price and tell you how to pay.", "aBn": "ফ্লাইট খুঁজে একটা বেছে নিন, যাত্রীদের তথ্য পাঠান। আমরা যোগাযোগ করে দাম নিশ্চিত করি আর টাকা দেওয়ার উপায় জানাই।"},
@@ -69,6 +71,7 @@ export const BN = {
   text: { slogan: "প্রতিটি যাত্রায় বিশ্বস্ত", heroTitle: "যেখানেই যান, শুরু ঢাকা থেকে।", heroLead: "এয়ার টিকিট, ভিসা, উমরাহ আর পারিবারিক ভ্রমণ, নয়াপল্টনের এক টিমের হাতে।",
     flightsTitle: "ফ্লাইট, হোটেল আর ভিসার চাকরি খুঁজুন", flightsLead: "আপনার নিজের মুদ্রায় আনুমানিক দাম। নিশ্চিত করে বুক করি আপনার সঙ্গে কথা বলে।",
     faresTitle: "ঢাকা থেকে ভাড়া", faresLead: "সাম্প্রতিক সার্চে পাওয়া সবচেয়ে কম একমুখী ভাড়া, একজনের। আজকের দাম দেখতে শহর বেছে নিন।",
+    bmetTitle: "বিদেশে কাজে যেতে BMET Clearance", bmetLead: "Account খুলে অনলাইনে আবেদন করুন, স্মার্ট কার্ড পর্যন্ত অগ্রগতি দেখুন। কাজটা করে AL-HAQQ OVERSEAS, সরকার অনুমোদিত রিক্রুটিং এজেন্সি, RL 2584।",
     faqTitle: "যা অনেকে জানতে চান",
     placesTitle: "শুরু করার মতো কিছু জায়গা", placesLead: "অন্য কোথাও যেতে চান? জানান, সেটাই সাজিয়ে দেব।",
     servicesTitle: "পুরো যাত্রার জন্য এক অফিস", howTitle: "প্রথম মেসেজ থেকে উড়ে যাওয়া পর্যন্ত",
@@ -120,6 +123,7 @@ export function clean(s) {
     text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...(k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN.text[k] : "")]])])),
     places: places.some(p => p.on) ? places : D.places,
     board: { on: s.board?.on !== false, pins: [...new Set((Array.isArray(s.board?.pins) ? s.board.pins : []).filter(c => typeof c === "string" && Object.hasOwn(ROUTES, c)))].slice(0, SHOWN) },
+    bmet: { on: s.bmet?.on !== false, link: url(s.bmet?.link) || D.bmet.link },
     faq: { on: s.faq?.on === true, list: (Array.isArray(s.faq?.list) ? s.faq.list : D.faq.list).slice(0, ASKS).map(x => ({ q: str(x?.q, 160), qBn: str(x?.qBn, 160), a: str(x?.a, 600), aBn: str(x?.aBn, 600) })).filter(x => x.q && x.a) },
     off: [...new Set((Array.isArray(s.off) ? s.off : []).filter(c => typeof c === "string" && /^[A-Z]{2}$/.test(c)))].slice(0, 300),
     umrah: { licence: str(s.umrah?.licence, 200), licenceBn: str(s.umrah?.licenceBn, 200), packages: (Array.isArray(s.umrah?.packages) ? s.umrah.packages : D.umrah.packages).filter(p => p && typeof p === "object").slice(0, PACKS).map(pack) },
@@ -151,4 +155,4 @@ export const theme = { now: "day", set: () => {} };
 export function setTheme(v) { theme.now = v === "night" ? "night" : "day"; try { localStorage.setItem("ahi_theme", theme.now); } catch { /* this visit only */ } if (typeof document !== "undefined") { document.documentElement.classList.toggle("night", theme.now === "night"); document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.now === "night" ? "#070d24" : "#14265c"); } theme.set(theme.now); }
 export function setLang(v) { lang.now = v === "bn" ? "bn" : "en"; try { localStorage.setItem("ahi_lang", lang.now); } catch { /* this visit only */ } if (typeof document !== "undefined") { document.documentElement.lang = lang.now; const to = pathOf(where.kind); if (location.pathname !== to) history.replaceState(history.state, "", to + location.search + location.hash); document.title = metaOf(window.__SITE__ || DEFAULTS, where.kind, lang.now)[0]; } lang.set(lang.now); }
 
-export const ICON = { flights: "M21 15.500 13.500 11V5.500a1.500 1.500 0 0 0-3 0V11L3 15.500v2l7.500-2.300V19L8.500 20.500V22l3.500-1 3.500 1v-1.500L13.500 19v-3.800L21 17.500z", hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0", visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6" }; // drawings of the flight, hotel and visa parts
+export const ICON = { bmet: "M3 5h18v14H3zM6.500 10h5M6.500 14h3.500M13.500 12.800l2 2 3.500-4", flights: "M21 15.500 13.500 11V5.500a1.500 1.500 0 0 0-3 0V11L3 15.500v2l7.500-2.300V19L8.500 20.500V22l3.500-1 3.500 1v-1.500L13.500 19v-3.800L21 17.500z", hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0", visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6" }; // drawings of the flight, hotel and visa parts

@@ -19487,6 +19487,8 @@ var DEFAULTS = {
 		flightsLead: "Guide prices in your own currency. We confirm and book with you.",
 		faresTitle: "Fares from Dhaka",
 		faresLead: "The lowest one-way fare seen in recent searches, for one adult. Choose a city to see today’s price.",
+		bmetTitle: "BMET clearance for work abroad",
+		bmetLead: "Open an account, apply online and follow it until the smart card. AL-HAQQ OVERSEAS handles it, a Government licensed recruiting agency, RL 2584.",
 		faqTitle: "Questions people ask",
 		placesTitle: "Places to start from",
 		placesLead: "Have somewhere else in mind? Tell us and we will plan that instead.",
@@ -19724,6 +19726,10 @@ var DEFAULTS = {
 		on: true,
 		pins: []
 	},
+	bmet: {
+		on: true,
+		link: "https://agent.aho.bd/#bmet"
+	},
 	faq: {
 		on: false,
 		list: [
@@ -19867,6 +19873,8 @@ var BN$1 = {
 		flightsLead: "আপনার নিজের মুদ্রায় আনুমানিক দাম। নিশ্চিত করে বুক করি আপনার সঙ্গে কথা বলে।",
 		faresTitle: "ঢাকা থেকে ভাড়া",
 		faresLead: "সাম্প্রতিক সার্চে পাওয়া সবচেয়ে কম একমুখী ভাড়া, একজনের। আজকের দাম দেখতে শহর বেছে নিন।",
+		bmetTitle: "বিদেশে কাজে যেতে BMET Clearance",
+		bmetLead: "Account খুলে অনলাইনে আবেদন করুন, স্মার্ট কার্ড পর্যন্ত অগ্রগতি দেখুন। কাজটা করে AL-HAQQ OVERSEAS, সরকার অনুমোদিত রিক্রুটিং এজেন্সি, RL 2584।",
 		faqTitle: "যা অনেকে জানতে চান",
 		placesTitle: "শুরু করার মতো কিছু জায়গা",
 		placesLead: "অন্য কোথাও যেতে চান? জানান, সেটাই সাজিয়ে দেব।",
@@ -20000,6 +20008,10 @@ function clean(s) {
 			on: s.board?.on !== false,
 			pins: [...new Set((Array.isArray(s.board?.pins) ? s.board.pins : []).filter((c) => typeof c === "string" && Object.hasOwn(ROUTES, c)))].slice(0, 8)
 		},
+		bmet: {
+			on: s.bmet?.on !== false,
+			link: url(s.bmet?.link) || D.bmet.link
+		},
 		faq: {
 			on: s.faq?.on === true,
 			list: (Array.isArray(s.faq?.list) ? s.faq.list : D.faq.list).slice(0, 15).map((x) => ({
@@ -20090,6 +20102,7 @@ function setLang(v) {
 	lang.set(lang.now);
 }
 var ICON = {
+	bmet: "M3 5h18v14H3zM6.500 10h5M6.500 14h3.500M13.500 12.800l2 2 3.500-4",
 	flights: "M21 15.500 13.500 11V5.500a1.500 1.500 0 0 0-3 0V11L3 15.500v2l7.500-2.300V19L8.500 20.500V22l3.500-1 3.500 1v-1.500L13.500 19v-3.800L21 17.500z",
 	hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0",
 	visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6"
@@ -25769,6 +25782,7 @@ function Job({ j }) {
 	});
 }
 function Jobs({ shown, plan }) {
+	const { bmet } = useSite();
 	const [st, setSt] = import_react.useState(null), [land, setLand] = import_react.useState(""), [cat, setCat] = import_react.useState(""), load = () => {
 		setSt(null);
 		fetch("/api/jobs").then((r) => r.json()).then((j) => setSt(j.ok ? j.list : false)).catch(() => setSt(false));
@@ -25836,6 +25850,20 @@ function Jobs({ shown, plan }) {
 					children: L$1("No job matches both choices. Choose “All” in one of them.", "দুটো বাছাই মিলিয়ে কোনো চাকরি নেই। একটায় “সব” বেছে নিন।")
 				})
 			] }),
+			bmet.on && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "ask visit",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: L$1("Already have a work visa?", "ওয়ার্ক ভিসা হয়ে গেছে?") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: L$1("Apply for your BMET clearance online with AL-HAQQ OVERSEAS.", "AL-HAQQ OVERSEAS-এর মাধ্যমে অনলাইনে BMET Clearance-এর আবেদন করুন।") }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						className: "btn blue",
+						href: bmet.link,
+						target: "_blank",
+						rel: "noopener",
+						children: L$1("Apply for BMET", "BMET-এর আবেদন করুন")
+					})
+				]
+			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "ask visit",
 				children: [
@@ -25990,43 +26018,74 @@ var BOX = () => [
 		[]
 	]
 ];
+var Bmet = () => {
+	const { bmet, text } = useSite();
+	return bmet.on && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "bmet",
+		id: "bmet",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+				viewBox: "0 0 24 24",
+				fill: "none",
+				stroke: "currentColor",
+				strokeWidth: "1.5",
+				strokeLinecap: "round",
+				strokeLinejoin: "round",
+				"aria-hidden": "true",
+				children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: ICON.bmet })
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: bnOf(text, "bmetTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "bmetLead") })] }),
+			/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+				className: "btn gold",
+				href: bmet.link,
+				target: "_blank",
+				rel: "noopener",
+				children: L$1("Apply for BMET", "BMET-এর আবেদন করুন")
+			})
+		]
+	});
+};
 var Launch = ({ open }) => {
 	const { text } = useSite();
 	return /* @__PURE__ */ import_jsx_runtime.jsx("section", {
 		className: "launch",
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "wrap",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "two",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "flightsTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "flightsLead") })]
-			}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "trio",
-				children: BOX().map(([k, b, t, L]) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("svg", {
-						viewBox: "0 0 24 24",
-						fill: "none",
-						stroke: "currentColor",
-						strokeWidth: "1.6",
-						strokeLinecap: "round",
-						strokeLinejoin: "round",
-						"aria-hidden": "true",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: ICON[k] })
-					}), tabName(TABS.find((x) => x[0] === k))] }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: t }),
-					!!L.length && /* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: L.map(([n, w]) => /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						className: "link",
-						onClick: () => open(k, w),
-						children: n
-					}) }, n)) }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						className: "btn blue",
-						onClick: () => open(k),
-						children: b
-					})
-				] }, k))
-			})]
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "two",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", { children: bnOf(text, "flightsTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "flightsLead") })]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "trio",
+					children: BOX().map(([k, b, t, L]) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("h3", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+							viewBox: "0 0 24 24",
+							fill: "none",
+							stroke: "currentColor",
+							strokeWidth: "1.6",
+							strokeLinecap: "round",
+							strokeLinejoin: "round",
+							"aria-hidden": "true",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: ICON[k] })
+						}), tabName(TABS.find((x) => x[0] === k))] }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: t }),
+						!!L.length && /* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: L.map(([n, w]) => /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "link",
+							onClick: () => open(k, w),
+							children: n
+						}) }, n)) }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							className: "btn blue",
+							onClick: () => open(k),
+							children: b
+						})
+					] }, k))
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(Bmet, {})
+			]
 		})
 	});
 };
@@ -26266,12 +26325,13 @@ var Phone = () => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
 	"aria-hidden": "true",
 	children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" })
 });
-var NAV = () => {
+var NAV = (bmet) => {
 	const home = where.kind === "home" ? "" : pathOf("home");
 	return [
 		[L$1("Flights", "ফ্লাইট"), "#flights"],
 		[L$1("Hotels", "হোটেল"), "#hotels"],
 		[L$1("Visa", "ভিসা"), "#visa"],
+		...bmet.on ? [["BMET", home + "#bmet"]] : [],
 		[L$1("Umrah", "উমরাহ"), pathOf("umrah")],
 		[L$1("Destinations", "গন্তব্য"), home + "#destinations"],
 		[L$1("Services", "সেবা"), home + "#services"],
@@ -26344,7 +26404,7 @@ var Person = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 });
 function Header() {
 	const { user, open: account } = useMe();
-	const { contact, notice, text } = useSite();
+	const { contact, notice, text, bmet } = useSite();
 	const [open, setOpen] = import_react.useState(false), [solid, setSolid] = import_react.useState(false);
 	import_react.useEffect(() => {
 		const f = () => setSolid(scrollY > 24);
@@ -26388,7 +26448,7 @@ function Header() {
 							className: "mtools only-m",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx(LangBtn, { className: "lng-m" }), /* @__PURE__ */ import_jsx_runtime.jsx(ThemeBtn, { wide: true })]
 						}),
-						NAV().filter((x) => !x[1].endsWith("#how")).map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+						NAV(bmet).filter((x) => !x[1].endsWith("#how")).map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							href: h,
 							"aria-current": h === pathOf(where.kind) ? "page" : void 0,
 							onClick: () => setOpen(false),
@@ -27163,7 +27223,7 @@ function App({ site }) {
 								/* @__PURE__ */ import_jsx_runtime.jsxs("nav", {
 									"aria-label": L$1("Footer", "নিচের মেনু"),
 									children: [
-										NAV().map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+										NAV(site.bmet).map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
 											href: h,
 											children: t
 										}, h)),

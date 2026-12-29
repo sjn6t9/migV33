@@ -13,6 +13,7 @@ function Job({ j }) {
   </li>;
 }
 export default function Jobs({ shown, plan }) {
+  const { bmet } = useSite();
   const [st, setSt] = useState(null), [land, setLand] = useState(""), [cat, setCat] = useState(""), load = () => { setSt(null); fetch("/api/jobs").then(r => r.json()).then(j => setSt(j.ok ? j.list : false)).catch(() => setSt(false)); };
   useEffect(() => { if (shown && !st) load(); }, [shown]);
   const all = st || [], of = k => [...new Set(all.map(j => j[k]).filter(Boolean))].sort(), lands = of("country"), cats = of("cat"), list = all.filter(j => (!land || j.country === land) && (!cat || j.cat === cat)), seats = all.reduce((a, j) => a + j.seats, 0);
@@ -22,6 +23,7 @@ export default function Jobs({ shown, plan }) {
     {st === false && <div className="ask"><h3>{T("The job list did not load", "চাকরির তালিকা আনা যায়নি")}</h3><p>{T("Try again, or see the jobs on the agency’s own site.", "আবার চেষ্টা করুন, বা এজেন্সির নিজের সাইটে চাকরি দেখুন।")}</p><button type="button" className="btn blue" onClick={load}>{T("Try again", "আবার চেষ্টা করুন")}</button> <a className="link" href="https://www.aho.bd/#jobs" target="_blank" rel="noopener">{T("Open aho.bd", "aho.bd খুলুন")}</a></div>}
     {st && <><div className="res-h first"><h3>{T("Jobs abroad with a work visa", "ওয়ার্ক ভিসাসহ বিদেশের চাকরি")}<small>{all.length ? T(`${many(all.length, "job", "jobs")}, ${many(seats, "place", "places")}. `, `${num(all.length)}টা চাকরি, ${num(seats)} জন নেওয়া হবে। `) : ""}{T("Posted by AL-HAQQ OVERSEAS, Government licensed recruiting agency, RL 2584.", "দিয়েছে AL-HAQQ OVERSEAS, সরকার অনুমোদিত রিক্রুটিং এজেন্সি, RL 2584।")}</small></h3><div className="sort">{pick(T("Country", "দেশ"), land, setLand, lands)}{pick(T("Trade", "কাজের ধরন"), cat, setCat, cats)}</div></div>
       {all.length ? <ul className="fares">{list.map(j => <Job key={j.id} j={j} />)}</ul> : <p className="tip">{T("No jobs are open today. New ones appear here as soon as they are posted.", "আজ কোনো চাকরি খোলা নেই। নতুন চাকরি দেওয়ামাত্র এখানে দেখাবে।")}</p>}{!!all.length && !list.length && <p className="tip">{T("No job matches both choices. Choose “All” in one of them.", "দুটো বাছাই মিলিয়ে কোনো চাকরি নেই। একটায় “সব” বেছে নিন।")}</p>}</>}
+    {bmet.on && <div className="ask visit"><h3>{T("Already have a work visa?", "ওয়ার্ক ভিসা হয়ে গেছে?")}</h3><p>{T("Apply for your BMET clearance online with AL-HAQQ OVERSEAS.", "AL-HAQQ OVERSEAS-এর মাধ্যমে অনলাইনে BMET Clearance-এর আবেদন করুন।")}</p><a className="btn blue" href={bmet.link} target="_blank" rel="noopener">{T("Apply for BMET", "BMET-এর আবেদন করুন")}</a></div>}
     <div className="ask visit"><h3>{T("Going for a visit or Umrah instead?", "বেড়াতে বা উমরাহতে যাচ্ছেন?")}</h3><p>{T("We check your papers, fill in the form and book the appointment. The embassy decides.", "আমরা কাগজ দেখি, ফর্ম পূরণ করি আর অ্যাপয়েন্টমেন্ট নিই। সিদ্ধান্ত দূতাবাসের।")}</p><button type="button" className="btn blue" onClick={() => plan("Visit visa", "")}>{T("Ask about a visa", "ভিসা নিয়ে জানতে চান")}</button></div>
   </div>;
 }
