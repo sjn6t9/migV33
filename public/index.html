@@ -3484,10 +3484,18 @@ input,textarea,select{border-radius:var(--r2)}
 <style id="mscss">
 .chips .rfi{display:inline-block;width:1.05em;height:1.05em;margin-right:6px;vertical-align:-.17em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14L4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 010 11H11'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14L4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 010 11H11'/%3E%3C/svg%3E") center/contain no-repeat}
 #spp .pcam{flex:none;width:34px;height:34px;color:var(--ac,#2f7de1)}
-html:not([data-cs=plain]) #log .b{position:relative}
-html:not([data-cs=plain]) #log .b:has(>.bts){margin-bottom:13px}
-html:not([data-cs=plain]) #log .b>.bts{position:absolute;float:none;left:12px;top:100%;margin:1px 0 0!important;max-width:none}
-#log .b>.bts{float:right;align-self:auto;margin:2px 0 0 10px!important;padding:0;font-size:10.5px;font-weight:600;opacity:.62;line-height:1.35;white-space:nowrap}
+#log .b{position:relative}
+#log .b>.bts{position:absolute;float:none;right:12px;top:100%;margin:1px 0 0!important;padding:0;font-size:10.5px;font-weight:600;opacity:.62;line-height:1.3;white-space:nowrap;align-self:auto}
+html body #view#view#view#view#view#view#view#view#view#view#view#view #log#log#log#log .b:has(>.bts){margin-bottom:15px!important}
+html[data-cs=plain] #log .b>.bts{right:4px}
+html[data-cs=bubble] body #view#view#view#view#view#view#view#view#view #log#log#log#log .b:has(>.bts):not(.pollb){min-width:134px!important}
+html[data-cs=plain] body #view#view#view#view#view#view#view#view#view#view#view#view#view #log#log#log#log .b:has(>.bts){margin-bottom:12px!important}
+html[data-cs=bubble] body #view#view#view#view#view#view #log#log#log#log{gap:8px}
+html[data-cs=bubble] body #view#view#view#view#view#view #log#log#log#log .b:not(.pollb):not(.bf):not(.game){background:linear-gradient(180deg,#fff,#f6f9ff)!important;border:1px solid rgba(40,70,130,.08)!important;border-radius:18px 18px 18px 5px!important;padding:8px 14px 9px!important;box-shadow:0 1px 2px rgba(20,40,80,.08),0 8px 18px -8px rgba(20,40,80,.22)!important;font-weight:500!important;line-height:1.4!important;max-width:86%!important;color:#14203a!important}
+html[data-cs=bubble] body #view#view#view#view#view#view #log#log#log#log .b:not(.pollb):not(.bf):not(.game) b{font-weight:800}
+html[data-cs=bubble] body #view#view#view#view#view#view #log#log#log#log .b:not(.pollb):not(.bf):not(.game).me{background:linear-gradient(135deg,#e6f2ff,#d2e5ff)!important;border-color:rgba(47,125,225,.22)!important;border-radius:18px 18px 5px 18px!important}
+html[data-theme=dark][data-cs=bubble] body #view#view#view#view#view#view #log#log#log#log .b:not(.pollb):not(.bf):not(.game){background:linear-gradient(160deg,#1d2d4b,#14213a)!important;border:1px solid rgba(255,255,255,.08)!important;box-shadow:0 8px 18px -8px rgba(0,0,0,.65)!important;color:#eaf1ff!important}
+html[data-theme=dark][data-cs=bubble] body #view#view#view#view#view#view #log#log#log#log .b:not(.pollb):not(.bf):not(.game).me{background:linear-gradient(135deg,#2a5a92,#1f4672)!important;border-color:rgba(130,190,255,.25)!important}
 html[data-cs=plain] body #view#view#view#view#view#view #log#log#log#log{gap:3px}
 html[data-cs=plain] body #view#view#view#view#view#view #log#log#log#log .b:not(.pollb){background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:0!important;padding:2px 4px!important;margin:0!important;max-width:100%!important;width:100%!important;align-self:stretch!important;animation:none!important;outline:0!important;filter:none!important;text-align:left}
 html[data-cs=plain] body #view#view#view#view#view#view #log#log#log#log .b.bf::before,html[data-cs=plain] body #view#view#view#view#view#view #log#log#log#log .b.bf::after{display:none!important}
@@ -5723,8 +5731,8 @@ function add(m,hi){if(hi===undefined&&m&&/Maximum [\d,]+ coins per board/.test(S
     const body=m.kind==='image'?`<img class="chimg" src="${esc(safe)}" alt="Photo" loading="lazy" data-big="${esc(safe)}">`:`<audio controls preload="none" src="${esc(safe)}"></audio>${dur?` <small>${fmtDur(+dur)}</small>`:''}`;
     d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b><div class="mdia">${m.kind==='image'?'📷 ':'🎤 '}</div><div>${body}</div>`;d.querySelector('.mdia').remove()}
   else if(m.kind==='game'){d.className='b game';d.style.whiteSpace='pre-wrap';d.innerHTML=`<span class="gn">${m.priv?'<i class="clk"></i>':''}${esc(m.user||'Teen Patti Gold')}:</span> ${(m.user==='Cricket Bot'?CKF:x=>x)(esc(m.text)).replace(/[✅✔☑]️?/g,'<i class="ctk"></i>').replace(/(^|[\s:])(10|[2-9AJQK])([♥♦♠♣])(?=$|[\s,.!—]|<)/g,(x,p,k,t)=>p+PCH(k,t,'mc').replace(/<div/,'<span').replace(/<\/div>$/,'</span>'))}`}
-  else{const light=$('log').classList.contains('light');d.className='b'+bfCls(m.user);d.dataset.bfu=m.user;d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b>: ${emo(esc(m.text))}`}
-  $('log').append(d);trAttach(d,m);if(m.kind==='msg'||m.kind==='image'||m.kind==='voice'){const sp=stamp(),w=(m.ts||Date.now())+60000-Date.now();if(w>0){sp.style.display='none';setTimeout(()=>{const L=$('log'),end=!!L&&L.contains(sp)&&L.scrollHeight-L.scrollTop-L.clientHeight<90;sp.style.display='';if(end)L.scrollTop=1e9},w)}d.prepend(sp)}$('log').scrollTop=1e9}
+  else{const light=$('log').classList.contains('light');d.className='b'+bfCls(m.user)+(m.user===me?' me':'');d.dataset.bfu=m.user;d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b>: ${emo(esc(m.text))}`}
+  $('log').append(d);trAttach(d,m);if(m.kind==='msg'||m.kind==='image'||m.kind==='voice'){d.append(stamp())}$('log').scrollTop=1e9}
 document.addEventListener('click',e=>{try{if(e.target.closest('#gp .vs button,#gp .spc button,#gp .chips button,#gp .betbar'))GS.tap()}catch{}},true);
 const uno=o=>tx({t:'uno',...o});
 const lbl=c=>c==='W'?'Wild':c==='F'?'+4':({S:'Skip',V:'Rev',D:'+2'}[c[1]]||c[1]);
