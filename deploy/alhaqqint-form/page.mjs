@@ -24724,16 +24724,16 @@ var Ahi = (p) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", {
 	]
 });
 var pic = (body) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 -56 1110 760"><path fill="#fff" fill-rule="evenodd" d="${L}"/>${body}</svg>`);
-var star = (color, k) => `<g><animateMotion dur="7s" repeatCount="indefinite" path="M84 300C270 6 745 -46 966 112C1000 136 1040 160 1044 214" keyPoints="0;0;1;1" keyTimes="0;.02;.25;1" calcMode="spline" keySplines="0 0 1 1;.45 0 .35 1;0 0 1 1"/><g><animateTransform attributeName="transform" type="scale" dur="7s" repeatCount="indefinite" values="${[
+var WAY = "M84 300C270 6 745 -46 966 112C1000 136 1040 160 1044 214", EASE = `keyTimes="0;.02;.29;1" calcMode="spline" keySplines="0 0 1 1;.45 0 .35 1;0 0 1 1" dur="7s" repeatCount="indefinite"`;
+var star = (color, k) => `<g><animateMotion path="${WAY}" keyPoints="0;0;1;1" ${EASE}/><g><animateTransform attributeName="transform" type="scale" dur="7s" repeatCount="indefinite" values="${[
 	0,
 	.68,
 	.68,
 	1.04,
 	1,
-	1,
-	0
-].map((v) => +(v * k).toFixed(3)).join(";")}" keyTimes="0;.035;.17;.245;.27;.97;1"/><path transform="translate(-1044 -214)" fill="${color}" d="${S}"/></g></g>`;
-var STILL = pic(`<path fill="#f0c063" d="${R}${S}"/>`), FLY = pic(`<mask id="m" maskUnits="userSpaceOnUse" x="0" y="-80" width="1200" height="800"><path fill="#fff" d="M0-80h1200v800H0z"/>${star("#000", 1.42)}</mask><g mask="url(#m)"><path fill="#f0c063" d="${R}"/></g>${star("#f0c063", 1)}`);
+	1
+].map((v) => +(v * k).toFixed(3)).join(";")}" keyTimes="0;.035;.2;.285;.31;1"/><path transform="translate(-1044 -214)" fill="${color}" d="${S}"/></g></g>`;
+var STILL = pic(`<path fill="#f0c063" d="${R}${S}"/>`), FLY = pic(`<mask id="m" maskUnits="userSpaceOnUse" x="0" y="-80" width="1200" height="800"><path fill="none" stroke="#fff" stroke-width="170" pathLength="1" stroke-dasharray="1 2" d="${WAY}"><animate attributeName="stroke-dashoffset" values="1.02;1.02;0;0" ${EASE}/></path>${star("#000", 1.42)}</mask><g><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="1;1;0" keyTimes="0;.94;1"/><g mask="url(#m)"><path fill="#f0c063" d="${R}"/></g>${star("#f0c063", 1)}</g>`);
 var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsxs("picture", {
 	className: "ahi-pic",
 	children: [/* @__PURE__ */ import_jsx_runtime.jsx("source", {
