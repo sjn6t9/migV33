@@ -3482,6 +3482,32 @@ input,textarea,select{border-radius:var(--r2)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 <style id="mscss">
+#log .b .qrp{display:block;margin:0 0 6px;padding:4px 9px;border-left:3px solid #2f7de1;background:rgba(47,125,225,.11);border-radius:9px;font-size:12.5px;font-weight:500;line-height:1.3;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;color:inherit}
+#log .b .qrp b{display:block;font-size:12px;font-weight:800;color:#2f7de1!important;cursor:pointer}
+#log .b .rxs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#log .b .rxc{border:0;border-radius:12px;padding:1px 8px;font-size:12.5px;font-weight:700;background:rgba(120,130,150,.17);color:inherit;cursor:pointer;line-height:1.55}
+#log .b .rxc.on{background:rgba(47,125,225,.22);box-shadow:inset 0 0 0 1px rgba(47,125,225,.6)}
+#log .b .mmb{display:none;position:absolute;top:3px;right:6px;width:22px;height:20px;padding:0;border:0;border-radius:8px;background:rgba(120,130,150,.2);color:inherit;font-size:15px;line-height:16px;cursor:pointer}
+@media(hover:hover){#log .b:hover .mmb{display:block}}
+@media(pointer:coarse){#log .b[data-mid]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+#log .b.mmsel{outline:2px solid rgba(47,125,225,.6)!important;outline-offset:1px}
+#log .b.flash{animation:rqf 1.5s ease-out}
+@keyframes rqf{0%,55%{outline:3px solid rgba(47,125,225,.7);outline-offset:2px}100%{outline:3px solid rgba(47,125,225,0);outline-offset:2px}}
+#mmenu{position:fixed;z-index:99999;background:#fff;border-radius:18px;box-shadow:0 14px 36px rgba(10,25,60,.3),0 0 0 1px rgba(20,40,80,.08);padding:6px;display:flex;flex-direction:column;gap:3px;animation:mmin .14s ease-out}
+@keyframes mmin{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+#mmenu .mmr{display:flex;gap:1px}
+#mmenu .mmr button{font-size:25px;background:none;border:0;padding:4px 6px;border-radius:12px;cursor:pointer;line-height:1.1}
+#mmenu .mmr button:active{background:rgba(47,125,225,.16);transform:scale(1.2)}
+#mmenu .mma{display:flex;gap:4px;border-top:1px solid rgba(120,130,150,.25);padding-top:4px}
+#mmenu .mma button{flex:1;border:0;background:none;padding:8px 10px;font-size:14px;font-weight:700;border-radius:10px;color:#1c2a44;cursor:pointer;white-space:nowrap}
+#mmenu .mma button:active{background:rgba(47,125,225,.14)}
+html[data-theme=dark] #mmenu{background:#1b2740;box-shadow:0 14px 36px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.1)}
+html[data-theme=dark] #mmenu .mma button{color:#e8eefc}
+#rpb{display:flex;align-items:center;gap:8px;padding:6px 12px;margin:0 8px;background:rgba(47,125,225,.12);border-left:3px solid #2f7de1;border-radius:10px 10px 0 0}
+#rpb .rpt{flex:1;min-width:0;display:flex;flex-direction:column;font-size:12.5px;line-height:1.3}
+#rpb .rpt b{color:#2f7de1;font-size:12px}
+#rpb .rpt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
+#rpb button{border:0;background:none;font-size:17px;cursor:pointer;color:inherit;padding:2px 6px}
 .chips .rfi{display:inline-block;width:1.05em;height:1.05em;margin-right:6px;vertical-align:-.17em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14L4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 010 11H11'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14L4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 010 11H11'/%3E%3C/svg%3E") center/contain no-repeat}
 #spp .pcam{flex:none;width:34px;height:34px;color:var(--ac,#2f7de1)}
 #log .b{position:relative}
@@ -4127,6 +4153,7 @@ async function on(m){
   if(m.t==='tp'&&m.room===room){TPV=m.view;if($('tp'))Panel.render(TPV)}
   if(m.t==='gp'&&m.room===room){GP.render(m.view)}
   if(m.t==='members'&&m.room===room){RM=m.list;m.list.forEach(u=>ROLES[u.name]=u.role);drawOnline()}
+  if(m.t==='react'&&m.room===room&&$('log')){const d=document.querySelector(`#log .b[data-mid="${m.id}"]`);if(d)rxPaint(d,m.rx)}
   if(m.t==='history'&&$('log')&&(!m.room||m.room===room))m.items.forEach(add)
   if(m.t==='msg'&&window._drag&&window._vk&&m.room&&m.room===window._dfr&&m.room!==room){try{const L=$('log'),C=window._vk.querySelector('#log');if(L&&C){L.id='log_x';C.id='log';try{add(m)}finally{C.id='log';L.id='log';C.id='log'}}}catch{}}
   if(m.t==='typing'){if(m.room===room&&m.user!==me)typOn(m.user);return}
@@ -5247,9 +5274,14 @@ V.chat=async(r)=>{room=r;if(!r.startsWith('dm:'))lastRoom=r;target='';pend=null;
   document.querySelectorAll('#hdr #rbw,#hdr #srow,#hdr #rbt').forEach(n=>n.remove());
   {const h=$('hdr'),w=$('rbw');w.classList.add('hid');w.classList.remove('show');h.appendChild(w);const sr=document.createElement('div');sr.id='srow';sr.innerHTML='<div id="sbl"></div><div id="sbr"></div>';sr.insertBefore($('rbt'),sr.querySelector('#sbr'));h.appendChild(sr);songBar()}
   drawTabs();
-  $('f').onsubmit=e=>{e.preventDefault();const t=$('t').value.trim();if(t){tx({t:'msg',text:t})}$('t').value=''};
+  REPLY=null;$('f').onsubmit=e=>{e.preventDefault();const t=$('t').value.trim();if(t){tx({t:'msg',text:t,...(REPLY&&t[0]!=='/'&&t[0]!=='!'?{reply:REPLY.id}:{})});clearReply()}$('t').value=''};
   {let lt=0;$('t').addEventListener('input',()=>{const v=$('t').value,n=Date.now();if(v.trim()&&v[0]!=='/'&&v[0]!=='!'&&n-lt>2500){lt=n;tx({t:'typing'})}})}
-  $('log').onclick=e=>{if(e.target.dataset.big)return lightbox(e.target.dataset.big);const u=e.target.dataset.u;if(u&&u!==me)setTarget(u)};
+  {const L=$('log');let tm=0,sx=0,sy=0;const cancel=()=>{clearTimeout(tm);tm=0};
+    L.addEventListener('pointerdown',e=>{const d=e.target.closest('.b[data-mid]');if(!d||e.target.closest('.rxc,.mmb,audio,a'))return;sx=e.clientX;sy=e.clientY;cancel();tm=setTimeout(()=>{tm=0;L._lp=Date.now();mmOpen(d,sx,sy)},420)});
+    ['pointerup','pointercancel','pointerleave'].forEach(ev=>L.addEventListener(ev,cancel));
+    L.addEventListener('pointermove',e=>{if(tm&&Math.hypot(e.clientX-sx,e.clientY-sy)>9)cancel()});
+    L.addEventListener('contextmenu',e=>{const d=e.target.closest('.b[data-mid]');if(!d)return;e.preventDefault();mmOpen(d,e.clientX,e.clientY)})}
+  $('log').onclick=e=>{if(Date.now()-($('log')._lp||0)<700)return;const mb=e.target.closest('.mmb');if(mb){const r=mb.getBoundingClientRect();mmOpen(mb.closest('.b'),r.left,r.top);return}const rc=e.target.closest('.rxc');if(rc){tx({t:'react',id:+rc.closest('.b').dataset.mid,emo:rc.dataset.rx});return}const rq=e.target.closest(".qrp");if(rq){const t=document.querySelector(`#log .b[data-mid="${rq.dataset.rq}"]`);if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1500)}else toast('Original message is not on screen');return}if(e.target.dataset.big)return lightbox(e.target.dataset.big);const u=e.target.dataset.u;if(u&&u!==me)setTarget(u)};
   swipe($('chatbox'));TPV=null;GP.reset();
   $('phb').onclick=()=>$('pfile').click();$('emb').onclick=()=>emChat($('emb'));$('pfile').onchange=e=>{const f=e.target.files[0];e.target.value='';sendPhoto(f)};
   $('mic').onclick=micStart;$('rcx').onclick=()=>micStop(false);$('rcs').onclick=()=>micStop(true);
@@ -5723,6 +5755,18 @@ async function anRun(m){
   }catch{}
   st.remove();
 }
+const RXS=['👍','❤️','😂','😮','😢','🙏'];let REPLY=null;
+const rqH=m=>m.rp?`<div class="qrp" data-rq="${m.rp.id}"><b>${esc(m.rp.user)}</b>${esc(m.rp.text)}</div>`:'';
+function rxPaint(d,rx){const o=d.querySelector(':scope>.rxs');if(o)o.remove();d.dataset.rx=rx?JSON.stringify(rx):'';const es=rx?Object.keys(rx).filter(k=>rx[k]&&rx[k].length):[];if(!es.length)return;const w=document.createElement('div');w.className='rxs';es.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='rxc'+(rx[k].includes(me)?' on':'');b.dataset.rx=k;b.title=rx[k].join(', ');b.textContent=k+' '+rx[k].length;w.append(b)});const s=d.querySelector(':scope>.bts');s?d.insertBefore(w,s):d.append(w)}
+function mmClose(){document.getElementById('mmenu')?.remove();document.querySelectorAll('.mmsel').forEach(x=>x.classList.remove('mmsel'))}
+function copyTxt(t){const ok=()=>toast('Copied');const fb=()=>{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0;top:0';document.body.append(a);a.select();try{document.execCommand('copy');ok()}catch{}a.remove()};try{navigator.clipboard.writeText(t).then(ok,fb)}catch{fb()}}
+function setReply(r){REPLY=r;let b=$('rpb');if(!b){const f=$('f');if(!f)return;b=document.createElement('div');b.id='rpb';f.before(b)}b.innerHTML=`<div class="rpt"><b>↩ ${esc(r.user)}</b><span>${esc(String(r.text).slice(0,80))}</span></div><button type="button" aria-label="Cancel reply">✕</button>`;b.onclick=e=>{if(e.target.closest('button'))clearReply()};$('t')?.focus()}
+function clearReply(){REPLY=null;$('rpb')?.remove()}
+function mmOpen(d,x,y){mmClose();const mid=+d.dataset.mid;if(!mid)return;const u=d.dataset.mu,t=d.dataset.mt||'',k=d.dataset.mk||'msg';
+  const el=document.createElement('div');el.id='mmenu';el.innerHTML=`<div class="mmr">${RXS.map(e=>`<button type="button" data-e="${e}">${e}</button>`).join('')}</div><div class="mma"><button type="button" data-a="reply">↩ Reply</button>${k==='msg'?'<button type="button" data-a="copy">⧉ Copy</button>':''}</div>`;
+  document.body.append(el);const r=el.getBoundingClientRect();el.style.left=Math.min(Math.max(8,x-r.width/2),innerWidth-r.width-8)+'px';let T=y-r.height-14;if(T<8)T=y+22;el.style.top=T+'px';
+  el.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.e)tx({t:'react',id:mid,emo:b.dataset.e});else if(b.dataset.a==='reply')setReply({id:mid,user:u,text:k==='msg'?t:(k==='image'?'📷 Photo':'🎤 Voice message')});else if(b.dataset.a==='copy')copyTxt(t);mmClose()};
+  d.classList.add('mmsel');setTimeout(()=>document.addEventListener('pointerdown',function f(ev){if(!ev.target.closest('#mmenu'))mmClose();document.removeEventListener('pointerdown',f,true)},true),0)}
 function add(m,hi){if(hi===undefined&&m&&/Maximum [\d,]+ coins per board/.test(String(m.text||'')))try{GS.deny()}catch{};if(m&&(!m.kind||m.kind==='msg')&&/^(Royale Battle|LowCard|Dice|Cricket|UNO)( Bot)?$|^Teen Patti Gold$/i.test(String(m.user||'')))m={...m,kind:'game'};if(['info','ok','err','emote','emotep','note','notel','notea','gift'].includes(m.kind)&&addFx(m))return;ROLES[m.user]=m.role;const d=document.createElement('div');if(m.kind==='sys'||m.kind==='action'){d.className=m.kind==='sys'?'g2':'act';d.textContent=m.text;$('log').append(d);$('log').scrollTop=1e9;return}const t=new Date(m.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' · '+new Date(m.ts).toLocaleDateString([],{day:'numeric',month:'short'}),stamp=()=>{const s=document.createElement('div');s.className='bts';s.textContent=t;return s};
   if(m.kind==='poll'){const pm=/^\[poll:(\d+)\]$/.exec(String(m.text));if(!pm)return;d.className='b pollb';d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,72)}">${esc(m.user)}</b> started a poll`+`<div class="pollc" data-poll="${pm[1]}">Loading poll…</div>`;$('log').append(d);$('log').scrollTop=1e9;return}
   if(m.kind==='song'){d.className='rl';d.innerHTML=`<span class="rn2">${esc(m.user)}:</span> ${esc(m.text)}`;$('log').append(d);$('log').scrollTop=1e9;return}
@@ -5730,10 +5774,10 @@ function add(m,hi){if(hi===undefined&&m&&/Maximum [\d,]+ coins per board/.test(S
   else if(m.kind==='image'||m.kind==='voice'){const light=$('log').classList.contains('light');d.className='b';
     const [u,dur]=String(m.text).split('|');const safe=/^\/uploads\/[a-f0-9]{32}\.\w+$/.test(u)?u:'';
     const body=m.kind==='image'?`<img class="chimg" src="${esc(safe)}" alt="Photo" loading="lazy" data-big="${esc(safe)}">`:`<audio controls preload="none" src="${esc(safe)}"></audio>${dur?` <small>${fmtDur(+dur)}</small>`:''}`;
-    d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b><div class="mdia">${m.kind==='image'?'📷 ':'🎤 '}</div><div>${body}</div>`;d.querySelector('.mdia').remove()}
+    d.innerHTML=`${rqH(m)}<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b><div class="mdia">${m.kind==='image'?'📷 ':'🎤 '}</div><div>${body}</div>`;d.querySelector('.mdia').remove()}
   else if(m.kind==='game'){d.className='b game';d.style.whiteSpace='pre-wrap';d.innerHTML=`<span class="gn">${m.priv?'<i class="clk"></i>':''}${esc(m.user||'Teen Patti Gold')}:</span> ${(m.user==='Cricket Bot'?CKF:x=>x)(esc(m.text)).replace(/[✅✔☑]️?/g,'<i class="ctk"></i>').replace(/(^|[\s:])(10|[2-9AJQK])([♥♦♠♣])(?=$|[\s,.!—]|<)/g,(x,p,k,t)=>p+PCH(k,t,'mc').replace(/<div/,'<span').replace(/<\/div>$/,'</span>'))}`}
-  else{const light=$('log').classList.contains('light');d.className='b'+bfCls(m.user)+(m.user===me?' me':'');d.dataset.bfu=m.user;d.innerHTML=`<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b>: ${emo(esc(m.text))}`}
-  $('log').append(d);trAttach(d,m);if(m.kind==='msg'||m.kind==='image'||m.kind==='voice'){d.append(stamp())}$('log').scrollTop=1e9}
+  else{const light=$('log').classList.contains('light');d.className='b'+bfCls(m.user)+(m.user===me?' me':'');d.dataset.bfu=m.user;d.innerHTML=`${rqH(m)}<b data-u="${esc(m.user)}" style="color:${nc(m.user,light?40:72)}">${esc(m.user)}</b>: ${emo(esc(m.text))}`}
+  $('log').append(d);trAttach(d,m);if(m.id&&['msg','image','voice'].includes(m.kind||'msg')){d.dataset.mid=m.id;d.dataset.mu=m.user;d.dataset.mk=m.kind||'msg';d.dataset.mt=(m.kind==='image'||m.kind==='voice')?'':String(m.text||'');if(m.rx)rxPaint(d,m.rx);const mb=document.createElement('button');mb.type='button';mb.className='mmb';mb.setAttribute('aria-label','Message options');mb.textContent='⋯';d.append(mb)}if(m.kind==='msg'||m.kind==='image'||m.kind==='voice'){d.append(stamp())}$('log').scrollTop=1e9}
 document.addEventListener('click',e=>{try{if(e.target.closest('#gp .vs button,#gp .spc button,#gp .chips button,#gp .betbar'))GS.tap()}catch{}},true);
 const uno=o=>tx({t:'uno',...o});
 const lbl=c=>c==='W'?'Wild':c==='F'?'+4':({S:'Skip',V:'Rev',D:'+2'}[c[1]]||c[1]);
@@ -6624,7 +6668,7 @@ function ldPaint(){
     const wide=!full&&(!!seat||(host&&!t.fee));return `<div class="ldr" style="--cc:${LDC[c]}"><div class="ldnm ${x?'on':'open'}">${x?(x.bot?'Computer · '+esc(x.user):esc(x.user))+(x.user===t.host?' ★':'')+ldWn(t,x):'None'}</div><div class="lda${wide?' w':''}">${act}</div></div>`};
   const seg=(attr,vals,cur,fmt,dis)=>`<div class="fzseg">${vals.map(v=>`<span role="button" ${attr}="${v}"${cur===v?' class="on"':''}${(dis&&dis(v))||!host?' style="opacity:.45;pointer-events:none"':''}>${fmt(v)}</span>`).join('')}</div>`;
   const sec=(title,body)=>`<div class="rsec"><div class="rtab">${title}</div><div class="rbox">${body}</div></div>`;
-  const ro=(k,lab,help,dim)=>`<div class="rrow${dim?' dim':''}"><span>${lab}</span>${help?`<button type="button" class="rq" data-rh="${k}" aria-label="Help">?</button>`:''}<button type="button" class="rtg ${R[k]?'yes':'no'}" data-rt="${k}"${host&&!dim?'':' disabled'} aria-label="${R[k]?'On':'Off'}">${R[k]?'✔':'✕'}</button></div>${LD.help===k&&help?`<div class="rhelp">${help}</div>`:''}`;
+  const ro=(k,lab,help,dim)=>`<div class="rrow${dim?' dim':''}"><span>${lab}</span>${help?`<button type="button" class="qrp" data-rh="${k}" aria-label="Help">?</button>`:''}<button type="button" class="rtg ${R[k]?'yes':'no'}" data-rt="${k}"${host&&!dim?'':' disabled'} aria-label="${R[k]?'On':'Off'}">${R[k]?'✔':'✕'}</button></div>${LD.help===k&&help?`<div class="rhelp">${help}</div>`:''}`;
   const spd=LD.spd||3,RL=[['sixAgain','6 also gives another turn','Rolling a 6 gives you another roll.'],['sixOut','6 also brings a coin out','When coins start at 1, a 6 can also bring a coin out of the yard.',R.startAt===6],['safe','Show safe cells (stars)','Coins on a star cell cannot be cut. Start cells are always safe.'],['oneCut','3 consecutive rolls of 1 cuts one own coin','On the third 1 in a row your most advanced coin on the track goes back to the yard.'],['oneSkip','Skip a turn on 3 consecutive rolls of 1','The third 1 in a row loses your turn.'],['sixOut3','3 consecutive rolls of 6 brings a coin out','On the third 6 in a row a coin leaves the yard and the turn ends.'],['sixSkip','Skip a turn on 3 consecutive rolls of 6','The third 6 in a row loses your turn (ignored when “brings a coin out” is on).'],['capAgain','Gains another turn on cutting a coin'],['homeAgain','Gains another turn on reaching home'],['mustCutHome','Must cut a coin to enter home lane','Your coins cannot enter the home lane until you have cut at least one opposing coin.'],['mustCut',"Must cut the coin if it's cuttable",'If any move can cut an opposing coin, you must play one of those moves.'],['mustOut','Must bring a coin out on '+R.startAt,'If you roll '+R.startAt+' and have a coin in the yard, you must bring it out.'],['barrier','2 coins of same colour form a barrier','In Hard mode two coins of the same colour on one cell move together: only with an even roll (2, 4 or 6), each coin moving half the roll. A pair moving together never counts as a cutting chance for “Must cut”, and a pair landing on a pair cuts it. The pair is released on a safe (star) cell, a start cell or in the home lane.']];
   const lobby=()=>`<div class="ldlb">${sec('Select Players',[0,1,2,3].map(row).join(''))}
     ${false?sec('Options',`<div class="rrow"><span>Game</span>${seg('data-sm',['classic','team'],t.mode,v=>v==='team'?'Team Up':'Classic')}</div>${team?'':`<div class="rrow"><span>Players</span>${seg('data-sp',[2,3,4],t.max,v=>v+'P',v=>v<t.seats.length)}</div>`}<div class="rrow"><span>Coins</span>${seg('data-cn',[1,2,3,4],t.n,v=>v)}</div><div class="rrow"><span>Bot level</span>${seg('data-bl',['easy','hard'],t.botLvl,v=>v==='easy'?'Easy':'Hard')}</div><div class="rrow"><span>Turn timer</span>${seg('data-st',[15,25,40,60],t.turnS,v=>v+'s')}</div><div class="rrow"><span>Coin speed</span><input type="range" id="ldspd" min="1" max="5" value="${spd}"></div>`):''}
@@ -6658,7 +6702,7 @@ function ldCreate(){const R=LD.cfg.rules,team=LD.mode==='team',SH=LD.shw=LD.shw|
   tg=(attr,k,on)=>`<button type="button" class="rtg ${on?'yes':'no'}" ${attr}="${k}" aria-label="${on?'On':'Off'}">${on?'✔':'✕'}</button>`;
   return `<div class="ldlb">${sec('Table',rw('Entry',`<div class="fzseg">${[0,50,100,500,1000].map(v=>`<span role="button" data-ef="${v}"${!LD.feeC&&LD.fee===v?' class="on"':''}>${v||'Free'}</span>`).join('')}<span role="button" data-efc="1"${LD.feeC?' class="on"':''}>Custom</span></div>`)+(LD.feeC?`<div class="rrow"><span>Custom entry <span class="mu">(1 – 100000 coins)</span></span><input id="ldefi" type="number" inputmode="numeric" min="1" max="100000" step="1" value="${LD.fee>0?LD.fee:''}" placeholder="coins" style="width:110px;text-align:center"></div>`:'')+rw('Game',sg('data-cm',['classic','team'],LD.mode,v=>v==='team'?'Team Up':'Classic'))+(team?rw('Players','<b>4 · 2 vs 2</b>'):rw('Players',sg('data-pm',[2,3,4],LD.max,v=>v+'P')))+rw('Private table <span class="mu">(invite only)</span>',tg('data-cpv','1',LD.priv)))}
   ${sec('Options',rw('Coins',sg('data-kn',[1,2,3,4],LD.cfg.n,v=>v))+rw('Bot level',sg('data-kb',['easy','hard'],LD.cfg.botLvl,v=>v==='easy'?'Easy':'Hard'))+rw('Turn timer',sg('data-tn',[15,25,40,60],LD.turn,v=>v+'s'))+`<div class="rrow"><span>Coin speed</span><input type="range" id="ldspd" min="1" max="5" value="${LD.spd||3}"></div>`)}
-  ${sec('Game Rules',rw('Start coins at',sg('data-crs',[1,6],R.startAt,v=>'Roll '+v))+ldRL(R).map(r=>`<div class="rrow${r[3]?' dim':''}"><span>${r[1]}</span>${r[2]?`<button type="button" class="rq" data-rh="${r[0]}" aria-label="Help">?</button>`:''}${tg(r[3]?'data-x':'data-crt',r[0],R[r[0]])}</div>${LD.help===r[0]&&r[2]?`<div class="rhelp">${r[2]}</div>`:''}`).join(''))}
+  ${sec('Game Rules',rw('Start coins at',sg('data-crs',[1,6],R.startAt,v=>'Roll '+v))+ldRL(R).map(r=>`<div class="rrow${r[3]?' dim':''}"><span>${r[1]}</span>${r[2]?`<button type="button" class="qrp" data-rh="${r[0]}" aria-label="Help">?</button>`:''}${tg(r[3]?'data-x':'data-crt',r[0],R[r[0]])}</div>${LD.help===r[0]&&r[2]?`<div class="rhelp">${r[2]}</div>`:''}`).join(''))}
   <div class="ldbt c"><button id="fzmk" type="button">${LD.priv?'Create private table':'Create table'}</button></div><div class="mu">Next step: pick colours, invite players and press Play.</div></div>`}
 const ldMsg=m=>`<div class="ldm${m.from===me?' me':''}"><span class="ldmn" style="color:${nc(m.from)}!important;font-weight:800">${esc(m.from)}</span>${rt(ROLES[m.from],m.from)} ${m.vm?`<span role="button" tabindex="0" class="ldvp" data-vp="${esc(String(m.id))}">▶ Voice · ${m.dur||1}s</span>`:esc(m.text)}</div>`;
 const ldPlay=a=>{try{const x=new Audio(a);x.play().catch(()=>{})}catch{}};

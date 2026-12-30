@@ -50,6 +50,8 @@ const db = new Database('migv33.db');
 try { db.pragma('journal_mode = WAL'); db.pragma('synchronous = NORMAL'); db.pragma('busy_timeout = 5000'); db.pragma('temp_store = MEMORY'); db.pragma('cache_size = -20000'); } catch (e) { console.error('[pragma]', e.message); }  // faster writes and reads, safe with a crash
 db.exec(`create table if not exists users(id integer primary key, name text unique, pass text, coins int default 0, full_name text, email text unique, gender text, bio text default '', status_text text default '', presence text default 'online', xp int default 0, role text default 'user', verified int default 0, spins int default 0, last_spin text default '');
 create table if not exists msgs(id integer primary key, room text, user text, text text, kind text default 'msg', ts int)`);
+try { db.exec('alter table msgs add column reply_to int default 0'); } catch {}
+db.exec('create table if not exists msg_react(mid int, user text, emo text, primary key(mid,user)); create index if not exists msg_react_mid on msg_react(mid)');
 
 for (const a of ["alter table users add column country text default ''", "alter table users add column mobile text default ''", "alter table users add column sec_q text default ''",
   "alter table users add column sec_a text default ''", "alter table users add column mpin text default ''", 'alter table users add column banned int default 0', "alter table users add column ban_reason text default ''"]) { try { db.exec(a); } catch {} }
@@ -2706,6 +2708,11 @@ app.post('/api/admin/contests/:id', auth, ok((q, r) => {
 const wss = new WebSocketServer({ server, path: '/ws' });
 const members = new Map(); // room -> Set<ws>
 const send = (ws, o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
+// ---------- Chat reply / react ----------
+const REACT_SET = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+const rxOf = id => { const o = {}; for (const r of db.prepare('select emo,user from msg_react where mid=? order by rowid').all(id)) (o[r.emo] = o[r.emo] || []).push(r.user); return o; };
+const rpOf = id => { if (!id) return undefined; const r = db.prepare('select id,user,text,kind from msgs where id=?').get(id); return r ? { id: r.id, user: r.user, text: r.kind === 'image' ? '📷 Photo' : r.kind === 'voice' ? '🎤 Voice message' : String(r.text || '').slice(0, 90) } : undefined; };
+const decorate = rows => rows.map(r => { const o = { ...r }; if (o.reply_to) o.rp = rpOf(o.reply_to); delete o.reply_to; if (['msg', 'image', 'voice'].includes(o.kind)) { const rx = rxOf(o.id); if (Object.keys(rx).length) o.rx = rx; } return o; });
 const cast = (room, o) => {
   members.get(room)?.forEach(w => { if (o.user && w.user !== o.user && isBlocked(o.user, w.user)) return; send(w, o); });
   // people who have this room open as a tab but are looking at another room get the message too (shown as unread)
@@ -4185,8 +4192,8 @@ function onWsMessage(ws, raw) {
       if (!isDm) { try { const row = db.prepare('select ts from room_since where user=? and room=?').get(ws.user, m.room); if (wasHere && row) sinceTs = row.ts; else db.prepare('insert or replace into room_since(user,room,ts) values(?,?,?)').run(ws.user, m.room, Date.now()); } catch {} }
       if (!isDm) send(ws, { t: 'roominfo', room: m.room, owner: ownerOf(m.room) || STAFF_USER, mods: db.prepare('select user from room_mods where room=?').all(m.room).map(x => x.user), supers: db.prepare('select user from room_mods where room=? and super=1').all(m.room).map(x => x.user), cap: db.prepare('select cap from rooms where name=?').get(m.room)?.cap || 0, descr: db.prepare('select descr from rooms where name=?').get(m.room)?.descr || '', minlv: db.prepare('select minlv from rooms where name=?').get(m.room)?.minlv || 0, announce: cfg(m.room).announce || '', users: roster(m.room), fav: !!db.prepare('select 1 from favs where user=? and room=?').get(ws.user, m.room) });
       if (!isDm) send(ws, songView(m.room));
-      const hist = db.prepare('select user,text,kind,ts,(select role from users where name=msgs.user) role,(select xp from users where name=msgs.user) xp from msgs where room=? and not exists(select 1 from blocks where (a=? and b=msgs.user) or (b=? and a=msgs.user)) order by id desc limit 50').all(m.room, ws.user, ws.user).reverse();
-      const roomHist = (!isDm && sinceTs && !m.have) ? db.prepare('select user,text,kind,ts,(select role from users where name=msgs.user) role,(select xp from users where name=msgs.user) xp from msgs where room=? and ts>=? and not exists(select 1 from blocks where (a=? and b=msgs.user) or (b=? and a=msgs.user)) order by id desc limit 100').all(m.room, sinceTs, ws.user, ws.user).reverse() : [];
+      const hist = decorate(db.prepare('select id,reply_to,user,text,kind,ts,(select role from users where name=msgs.user) role,(select xp from users where name=msgs.user) xp from msgs where room=? and not exists(select 1 from blocks where (a=? and b=msgs.user) or (b=? and a=msgs.user)) order by id desc limit 50').all(m.room, ws.user, ws.user).reverse());
+      const roomHist = (!isDm && sinceTs && !m.have) ? decorate(db.prepare('select id,reply_to,user,text,kind,ts,(select role from users where name=msgs.user) role,(select xp from users where name=msgs.user) xp from msgs where room=? and ts>=? and not exists(select 1 from blocks where (a=? and b=msgs.user) or (b=? and a=msgs.user)) order by id desc limit 100').all(m.room, sinceTs, ws.user, ws.user).reverse()) : [];
       send(ws, { t: 'history', room: m.room, items: isDm ? hist : roomHist });   // rooms: you only see what is said while you are inside
       if (!isDm) { if (!wasHere && !isInv(ws.user)) entMark(ws.user, m.room); if (!wasHere && !isInv(ws.user)) cast(m.room, { t: 'enter', room: m.room, user: ws.user, role: roleOf(ws.user), xp: xpOf(ws.user), ts: Date.now() }); castRoster(m.room); }
       if (!isDm && !wasHere) abWelcome(ws, m.room);
@@ -4197,6 +4204,15 @@ function onWsMessage(ws, raw) {
     else if (m.t === 'typing') {   // "…" bubble for the others in the room (throttled, never stored)
       const now = Date.now(); if (now - (ws._typAt || 0) < 1500 || isInv(ws.user)) return; ws._typAt = now;
       members.get(ws.room)?.forEach(w => { if (w !== ws && w.user !== ws.user && !isBlocked(ws.user, w.user)) send(w, { t: 'typing', room: ws.room, user: ws.user }); });
+    }
+    else if (m.t === 'react') {   // emoji reaction on a chat line: tap the same emoji again to take it back, another emoji replaces it
+      const now = Date.now(); if (now - (ws._rxAt || 0) < 300) return; ws._rxAt = now;
+      const id = +m.id | 0, emo = String(m.emo || ''); if (!id || !REACT_SET.includes(emo)) return;
+      const q = db.prepare('select id,room,kind from msgs where id=?').get(id); if (!q || q.room !== ws.room || !['msg', 'image', 'voice'].includes(q.kind)) return;
+      if (!speakOk(ws)) return;
+      const cur = db.prepare('select emo from msg_react where mid=? and user=?').get(id, ws.user);
+      if (cur && cur.emo === emo) db.prepare('delete from msg_react where mid=? and user=?').run(id, ws.user); else db.prepare('insert or replace into msg_react(mid,user,emo) values(?,?,?)').run(id, ws.user, emo);
+      cast(ws.room, { t: 'react', room: ws.room, id, rx: rxOf(id) });
     }
     else if (m.t === 'msg') {
       ws.roomAt = Date.now();   // talking restarts the 60-minute idle timer
@@ -4209,7 +4225,9 @@ function onWsMessage(ws, raw) {
       if (!speakOk(ws)) return;
       if (abScreen(ws, text)) return;
       const o = { user: ws.user, text, kind: 'msg', ts: Date.now(), role: roleOf(ws.user), xp: xpOf(ws.user) };
-      db.prepare('insert into msgs(room,user,text,kind,ts) values(?,?,?,?,?)').run(ws.room, o.user, o.text, o.kind, o.ts); actAdd(o.user, 'msg', 1);
+      let rto = 0; if (m.reply) { const q = db.prepare('select id,room from msgs where id=?').get(+m.reply | 0); if (q && q.room === ws.room) rto = q.id; }
+      o.id = Number(db.prepare('insert into msgs(room,user,text,kind,ts,reply_to) values(?,?,?,?,?,?)').run(ws.room, o.user, o.text, o.kind, o.ts, rto).lastInsertRowid); actAdd(o.user, 'msg', 1);
+      if (rto) o.rp = rpOf(rto);
       if (!ws.room.startsWith('dm:')) notifyMentions(text, ws.user, `in ${ws.room}`, 'room:' + ws.room);
       addXp(ws.user, 1); lbAdd('active', ws.user, 1); roomXp(ws.room, 1);
       cast(ws.room, { t: 'msg', room: ws.room, ...o });
@@ -4220,7 +4238,7 @@ function onWsMessage(ws, raw) {
       if (!speakOk(ws)) return;
       const dur = Math.max(0, Math.min(300, Math.round(+m.dur || 0)));
       const o = { user: ws.user, text: kind === 'voice' ? url + '|' + dur : url, kind, ts: Date.now(), role: roleOf(ws.user), xp: xpOf(ws.user) };
-      db.prepare('insert into msgs(room,user,text,kind,ts) values(?,?,?,?,?)').run(ws.room, o.user, o.text, o.kind, o.ts);
+      o.id = Number(db.prepare('insert into msgs(room,user,text,kind,ts) values(?,?,?,?,?)').run(ws.room, o.user, o.text, o.kind, o.ts).lastInsertRowid);
       cast(ws.room, { t: 'msg', room: ws.room, ...o });
     } else if (m.t === 'gift') { ws.roomAt = Date.now(); giftOne(ws, m.to, m.gift); }
     else if (m.t === 'mod') moderate(ws, m.act, String(m.user || ''), (+m.minutes || 10) * 60);
