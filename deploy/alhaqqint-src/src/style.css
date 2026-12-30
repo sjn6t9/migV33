@@ -24,7 +24,7 @@ button, input, textarea { font: inherit; color: inherit; } button { cursor: poin
 
 .head { position: fixed; inset: 0 0 auto; z-index: 20; color: #fff; transition: background .25s; } .head.solid { background: var(--lapis); }
 .bar { display: flex; align-items: center; gap: 32px; height: 76px; }
-.logo { display: flex; align-items: center; gap: 12px; font: 400 19px/1 var(--disp); letter-spacing: .02em; text-decoration: none; margin-right: auto; white-space: nowrap; } .logo b { font-weight: 400; color: var(--gold); } .ahi-pic { display: contents; } .mark { width: 60px; height: 41px; color: #fff; flex: none; overflow: visible; }
+.logo { display: flex; align-items: center; gap: 12px; font: 400 19px/1 var(--disp); letter-spacing: .02em; text-decoration: none; margin-right: auto; white-space: nowrap; } .logo b { font-weight: 400; color: var(--gold); } .ahi-pic { display: block; flex: none; } .ahi-pic img { display: block; } .mark { width: 60px; height: 41px; color: #fff; flex: none; overflow: visible; }
 .nm { display: grid; gap: 6px; } .nm small { font: 500 14.500px/1 "Albert Sans Variable", "Noto Sans Bengali", sans-serif; letter-spacing: .01em; color: #d5def7; } @media (min-width: 1290px) { .head .nm { display: flex; align-items: center; } .head .nm small { font-size: 15.500px; border-left: 1.5px solid var(--gold); margin-left: 8px; padding: 4px 0 4px 14px; } }
 .head nav { display: flex; gap: 30px; } .head nav a { text-decoration: none; font-weight: 500; padding: 8px 0; box-shadow: 0 0 0 var(--gold); transition: box-shadow .2s; } .head nav a:hover { box-shadow: 0 2px 0 var(--gold); }
 .notice { background: var(--gold); color: var(--deep); text-align: center; font-weight: 600; font-size: 16px; line-height: 1.4; padding: 8px 20px; }
