@@ -24735,7 +24735,7 @@ var star = (color, k) => `<g><animateMotion dur="7s" repeatCount="indefinite" pa
 ].map((v) => +(v * k).toFixed(3)).join(";")}" keyTimes="0;.035;.17;.245;.27;.97;1"/><path transform="translate(-1044 -214)" fill="${color}" d="${S}"/></g></g>`;
 var STILL = pic(`<path fill="#f0c063" d="${R}${S}"/>`), FLY = pic(`<mask id="m" maskUnits="userSpaceOnUse" x="0" y="-80" width="1200" height="800"><path fill="#fff" d="M0-80h1200v800H0z"/>${star("#000", 1.42)}</mask><g mask="url(#m)"><path fill="#f0c063" d="${R}"/></g>${star("#f0c063", 1)}`);
 var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsxs("picture", {
-	className: "mk",
+	className: "ahi-pic",
 	children: [/* @__PURE__ */ import_jsx_runtime.jsx("source", {
 		media: "(prefers-reduced-motion: reduce)",
 		srcSet: STILL
