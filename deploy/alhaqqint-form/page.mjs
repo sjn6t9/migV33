@@ -20650,6 +20650,7 @@ function Umrah$1({ plan, book }) {
 		}),
 		/* @__PURE__ */ import_jsx_runtime.jsx("section", {
 			className: "um-n",
+			id: "umrah-visa",
 			children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "wrap",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -24483,6 +24484,223 @@ function World({ open, off, now, pick, close }) {
 		})
 	});
 }
+// src/Menu.jsx
+var I = {
+	...ICON,
+	fares: "M4 4h9l7 7-9 9-7-7zM8.500 8.500h0",
+	tour: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
+	umrah: "M4 21V11c0-4 4-5 8-8 4 3 8 4 8 8v10M9 21v-7h6v7",
+	bmet: "M3 5h18v14H3zM6.500 10h5M6.500 14h3.500M13.500 12.800l2 2 3.500-4",
+	places: "M12 21c-4-4.500-6.500-7.800-6.500-11a6.500 6.500 0 0 1 13 0c0 3.200-2.500 6.500-6.500 11zM12 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z",
+	all: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+	how: "M5 5h0M5 12h0M5 19h0M10 5h10M10 12h10M10 19h10",
+	rates: "M4 8h15l-4-4M20 16H5l4 4"
+};
+var Ic = ({ k }) => /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+	viewBox: "0 0 24 24",
+	fill: "none",
+	stroke: "currentColor",
+	strokeWidth: "1.6",
+	strokeLinecap: "round",
+	strokeLinejoin: "round",
+	"aria-hidden": "true",
+	children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: I[k] })
+});
+var groups = (site, plan) => {
+	const home = where.kind === "home" ? "" : pathOf("home");
+	return [
+		[
+			"book",
+			L$1("Booking", "বুকিং"),
+			[
+				[
+					"flights",
+					L$1("Flights", "ফ্লাইট"),
+					L$1("Times and fares to any country", "যেকোনো দেশের সময় ও ভাড়া"),
+					"#flights"
+				],
+				[
+					"hotels",
+					L$1("Hotels", "হোটেল"),
+					L$1("Rooms in any city, for your dates", "যেকোনো শহরে, আপনার তারিখে"),
+					"#hotels"
+				],
+				site.board.on && [
+					"fares",
+					L$1("Fares from Dhaka", "ঢাকা থেকে ভাড়া"),
+					L$1("Lowest fares seen this week", "এ সপ্তাহে দেখা সবচেয়ে কম ভাড়া"),
+					home + "#fares"
+				]
+			]
+		],
+		[
+			"visa",
+			L$1("Visa", "ভিসা"),
+			[
+				[
+					"visa",
+					L$1("Job visa", "জব ভিসা"),
+					L$1("Open jobs abroad with a work visa", "ওয়ার্ক ভিসাসহ বিদেশের চাকরি"),
+					"#visa"
+				],
+				[
+					"tour",
+					L$1("Tourist visa", "ট্যুরিস্ট ভিসা"),
+					L$1("Papers, form and appointment", "কাগজ, ফর্ম ও অ্যাপয়েন্টমেন্ট"),
+					"#contact",
+					() => plan("Tourist visa")
+				],
+				[
+					"umrah",
+					L$1("Umrah visa", "উমরাহ ভিসা"),
+					L$1("What you need before you apply", "আবেদনের আগে যা যা লাগে"),
+					pathOf("umrah") + "#umrah-visa"
+				],
+				site.bmet.on && [
+					"bmet",
+					"BMET Clearance",
+					L$1("For work abroad, until the smart card", "বিদেশে কাজের জন্য, স্মার্ট কার্ড পর্যন্ত"),
+					home + "#bmet"
+				]
+			]
+		],
+		[
+			"travel",
+			L$1("Travel", "ভ্রমণ"),
+			[[
+				"places",
+				L$1("Destinations", "গন্তব্য"),
+				L$1("Every country, with photos", "সব দেশ, ছবিসহ"),
+				home + "#destinations"
+			], [
+				"umrah",
+				L$1("Umrah packages", "উমরাহ প্যাকেজ"),
+				L$1("Visa, flights and hotels together", "ভিসা, ফ্লাইট ও হোটেল একসঙ্গে"),
+				pathOf("umrah")
+			]]
+		],
+		[
+			"more",
+			L$1("Services", "সেবা"),
+			[
+				[
+					"all",
+					L$1("Our services", "আমাদের সেবা"),
+					L$1("What we arrange for you", "আপনার জন্য যা যা করি"),
+					home + "#services"
+				],
+				[
+					"how",
+					L$1("How it works", "যেভাবে কাজ করি"),
+					L$1("Four steps, message to take-off", "মেসেজ থেকে যাত্রা, চার ধাপে"),
+					home + "#how"
+				],
+				[
+					"rates",
+					L$1("Exchange rates", "মুদ্রার রেট"),
+					L$1("The money of any country in taka", "যেকোনো দেশের মুদ্রা, টাকায়"),
+					home + "#rates"
+				]
+			]
+		]
+	].map(([k, t, list]) => [
+		k,
+		t,
+		list.filter(Boolean)
+	]);
+};
+function Menu({ site, plan, close }) {
+	const [on, setOn] = import_react.useState(""), box = import_react.useRef(null), byMouse = import_react.useRef(false), t = import_react.useRef(0), wide = () => matchMedia("(min-width: 861px)").matches;
+	import_react.useEffect(() => {
+		if (!on) return;
+		const out = (e) => {
+			if (wide() && !box.current.contains(e.target)) setOn("");
+		}, key = (e) => {
+			if (e.key === "Escape") {
+				box.current.querySelector(`[aria-controls="mp-${on}"]`)?.focus();
+				setOn("");
+			}
+		};
+		addEventListener("pointerdown", out);
+		addEventListener("focusin", out);
+		addEventListener("keydown", key);
+		return () => {
+			removeEventListener("pointerdown", out);
+			removeEventListener("focusin", out);
+			removeEventListener("keydown", key);
+		};
+	}, [on]);
+	import_react.useEffect(() => () => clearTimeout(t.current), []);
+	const enter = (k) => (e) => {
+		if (e.pointerType !== "mouse" || !wide()) return;
+		clearTimeout(t.current);
+		if (on !== k) {
+			byMouse.current = true;
+			setOn(k);
+		}
+	}, leave = (e) => {
+		if (e.pointerType !== "mouse" || !wide()) return;
+		clearTimeout(t.current);
+		t.current = setTimeout(() => setOn(""), 180);
+	};
+	const press = (k) => () => {
+		if (on === k && byMouse.current) {
+			byMouse.current = false;
+			return;
+		}
+		byMouse.current = false;
+		setOn(on === k ? "" : k);
+	}, done = () => {
+		setOn("");
+		close();
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("ul", {
+		className: "mg",
+		ref: box,
+		children: [groups(site, plan).map(([k, name, list]) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
+			className: on === k ? "on" : "",
+			onPointerEnter: enter(k),
+			onPointerLeave: leave,
+			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				type: "button",
+				className: "mb",
+				"aria-expanded": on === k,
+				"aria-controls": "mp-" + k,
+				onClick: press(k),
+				children: [name, /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+					viewBox: "0 0 12 12",
+					fill: "none",
+					stroke: "currentColor",
+					strokeWidth: "1.8",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					"aria-hidden": "true",
+					children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M2.500 4.500 6 8l3.500-3.500" })
+				})]
+			}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "mp",
+				id: "mp-" + k,
+				children: /* @__PURE__ */ import_jsx_runtime.jsx("ul", { children: list.map(([i, n, d, href, go]) => /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
+					href,
+					"aria-current": href === pathOf(where.kind) ? "page" : void 0,
+					onClick: (e) => {
+						done();
+						if (go) {
+							e.preventDefault();
+							go();
+						}
+					},
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Ic, { k: i }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("b", { children: n }), /* @__PURE__ */ import_jsx_runtime.jsx("small", { children: d })] })]
+				}) }, n)) })
+			})]
+		}, k)), /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+			className: "mb",
+			href: "#contact",
+			onClick: done,
+			children: L$1("Contact", "যোগাযোগ")
+		}) })]
+	});
+}
 // src/Logo.jsx
 var L = "M352 334.3A200 200 0 1 0 352 665.7V700H440V300H352ZM240 388A112 112 0 1 1 240 612A112 112 0 1 1 240 388ZM520 116L608 107V334.3A200 200 0 0 1 920 500V700H832V500A112 112 0 0 0 608 500V700H520ZM1000 344H1088V700H1000Z", R = "M84 300C270 6 745 -46 966 112L934 146C735 20 300 62 84 300Z", S = "M1044.0 128.0L1069.2 153.2L1104.8 153.2L1104.8 188.8L1130.0 214.0L1104.8 239.2L1104.8 274.8L1069.2 274.8L1044.0 300.0L1018.8 274.8L983.2 274.8L983.2 239.2L958.0 214.0L983.2 188.8L983.2 153.2L1018.8 153.2Z";
 var Ahi = (p) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", {
@@ -26409,9 +26627,9 @@ var Person = () => /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
 		r: "4"
 	}), /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M4 21c.6-4.400 3.700-7 8-7s7.400 2.600 8 7" })]
 });
-function Header() {
+function Header({ plan }) {
 	const { user, open: account } = useMe();
-	const { contact, notice, text, bmet } = useSite();
+	const site = useSite(), { contact, notice, text } = site;
 	const [open, setOpen] = import_react.useState(false), [solid, setSolid] = import_react.useState(false);
 	import_react.useEffect(() => {
 		const f = () => setSolid(scrollY > 24);
@@ -26455,12 +26673,11 @@ function Header() {
 							className: "mtools only-m",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx(LangBtn, { className: "lng-m" }), /* @__PURE__ */ import_jsx_runtime.jsx(ThemeBtn, { wide: true })]
 						}),
-						NAV(bmet).filter((x) => !x[1].endsWith("#how")).map(([t, h]) => /* @__PURE__ */ import_jsx_runtime.jsx("a", {
-							href: h,
-							"aria-current": h === pathOf(where.kind) ? "page" : void 0,
-							onClick: () => setOpen(false),
-							children: t
-						}, h)),
+						/* @__PURE__ */ import_jsx_runtime.jsx(Menu, {
+							site,
+							plan,
+							close: () => setOpen(false)
+						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("a", {
 							className: "only-m",
 							href: tel(contact.phone),
@@ -27177,7 +27394,7 @@ function App({ site }) {
 							href: where.kind === "home" ? "#destinations" : "#packages",
 							children: L$1("Skip to content", "মূল অংশে যান")
 						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx(Header, {}),
+						/* @__PURE__ */ import_jsx_runtime.jsx(Header, { plan }),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("main", { children: [where.kind === "umrah" ? /* @__PURE__ */ import_jsx_runtime.jsx(Umrah$1, {
 							plan,
 							book

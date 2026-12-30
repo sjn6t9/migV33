@@ -235,7 +235,6 @@ html.night .world-q { background: var(--card); } html.night .world li button:hov
 html.night .pack, html.night .um-ask { background: var(--card); } html.night .um-ask p, html.night .um-q details p { color: var(--ink2); } html.night .um-n { background: #0b1538; }
 @media (max-width: 1080px) { .pack { grid-template-columns: 1fr 1fr; } .pack-p { grid-column: 1 / -1; grid-row: auto; justify-items: start; text-align: left; } }
 @media (max-width: 860px) { .um-hero .wrap { padding: 130px 0 56px; } .um-hero::after { background: linear-gradient(rgba(13, 26, 66, .82), rgba(13, 26, 66, .7)); } .um-hero .acts .btn { width: 100%; } .um-p, .um-n, .um-q { padding: 64px 0; } .um-ask { padding: 32px 22px; margin-inline: -8px; } .pack { grid-template-columns: 1fr; padding: 26px 20px; margin-inline: -8px; } .pack-i { grid-column: 1; grid-row: auto; } .um-n dl { grid-template-columns: 1fr; gap: 22px; } .um-q .wrap { grid-template-columns: 1fr; gap: 26px; } .um-l .link { display: block; margin: 8px 0 0; } }
-@media (min-width: 861px) and (max-width: 979px) { .head nav a[href$="#rates"], .head nav a[href$="#services"] { display: none; } }
 /* the slogan sits under the name at every width, which leaves room for the menu; no box behind the menu at night */
 .head .nm { display: grid !important; } .head .nm small { font-size: 14.500px !important; border: 0 !important; margin: 0 !important; padding: 0 !important; } @media (min-width: 861px) { html.night .head nav { background: none; } }
 
@@ -258,5 +257,21 @@ html.night .board { background: var(--mist); color: var(--ink); } html.night .bo
 .bmet figure { margin: 0; } .bmet figure > div { position: relative; padding: 0 0 20% 24%; } .bmet img { display: block; height: auto; border-radius: 7% / 10%; box-shadow: 0 14px 34px rgba(4, 10, 34, .45); } .bmet img:first-child { width: 100%; } .bmet img:last-child { position: absolute; left: 0; bottom: 0; width: 72%; } .bmet figcaption { margin-top: 16px; font-size: 15px; color: #b7c5ee; }
 html.night .bmet { background: var(--card); }
 @media (max-width: 860px) { .bmet { grid-template-columns: 1fr; gap: 30px; padding: 28px 20px; } .bmet .btn { width: 100%; } .bmet figure > div { padding: 0; } .bmet img:first-child { display: none; } .bmet img:last-child { position: static; width: 100%; } .bmet figcaption { font-size: 14px; } }
-/* the menu has one more item: on narrower computer screens the least used ones stay in the footer only, so the round buttons keep their size */
-.bar > button { flex: none; } @media (min-width: 861px) and (max-width: 1180px) { .head nav a[href$="#services"], .head nav a[href$="#rates"] { display: none; } } @media (min-width: 861px) and (max-width: 960px) { .head nav a[href$="#destinations"] { display: none; } }
+.bar > button { flex: none; }
+
+/* the menu in groups (Menu.jsx) */
+.head nav .mb { display: flex; align-items: center; gap: 7px; font: inherit; font-weight: 500; color: inherit; white-space: nowrap; } .mb svg { width: 12px; height: 12px; transition: transform .2s var(--ease); } .mg > .on .mb svg { transform: rotate(180deg); }
+.mp ul { display: grid; } .head nav .mp a { display: flex; align-items: center; gap: 14px; white-space: normal; box-shadow: none; } .mp svg { flex: none; width: 26px; height: 26px; } .mp b { display: block; font-weight: 600; line-height: 1.3; } .mp small { display: block; margin-top: 2px; font-size: 15px; line-height: 1.35; font-weight: 400; }
+@media (min-width: 861px) {
+  .mg { display: flex; gap: 4px; } .mg > li { position: relative; } .head nav .mb { min-height: 44px; padding: 0 13px; border-radius: 6px; box-shadow: none; transition: background .15s; } .head nav .mb:hover, .mg > .on .mb { background: rgba(255, 255, 255, .12); box-shadow: none; }
+  .mp { position: absolute; top: 100%; left: 0; width: 336px; padding-top: 10px; visibility: hidden; opacity: 0; transform: translateY(-6px); transition: opacity .16s, transform .2s var(--ease), visibility .16s; } .mg > .on .mp { visibility: visible; opacity: 1; transform: none; } .mg > :nth-child(n+3) .mp { left: auto; right: 0; }
+  .mp ul { padding: 8px; background: #fff; color: var(--deep); border-radius: 6px; box-shadow: 0 20px 48px rgba(8, 16, 48, .28); } .head nav .mp a { padding: 11px 12px; border-radius: 4px; font-size: 17px; transition: background .12s; } .head nav .mp a:hover, .head nav .mp a:focus-visible, .head nav .mp [aria-current] { background: var(--mist); box-shadow: none; } .mp svg { color: var(--brass); } .mp small { color: var(--soft); } .mp :focus-visible { outline-color: var(--royal); outline-offset: -2px; }
+  html.night .mp ul { background: #1a2859; color: #fff; box-shadow: 0 20px 48px rgba(0, 0, 0, .55); } html.night .mp svg { color: var(--gold); } html.night .mp small { color: #b7c3ea; } html.night .head nav .mp a:hover, html.night .head nav .mp a:focus-visible, html.night .head nav .mp [aria-current] { background: #26376f; }
+}
+@media (max-width: 860px) {
+  .mg > li { border-bottom: 1px solid #3f5cb0; } .head nav .mb { width: 100%; justify-content: space-between; padding: 17px 0; border: 0; font: 400 1.7rem/1.2 var(--disp); } .mb svg { width: 18px; height: 18px; color: var(--gold); }
+  .mp { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .25s var(--ease), visibility .25s; } .mp ul { overflow: hidden; min-height: 0; } .mg > .on .mp { grid-template-rows: 1fr; visibility: visible; }
+  .head nav .mp a { padding: 11px 0; border: 0; font: 500 1.08rem/1.3 "Albert Sans Variable", "Noto Sans Bengali", sans-serif; } .mp li:last-child { padding-bottom: 14px; } .mp svg { color: var(--gold); } .mp small { color: #b9c7f0; } .head nav [aria-current] { box-shadow: none; } .head nav > a.only-m { font: 600 1.1rem/1.2 "Albert Sans Variable", sans-serif; border: 0; color: var(--gold); }
+}
+@media (prefers-reduced-motion: reduce) { .mp, .mb svg { transition: none !important; } }
+@media (min-width: 861px) and (max-width: 1080px) { .mg { gap: 0; } .head nav .mb { padding: 0 8px; gap: 5px; } }
