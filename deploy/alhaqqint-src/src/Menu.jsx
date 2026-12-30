@@ -10,13 +10,13 @@ const groups = (site, plan) => { const home = where.kind === "home" ? "" : pathO
   ["visa", L("Visa", "ভিসা"), [
     ["visa", L("Job visa", "জব ভিসা"), L("Open jobs abroad with a work visa", "ওয়ার্ক ভিসাসহ বিদেশের চাকরি"), "#visa"],
     ["tour", L("Tourist visa", "ট্যুরিস্ট ভিসা"), L("Papers, form and appointment", "কাগজ, ফর্ম ও অ্যাপয়েন্টমেন্ট"), "#contact", () => plan("Tourist visa")],
-    ["umrah", L("Umrah visa", "উমরাহ ভিসা"), L("What you need before you apply", "আবেদনের আগে যা যা লাগে"), pathOf("umrah") + "#umrah-visa"],
-    site.bmet.on && ["bmet", "BMET Clearance", L("For work abroad, until the smart card", "বিদেশে কাজের জন্য, স্মার্ট কার্ড পর্যন্ত"), home + "#bmet"]]],
+    ["umrah", L("Umrah visa", "উমরাহ ভিসা"), L("What you need before you apply", "আবেদনের আগে যা যা লাগে"), pathOf("umrah") + "#umrah-visa"]]],
   ["travel", L("Travel", "ভ্রমণ"), [
     ["places", L("Destinations", "গন্তব্য"), L("Every country, with photos", "সব দেশ, ছবিসহ"), home + "#destinations"],
     ["umrah", L("Umrah packages", "উমরাহ প্যাকেজ"), L("Visa, flights and hotels together", "ভিসা, ফ্লাইট ও হোটেল একসঙ্গে"), pathOf("umrah")]]],
   ["more", L("Services", "সেবা"), [
     ["all", L("Our services", "আমাদের সেবা"), L("What we arrange for you", "আপনার জন্য যা যা করি"), home + "#services"],
+    site.bmet.on && ["bmet", "BMET Clearance", L("For work abroad, until the smart card", "বিদেশে কাজের জন্য, স্মার্ট কার্ড পর্যন্ত"), home + "#bmet"],
     ["how", L("How it works", "যেভাবে কাজ করি"), L("Four steps, message to take-off", "মেসেজ থেকে যাত্রা, চার ধাপে"), home + "#how"],
     ["rates", L("Exchange rates", "মুদ্রার রেট"), L("The money of any country in taka", "যেকোনো দেশের মুদ্রা, টাকায়"), home + "#rates"]]],
 ].map(([k, t, list]) => [k, t, list.filter(Boolean)]); };

@@ -24555,12 +24555,6 @@ var groups = (site, plan) => {
 					L$1("Umrah visa", "উমরাহ ভিসা"),
 					L$1("What you need before you apply", "আবেদনের আগে যা যা লাগে"),
 					pathOf("umrah") + "#umrah-visa"
-				],
-				site.bmet.on && [
-					"bmet",
-					"BMET Clearance",
-					L$1("For work abroad, until the smart card", "বিদেশে কাজের জন্য, স্মার্ট কার্ড পর্যন্ত"),
-					home + "#bmet"
 				]
 			]
 		],
@@ -24588,6 +24582,12 @@ var groups = (site, plan) => {
 					L$1("Our services", "আমাদের সেবা"),
 					L$1("What we arrange for you", "আপনার জন্য যা যা করি"),
 					home + "#services"
+				],
+				site.bmet.on && [
+					"bmet",
+					"BMET Clearance",
+					L$1("For work abroad, until the smart card", "বিদেশে কাজের জন্য, স্মার্ট কার্ড পর্যন্ত"),
+					home + "#bmet"
 				],
 				[
 					"how",
@@ -24723,13 +24723,29 @@ var Ahi = (p) => /* @__PURE__ */ import_jsx_runtime.jsxs("g", {
 		})
 	]
 });
-var PIC = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="36 -14 1098 718"><style>@media (prefers-reduced-motion:no-preference){.r{animation:f .9s .25s cubic-bezier(.5,0,.3,1) both}.s{transform-origin:1044px 214px;animation:l .5s .95s cubic-bezier(.2,.8,.2,1) both}}@keyframes f{from{clip-path:inset(-20% 100% -20% 0)}to{clip-path:inset(-20% 0 -20% 0)}}@keyframes l{from{transform:scale(0) rotate(-90deg)}}</style><path fill="#fff" fill-rule="evenodd" d="${L}"/><path class="r" fill="#f0c063" d="${R}"/><path class="s" fill="#f0c063" d="${S}"/></svg>`);
-var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsx("img", {
-	className: "mark",
-	src: PIC,
-	alt: "",
-	width: "60",
-	height: "39"
+var pic = (body) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 -56 1110 760"><path fill="#fff" fill-rule="evenodd" d="${L}"/>${body}</svg>`);
+var star = (color, k) => `<g><animateMotion dur="7s" repeatCount="indefinite" path="M84 300C270 6 745 -46 966 112C1000 136 1040 160 1044 214" keyPoints="0;0;1;1" keyTimes="0;.02;.25;1" calcMode="spline" keySplines="0 0 1 1;.45 0 .35 1;0 0 1 1"/><g><animateTransform attributeName="transform" type="scale" dur="7s" repeatCount="indefinite" values="${[
+	0,
+	.68,
+	.68,
+	1.04,
+	1,
+	1,
+	0
+].map((v) => +(v * k).toFixed(3)).join(";")}" keyTimes="0;.035;.17;.245;.27;.97;1"/><path transform="translate(-1044 -214)" fill="${color}" d="${S}"/></g></g>`;
+var STILL = pic(`<path fill="#f0c063" d="${R}${S}"/>`), FLY = pic(`<mask id="m" maskUnits="userSpaceOnUse" x="0" y="-80" width="1200" height="800"><path fill="#fff" d="M0-80h1200v800H0z"/>${star("#000", 1.42)}</mask><g mask="url(#m)"><path fill="#f0c063" d="${R}"/></g>${star("#f0c063", 1)}`);
+var Mark = () => /* @__PURE__ */ import_jsx_runtime.jsxs("picture", {
+	className: "mk",
+	children: [/* @__PURE__ */ import_jsx_runtime.jsx("source", {
+		media: "(prefers-reduced-motion: reduce)",
+		srcSet: STILL
+	}), /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+		className: "mark",
+		src: FLY,
+		alt: "",
+		width: "60",
+		height: "41"
+	})]
 });
 // src/Services.jsx
 var CABINS = [

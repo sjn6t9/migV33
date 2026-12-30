@@ -24,7 +24,7 @@ button, input, textarea { font: inherit; color: inherit; } button { cursor: poin
 
 .head { position: fixed; inset: 0 0 auto; z-index: 20; color: #fff; transition: background .25s; } .head.solid { background: var(--lapis); }
 .bar { display: flex; align-items: center; gap: 32px; height: 76px; }
-.logo { display: flex; align-items: center; gap: 12px; font: 400 19px/1 var(--disp); letter-spacing: .02em; text-decoration: none; margin-right: auto; white-space: nowrap; } .logo b { font-weight: 400; color: var(--gold); } .mark { width: 60px; height: 39px; color: #fff; flex: none; overflow: visible; }
+.logo { display: flex; align-items: center; gap: 12px; font: 400 19px/1 var(--disp); letter-spacing: .02em; text-decoration: none; margin-right: auto; white-space: nowrap; } .logo b { font-weight: 400; color: var(--gold); } .mk { display: contents; } .mark { width: 60px; height: 41px; color: #fff; flex: none; overflow: visible; }
 .nm { display: grid; gap: 6px; } .nm small { font: 500 14.500px/1 "Albert Sans Variable", "Noto Sans Bengali", sans-serif; letter-spacing: .01em; color: #d5def7; } @media (min-width: 1290px) { .head .nm { display: flex; align-items: center; } .head .nm small { font-size: 15.500px; border-left: 1.5px solid var(--gold); margin-left: 8px; padding: 4px 0 4px 14px; } }
 .head nav { display: flex; gap: 30px; } .head nav a { text-decoration: none; font-weight: 500; padding: 8px 0; box-shadow: 0 0 0 var(--gold); transition: box-shadow .2s; } .head nav a:hover { box-shadow: 0 2px 0 var(--gold); }
 .notice { background: var(--gold); color: var(--deep); text-align: center; font-weight: 600; font-size: 16px; line-height: 1.4; padding: 8px 20px; }
@@ -99,7 +99,7 @@ footer { background: var(--deep); color: #b7c5ee; padding: 48px 0; font-size: 16
 @media (max-width: 860px) {
   html { scroll-padding-top: 66px; }
   body { padding-bottom: 60px; } .wrap { width: calc(100% - 40px); } .only-m { display: flex !important; } h2 { font-size: 2.15rem; }
-  .bar { height: 66px; gap: 10px; } .logo { font-size: 16px; gap: 9px; } .mark { width: 52px; height: 34px; } .nm { gap: 4px; } .burger { display: block; margin-right: -10px; } .bar .btn { display: none; }
+  .bar { height: 66px; gap: 10px; } .logo { font-size: 16px; gap: 9px; } .mark { width: 52px; height: 36px; } .nm { gap: 4px; } .burger { display: block; margin-right: -10px; } .bar .btn { display: none; }
   .head nav { position: fixed; inset: 66px 0 0; background: var(--lapis); flex-direction: column; gap: 0; padding: 20px; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s; } .head nav.open { visibility: visible; opacity: 1; } .head nav a { font: 400 1.8rem/1.2 var(--disp); padding: 18px 0; border-bottom: 1px solid #3f5cb0; }
   .hero-in { display: flex; flex-direction: column; align-items: stretch; padding: 92px 0 44px; } .hero-t { display: contents; } .hero h1 { font-size: clamp(2.5rem, 11.500vw, 3.6rem); order: 1; } .lead { order: 2; margin-top: 16px; } .globe { order: 3; width: calc(100% + 40px); margin: -6px -20px -10px; } .route { order: 4; margin-top: 0; max-width: none; } .acts { order: 5; margin-top: 26px; } .acts .btn { width: 100%; }
   .pick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -20px; padding-inline: 20px; } .pick button { flex: none; margin-bottom: 0; } .route dd { font-size: 1.15rem; min-width: 0; } .route dt { font-size: 14px; line-height: 1.3; }
