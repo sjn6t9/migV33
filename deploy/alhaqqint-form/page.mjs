@@ -19728,7 +19728,7 @@ var DEFAULTS = {
 	},
 	bmet: {
 		on: true,
-		link: "https://agent.aho.bd/#bmet"
+		link: "https://candidate.aho.bd/#dashboard/clearance"
 	},
 	faq: {
 		on: false,
@@ -20010,7 +20010,7 @@ function clean(s) {
 		},
 		bmet: {
 			on: s.bmet?.on !== false,
-			link: url(s.bmet?.link) || D.bmet.link
+			link: url(s.bmet?.link).replace(/^https:\/\/agent\.aho\.bd\/#bmet$/, "") || D.bmet.link
 		},
 		faq: {
 			on: s.faq?.on === true,

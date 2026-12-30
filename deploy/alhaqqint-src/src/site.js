@@ -39,7 +39,7 @@ export const DEFAULTS = {
     { city: "Amman", code: "AMM", lat: 31.723, lon: 35.993, tz: "Asia/Amman", title: "Palestine", img: U("1712410246639-d5cd985b7191"), pos: 50, alt: "The Dome of the Rock in the Al-Aqsa compound, Jerusalem", text: "Al-Aqsa and Jerusalem, reached through Jordan. Entry and passport rules are strict, so ask us what is possible before you plan.", on: true },
   ],
   board: { on: true, pins: [] }, // the fares from Dhaka: airports to show first
-  bmet: { on: true, link: "https://agent.aho.bd/#bmet" }, // where people apply for BMET clearance
+  bmet: { on: true, link: "https://candidate.aho.bd/#dashboard/clearance" }, // where people apply for BMET clearance (until 30 December 2026 agent.aho.bd/#bmet; a saved copy of that address counts as this one)
   faq: { on: false, list: [ // questions on the home page, off until the agency has read them
     {"q": "Is the price on the site final?", "qBn": "সাইটে যে দাম দেখি, সেটাই কি চূড়ান্ত?", "a": "It is a guide price. Fares can change within hours, so we check again and tell you the final price before you pay.", "aBn": "এটা আনুমানিক দাম। ভাড়া কয়েক ঘণ্টায়ও বদলাতে পারে, তাই টাকা দেওয়ার আগে আবার দেখে চূড়ান্ত দাম জানাই।"},
     {"q": "How do I book a ticket?", "qBn": "টিকিট বুক করব কীভাবে?", "a": "Search a flight, choose one and send the passengers’ details. We contact you, confirm the price and tell you how to pay.", "aBn": "ফ্লাইট খুঁজে একটা বেছে নিন, যাত্রীদের তথ্য পাঠান। আমরা যোগাযোগ করে দাম নিশ্চিত করি আর টাকা দেওয়ার উপায় জানাই।"},
@@ -123,7 +123,7 @@ export function clean(s) {
     text: Object.fromEntries(Object.entries(D.text).flatMap(([k, d]) => [[k, or(t[k], d, k === "slogan" ? 48 : 320)], ...(k.startsWith("seo") ? [] : [[k + "Bn", str(t[k + "Bn"], k === "slogan" ? 60 : 400) || (or(t[k], d, 320) === d ? BN.text[k] : "")]])])),
     places: places.some(p => p.on) ? places : D.places,
     board: { on: s.board?.on !== false, pins: [...new Set((Array.isArray(s.board?.pins) ? s.board.pins : []).filter(c => typeof c === "string" && Object.hasOwn(ROUTES, c)))].slice(0, SHOWN) },
-    bmet: { on: s.bmet?.on !== false, link: url(s.bmet?.link) || D.bmet.link },
+    bmet: { on: s.bmet?.on !== false, link: url(s.bmet?.link).replace(/^https:\/\/agent\.aho\.bd\/#bmet$/, "") || D.bmet.link },
     faq: { on: s.faq?.on === true, list: (Array.isArray(s.faq?.list) ? s.faq.list : D.faq.list).slice(0, ASKS).map(x => ({ q: str(x?.q, 160), qBn: str(x?.qBn, 160), a: str(x?.a, 600), aBn: str(x?.aBn, 600) })).filter(x => x.q && x.a) },
     off: [...new Set((Array.isArray(s.off) ? s.off : []).filter(c => typeof c === "string" && /^[A-Z]{2}$/.test(c)))].slice(0, 300),
     umrah: { licence: str(s.umrah?.licence, 200), licenceBn: str(s.umrah?.licenceBn, 200), packages: (Array.isArray(s.umrah?.packages) ? s.umrah.packages : D.umrah.packages).filter(p => p && typeof p === "object").slice(0, PACKS).map(pack) },
