@@ -20102,7 +20102,6 @@ function setLang(v) {
 	lang.set(lang.now);
 }
 var ICON = {
-	bmet: "M3 5h18v14H3zM6.500 10h5M6.500 14h3.500M13.500 12.800l2 2 3.500-4",
 	flights: "M21 15.500 13.500 11V5.500a1.500 1.500 0 0 0-3 0V11L3 15.500v2l7.500-2.300V19L8.500 20.500V22l3.500-1 3.500 1v-1.500L13.500 19v-3.800L21 17.500z",
 	hotels: "M4 21V4h10v17M14 10h6v11M2 21h20M7.500 8h3M7.500 12h3M7.500 16h3M17 14h0M17 17.500h0",
 	visa: "M5 3h14v18H5zM12 7a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8.500 10.500h7M9 17.500h6"
@@ -26023,26 +26022,34 @@ var Bmet = () => {
 	return bmet.on && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "bmet",
 		id: "bmet",
-		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsx("svg", {
-				viewBox: "0 0 24 24",
-				fill: "none",
-				stroke: "currentColor",
-				strokeWidth: "1.5",
-				strokeLinecap: "round",
-				strokeLinejoin: "round",
-				"aria-hidden": "true",
-				children: /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: ICON.bmet })
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: bnOf(text, "bmetTitle") }), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "bmetLead") })] }),
-			/* @__PURE__ */ import_jsx_runtime.jsx("a", {
-				className: "btn gold",
-				href: bmet.link,
-				target: "_blank",
-				rel: "noopener",
-				children: L$1("Apply for BMET", "BMET-এর আবেদন করুন")
-			})
-		]
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "bmet-t",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("h3", { children: bnOf(text, "bmetTitle") }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: bnOf(text, "bmetLead") }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+					className: "btn gold",
+					href: bmet.link,
+					target: "_blank",
+					rel: "noopener",
+					children: L$1("Apply for BMET", "BMET-এর আবেদন করুন")
+				})
+			]
+		}), /* @__PURE__ */ import_jsx_runtime.jsxs("figure", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+			src: "/bmet/bmet-card-back.webp",
+			width: "900",
+			height: "521",
+			alt: "",
+			loading: "lazy",
+			decoding: "async"
+		}), /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+			src: "/bmet/bmet-card.webp",
+			width: "900",
+			height: "646",
+			alt: L$1("A BMET EC card, with the holder’s photo, name and numbers blurred", "BMET EC কার্ড, কার্ডধারীর ছবি, নাম ও নম্বর ঝাপসা করা"),
+			loading: "lazy",
+			decoding: "async"
+		})] }), /* @__PURE__ */ import_jsx_runtime.jsx("figcaption", { children: L$1("The card you receive. Personal details are hidden here.", "যে কার্ড আপনি পাবেন। এখানে ব্যক্তিগত তথ্য ঢাকা আছে।") })] })]
 	});
 };
 var Launch = ({ open }) => {
