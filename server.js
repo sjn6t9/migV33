@@ -3502,6 +3502,92 @@ const grpRoleOf = (g, u) => g.owner === u ? 'owner' : (db.prepare('select role f
 const grpMgr = (g, u) => { const r = grpRoleOf(g, u); return r === 'owner' || r === 'mod' || isSA(u); };
 const refreshGrpRooms = g => db.prepare('select room from grp_rooms where gid=?').all(g.id).forEach(x => { try { castRoomCfg(x.room); } catch {} });
 
+// ---------- Cricket scores: staff and admins keep the scoreboard up to date; every user sees it on the home page ----------
+db.exec(`create table if not exists cricket(id integer primary key autoincrement, title text, t1 text, s1 text default '', t2 text, s2 text default '', status text default '', note text default '', live int default 0, ts int, by text)`);
+const crOut = x => ({ id: x.id, title: x.title, t1: x.t1, s1: x.s1, t2: x.t2, s2: x.s2, status: x.status, note: x.note, live: !!x.live, ts: x.ts });
+app.get('/api/cricket', auth, ok((q, r) => {
+  r.json({ list: db.prepare('select * from cricket where live=1 or ts>? order by live desc, ts desc limit 12').all(Date.now() - 4 * 86400e3).map(crOut) });
+}));
+app.get('/api/admin/cricket', auth, ok((q, r) => {
+  if (!isSA(q.user)) return bad(r, 'Only staff and admins can use this.', 403);
+  r.json({ list: db.prepare('select * from cricket order by live desc, ts desc limit 60').all().map(crOut) });
+}));
+app.post('/api/admin/cricket', auth, ok((q, r) => {
+  if (!isSA(q.user)) return bad(r, 'Only staff and admins can use this.', 403);
+  const b = q.body || {}, c = (k, n) => String(b[k] || '').trim().slice(0, n);
+  const title = c('title', 60), t1 = c('t1', 30), t2 = c('t2', 30);
+  if (!t1 || !t2) return bad(r, 'Enter both team names.');
+  const v = [title, t1, c('s1', 30), t2, c('s2', 30), c('status', 120), c('note', 160), b.live ? 1 : 0, Date.now(), q.user];
+  if (+b.id > 0) { if (!db.prepare('update cricket set title=?,t1=?,s1=?,t2=?,s2=?,status=?,note=?,live=?,ts=?,by=? where id=?').run(...v, +b.id).changes) return bad(r, 'Match not found.', 404); alog(q.user, `${t1} v ${t2}`, 'cricket-edit', c('status', 100)); return r.json({ ok: true, id: +b.id }); }
+  const id = db.prepare('insert into cricket(title,t1,s1,t2,s2,status,note,live,ts,by) values(?,?,?,?,?,?,?,?,?,?)').run(...v).lastInsertRowid;
+  alog(q.user, `${t1} v ${t2}`, 'cricket-add', ''); r.json({ ok: true, id });
+}));
+app.delete('/api/admin/cricket/:id', auth, ok((q, r) => {
+  if (!isSA(q.user)) return bad(r, 'Only staff and admins can use this.', 403);
+  db.prepare('delete from cricket where id=?').run(+q.params.id); r.json({ ok: true });
+}));
+
+// ---------- Pages: follow-only pages (like a brand, club or creator page). The owner posts, everyone else follows. ----------
+db.exec(`create table if not exists pg_page(id integer primary key autoincrement, name text, descr text default '', cat text default '', owner text, ts int);
+create unique index if not exists pg_page_name on pg_page(lower(name));
+create table if not exists pg_follow(pid int, user text, ts int, primary key(pid,user));
+create table if not exists pg_post(id integer primary key autoincrement, pid int, text text, ts int, by text)`);
+const PG_CATS = ['Community', 'Entertainment', 'Sports', 'News', 'Business', 'Music', 'Education', 'Other'];
+const pgOut = (p, u) => ({ id: p.id, name: p.name, descr: p.descr, cat: p.cat, owner: p.owner, ts: p.ts, followers: db.prepare('select count(*) n from pg_follow where pid=?').get(p.id).n, following: !!db.prepare('select 1 from pg_follow where pid=? and user=?').get(p.id, u), own: p.owner === u });
+const pgGet = (r, id) => { const p = db.prepare('select * from pg_page where id=?').get(+id); if (!p) { bad(r, 'Page not found.', 404); return null; } return p; };
+app.get('/api/pages', auth, ok((q, r) => {
+  const u = q.user, qs = String(q.query?.q || '').trim().toLowerCase().slice(0, 30), L = effLv(u);
+  const mine = db.prepare('select p.* from pg_page p where p.owner=? or exists(select 1 from pg_follow f where f.pid=p.id and f.user=?) order by p.ts desc limit 100').all(u, u).map(p => pgOut(p, u));
+  const ids = new Set(mine.map(p => p.id));
+  const discover = db.prepare('select * from pg_page order by ts desc limit 200').all().filter(p => !ids.has(p.id) && (!qs || p.name.toLowerCase().includes(qs) || p.descr.toLowerCase().includes(qs))).map(p => pgOut(p, u)).sort((a, b) => b.followers - a.followers).slice(0, 40);
+  const owned = db.prepare('select count(*) n from pg_page where owner=?').get(u).n;
+  r.json({ mine, discover, cats: PG_CATS, create: { minLv: GRP_MIN_LV, ok: L >= GRP_MIN_LV, owned, max: isSA(u) ? 20 : 2 } });
+}));
+app.get('/api/pages/:id', auth, ok((q, r) => {
+  const p = pgGet(r, q.params.id); if (!p) return;
+  r.json({ ...pgOut(p, q.user), canDelete: p.owner === q.user || isSA(q.user), posts: db.prepare('select id,text,ts from pg_post where pid=? order by id desc limit 40').all(p.id) });
+}));
+app.post('/api/pages', auth, ok((q, r) => {
+  const u = q.user, b = q.body || {};
+  if (effLv(u) < GRP_MIN_LV) return bad(r, `Creating a page unlocks at Level ${GRP_MIN_LV}.`, 403);
+  const name = String(b.name || '').trim().replace(/\s+/g, ' '), descr = String(b.descr || '').trim().slice(0, 200), cat = PG_CATS.includes(b.cat) ? b.cat : 'Other';
+  if (name.length < 3 || name.length > 30) return bad(r, 'Page name must be 3–30 characters.');
+  if (AB_BAD.test(name + ' ' + descr) || AB_LINK.test(name + ' ' + descr)) return bad(r, 'That name or description is not allowed.');
+  if (db.prepare('select count(*) n from pg_page where owner=?').get(u).n >= (isSA(u) ? 20 : 2)) return bad(r, 'You have reached the page limit.');
+  if (db.prepare('select 1 from pg_page where lower(name)=lower(?)').get(name)) return bad(r, 'A page with that name already exists.');
+  const id = db.prepare('insert into pg_page(name,descr,cat,owner,ts) values(?,?,?,?,?)').run(name, descr, cat, u, Date.now()).lastInsertRowid;
+  r.json({ ok: true, id });
+}));
+app.post('/api/pages/:id/follow', auth, ok((q, r) => {
+  const p = pgGet(r, q.params.id); if (!p) return;
+  if (p.owner === q.user) return bad(r, 'You own this page.');
+  if (db.prepare('delete from pg_follow where pid=? and user=?').run(p.id, q.user).changes) return r.json({ following: false });
+  db.prepare('insert into pg_follow(pid,user,ts) values(?,?,?)').run(p.id, q.user, Date.now()); r.json({ following: true });
+}));
+app.post('/api/pages/:id/post', auth, ok((q, r) => {
+  const p = pgGet(r, q.params.id); if (!p) return;
+  if (p.owner !== q.user && !isSA(q.user)) return bad(r, 'Only the page owner can post here.', 403);
+  const text = String(q.body?.text || '').trim().slice(0, 1000);
+  if (text.length < 2) return bad(r, 'Write something first.');
+  if (AB_BAD.test(text) && !isSA(q.user)) return bad(r, 'That post contains words that are not allowed.');
+  const last = db.prepare('select ts from pg_post where pid=? order by id desc limit 1').get(p.id);
+  if (last && Date.now() - last.ts < 10e3) return bad(r, 'Please wait a few seconds between posts.', 429);
+  const id = db.prepare('insert into pg_post(pid,text,ts,by) values(?,?,?,?)').run(p.id, text, Date.now(), q.user).lastInsertRowid;
+  for (const f of db.prepare('select user from pg_follow where pid=? limit 500').all(p.id)) notify(f.user, 'social', `${p.name}: ${text.slice(0, 90)}`, 'page:' + p.id);
+  r.json({ ok: true, id });
+}));
+app.post('/api/pages/:id/delpost', auth, ok((q, r) => {
+  const p = pgGet(r, q.params.id); if (!p) return;
+  if (p.owner !== q.user && !isSA(q.user)) return bad(r, 'Not allowed.', 403);
+  db.prepare('delete from pg_post where id=? and pid=?').run(+q.body?.pid, p.id); r.json({ ok: true });
+}));
+app.post('/api/pages/:id/delete', auth, ok((q, r) => {
+  const p = pgGet(r, q.params.id); if (!p) return;
+  if (p.owner !== q.user && !isSA(q.user)) return bad(r, 'Not allowed.', 403);
+  db.prepare('delete from pg_post where pid=?').run(p.id); db.prepare('delete from pg_follow where pid=?').run(p.id); db.prepare('delete from pg_page where id=?').run(p.id);
+  if (p.owner !== q.user) alog(q.user, p.owner, 'page-delete', p.name); r.json({ ok: true });
+}));
+
 app.get('/api/groups', auth, ok((q, r) => {
   const u = q.user, L = effLv(u), qs = String(q.query?.q || '').trim().toLowerCase();
   const mine = db.prepare("select g.* from grp g where g.owner=? or exists(select 1 from grp_members m where m.gid=g.id and m.user=? and m.role in ('member','mod','pending')) order by g.ts desc").all(u, u).map(g => ({ ...grpOut(g), role: grpRoleOf(g, u) }));
