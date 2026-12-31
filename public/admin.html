@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Migv33 Admin</title><meta name="robots" content="noindex">
+<title>Migv33 Admin</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet"><meta name="theme-color" content="#385ba9"><meta name="robots" content="noindex">
 <style>
-:root{--bg:#f4f7fc;--card:#fff;--tx:#1b2438;--mu:#6b7690;--bd:#e4e9f3;--ac:#3f5aa8;--ac2:#eaf0ff;--ok:#1f9d64;--bad:#d64545;--sh:0 1px 2px rgba(20,30,60,.05),0 8px 24px rgba(20,30,60,.05)}
-html.dark{--bg:#0f1420;--card:#171e2e;--tx:#e8edf8;--mu:#8b97b3;--bd:#252e44;--ac:#7b93e0;--ac2:#1f2a47;--sh:none}
-*{box-sizing:border-box}html,body{margin:0}body{font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+:root{--bg:#f4f4f5;--card:#fff;--tx:#09090b;--mu:#71717a;--body:#52525b;--bd:#e4e4e7;--bd2:#d4d4d8;--ac:#385ba9;--ach:#2c488c;--act:#2f4c92;--ac2:#eef3fb;--acb:#dbe4f4;--ok:#44ba82;--bad:#b91c1c;--badt:#fef2f2;--sh:0 1px 2px rgba(9,9,11,.04),0 8px 24px rgba(9,9,11,.05);--btnsh:0 8px 20px rgba(56,91,169,.22)}
+html.dark{--bg:#0b0e16;--card:#131722;--tx:#f2f4f9;--mu:#7e879c;--body:#a6afc4;--bd:#272e40;--bd2:#333c52;--ac:#385ba9;--ach:#2c488c;--act:#a9bdf5;--ac2:#17203a;--acb:#2b3a63;--ok:#4fc492;--bad:#f2a3a3;--badt:#331b1e;--sh:0 8px 24px rgba(0,0,0,.45);--btnsh:none}
+*{box-sizing:border-box}html,body{margin:0}body{font:14px/1.5 Geist,'Geist Fallback',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--tx)}
 a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit;color:inherit}
 .app{display:flex;min-height:100vh}
 aside{width:236px;flex:none;background:var(--card);border-right:1px solid var(--bd);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;z-index:30;transition:transform .2s}
@@ -45,6 +45,29 @@ input.f,textarea.f{width:100%}textarea{min-height:90px;resize:vertical}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1b2438;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;display:none}
 .login{max-width:380px;margin:12vh auto;padding:0 16px}.login .brand{justify-content:center;font-size:20px}
 @media(max-width:860px){aside{transform:translateX(-100%)}aside.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.4)}main{margin:0;padding:16px}.top{display:flex;align-items:center;gap:10px;margin:-4px 0 14px}}
+
+/* MigMeet look: Geist, #385ba9 brand, zinc neutrals, 10-12px radius, soft brand shadow */
+h1{font-weight:800;letter-spacing:-.03em;color:var(--tx)}.sub{color:var(--body)}
+.brand{font-weight:800;letter-spacing:-.02em}.brand i{border-radius:10px;font-weight:800}.brand b{color:var(--act)}
+aside{border-right-color:var(--bd)}
+nav h6{color:var(--mu);font-weight:700;letter-spacing:.1em}
+nav a{color:var(--body);border-radius:10px}nav a:hover{background:var(--ac2);color:var(--act)}nav a.on{background:var(--ac2);color:var(--act);font-weight:600;box-shadow:inset 0 0 0 1px var(--acb)}
+.card{border-radius:14px;border-color:var(--bd)}
+.tile:hover{border-color:var(--ac);transform:translateY(-1px);transition:.2s}.tile .ti{background:var(--ac2);color:var(--act)}
+.btn{border-radius:10px;border-color:var(--bd2);background:var(--card);color:var(--tx);transition:background .2s,border-color .2s,color .2s,transform .2s,box-shadow .2s}
+.btn:hover{border-color:var(--ac);color:var(--act);transform:translateY(-1px)}
+.btn.p{background:var(--ac);border-color:var(--ac);color:#fff;box-shadow:var(--btnsh)}.btn.p:hover{background:var(--ach);border-color:var(--ach);color:#fff}
+.btn.p:disabled{opacity:.85;transform:none;cursor:default}
+.btn.d{color:var(--bad)}.btn.d:hover{border-color:var(--bad);color:var(--bad)}
+input:focus,select:focus,textarea:focus{border-color:var(--ac);box-shadow:0 0 0 3px var(--acb)}
+.badge{background:var(--ac2);color:var(--act)}.badge.r{background:var(--badt);color:var(--bad)}.badge.g{background:rgba(68,186,130,.14);color:var(--ok)}
+.av{background:var(--ac2);color:var(--act)}
+.tabs{background:var(--ac2)}.tabs button.on{color:var(--act)}
+.bars i{background:var(--ac)}
+.modal>div{border-radius:16px;box-shadow:var(--sh)}
+#toast{background:var(--tx);color:var(--bg);font-weight:500}
+.login .brand{font-size:22px}
+html.dark .btn.d,html.dark .badge.r{color:var(--bad)}
 </style></head><body>
 <div id="root"></div><div id="toast"></div>
 <script>
