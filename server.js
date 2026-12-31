@@ -1178,6 +1178,10 @@ app.post('/api/admin/verify-requests/:id', auth, ok((q, r) => {
 db.exec(`create table if not exists evidence(id integer primary key autoincrement, user text, action text, reason text, notes text default '', files text default '[]', by text, ts int);
 create index if not exists evidence_u on evidence(user)`);
 fs.mkdirSync('evidence', { recursive: true });
+// Moderation history: every kick / bump / ban etc. is recorded automatically (who did it to whom, in which room) so staff can attach screenshots to it later.
+db.exec(`create table if not exists mod_history(id integer primary key autoincrement, ts int, actor text, target text, action text, room text, ev int default 0);
+create index if not exists mod_history_ts on mod_history(ts)`);
+const mhLog = (actor, target, action, room) => { try { db.prepare('insert into mod_history(ts,actor,target,action,room) values(?,?,?,?,?)').run(Date.now(), actor, target, action, String(room || '').slice(0, 60)); } catch {} };
 const EV_ACTIONS = ['ban', 'kick', 'block', 'mute', 'warn', 'other'], EV_FILE = /^[a-f0-9]{32}\.(jpg|png|gif|webp)$/;
 const evStaff = (q, r) => ['staff', 'admin'].includes(roleOf(q.user)) || (bad(r, 'Only staff and admins can use this.', 403), false);
 app.post('/api/admin/evidence/upload', auth, express.raw({ type: () => true, limit: '6mb' }), (q, r) => {
@@ -1198,6 +1202,11 @@ app.get('/api/admin/evidence', auth, ok((q, r) => {
   const rows = db.prepare("select * from evidence where (@s='' or lower(user) like '%'||@s||'%' or lower(reason) like '%'||@s||'%') order by id desc limit 100").all({ s });
   r.json({ canDelete: roleOf(q.user) === 'staff', list: rows.map(x => ({ ...x, files: JSON.parse(x.files || '[]') })) });
 }));
+app.get('/api/admin/evidence/history', auth, ok((q, r) => {
+  if (!evStaff(q, r)) return;
+  const s = String(q.query.q || '').trim().slice(0, 40).toLowerCase();
+  r.json({ list: db.prepare("select * from mod_history where (@s='' or lower(actor) like '%'||@s||'%' or lower(target) like '%'||@s||'%' or lower(room) like '%'||@s||'%') order by id desc limit 200").all({ s }) });
+}));
 app.post('/api/admin/evidence', auth, ok((q, r) => {
   if (!evStaff(q, r)) return;
   const b = q.body || {}, u = db.prepare('select name from users where lower(name)=lower(?)').get(String(b.user || '').trim());
@@ -1207,6 +1216,7 @@ app.post('/api/admin/evidence', auth, ok((q, r) => {
   if (reason.length < 5) return bad(r, 'Write which rule the user broke (at least 5 characters).');
   if (!files.length && !notes) return bad(r, 'Add at least one screenshot or a note as proof.');
   const id = db.prepare('insert into evidence(user,action,reason,notes,files,by,ts) values(?,?,?,?,?,?,?)').run(u.name, action, reason, notes, JSON.stringify(files), q.user, Date.now()).lastInsertRowid;
+  if (+b.hid > 0) db.prepare('update mod_history set ev=? where id=? and ev=0').run(id, +b.hid);
   alog(q.user, u.name, 'evidence-add', `${action}: ${reason}`); r.json({ ok: true, id });
 }));
 app.delete('/api/admin/evidence/:id', auth, ok((q, r) => {
@@ -1896,7 +1906,7 @@ app.post('/api/admin/users/:n/edit', auth, ok((q, r) => {
   }
   if (a === 'ban') {
     if (isMain(u.name) || u.name === me) return bad(r, 'This account cannot be banned');
-    db.prepare('update users set banned=1, ban_reason=? where id=?').run(str(b.reason, 100), u.id); kickUser(u.name, 'banned'); online(); return done(str(b.reason, 100));
+    db.prepare('update users set banned=1, ban_reason=? where id=?').run(str(b.reason, 100), u.id); mhLog(me, u.name, 'ban', 'Admin panel (account ban)'); kickUser(u.name, 'banned'); online(); return done(str(b.reason, 100));
   }
   if (a === 'parent') {
     const pn = str(b.parent, 16); if (pn) { const pr = db.prepare('select role from users where name=?').get(pn); if (!pr || !(RANK[pr.role] >= 1) || pn === u.name) return bad(r, 'Parent must be an existing merchant, mentor or head mentor'); }
@@ -3256,6 +3266,7 @@ function moderate(ws, act, t, secs, text) {
   const evict = (rm, ms) => [...(members.get(rm) || [])].filter(w => w.user === t).forEach(w => { members.get(rm).delete(w); w.room = null; send(w, { t: 'kicked', room: rm, by: u, text: ms ? `You have been kicked by ${u}. You are suspended from this chatroom for ${dur(ms)}.` : `You have been banned from this chatroom by ${u}.` }); });
   const suspend = ms => { for (const rm of LR) { db.prepare('insert or replace into bans values(?,?,?,?,?)').run(rm, t, u, Date.now(), ms ? Date.now() + ms : 0); evict(rm, ms); } };
   const s = Math.min(86400, Math.max(1, Math.floor(secs) || 600));
+  if (['kick', 'bump', 'ban', 'unban', 'unkick', 'silence'].includes(act)) mhLog(u, t, act, room);
   if (act === 'kick') { suspend(3600e3); note(`${L(t)} was kicked for 1 hour by ${L(u)}`); }
   else if (act === 'bump') { suspend(300e3); note(`${L(t)} was bumped for 5 minutes by ${L(u)}`); }
   else if (act === 'ban') { suspend(0); note(`${L(t)} has been banned by ${L(u)}.`); }
