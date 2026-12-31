@@ -3504,6 +3504,35 @@ const refreshGrpRooms = g => db.prepare('select room from grp_rooms where gid=?'
 
 // ---------- Cricket scores: staff and admins keep the scoreboard up to date; every user sees it on the home page ----------
 db.exec(`create table if not exists cricket(id integer primary key autoincrement, title text, t1 text, s1 text default '', t2 text, s2 text default '', status text default '', note text default '', live int default 0, ts int, by text)`);
+try { db.exec("alter table cricket add column ext text default ''"); } catch {}
+const kvGet = k => db.prepare('select v from kv where k=?').get(k)?.v || '';
+const kvSet = (k, v) => db.prepare('insert into kv(k,v) values(?,?) on conflict(k) do update set v=excluded.v').run(k, v);
+const crKey = () => (process.env.CRICKET_API_KEY || kvGet('cricket_api_key') || '').trim();
+const CR = { last: 0, err: '', n: 0, hits: '' };
+// Automatic live scores from the CricketData.org API (free plan = 100 hits a day, so we ask once every 15 minutes).
+async function crSync() {
+  const key = crKey(); if (!key) return;
+  try {
+    const x = await fetch((process.env.CRICKET_API_BASE || 'https://api.cricapi.com/v1') + '/currentMatches?offset=0&apikey=' + encodeURIComponent(key), { signal: AbortSignal.timeout(10000) });
+    const d = await x.json();
+    if (d.status !== 'success' || !Array.isArray(d.data)) { CR.err = String(d.reason || d.status || 'Bad response').slice(0, 120); CR.last = Date.now(); return; }
+    const sc = (m, team) => (m.score || []).filter(i => String(i.inning || '').toLowerCase().startsWith(String(team).toLowerCase())).map(i => `${i.r}/${i.w}${i.o != null ? ` (${i.o})` : ''}`).join(' & ');
+    const now = Date.now(), seen = [];
+    const rows = d.data.filter(m => m && m.id && Array.isArray(m.teams) && m.teams.length >= 2 && m.matchStarted).filter(m => !m.matchEnded || now - Date.parse(m.dateTimeGMT || m.date || 0) < 36 * 3600e3);
+    rows.sort((a, b) => (/bangladesh/i.test(JSON.stringify(b.teams)) ? 1 : 0) - (/bangladesh/i.test(JSON.stringify(a.teams)) ? 1 : 0) || (a.matchEnded ? 1 : 0) - (b.matchEnded ? 1 : 0));
+    for (const m of rows.slice(0, 8)) {
+      const [t1, t2] = m.teams, ext = 'cd:' + m.id, live = m.matchEnded ? 0 : 1;
+      const v = [String(m.name || '').slice(0, 60), String(t1).slice(0, 30), sc(m, t1).slice(0, 30), String(t2).slice(0, 30), sc(m, t2).slice(0, 30), String(m.status || '').slice(0, 120), String(m.matchType || '').toUpperCase().slice(0, 20), live, now];
+      seen.push(ext);
+      if (!db.prepare("update cricket set title=?,t1=?,s1=?,t2=?,s2=?,status=?,note=?,live=?,ts=?,by='auto' where ext=?").run(...v, ext).changes) db.prepare("insert into cricket(title,t1,s1,t2,s2,status,note,live,ts,by,ext) values(?,?,?,?,?,?,?,?,?,'auto',?)").run(...v, ext);
+    }
+    // an automatic match that is no longer in the feed is no longer live
+    for (const o of db.prepare("select id,ext from cricket where ext!='' and live=1").all()) if (!seen.includes(o.ext)) db.prepare('update cricket set live=0 where id=?').run(o.id);
+    db.prepare("delete from cricket where ext!='' and ts<?").run(now - 4 * 86400e3);
+    CR.err = ''; CR.last = now; CR.n = rows.length; CR.hits = d.info ? `${d.info.hitsToday}/${d.info.hitsLimit}` : '';
+  } catch (e) { CR.err = String(e.message || e).slice(0, 120); CR.last = Date.now(); }
+}
+setTimeout(crSync, 20000); setInterval(crSync, 15 * 60e3);
 const crOut = x => ({ id: x.id, title: x.title, t1: x.t1, s1: x.s1, t2: x.t2, s2: x.s2, status: x.status, note: x.note, live: !!x.live, ts: x.ts });
 app.get('/api/cricket', auth, ok((q, r) => {
   r.json({ list: db.prepare('select * from cricket where live=1 or ts>? order by live desc, ts desc limit 12').all(Date.now() - 4 * 86400e3).map(crOut) });
@@ -3511,6 +3540,17 @@ app.get('/api/cricket', auth, ok((q, r) => {
 app.get('/api/admin/cricket', auth, ok((q, r) => {
   if (!isSA(q.user)) return bad(r, 'Only staff and admins can use this.', 403);
   r.json({ list: db.prepare('select * from cricket order by live desc, ts desc limit 60').all().map(crOut) });
+}));
+app.get('/api/admin/cricket/feed', auth, ok((q, r) => {
+  if (!isSA(q.user)) return bad(r, 'Only staff and admins can use this.', 403);
+  const k = crKey(); r.json({ on: !!k, source: process.env.CRICKET_API_KEY ? 'server setting' : k ? 'admin panel' : '', tail: k ? '…' + k.slice(-4) : '', last: CR.last, err: CR.err, n: CR.n, hits: CR.hits, canSet: roleOf(q.user) === 'staff' });
+}));
+app.post('/api/admin/cricket/feed', auth, ok(async (q, r) => {
+  if (roleOf(q.user) !== 'staff') return bad(r, 'Only staff can change the API key.', 403);
+  const k = String(q.body?.key || '').trim();
+  if (k && !/^[A-Za-z0-9-]{16,64}$/.test(k)) return bad(r, 'That does not look like a CricketData API key.');
+  kvSet('cricket_api_key', k); alog(q.user, 'cricket', k ? 'cricket-key-set' : 'cricket-key-clear', '');
+  if (k) await crSync(); r.json({ ok: true, err: CR.err, n: CR.n });
 }));
 app.post('/api/admin/cricket', auth, ok((q, r) => {
   if (!isSA(q.user)) return bad(r, 'Only staff and admins can use this.', 403);
