@@ -4263,6 +4263,7 @@ function onWsMessage(ws, raw) {
       const gh = ghosts.get(ws.user);
       if (gh) { ghosts.delete(ws.user); clearTimeout(gh._ghostT); if (gh.room && !ws.room && members.has(gh.room)) { members.get(gh.room).delete(gh); ws.room = gh.room; ws.roomAt = gh.roomAt; members.get(gh.room).add(ws); gh.room = null; } }
       send(ws, { t: 'ready', user: ws.user, coins: coins(ws.user), gifts: allGifts(), ucols: activeColors(), ufx: activeFx() });
+      try { chResume(ws); } catch {}
       if (!ws.emb) for (const c of calls.values()) if (c.to === ws.user && c.state === 'ring') {
         send(ws, { t: 'call_in', id: c.id, from: c.from, kind: c.kind, role: roleOf(c.from), xp: xpOf(c.from) });
         if (c.waiting) { c.waiting = false; clearTimeout(c.timer); c.timer = setTimeout(() => callEnd(c, 'noanswer'), 45e3); send(c.fromWs, { t: 'call_ringing', id: c.id, to: c.to, kind: c.kind }); }   // the user came online: now it rings
@@ -4289,6 +4290,7 @@ function onWsMessage(ws, raw) {
     if (/^song_/.test(m.t)) return onSong(ws, m);
     if (m.t === 'bye') { ws._bye = true; return; }
     if (m.t === 'ludo') return ludoAct(ws, m);
+    if (m.t === 'chess') return chessAct(ws, m);
     if (m.t === 'vis') { ws.vis = !!m.v; if (m.v) send(ws, { t: 'vis_ok' }); const was = ws.hiddenAt; if (m.v) { ws._bgOut = 0; ws._bgAll = 0; } ws.hiddenAt = m.v ? 0 : Date.now(); if (m.v && was && Date.now() - was > AWAY_MS) { goneAt.delete(ws.user); online(); userRooms(ws.user).forEach(castRoster); } return; }   // app on screen (true) or in the background (false)   // the browser/tab is closing: show offline without the grace period
     if (m.t === 'logout') {   // signed out: offline, out of every room
       if (!ws.user) return;
@@ -4384,6 +4386,126 @@ function onWsMessage(ws, raw) {
 }
 // ---------- Fun Zone: Ludo (server-authoritative multiplayer) ----------
 // The server owns the dice and the board. Before every roll it publishes sha256(secret:dice); the secret and dice are revealed with the roll so anyone can verify the result was fixed beforehand.
+// ---------- Chess (Fun Zone): live games between two players, server keeps the clocks and checks every move ----------
+const CE = (() => { const m = { exports: {} }; new Function('module', 'self', fs.readFileSync(fileURLToPath(new URL('./public/chess-engine.js', import.meta.url)), 'utf8'))(m, undefined); return m.exports; })();
+db.exec(`create table if not exists chess_rating(user text primary key, r int default 1200, w int default 0, l int default 0, d int default 0);
+create table if not exists chess_games(id integer primary key autoincrement, ts int, white text, black text, result text, reason text, tc text, plies int, pgn text);
+create index if not exists chess_games_ts on chess_games(ts)`);
+const CHESS = new Map(); let chessSeq = 0;
+const CH_TC = { '1+0': [60, 0], '3+0': [180, 0], '3+2': [180, 2], '5+0': [300, 0], '10+0': [600, 0], '15+10': [900, 10], '30+0': [1800, 0] };
+const chSocks = u => [...wss.clients].filter(w => w.user === u && w.readyState === 1);
+const chRating = u => db.prepare('select r,w,l,d from chess_rating where user=?').get(u) || { r: 1200, w: 0, l: 0, d: 0 };
+const chActive = u => { for (const t of CHESS.values()) if (t.st !== 'done' && (t.w === u || t.b === u)) return t; return null; };
+const chRecent = u => { for (const t of CHESS.values()) if (t.st === 'done' && (t.w === u || t.b === u)) return t; return null; };
+function chView(t, u) {
+  const now = Date.now(), live = t.st === 'play', clk = { w: t.clk.w, b: t.clk.b };
+  if (live) clk[t.s.t] = Math.max(0, clk[t.s.t] - (now - t.ts));
+  const st = CE.status(t.s);
+  return { id: t.id, w: t.w, b: t.b, wr: t.w ? chRating(t.w).r : 0, br: t.b ? chRating(t.b).r : 0, tc: t.tcs, st: t.st, fen: CE.toFEN(t.s), turn: t.s.t, moves: t.moves, last: t.last, clk, live, you: t.w === u ? 'w' : t.b === u ? 'b' : 's', check: !t.s ? false : CE.inCheck(t.s), over: t.st === 'done' ? { result: t.result, reason: t.reason, winner: t.winner, delta: t.delta || null } : null, draw: t.drawBy || '', rem: [...(t.rem || [])], host: t.host, watchers: t.spec.size, ended: st.over };
+}
+const chTell = (t, users, o) => { for (const x of users) for (const w of chSocks(x)) send(w, o); };
+const chPeople = t => [t.w, t.b, ...t.spec].filter(Boolean);
+function chSync(t) { for (const x of new Set(chPeople(t))) for (const w of chSocks(x)) send(w, { t: 'chess', a: 'table', table: chView(t, x) }); }
+function chLobby() {
+  const open = [...CHESS.values()].filter(t => t.st === 'wait').map(t => ({ id: t.id, host: t.host, r: chRating(t.host).r, tc: t.tcs, col: t.pref })).slice(-30).reverse();
+  const live = [...CHESS.values()].filter(t => t.st === 'play').map(t => ({ id: t.id, w: t.w, b: t.b, wr: chRating(t.w).r, br: chRating(t.b).r, tc: t.tcs, n: t.moves.length })).slice(-12).reverse();
+  return { open, live };
+}
+function chCastLobby() { const l = chLobby(); for (const w of wss.clients) if (w._chs && w.readyState === 1) send(w, { t: 'chess', a: 'lobby', ...l, me: chRating(w.user) }); }
+function chResume(ws) { const t = chActive(ws.user); if (t) send(ws, { t: 'chess', a: 'table', table: chView(t, ws.user), resume: true }); }
+function chArm(t) {
+  clearTimeout(t.timer); if (t.st !== 'play') return;
+  const side = t.s.t, left = t.clk[side] - (Date.now() - t.ts);
+  t.timer = setTimeout(() => { if (t.st === 'play' && t.s.t === side) chEnd(t, side === 'w' ? '0-1' : '1-0', t.moves.length < 2 ? 'aborted' : 'timeout', t.moves.length < 2 ? '' : (side === 'w' ? 'b' : 'w')); }, Math.max(50, left + 60));
+}
+function chEnd(t, result, reason, winner) {
+  if (t.st === 'done') return;
+  clearTimeout(t.timer); t.st = 'done'; t.result = reason === 'aborted' ? '*' : result; t.reason = reason; t.winner = winner || ''; t.drawBy = ''; t.rem = new Set();
+  const plies = t.moves.length;
+  if (reason !== 'aborted' && plies >= 6 && t.w && t.b && t.w !== t.b) {
+    const a = chRating(t.w), b = chRating(t.b), ea = 1 / (1 + Math.pow(10, (b.r - a.r) / 400)), sa = t.winner === 'w' ? 1 : t.winner === 'b' ? 0 : 0.5;
+    const ka = a.w + a.l + a.d < 30 ? 32 : 20, kb = b.w + b.l + b.d < 30 ? 32 : 20;
+    const da = Math.round(ka * (sa - ea)), db2 = Math.round(kb * ((1 - sa) - (1 - ea)));
+    const up = (u, r0, d, col) => db.prepare('insert into chess_rating(user,r,w,l,d) values(?,?,?,?,?) on conflict(user) do update set r=?, w=w+?, l=l+?, d=d+?').run(u, Math.max(100, r0 + d), col === 1 ? 1 : 0, col === 0 ? 1 : 0, col === .5 ? 1 : 0, Math.max(100, r0 + d), col === 1 ? 1 : 0, col === 0 ? 1 : 0, col === .5 ? 1 : 0);
+    up(t.w, a.r, da, sa); up(t.b, b.r, db2, 1 - sa);
+    t.delta = { w: da, b: db2, wr: Math.max(100, a.r + da), br: Math.max(100, b.r + db2) };
+  }
+  if (reason !== 'aborted') { try { db.prepare('insert into chess_games(ts,white,black,result,reason,tc,plies,pgn) values(?,?,?,?,?,?,?,?)').run(Date.now(), t.w, t.b, t.result, reason, t.tcs, plies, t.moves.map((m, i) => (i % 2 ? '' : (i / 2 + 1) + '. ') + m.san).join(' ')); } catch {} }
+  chSync(t); chCastLobby();
+  t.gc = setTimeout(() => { if (CHESS.get(t.id) === t) CHESS.delete(t.id); }, 15 * 60e3);
+}
+function chStart(t, w, b) {
+  t.w = w; t.b = b; t.st = 'play'; t.s = CE.fromFEN(); t.moves = []; t.last = null; t.clk = { w: t.base * 1000, b: t.base * 1000 }; t.ts = Date.now(); t.drawBy = ''; t.rem = new Set(); t.off = {};
+  chArm(t); chSync(t); chCastLobby();
+}
+function chessAct(ws, m) {
+  const u = ws.user; if (!u) return; const a = String(m.a || '');
+  const err = e => send(ws, { t: 'chess', a: 'err', error: e });
+  if (a === 'sub') { ws._chs = true; send(ws, { t: 'chess', a: 'lobby', ...chLobby(), me: chRating(u) }); const t = chActive(u); if (t) send(ws, { t: 'chess', a: 'table', table: chView(t, u) }); return; }
+  if (a === 'unsub') { ws._chs = false; return; }
+  if (a === 'top') { send(ws, { t: 'chess', a: 'top', list: db.prepare('select user,r,w,l,d from chess_rating where w+l+d>0 order by r desc limit 15').all() }); return; }
+  if (a === 'create') {
+    if (chActive(u)) return err('You already have a chess game open.');
+    const tcs = String(m.tc || ''); if (!CH_TC[tcs]) return err('Pick a time setting.');
+    const t = { id: String(++chessSeq), host: u, pref: ['w', 'b'].includes(m.col) ? m.col : 'r', tcs, base: CH_TC[tcs][0], inc: CH_TC[tcs][1], st: 'wait', w: '', b: '', s: CE.fromFEN(), moves: [], last: null, clk: { w: 0, b: 0 }, ts: 0, spec: new Set(), rem: new Set(), off: {} };
+    CHESS.set(t.id, t); t.timer = setTimeout(() => { if (t.st === 'wait') { CHESS.delete(t.id); chTell(t, [t.host], { t: 'chess', a: 'left' }); chCastLobby(); } }, 10 * 60e3);
+    chTell(t, [u], { t: 'chess', a: 'table', table: { ...chView(t, u), you: 'w', w: u } }); chCastLobby(); return;
+  }
+  if (a === 'cancel') { const t = chActive(u); if (!t || t.st !== 'wait') return; clearTimeout(t.timer); CHESS.delete(t.id); send(ws, { t: 'chess', a: 'left' }); for (const w of chSocks(u)) send(w, { t: 'chess', a: 'left' }); chCastLobby(); return; }
+  if (a === 'join') {
+    const t = CHESS.get(String(m.id || '')); if (!t || t.st !== 'wait') return err('That game is no longer open.');
+    if (t.host === u) return err('This is your own game.');
+    if (chActive(u)) return err('Finish your current chess game first.');
+    clearTimeout(t.timer);
+    const hostWhite = t.pref === 'w' ? true : t.pref === 'b' ? false : Math.random() < .5;
+    hostWhite ? chStart(t, t.host, u) : chStart(t, u, t.host); return;
+  }
+  if (a === 'watch') { const t = CHESS.get(String(m.id || '')); if (!t || t.st === 'wait') return err('Game not found.'); if (t.w !== u && t.b !== u) t.spec.add(u); send(ws, { t: 'chess', a: 'table', table: chView(t, u) }); return; }
+  if (a === 'unwatch') { for (const t of CHESS.values()) t.spec.delete(u); return; }
+  if (a === 'leave') { for (const t of CHESS.values()) t.spec.delete(u); const r = chRecent(u); if (r && r.st === 'done') { /* keep it for rematch */ } send(ws, { t: 'chess', a: 'left' }); return; }
+  const t = m.id ? CHESS.get(String(m.id)) : (chActive(u) || chRecent(u)); if (!t || (t.w !== u && t.b !== u)) return err('No game found.');
+  const side = t.w === u ? 'w' : 'b', opp = side === 'w' ? t.b : t.w;
+  if (a === 'move') {
+    if (t.st !== 'play') return; if (t.s.t !== side) return err('Not your turn.');
+    const f = +m.from, to = +m.to, pr = ['q', 'r', 'b', 'n'].includes(String(m.promo || '').toLowerCase()) ? String(m.promo).toLowerCase() : 'q';
+    if (!(f >= 0 && f < 64 && to >= 0 && to < 64)) return err('Illegal move.');
+    const list = CE.moves(t.s), c = list.filter(x => x.f === f && x.t === to); if (!c.length) { send(ws, { t: 'chess', a: 'table', table: chView(t, u) }); return err('Illegal move.'); }
+    const mv = c.length > 1 ? c.find(x => x.p === pr) : c[0];
+    const now = Date.now(); t.clk[side] -= now - t.ts;
+    if (t.clk[side] <= 0) { t.clk[side] = 0; return chEnd(t, side === 'w' ? '0-1' : '1-0', t.moves.length < 2 ? 'aborted' : 'timeout', t.moves.length < 2 ? '' : (side === 'w' ? 'b' : 'w')); }
+    const san = CE.san(t.s, mv, list); CE.make(t.s, mv);
+    if (t.moves.length >= 2) t.clk[side] += t.inc * 1000;
+    t.moves.push({ san, f: mv.f, t: mv.t }); t.last = [mv.f, mv.t]; t.ts = now; t.drawBy = '';
+    const st = CE.status(t.s);
+    if (st.over) return chEnd(t, st.winner === 'w' ? '1-0' : st.winner === 'b' ? '0-1' : '1/2-1/2', st.result, st.winner);
+    chArm(t); chSync(t); return;
+  }
+  if (a === 'resign') { if (t.st !== 'play') return; return chEnd(t, side === 'w' ? '0-1' : '1-0', t.moves.length < 2 ? 'aborted' : 'resign', t.moves.length < 2 ? '' : (side === 'w' ? 'b' : 'w')); }
+  if (a === 'abort') { if (t.st !== 'play' || t.moves.length >= 2) return; return chEnd(t, '*', 'aborted', ''); }
+  if (a === 'draw') { if (t.st !== 'play') return; if (t.drawBy && t.drawBy !== u) return chEnd(t, '1/2-1/2', 'agreement', ''); if (t.moves.length < 2) return err('Play a few moves first.'); t.drawBy = u; chSync(t); return; }
+  if (a === 'drawdec') { if (t.st !== 'play' || !t.drawBy || t.drawBy === u) return; t.drawBy = ''; chSync(t); return; }
+  if (a === 'rematch') {
+    if (t.st !== 'done' || !t.w || !t.b) return; t.rem.add(u);
+    if (t.rem.size < 2) { chSync(t); return; }
+    clearTimeout(t.gc); CHESS.delete(t.id);
+    const n = { id: String(++chessSeq), host: t.host, pref: 'r', tcs: t.tcs, base: t.base, inc: t.inc, st: 'wait', w: '', b: '', s: CE.fromFEN(), moves: [], last: null, clk: { w: 0, b: 0 }, ts: 0, spec: new Set(), rem: new Set(), off: {} };
+    CHESS.set(n.id, n); chStart(n, t.b, t.w); return;
+  }
+}
+// a player whose phone is off or disconnected for a minute loses the game (or it is aborted when the game had barely started)
+setInterval(() => {
+  const now = Date.now();
+  for (const t of CHESS.values()) {
+    if (t.st === 'wait') { if (!chSocks(t.host).length) { t.offAt = t.offAt || now; if (now - t.offAt > 120e3) { clearTimeout(t.timer); CHESS.delete(t.id); chCastLobby(); } } else t.offAt = 0; continue; }
+    if (t.st !== 'play') continue;
+    const off = ['w', 'b'].filter(s => !chSocks(t[s]).length);
+    for (const s of ['w', 'b']) { if (off.includes(s)) t.off[s] = t.off[s] || now; else t.off[s] = 0; }
+    const gone = off.filter(s => now - t.off[s] > 60e3);
+    if (gone.length === 2 || (gone.length === 1 && t.moves.length < 2)) chEnd(t, '*', 'aborted', '');
+    else if (gone.length === 1) chEnd(t, gone[0] === 'w' ? '0-1' : '1-0', 'abandoned', gone[0] === 'w' ? 'b' : 'w');
+  }
+}, 10e3);
+
 const LUDO = new Map(); let ludoSeq = 0; const LD_LIVES = 6;
 const LD_INVT = new Map();   // user -> time of last invite (10 s cooldown)   // a missed turn costs one chance; losing all 6 loses the game
 const LD_START = [0, 13, 26, 39], LD_SAFE = new Set([0, 13, 26, 39, 8, 21, 34, 47]), LD_FEES = [0, 50, 100, 500, 1000], LD_TURNS = [15, 25, 40, 60];
