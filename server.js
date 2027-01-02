@@ -4395,7 +4395,7 @@ const CHESS = new Map(); let chessSeq = 0;
 const CH_TC = { '1+0': [60, 0], '3+0': [180, 0], '3+2': [180, 2], '5+0': [300, 0], '10+0': [600, 0], '15+10': [900, 10], '30+0': [1800, 0] };
 const chSocks = u => [...wss.clients].filter(w => w.user === u && w.readyState === 1);
 const chRating = u => db.prepare('select r,w,l,d from chess_rating where user=?').get(u) || { r: 1200, w: 0, l: 0, d: 0 };
-const chActive = u => { for (const t of CHESS.values()) if (t.st !== 'done' && (t.w === u || t.b === u)) return t; return null; };
+const chActive = u => { for (const t of CHESS.values()) if (t.st !== 'done' && (t.w === u || t.b === u || (t.st === 'wait' && t.host === u))) return t; return null; };
 const chRecent = u => { for (const t of CHESS.values()) if (t.st === 'done' && (t.w === u || t.b === u)) return t; return null; };
 function chView(t, u) {
   const now = Date.now(), live = t.st === 'play', clk = { w: t.clk.w, b: t.clk.b };
