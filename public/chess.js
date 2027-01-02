@@ -13,7 +13,10 @@
   const PN = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
   const lsGet = (k, d) => { try { return localStorage.getItem(k) || d } catch { return d } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch { } };
-  const C = { tab: lsGet('chtab', 'online'), theme: TH[lsGet('chth', 'royal')] ? lsGet('chth', 'royal') : 'royal', tc: lsGet('chtc', '5+0'), col: 'r', lvl: lsGet('chlv', 'medium'), bcol: 'w', lobby: { open: [], live: [] }, me: { r: 1200, w: 0, l: 0, d: 0 }, view: null, local: null, sel: -1, flip: null, top: null, clk: null, cache: {}, worker: null, busy: false, showTop: false, themeOpen: false };
+  const C = { tab: lsGet('chtab', 'online'), theme: TH[lsGet('chth', 'royal')] ? lsGet('chth', 'royal') : 'royal', tc: lsGet('chtc', '5+0'), col: 'r', lvl: lsGet('chlv', 'medium'), bcol: 'w', lobby: { open: [], live: [] }, me: { r: 1200, w: 0, l: 0, d: 0 }, view: null, local: null, sel: -1, flip: null, top: null, clk: null, cache: {}, worker: null, busy: false, showTop: false, themeOpen: false, pz: null, puz: null, deck: {}, fen: '', fcol: 'w' };
+  const EG = [['King + Queen vs King', '4k3/8/8/8/8/8/3Q4/4K3 w - - 0 1', 'Checkmate before the 50-move rule ends the game'], ['King + Rook vs King', '4k3/8/8/8/8/8/3R4/4K3 w - - 0 1', 'Use the box method to drive the king back'], ['Two Bishops vs King', '4k3/8/8/8/8/8/8/2B1KB2 w - - 0 1', 'The bishop pair can force mate in a corner'], ['King + Pawn vs King', '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1', 'Use the opposition and promote the pawn'], ['Lucena position', '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1', 'Build a bridge to promote with the rook']];
+  const pst = () => { try { return Object.assign({ s: 0, k: 0, b: 0 }, JSON.parse(lsGet('chpz', '{}'))); } catch { return { s: 0, k: 0, b: 0 }; } };
+  const pstSave = o => lsSet('chpz', JSON.stringify(o));
 
   /* ---------- pieces (own drawings) ---------- */
   const SYM = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -97,6 +100,8 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
 .chx-act .chx-b{flex:1;min-width:88px}
 .chx-ban{background:rgba(56,91,169,.12);border:1px solid rgba(56,91,169,.35);border-radius:14px;padding:10px 12px;margin:8px 0;display:flex;gap:8px;align-items:center}
 .chx-ban span{flex:1;font-weight:700;font-size:14px}
+.chx-sq.hn::before{content:"";position:absolute;inset:0;background:rgba(60,200,120,.6)}
+.chx-ta{width:100%;min-height:64px;border:1.5px solid var(--ln,#d5dde8);border-radius:12px;padding:9px;font:13px/1.35 ui-monospace,monospace;background:var(--sf,#fff)!important;color:var(--tx);resize:vertical;margin-bottom:10px}
 .chx-ov{position:absolute;inset:0;background:rgba(10,15,30,.62);display:flex;align-items:center;justify-content:center;z-index:20;border-radius:10px;padding:14px}
 .chx-md{background:var(--sf,#fff);color:var(--tx);border-radius:18px;padding:18px 16px;width:100%;max-width:300px;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.4)}
 .chx-md h3{margin:0 0 4px;font-size:21px}.chx-md p{margin:0 0 10px;color:var(--mu);font-size:14px}
@@ -154,6 +159,7 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
   // normalised: { s (engine state), you, names, ratings, clocks?, moves[], last, over, live, turn, online }
   function G() {
     if (C.view && C.view.st !== 'wait') { const v = C.view; return { online: true, v, s: stOf(v.fen), you: v.you, w: v.w, b: v.b, wr: v.wr, br: v.br, moves: v.moves, last: v.last, over: v.over, live: v.st === 'play', turn: v.turn }; }
+    if (C.pz) { const P = C.pz; return { online: false, pz: true, P, s: P.s, you: P.you, w: P.you === 'w' ? me : 'Puzzle', b: P.you === 'b' ? me : 'Puzzle', wr: 0, br: 0, moves: P.moves, last: P.last, over: null, live: P.status === 'solve', turn: P.s.t }; }
     if (C.local) { const L = C.local; return { online: false, L, s: L.s, you: L.you, w: L.you === 'w' ? me : 'Computer', b: L.you === 'b' ? me : 'Computer', wr: 0, br: 0, moves: L.moves, last: L.last, over: L.over, live: !L.over, turn: L.s.t }; }
     return null;
   }
@@ -162,6 +168,7 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
   /* ---------- screens ---------- */
   function root() { return $('fzp'); }
   function paint() {
+    clearInterval(C.ti);
     const el = root(); if (!el) return; injectCss();
     const fz = el.closest('.fz'); if (fz) fz.classList.add('chs');
     el.style.setProperty('--cl', TH[C.theme][1]); el.style.setProperty('--cd', TH[C.theme][2]);
@@ -184,13 +191,18 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
       <div class="chx-card"><h4>Open games</h4>${L.open.length ? L.open.map(o => `<div class="chx-row">${avh(o.host)}<div class="g"><b>${esc(o.host)}</b> <span class="chx-mu">${o.r}</span><small>${esc(o.tc)} · plays ${o.col === 'w' ? 'White' : o.col === 'b' ? 'Black' : 'random'}</small></div>${o.host === me ? '<button class="chx-b" type="button" data-cancel="1">Cancel</button>' : `<button class="chx-b" type="button" data-join="${o.id}">Join</button>`}</div>`).join('') : '<div class="chx-mu">No open games right now. Create one and wait for a player to join.</div>'}</div>
       ${L.live.length ? `<div class="chx-card"><h4>Live games</h4>${L.live.map(o => `<div class="chx-row"><div class="g"><b>${esc(o.w)}</b> <span class="chx-mu">${o.wr}</span> vs <b>${esc(o.b)}</b> <span class="chx-mu">${o.br}</span><small>${esc(o.tc)} · move ${Math.ceil(o.n / 2) || 1}</small></div><button class="chx-b" type="button" data-watch="${o.id}">Watch</button></div>`).join('')}</div>` : ''}
       <div class="chx-card"><div class="chx-row" style="border:0;padding:0"><div class="g"><h4 style="margin:0">Leaderboard</h4></div><button class="chx-b" type="button" id="chxtop">${C.showTop ? 'Hide' : 'Show'}</button></div>${C.showTop ? (C.top ? (C.top.length ? C.top.map((x, i) => `<div class="chx-row"><b style="width:22px">${i + 1}</b>${avh(x.user)}<div class="g"><b>${esc(x.user)}</b><small>${x.w}W · ${x.l}L · ${x.d}D</small></div><b>${x.r}</b></div>`).join('') : '<div class="chx-mu" style="margin-top:8px">No rated games yet.</div>') : '<div class="chx-mu" style="margin-top:8px">Loading…</div>') : ''}</div>`;
+    } else if (C.tab === 'train') {
+      const ps = pst();
+      body = `<div class="chx-card"><h4>Puzzles</h4><div class="chx-mu" style="margin-bottom:10px">Find the winning move. Solved <b style="color:var(--tx)">${ps.s}</b> · Streak <b style="color:var(--tx)">${ps.k}</b> · Best <b style="color:var(--tx)">${ps.b}</b></div><div class="chx-seg"><span data-pz="m1">Mate in 1</span><span data-pz="m2">Mate in 2</span></div></div>
+      <div class="chx-card"><h4>Endgame practice</h4>${EG.map((e, i) => `<div class="chx-row"><div class="g"><b>${e[0]}</b><small>${e[2]}</small></div><button class="chx-b" type="button" data-eg="${i}">Practice</button></div>`).join('')}</div>
+      <div class="chx-card"><h4>Custom position</h4><textarea class="chx-ta" id="chxfen" placeholder="Paste a FEN position, e.g. 4k3/8/8/8/8/8/3Q4/4K3 w - - 0 1" spellcheck="false">${esc(C.fen)}</textarea><div class="chx-lb">Play as</div><div class="chx-seg" id="chxfc"><span data-c="w" class="${C.fcol === 'w' ? 'on' : ''}">White</span><span data-c="b" class="${C.fcol === 'b' ? 'on' : ''}">Black</span></div><div class="chx-lb">Computer level</div><div class="chx-seg" id="chxlv">${Object.keys(LV).map(k => `<span data-l="${k}" class="${k === C.lvl ? 'on' : ''}">${LV[k]}</span>`).join('')}</div><button class="chx-go" id="chxfs" type="button">Start from this position</button></div>`;
     } else {
       body = `<div class="chx-card"><h4>Play the computer</h4><div class="chx-lb">Level</div><div class="chx-seg" id="chxlv">${Object.keys(LV).map(k => `<span data-l="${k}" class="${k === C.lvl ? 'on' : ''}">${LV[k]}</span>`).join('')}</div>
       <div class="chx-lb">Play as</div><div class="chx-seg" id="chxbc"><span data-c="w" class="${C.bcol === 'w' ? 'on' : ''}">White</span><span data-c="r" class="${C.bcol === 'r' ? 'on' : ''}">Random</span><span data-c="b" class="${C.bcol === 'b' ? 'on' : ''}">Black</span></div>
       <button class="chx-go" id="chxbs" type="button">Start game</button></div>`;
     }
     el.innerHTML = `<div class="chx"><div class="chx-top"><button class="o chx-back" id="chxback" type="button">‹ Games</button><b>Chess</b><span class="chx-mu">Rating <b style="color:var(--tx)">${r.r}</b></span></div>
-    <div class="chx-tabs" id="chxtabs"><span data-t="online" class="${C.tab === 'online' ? 'on' : ''}">Play online</span><span data-t="bot" class="${C.tab === 'bot' ? 'on' : ''}">vs Computer</span></div>${body}${themeRow()}</div>`;
+    <div class="chx-tabs" id="chxtabs"><span data-t="online" class="${C.tab === 'online' ? 'on' : ''}">Play online</span><span data-t="bot" class="${C.tab === 'bot' ? 'on' : ''}">vs Computer</span><span data-t="train" class="${C.tab === 'train' ? 'on' : ''}">Train</span></div>${body}${themeRow()}</div>`;
   }
   function paintWait(el) {
     el.innerHTML = `<div class="chx"><div class="chx-top"><b>Chess</b></div><div class="chx-card chx-wt"><div class="sp"></div><h4>Waiting for an opponent…</h4><div class="chx-mu">${esc(C.view.tc)} game · it starts as soon as someone joins</div><button class="chx-b" id="chxcancel" type="button" style="margin-top:14px">Cancel game</button></div>${themeRow()}</div>`;
@@ -207,7 +219,7 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
     let h = '';
     for (let i = 0; i < 64; i++) {
       const sq = fl ? 63 - i : i, r = sq >> 3, f = sq & 7, p = s.b[sq];
-      const cls = ['chx-sq', ((r + f) & 1) ? 'd' : '', g.last && (g.last[0] === sq || g.last[1] === sq) ? 'lm' : '', sq === sel ? 'sl' : '', sq === kg ? 'ck' : '', targets[sq] ? (p ? 'chx-cap' : 'chx-dot') : ''].join(' ');
+      const cls = ['chx-sq', ((r + f) & 1) ? 'd' : '', g.last && (g.last[0] === sq || g.last[1] === sq) ? 'lm' : '', sq === sel ? 'sl' : '', sq === kg ? 'ck' : '', g.pz && g.P.hint === sq ? 'hn' : '', targets[sq] ? (p ? 'chx-cap' : 'chx-dot') : ''].join(' ');
       const co = (i % 8 === 0 ? `<span class="chx-co r">${8 - r}</span>` : '') + (i >= 56 ? `<span class="chx-co f">${'abcdefgh'[f]}</span>` : '');
       h += `<div class="${cls}" data-sq="${sq}">${co}${p ? pcs(p) : ''}</div>`;
     }
@@ -216,21 +228,22 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
   function paintGame(el, g) {
     const fl = flipped(g), top = fl ? 'w' : 'b', bot = fl ? 'b' : 'w';
     const v = g.online ? g.v : null;
-    const canBack = !g.live || !g.online;
+    const canBack = g.pz || !g.live || !g.online;
     const mv = g.moves.map((m, i) => (i % 2 === 0 ? `<span class="n">${i / 2 + 1}.</span>` : '') + `<span${i === g.moves.length - 1 ? ' class="cur"' : ''}>${esc(m.san)}</span>`).join('');
     let acts = '';
     if (g.online) {
       if (g.you === 's') acts = '<button class="chx-b" id="chxleave" type="button">Stop watching</button>';
       else if (g.live) acts = `${g.moves.length < 2 ? '<button class="chx-b" id="chxabort" type="button">Abort</button>' : `<button class="chx-b" id="chxdraw" type="button">Offer draw</button>`}<button class="chx-b d" id="chxres" type="button">Resign</button><button class="chx-b" id="chxflip" type="button">Flip</button>`;
       else acts = '<button class="chx-b" id="chxflip" type="button">Flip</button>';
-    } else acts = `${g.live ? '<button class="chx-b" id="chxundo" type="button">Undo</button><button class="chx-b d" id="chxres" type="button">Resign</button>' : ''}<button class="chx-b" id="chxflip" type="button">Flip</button>`;
+    } else if (g.pz) acts = `${g.live ? '<button class="chx-b" id="chxph" type="button">Hint</button><button class="chx-b" id="chxps" type="button">Solution</button>' : ''}<button class="chx-b" id="chxpnext" type="button">${g.live ? 'Skip' : 'Next'}</button><button class="chx-b" id="chxflip" type="button">Flip</button>`;
+    else acts = `${g.live ? '<button class="chx-b" id="chxundo" type="button">Undo</button><button class="chx-b d" id="chxres" type="button">Resign</button>' : ''}<button class="chx-b" id="chxflip" type="button">Flip</button>`;
     const ban = v && v.draw && v.draw !== me && g.live && g.you !== 's' ? `<div class="chx-ban"><span>${esc(v.draw)} offers a draw</span><button class="chx-b" id="chxdacc" type="button">Accept</button><button class="chx-b" id="chxddec" type="button">Decline</button></div>` : (v && v.draw === me && g.live ? '<div class="chx-ban"><span>Draw offer sent…</span></div>' : '');
-    const turnTxt = g.live ? (g.you === 's' ? `${g.turn === 'w' ? g.w : g.b} to move` : g.turn === g.you ? 'Your move' : 'Opponent is thinking…') : '';
-    el.innerHTML = `<div class="chx"><div class="chx-top">${canBack ? '<button class="o chx-back" id="chxback" type="button">‹ Back</button>' : ''}<b>Chess</b><span class="chx-mu">${esc(turnTxt)}</span></div>
+    const turnTxt = g.pz ? `${g.you === 'w' ? 'White' : 'Black'} to play · Mate in ${g.P.left}` : g.live ? (g.you === 's' ? `${g.turn === 'w' ? g.w : g.b} to move` : g.turn === g.you ? 'Your move' : 'Opponent is thinking…') : '';
+    el.innerHTML = `<div class="chx"><div class="chx-top">${canBack ? `<button class="o chx-back" id="${g.pz ? 'chxback2' : 'chxback'}" type="button">‹ Back</button>` : ''}<b>${g.pz ? 'Puzzle' : 'Chess'}</b><span class="chx-mu">${esc(turnTxt)}</span></div>
       ${bar(g, top)}<div class="chx-bw"><div class="chx-b8" id="chxb">${boardHtml(g)}</div><div id="chxovl"></div></div>${bar(g, bot)}
       <div class="chx-mv" id="chxmv">${mv || '<span class="chx-mu" style="background:none">No moves yet</span>'}</div>${ban}<div class="chx-act">${acts}</div>${C.themeOpen ? themeRow() : '<div style="text-align:center"><button class="chx-b" id="chxtho" type="button">Board colours</button></div>'}</div>`;
     const mvEl = $('chxmv'); if (mvEl) mvEl.scrollLeft = mvEl.scrollWidth;
-    if (g.over) showOver(g);
+    if (g.over) showOver(g); else if (g.pz && g.P.status === 'done') pzOver(g);
     tickClocks();
   }
   function showOver(g) {
@@ -298,6 +311,7 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
   }
   function doMove(g, from, to, pr) {
     C.sel = -1;
+    if (g.pz) return pzMove(g, from, to, pr);
     if (g.online) {
       const v = g.v, s2 = E.clone(g.s), list = E.moves(s2), m = list.find(x => x.f === from && x.t === to && (x.p || '') === (pr || (x.p ? 'q' : '')));
       if (!m) return paintBoard(g);
@@ -315,10 +329,10 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
   }
 
   /* ---------- local game vs computer ---------- */
-  function startLocal() {
-    const you = C.bcol === 'r' ? (Math.random() < .5 ? 'w' : 'b') : C.bcol;
-    C.local = { s: E.fromFEN(), you, level: C.lvl, moves: [], last: null, over: null, stack: [] }; C.flip = null; C.sel = -1; C.view = null;
-    snd('start'); paint(); if (you === 'b') botTurn();
+  function startLocal(o) {
+    o = o || {}; const you = o.you || (C.bcol === 'r' ? (Math.random() < .5 ? 'w' : 'b') : C.bcol);
+    C.local = { s: E.fromFEN(o.fen), you, level: o.level || C.lvl, moves: [], last: null, over: null, stack: [], opt: o.fen ? { fen: o.fen, you, level: o.level } : null }; C.flip = null; C.sel = -1; C.view = null; C.pz = null;
+    snd('start'); paint(); if (C.local.s.t !== you) botTurn();
   }
   function endLocal(L) {
     const st = E.status(L.s); if (!st.over) return false;
@@ -359,14 +373,78 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
   }
   function paintTurn() { const t = document.querySelector('.chx-top .chx-mu'); if (t && C.local && !C.local.over) t.textContent = C.busy ? 'Computer is thinking…' : 'Your move'; }
 
+  /* ---------- puzzles + custom positions ---------- */
+  function winsIn(s, n) {
+    for (const m of E.moves(s)) {
+      const u = E.make(s, m), st = E.status(s); let ok = false;
+      if (st.over) ok = st.result === 'checkmate';
+      else if (n > 1) { const rs = E.moves(s); ok = rs.length > 0; for (const r of rs) { const u2 = E.make(s, r); const g = winsIn(s, n - 1); E.unmake(s, u2); if (!g) { ok = false; break; } } }
+      E.unmake(s, u); if (ok) return true;
+    }
+    return false;
+  }
+  function isGood(s, m, n) {
+    const u = E.make(s, m), st = E.status(s); let ok = false;
+    if (st.over) ok = st.result === 'checkmate';
+    else if (n > 1) { const rs = E.moves(s); ok = rs.length > 0; for (const r of rs) { const u2 = E.make(s, r); const g = winsIn(s, n - 1); E.unmake(s, u2); if (!g) { ok = false; break; } } }
+    E.unmake(s, u); return ok;
+  }
+  const goodMoves = (s, n) => E.moves(s).filter(m => isGood(s, m, n));
+  function pzStart(kind) {
+    const go = () => {
+      const list = C.puz[kind]; if (!list || !list.length) return toast('No puzzles available', true);
+      let d = C.deck[kind]; if (!d || !d.length) { d = list.map((_, i) => i); for (let i = d.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [d[i], d[j]] = [d[j], d[i]]; } C.deck[kind] = d; }
+      const fen = list[d.pop()], s = E.fromFEN(fen), n = kind === 'm1' ? 1 : 2;
+      C.pz = { kind, n, left: n, s, you: s.t, moves: [], last: null, hint: -1, mist: 0, status: 'solve', shown: false }; C.local = null; C.view = null; C.flip = null; C.sel = -1; C.busy = false; paint();
+    };
+    if (C.puz) go(); else fetch('/chess-puzzles.json?v=' + (window.CHESS_V || 1)).then(r => r.json()).then(j => { C.puz = j; go(); }).catch(() => toast('Could not load puzzles', true));
+  }
+  function pzMove(g, from, to, pr) {
+    const P = C.pz, list = E.moves(P.s), m = list.find(x => x.f === from && x.t === to && (x.p || '') === (pr || (x.p ? 'q' : ''))); if (!m) return paintBoard(g);
+    if (isGood(E.clone(P.s), m, P.left)) return pzPlay(m);
+    P.mist++; const o = pst(); o.k = 0; pstSave(o); snd('cap'); toast('Not the winning move. Try again!', true); paintBoard(g);
+  }
+  function pzPlay(m) {
+    const P = C.pz, list = E.moves(P.s), san = E.san(P.s, m, list), cap = m.fl === 'c' || m.fl === 'e';
+    E.make(P.s, m); P.moves.push({ san, f: m.f, t: m.t }); P.last = [m.f, m.t]; P.hint = -1; C.cache = {};
+    const st = E.status(P.s);
+    if (st.over && st.result === 'checkmate') {
+      P.status = 'done'; const o = pst(); if (!P.shown) { o.s++; if (!P.mist) { o.k++; o.b = Math.max(o.b, o.k); } else o.k = 0; } pstSave(o); snd('end'); paint(); animate(m.f, m.t); return;
+    }
+    snd(/[+#]/.test(san) ? 'check' : cap ? 'cap' : 'move'); P.left--; C.busy = true; paint(); animate(m.f, m.t);
+    setTimeout(() => {
+      if (C.pz !== P) return; const rs = E.moves(P.s); if (!rs.length) { C.busy = false; return; }
+      const r = rs[Math.random() * rs.length | 0], rs2 = E.san(P.s, r, rs), rc = r.fl === 'c' || r.fl === 'e';
+      E.make(P.s, r); P.moves.push({ san: rs2, f: r.f, t: r.t }); P.last = [r.f, r.t]; C.cache = {}; C.busy = false; snd(rc ? 'cap' : 'move'); paint(); animate(r.f, r.t);
+    }, 650);
+  }
+  function pzOver(g) {
+    const host = $('chxovl'); if (!host) return; const o = pst();
+    host.innerHTML = `<div class="chx-ov"><div class="chx-md"><h3>${g.P.shown ? 'Solution shown' : g.P.mist ? 'Solved' : 'Puzzle solved!'}</h3><p>Checkmate${g.P.n > 1 ? ' in ' + g.P.n : ''} · Streak ${o.k}</p><button class="chx-go" id="chxpnext" type="button">Next puzzle</button><button class="chx-b" id="chxback2" type="button">Back to Train</button><button class="chx-b" id="chxclose" type="button">View board</button></div></div>`;
+  }
+  function fenErr(f) {
+    if (!f) return 'Paste a FEN position first';
+    const parts = f.split(' '); if (parts.length < 2 || parts[0].split('/').length !== 8) return 'That is not a valid FEN';
+    let s; try { s = E.fromFEN(f); } catch { return 'That is not a valid FEN'; }
+    if (s.b.length !== 64) return 'That is not a valid FEN';
+    const cnt = c => s.b.filter(x => x === c).length;
+    if (cnt('K') !== 1 || cnt('k') !== 1) return 'Each side needs exactly one king';
+    for (let i = 0; i < 8; i++) if (s.b[i] === 'P' || s.b[i] === 'p' || s.b[56 + i] === 'P' || s.b[56 + i] === 'p') return 'Pawns cannot be on the first or last rank';
+    const c = E.clone(s); c.t = c.t === 'w' ? 'b' : 'w'; if (E.inCheck(c)) return 'The side not to move is in check';
+    if (!E.moves(s).length) return 'No legal moves in this position';
+    return '';
+  }
+
   /* ---------- events ---------- */
   function onClick(e) {
-    const T = e.target.closest('button,[data-t],[data-tc],[data-c],[data-l],[data-th],[data-join],[data-watch]'); if (!T) return;
+    const T = e.target.closest('button,[data-t],[data-tc],[data-c],[data-l],[data-th],[data-join],[data-watch],[data-pz],[data-eg]'); if (!T) return;
     const g = G();
     if (T.dataset.t) { C.tab = T.dataset.t; lsSet('chtab', C.tab); if (C.tab === 'online') tx2({ a: 'sub' }); return paint(); }
     if (T.dataset.th) { C.theme = T.dataset.th; lsSet('chth', C.theme); return paint(); }
     if (T.dataset.tc) { C.tc = T.dataset.tc; lsSet('chtc', C.tc); return paint(); }
-    if (T.dataset.c) { if (T.closest('#chxbc')) C.bcol = T.dataset.c; else C.col = T.dataset.c; return paint(); }
+    if (T.dataset.pz) return pzStart(T.dataset.pz);
+    if (T.dataset.eg) { const e = EG[+T.dataset.eg]; return startLocal({ fen: e[1], you: 'w', level: 'hard' }); }
+    if (T.dataset.c) { if (T.closest('#chxbc')) C.bcol = T.dataset.c; else if (T.closest('#chxfc')) C.fcol = T.dataset.c; else C.col = T.dataset.c; return paint(); }
     if (T.dataset.l) { C.lvl = T.dataset.l; lsSet('chlv', C.lvl); return paint(); }
     if (T.dataset.join) return tx2({ a: 'join', id: T.dataset.join });
     if (T.dataset.watch) return tx2({ a: 'watch', id: T.dataset.watch });
@@ -376,10 +454,14 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
     if (id === 'chxcancel' || T.dataset.cancel) return tx2({ a: 'cancel' });
     if (id === 'chxtop') { C.showTop = !C.showTop; if (C.showTop) tx2({ a: 'top' }); return paint(); }
     if (id === 'chxbs') return startLocal();
+    if (id === 'chxfs') { const f = ($('chxfen').value || '').trim().replace(/\s+/g, ' '); C.fen = f; const er = fenErr(f); if (er) return toast(er, true); return startLocal({ fen: f, you: C.fcol }); }
+    if (id === 'chxpnext') return pzStart(C.pz ? C.pz.kind : 'm1');
+    if (id === 'chxph') { const P = C.pz; const gm = goodMoves(P.s, P.left); if (gm.length) { P.hint = gm[0].f; paintBoard(G()); } return; }
+    if (id === 'chxps') { const P = C.pz; const gm = goodMoves(P.s, P.left); if (gm.length) { P.shown = true; const o = pst(); o.k = 0; pstSave(o); pzPlay(gm[0]); } return; }
     if (id === 'chxtho') { C.themeOpen = true; return paint(); }
     if (id === 'chxflip') { C.flip = !(g ? flipped(g) : false); C.sel = -1; return paint(); }
     if (id === 'chxclose') { $('chxovl').innerHTML = ''; return; }
-    if (id === 'chxback2') { if (g && g.online) { tx2({ a: 'leave' }); C.view = null; } else { C.local = null; } C.sel = -1; C.cache = {}; return paint(); }
+    if (id === 'chxback2') { if (g && g.online) { tx2({ a: 'leave' }); C.view = null; } else { C.local = null; C.pz = null; C.busy = false; } C.sel = -1; C.cache = {}; return paint(); }
     if (id === 'chxleave') { tx2({ a: 'unwatch' }); C.view = null; return paint(); }
     if (id === 'chxres') { if (!confirm('Resign this game?')) return; if (g.online) return tx2({ a: 'resign', id: g.v.id }); C.local.over = { result: C.local.you === 'w' ? '0-1' : '1-0', reason: 'resign', winner: C.local.you === 'w' ? 'b' : 'w' }; C.busy = false; snd('lose'); return paint(); }
     if (id === 'chxabort') return tx2({ a: 'abort', id: g.v.id });
@@ -387,11 +469,12 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
     if (id === 'chxdacc') return tx2({ a: 'draw', id: g.v.id });
     if (id === 'chxddec') return tx2({ a: 'drawdec', id: g.v.id });
     if (id === 'chxrm') return tx2({ a: 'rematch', id: g.v.id });
-    if (id === 'chxnew') { C.local = null; return startLocal(); }
-    if (id === 'chxundo') { const L = C.local; if (!L || C.busy || !L.stack.length) return; let n = L.stack.length >= 2 && L.moves.length % 2 === (L.you === 'w' ? 0 : 1) ? 2 : 1; if (L.over) n = Math.min(L.stack.length, L.moves.length % 2 === (L.you === 'w' ? 0 : 1) ? 2 : 1); let st; for (let i = 0; i < n; i++) st = L.stack.pop(); if (st) { L.s = st.s; L.moves = st.moves; L.last = st.last; L.over = null; C.sel = -1; } return paint(); }
+    if (id === 'chxnew') { const o = C.local && C.local.opt; C.local = null; return startLocal(o || undefined); }
+    if (id === 'chxundo') { const L = C.local; if (!L || C.busy || !L.stack.length) return; let st; do { st = L.stack.pop(); } while (st.s.t !== L.you && L.stack.length); L.s = st.s; L.moves = st.moves; L.last = st.last; L.over = null; C.sel = -1; paint(); if (L.s.t !== L.you) botTurn(); return; }
   }
   function bind(el) {
     if (el._chx) return; el._chx = 1;
+    el.addEventListener('input', e => { if (e.target.id === 'chxfen') C.fen = e.target.value; });
     el.addEventListener('click', e => { e.stopPropagation(); onClick(e); });
     el.addEventListener('pointerdown', e => { if (e.target.closest('#chxb')) onDown(e); });
     el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('pointercancel', () => { if (drag && drag.el) drag.el.remove(); drag = null; });
@@ -415,11 +498,12 @@ html[data-theme=dark] .chx-seg span.on{color:#a9bdf5}
     if (m.a === 'err') { toast(m.error, true); return; }
     if (m.a === 'left') { C.view = null; C.cache = {}; if (root() && FZ.game === 'chess') paint(); return; }
     if (m.a === 'table') {
-      const t = m.table, prev = C.view; C.local = null; C.busy = false;
+      const t = m.table, prev = C.view; C.local = null; C.pz = null; C.busy = false;
       const same = prev && prev.id === t.id, newMoves = same ? t.moves.length - prev.moves.length : 0;
       C.view = t; C.cache = {}; C.clkAt = Date.now(); if (!same) { C.flip = null; C.sel = -1; C.themeOpen = false; }
-      const on = typeof GOV !== 'undefined' ? (GOV || (typeof cur !== 'undefined' ? cur : '')) === 'funzone' : true;
-      if (!on || FZ.game !== 'chess') { FZ.game = 'chess'; FZ.entered = true; if (typeof go === 'function') { go('funzone'); setTimeout(() => { const e = root(); if (e) { bind(e); paint(); } }, 60); } return; }
+      const on = !!root() && FZ.game === 'chess';
+      if (!on && same) return;   // user is on another page: keep the state, do not pull them away on every move
+      if (!on) { FZ.game = 'chess'; FZ.entered = true; if (typeof go === 'function') { go('funzone'); setTimeout(() => { const e = root(); if (e) { bind(e); paint(); } }, 60); } return; }
       const e = root(); if (e) bind(e);
       if (same && newMoves > 0 && t.moves.length) { const lastM = t.moves[t.moves.length - 1]; const mine = prev && prev.you === t.turn; snd(t.over ? (t.over.winner && t.over.winner !== t.you ? 'lose' : 'end') : /[+#]/.test(lastM.san) ? 'check' : /x/.test(lastM.san) ? 'cap' : 'move'); }
       else if (!same && t.st === 'play') snd('start');
